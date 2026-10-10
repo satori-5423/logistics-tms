@@ -1,0 +1,25 @@
+name: Contract change
+about: 修改 contracts/ 的提案
+title: "[contract] "
+labels: ["type/contract", "status/triage"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案
+      description: 新增/修改的 DTO、端口或事件
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 兼容性
+      description: 是否破坏已有调用方？需要版本号提升吗？
+    validations:
+      required: true
+  - type: textarea
+    id: consumers
+    attributes:
+      label: 受影响的模块
+    validations:
+      required: true
