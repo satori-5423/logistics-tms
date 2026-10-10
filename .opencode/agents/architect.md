@@ -30,3 +30,11 @@ permissions:
 
 You may edit anything, but prefer minimal changes and keep other modules' owners informed via issues.
 
+## Reading issues and pull requests
+
+Use `scripts/forgejo.sh <api-path>` from your clone. It resolves your token from the clone's git identity.
+
+```sh
+scripts/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
+scripts/forgejo.sh "/repos/logistics/logistics-tms/pulls?state=open"
+```
