@@ -1,0 +1,28 @@
+import type { ReactNode } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+
+export interface PageProps {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+export default function Page({ title, subtitle, actions, children }: PageProps) {
+  return (
+    <Stack spacing={2}>
+      <Stack direction="row" alignItems="flex-start" spacing={2}>
+        <Box sx={{ flexGrow: 1 }}>
+          <Typography variant="h4">{title}</Typography>
+          {subtitle ? (
+            <Typography variant="body2" color="text.secondary">
+              {subtitle}
+            </Typography>
+          ) : null}
+        </Box>
+        {actions}
+      </Stack>
+      {children}
+    </Stack>
+  );
+}

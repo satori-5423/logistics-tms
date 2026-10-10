@@ -1,0 +1,15 @@
+{
+  "warehouse": {
+    "title": "在庫",
+    "subtitle": "倉庫別の在庫と引当状況",
+    "receive": "入庫",
+    "warehouse": "倉庫",
+    "item": "商品",
+    "quantity": "数量",
+    "batch": "ロット",
+    "expiry": "有効期限",
+    "qtyOnHand": "在庫数",
+    "qtyAllocated": "引当済",
+    "qtyAvailable": "引当可能"
+  }
+}

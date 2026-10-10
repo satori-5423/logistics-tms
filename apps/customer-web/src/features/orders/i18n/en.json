@@ -1,0 +1,16 @@
+{
+  "orders": {
+    "title": "My orders",
+    "customerSubtitle": "Orders placed with our logistics network",
+    "reference": "Reference",
+    "status": "Status",
+    "warehouse": "Fulfilment warehouse",
+    "lines": "Lines",
+    "waybill": "Waybill",
+    "createdAt": "Created",
+    "detailTitle": "Order",
+    "tracking": "Tracking",
+    "noTracking": "No waybill yet",
+    "quantity": "Quantity"
+  }
+}

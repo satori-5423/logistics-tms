@@ -1,0 +1,10 @@
+{
+  "billing": {
+    "title": "Charges",
+    "subtitle": "Freight charges generated from delivery events",
+    "description": "Description",
+    "orderId": "Order ID",
+    "waybill": "Waybill",
+    "amount": "Amount"
+  }
+}

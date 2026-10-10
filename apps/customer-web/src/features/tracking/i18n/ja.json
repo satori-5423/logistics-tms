@@ -1,0 +1,11 @@
+{
+  "tracking": {
+    "title": "荷物追跡",
+    "subtitle": "送り状番号を入力して最新状況を確認",
+    "waybillNo": "送り状番号",
+    "search": "追跡",
+    "route": "経路",
+    "estimated": "配達予定日",
+    "publicLink": "ログインせずに追跡"
+  }
+}

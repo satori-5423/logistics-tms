@@ -1,0 +1,137 @@
+{
+  "architect": "logistics-architect",
+  "shared": [
+    "contracts/",
+    "docs/",
+    "scripts/",
+    ".forgejo/",
+    ".opencode/",
+    "apps/api/",
+    "apps/worker/",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.base.json",
+    "tsconfig.json",
+    "flake.nix",
+    "flake.lock",
+    ".env.example",
+    ".envrc",
+    ".gitignore",
+    "README.md",
+    "packages/api-client/"
+  ],
+  "owners": [
+    {
+      "path": "apps/admin-web/",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "modules/platform/",
+      "owner": "logistics-architect"
+    },
+    {
+      "path": "modules/mdm/",
+      "owner": "logistics-agent-mdm"
+    },
+    {
+      "path": "modules/orders/",
+      "owner": "logistics-agent-orders"
+    },
+    {
+      "path": "modules/inbound/",
+      "owner": "logistics-agent-inbound"
+    },
+    {
+      "path": "modules/outbound/",
+      "owner": "logistics-agent-outbound"
+    },
+    {
+      "path": "modules/transport/",
+      "owner": "logistics-agent-transport"
+    },
+    {
+      "path": "modules/tracking/",
+      "owner": "logistics-agent-tracking"
+    },
+    {
+      "path": "modules/billing/",
+      "owner": "logistics-agent-billing"
+    },
+    {
+      "path": "packages/ui-kit/",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "packages/i18n/",
+      "owner": "logistics-agent-i18n"
+    },
+    {
+      "path": "apps/admin-web/src/main.tsx",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "apps/admin-web/src/router.tsx",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "apps/admin-web/src/components.tsx",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "apps/admin-web/src/auth.tsx",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "apps/admin-web/src/pages/LoginPage.tsx",
+      "owner": "logistics-agent-ui-kit"
+    },
+    {
+      "path": "apps/admin-web/src/features/mdm/",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/features/orders/",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/features/warehouse/",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/pages/OrdersPage.tsx",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/pages/OrderDetailPage.tsx",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/pages/StockPage.tsx",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/pages/CustomersPage.tsx",
+      "owner": "logistics-agent-ui-admin-core"
+    },
+    {
+      "path": "apps/admin-web/src/features/transport/",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
+      "path": "apps/admin-web/src/features/billing/",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
+      "path": "apps/admin-web/src/pages/WaybillsPage.tsx",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
+      "path": "apps/admin-web/src/pages/ChargesPage.tsx",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
+      "path": "apps/customer-web/",
+      "owner": "logistics-agent-ui-customer"
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+import type {
+  Carrier,
+  CreateWaybillInput,
+  Customer,
+  Item,
+  Shipment,
+  Stock,
+  TrackingEvent,
+  Waybill,
+  Warehouse,
+} from "./dto.ts";
+import type { Money } from "./common.ts";
+
+export interface StockLineInput {
+  itemId: string;
+  quantity: number;
+  batch?: string;
+  expiryDate?: string;
+}
+
+export interface StockShortage {
+  itemId: string;
+  requested: number;
+  available: number;
+}
+
+export interface StockCheckResult {
+  ok: boolean;
+  shortages: StockShortage[];
+}
+
+/**
+ * Inventory port implemented by the inbound (storage) module. Orders only see
+ * this interface; they never read inventory tables.
+ */
+export interface StockPort {
+  receiveStock(input: {
+    tenantId: string;
+    warehouseId: string;
+    itemId: string;
+    quantity: number;
+    batch?: string;
+    expiryDate?: string;
+  }): Promise<Stock>;
+  checkAvailability(tenantId: string, warehouseId: string, lines: StockLineInput[]): Promise<StockCheckResult>;
+  allocate(tenantId: string, orderId: string, warehouseId: string, lines: StockLineInput[]): Promise<void>;
+  release(tenantId: string, orderId: string): Promise<void>;
+  listStock(tenantId: string, warehouseId?: string): Promise<Stock[]>;
+}
+
+export interface CreateShipmentInput {
+  tenantId: string;
+  orderId: string;
+  warehouseId: string;
+}
+
+export interface OutboundPort {
+  createShipment(input: CreateShipmentInput): Promise<Shipment>;
+  markDispatched(tenantId: string, shipmentId: string): Promise<void>;
+  markDelivered(tenantId: string, shipmentId: string): Promise<void>;
+  list(tenantId: string): Promise<Shipment[]>;
+}
+
+/** Transport port implemented by the transport module. */
+export interface TransportPort {
+  createWaybill(input: { tenantId: string; payload: CreateWaybillInput }): Promise<Waybill>;
+  updateStatus(tenantId: string, waybillNo: string, status: Waybill["status"]): Promise<void>;
+  getByWaybillNo(tenantId: string, waybillNo: string): Promise<Waybill | null>;
+  getByWaybillNoAnyTenant(waybillNo: string): Promise<Waybill | null>;
+}
+
+/** Billing port implemented by the billing module. */
+export interface BillingPort {
+  createCharge(input: {
+    tenantId: string;
+    orderId: string;
+    waybillNo?: string;
+    description: string;
+    amount: Money;
+  }): Promise<void>;
+}
+
+/** Master data port implemented by the mdm module. */
+export interface MdmPort {
+  getCustomer(tenantId: string, customerId: string): Promise<Customer | null>;
+  getWarehouse(tenantId: string, warehouseId: string): Promise<Warehouse | null>;
+  getItem(tenantId: string, itemId: string): Promise<Item | null>;
+  getDefaultCarrier(tenantId: string): Promise<Carrier | null>;
+  itemNames(tenantId: string, itemIds: string[]): Promise<Map<string, string>>;
+  customerNames(tenantId: string, customerIds: string[]): Promise<Map<string, string>>;
+  warehouseNames(tenantId: string, warehouseIds: string[]): Promise<Map<string, string>>;
+}
+
+/** Tracking port implemented by the tracking module. */
+export interface TrackingPort {
+  appendEvent(tenantId: string, event: Omit<TrackingEvent, "id">): Promise<TrackingEvent>;
+  listEvents(tenantId: string, waybillNo: string): Promise<TrackingEvent[]>;
+}
+
+/** Document/number sequence port implemented by the platform module. */
+export interface ReferencePort {
+  next(tenantId: string, name: string): Promise<number>;
+}
+
+/** Audit trail port implemented by the platform module. */
+export interface AuditPort {
+  record(input: {
+    tenantId: string;
+    actorUserId?: string;
+    action: string;
+    entity: string;
+    entityId?: string;
+    data?: unknown;
+  }): Promise<void>;
+}
+
+export interface Ports {
+  stock: StockPort;
+  outbound: OutboundPort;
+  transport: TransportPort;
+  billing: BillingPort;
+  mdm: MdmPort;
+  tracking: TrackingPort;
+  reference: ReferencePort;
+  audit: AuditPort;
+}

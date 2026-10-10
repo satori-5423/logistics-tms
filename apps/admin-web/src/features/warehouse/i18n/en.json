@@ -1,0 +1,15 @@
+{
+  "warehouse": {
+    "title": "Inventory",
+    "subtitle": "Stock on hand and allocations by warehouse",
+    "receive": "Receive stock",
+    "warehouse": "Warehouse",
+    "item": "Item",
+    "quantity": "Quantity",
+    "batch": "Batch",
+    "expiry": "Expiry",
+    "qtyOnHand": "On hand",
+    "qtyAllocated": "Allocated",
+    "qtyAvailable": "Available"
+  }
+}

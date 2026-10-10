@@ -1,0 +1,10 @@
+{
+  "billing": {
+    "title": "請求",
+    "subtitle": "配達イベントから生成された運賃",
+    "description": "内容",
+    "orderId": "注文 ID",
+    "waybill": "送り状",
+    "amount": "金額"
+  }
+}

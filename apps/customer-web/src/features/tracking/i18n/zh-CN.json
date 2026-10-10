@@ -1,0 +1,11 @@
+{
+  "tracking": {
+    "title": "运单查询",
+    "subtitle": "输入运单号查看最新物流状态",
+    "waybillNo": "运单号",
+    "search": "查询",
+    "route": "线路",
+    "estimated": "预计送达",
+    "publicLink": "免登录查询运单"
+  }
+}

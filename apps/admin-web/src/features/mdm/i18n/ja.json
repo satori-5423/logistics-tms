@@ -1,0 +1,12 @@
+{
+  "mdm": {
+    "title": "顧客",
+    "subtitle": "受注と請求で利用する顧客マスタ",
+    "code": "コード",
+    "name": "名称",
+    "city": "都市",
+    "contact": "担当者",
+    "phone": "電話",
+    "newCustomer": "顧客を追加"
+  }
+}

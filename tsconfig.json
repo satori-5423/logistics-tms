@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@logistics/contracts": ["contracts/src/index.ts"],
+      "@logistics/contracts/*": ["contracts/src/*"],
+      "@logistics/module-platform": ["modules/platform/src/index.ts"],
+      "@logistics/module-mdm": ["modules/mdm/src/index.ts"],
+      "@logistics/module-orders": ["modules/orders/src/index.ts"],
+      "@logistics/module-inbound": ["modules/inbound/src/index.ts"],
+      "@logistics/module-outbound": ["modules/outbound/src/index.ts"],
+      "@logistics/module-transport": ["modules/transport/src/index.ts"],
+      "@logistics/module-tracking": ["modules/tracking/src/index.ts"],
+      "@logistics/module-billing": ["modules/billing/src/index.ts"],
+      "@logistics/api-client": ["packages/api-client/src/index.ts"],
+      "@logistics/i18n": ["packages/i18n/src/index.ts"],
+      "@logistics/ui-kit": ["packages/ui-kit/src/index.ts"]
+    }
+  },
+  "include": [
+    "contracts/src/**/*.ts",
+    "modules/*/src/**/*.ts",
+    "apps/*/src/**/*.ts",
+    "apps/*/src/**/*.tsx",
+    "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx",
+    "scripts/**/*.mjs"
+  ],
+  "exclude": ["node_modules", "**/dist/**", ".worktrees/**"]
+}

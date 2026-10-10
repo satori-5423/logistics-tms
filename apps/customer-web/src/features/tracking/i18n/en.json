@@ -1,0 +1,11 @@
+{
+  "tracking": {
+    "title": "Track a shipment",
+    "subtitle": "Enter a waybill number to see the latest status",
+    "waybillNo": "Waybill number",
+    "search": "Track",
+    "route": "Route",
+    "estimated": "Estimated delivery",
+    "publicLink": "Track a shipment without signing in"
+  }
+}

@@ -1,0 +1,204 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import type { ModuleContext, Principal, Role } from "@logistics/contracts";
+import { AppError, permissionsFor, RoleSchema } from "@logistics/contracts";
+import { parseBody, principalOf, requirePermission } from "./http.ts";
+import { withTransaction } from "./tx.ts";
+import { createPlatformService } from "./service.ts";
+
+const RegisterInput = z.object({
+  username: z
+    .string()
+    .min(3)
+    .max(32)
+    .regex(/^[a-zA-Z0-9_.-]+$/, "username may only contain letters, digits, dot, dash and underscore"),
+  email: z.string().email().max(200),
+  password: z.string().min(8).max(200),
+  displayName: z.string().max(120).optional(),
+});
+
+const LoginInput = z.object({
+  login: z.string().min(1).max(200),
+  password: z.string().min(1).max(200),
+});
+
+const BindCustomerInput = z.object({
+  customerId: z.string().uuid(),
+});
+
+const RolesInput = z.object({
+  roles: z.array(z.enum(RoleSchema)).min(1),
+});
+
+export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext): void {
+  const service = createPlatformService(ctx.db, ctx.config);
+
+  app.post("/api/v1/auth/register", async (request, reply) => {
+    const input = parseBody(RegisterInput, request.body);
+    let user;
+    try {
+      user = await service.createUser({
+        tenantId: ctx.config.defaultTenantId,
+        username: input.username,
+        email: input.email,
+        password: input.password,
+        roles: ["customer"],
+        customerStatus: "pending",
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AppError("CONFLICT", "username or email already exists");
+      }
+      throw error;
+    }
+    const token = await service.issueToken({ id: user.id, tenantId: user.tenant_id, roles: user.roles });
+    reply.code(201);
+    return { token, principal: toPrincipal(user) };
+  });
+
+  app.post("/api/v1/auth/login", async (request) => {
+    const input = parseBody(LoginInput, request.body);
+    const user = await service.findUserByLogin(ctx.config.defaultTenantId, input.login);
+    if (!user || !user.active) throw new AppError("UNAUTHORIZED", "invalid credentials");
+    const ok = await service.verifyPassword(input.password, user.password_hash);
+    if (!ok) throw new AppError("UNAUTHORIZED", "invalid credentials");
+    const token = await service.issueToken({ id: user.id, tenantId: user.tenant_id, roles: user.roles });
+    return { token, principal: toPrincipal(user) };
+  });
+
+  app.get("/api/v1/auth/me", async (request) => {
+    const principal = principalOf(request);
+    return { principal };
+  });
+
+  app.get(
+    "/api/v1/platform/users",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const query = request.query as { status?: string; q?: string };
+      const status = query.status ?? "all";
+      const q = query.q ?? "";
+      const { rows } = await ctx.db.query(
+        `select u.id, u.username, u.email, u.active, u.customer_id, u.customer_status,
+                u.created_at,
+                coalesce(string_agg(r.role, ',' order by r.role), '') as roles
+           from platform.app_user u
+           left join platform.user_role r on r.user_id = u.id
+          where u.tenant_id = $1
+            and ($2 = 'all' or u.customer_status = $2)
+            and ($3 = '' or u.username ilike '%' || $3 || '%' or u.email ilike '%' || $3 || '%')
+          group by u.id
+          order by u.created_at desc
+          limit 200`,
+        [ctx.config.defaultTenantId, status, q],
+      );
+      return {
+        items: rows.map((row) => ({
+          id: row["id"],
+          username: row["username"],
+          email: row["email"],
+          active: row["active"],
+          customerId: row["customer_id"],
+          customerStatus: row["customer_status"],
+          roles: String(row["roles"] ?? "")
+            .split(",")
+            .filter(Boolean),
+          createdAt: row["created_at"],
+        })),
+      };
+    },
+  );
+
+  app.post(
+    "/api/v1/platform/users/:id/bind-customer",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const params = request.params as { id: string };
+      const input = parseBody(BindCustomerInput, request.body);
+      const customer = await ctx.ports.mdm.getCustomer(ctx.config.defaultTenantId, input.customerId);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      const { rowCount } = await ctx.db.query(
+        `update platform.app_user
+            set customer_id = $1, customer_status = 'active'
+          where tenant_id = $2 and id = $3`,
+        [input.customerId, principal.tenantId, params.id],
+      );
+      if (!rowCount) throw new AppError("NOT_FOUND", "user not found");
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "customer.bind",
+        entity: "user",
+        entityId: params.id,
+        data: { customerId: input.customerId },
+      });
+      return { ok: true };
+    },
+  );
+
+  app.post(
+    "/api/v1/platform/users/:id/roles",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const params = request.params as { id: string };
+      const input = parseBody(RolesInput, request.body);
+      await withTransaction(ctx.db, async (client) => {
+        await client.query(`delete from platform.user_role where user_id = $1`, [params.id]);
+        for (const role of input.roles) {
+          await client.query(`insert into platform.user_role (user_id, role) values ($1, $2)`, [
+            params.id,
+            role,
+          ]);
+        }
+      });
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "roles.update",
+        entity: "user",
+        entityId: params.id,
+        data: { roles: input.roles },
+      });
+      return { ok: true };
+    },
+  );
+
+  app.get("/api/v1/platform/tenants/current", async (request) => {
+    const principal = principalOf(request);
+    const { rows } = await ctx.db.query(
+      `select id, slug, name from platform.tenant where id = $1`,
+      [principal.tenantId],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("NOT_FOUND", "tenant not found");
+    return { id: row["id"], slug: row["slug"], name: row["name"] };
+  });
+}
+
+function toPrincipal(user: {
+  id: string;
+  tenant_id: string;
+  username: string;
+  roles: Role[];
+  customer_id: string | null;
+  customer_status: string;
+}): Principal {
+  const principal: Principal = {
+    userId: user.id,
+    tenantId: user.tenant_id,
+    username: user.username,
+    roles: user.roles,
+    permissions: permissionsFor(user.roles),
+  };
+  if (user.customer_status === "active" && user.customer_id) {
+    principal.customerId = user.customer_id;
+  }
+  return principal;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
+}
+

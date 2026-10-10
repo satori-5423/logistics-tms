@@ -1,0 +1,65 @@
+{
+  "app": {
+    "name": "物流管理システム",
+    "customerPortal": "顧客ポータル"
+  },
+  "nav": {
+    "orders": "受注",
+    "stock": "在庫",
+    "waybills": "送り状",
+    "charges": "請求",
+    "customers": "顧客",
+    "tracking": "荷物追跡",
+    "admin": "オペレーション"
+  },
+  "actions": {
+    "save": "保存",
+    "cancel": "キャンセル",
+    "create": "作成",
+    "search": "検索",
+    "refresh": "更新",
+    "logout": "ログアウト",
+    "login": "ログイン",
+    "register": "登録",
+    "back": "戻る",
+    "addLine": "明細を追加"
+  },
+  "status": {
+    "CREATED": "作成済み",
+    "ALLOCATED": "引当済み",
+    "SHIPPED": "出荷済み",
+    "DELIVERED": "配達完了",
+    "CANCELLED": "キャンセル済み",
+    "PICKED_UP": "集荷済み",
+    "IN_TRANSIT": "輸送中",
+    "OUT_FOR_DELIVERY": "配達中",
+    "EXCEPTION": "異常",
+    "PICKED": "ピッキング済み",
+    "DISPATCHED": "出発済み"
+  },
+  "common": {
+    "loading": "読み込み中...",
+    "empty": "データがありません",
+    "error": "エラーが発生しました",
+    "saved": "保存しました",
+    "language": "言語",
+    "total": "合計",
+    "quantity": "数量",
+    "noPermission": "このページへのアクセス権がありません"
+  },
+  "auth": {
+    "username": "ユーザー名",
+    "password": "パスワード",
+    "email": "メールアドレス",
+    "displayName": "表示名",
+    "loginTitle": "ログイン",
+    "registerTitle": "顧客アカウントを作成",
+    "registerHint": "登録後、スタッフがアカウントを会社情報に紐付けます。",
+    "pendingTitle": "アカウント審査中",
+    "pendingBody": "アカウントを作成しました。スタッフがまもなく会社情報に紐付けます。",
+    "loginFailed": "ユーザー名またはパスワードが違います",
+    "registerFailed": "登録に失敗しました",
+    "haveAccount": "アカウントをお持ちですか？",
+    "noAccount": "アカウントをお持ちでないですか？"
+  }
+}
