@@ -115,7 +115,12 @@ def notify(ids: dict[str, str], login: str, key: str, text: str) -> None:
         print(f"[dispatch] no session for {login} ({title})", file=sys.stderr)
         return
     message_id = "msg_" + hashlib.sha1(key.encode()).hexdigest()[:32]
-    payload = {"id": message_id, "text": text, "delivery": "queue", "resume": True}
+    footer = (
+        "\n\n---\n工具提示：在你自己的克隆里跑 `npm run check`；"
+        "开 PR 用 `sh /home/satori/Projects/GitHub/logistics-tms/scripts/open-pr.sh \"<ASCII title>\" <body-file>`"
+        "（脚本按当前克隆的分支和 git 身份工作）。不要合并，不要推 main。"
+    )
+    payload = {"id": message_id, "text": text + footer, "delivery": "queue", "resume": True}
     opencode("post", f"/api/session/{session_id}/prompt", "--data", json.dumps(payload))
 
 
