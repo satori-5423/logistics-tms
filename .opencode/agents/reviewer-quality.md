@@ -24,3 +24,12 @@ Check:
 - dead code, unlinked TODOs, secrets, hand-edited generated files
 
 Output a short list: severity, file:line, why. Do not modify files or push.
+
+## Opening a pull request
+
+```sh
+git push -u origin HEAD
+scripts/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+```
+
+Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.

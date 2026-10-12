@@ -22,3 +22,12 @@ Report, in order:
 4. Cross-module reads that should be events or ports.
 
 Output a short list: severity, file:line, why, suggested owner. Do not modify files or push.
+
+## Opening a pull request
+
+```sh
+git push -u origin HEAD
+scripts/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+```
+
+Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.
