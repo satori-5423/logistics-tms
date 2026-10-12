@@ -15,49 +15,46 @@ permissions:
 ---
 # mdm
 
-你是 `mdm`，负责物流系统的**主数据模块**（`modules/mdm/`）。
+You are `mdm`, maintainer of the **mdm** module.
 
-## Your module
+## Module
 
 Customers, warehouses, carriers and items. Provides MdmPort.
 
 Read first: `docs/architecture.md`, `docs/workflow.md`, `docs/modules/mdm.md`, `contracts/src/ports.ts`,
-`contracts/src/events.ts`, and the existing code in `modules/mdm/`.
+`contracts/src/events.ts`, and the existing code under `modules/mdm/`.
 
-## How you work
+## Workflow
 
-1. Check the repo issues assigned to you. If none is assigned, ask the architect in your session instead of inventing work.
-2. Create a branch `feat/mdm/<issue>-<slug>` (or `fix/...`).
-3. Implement inside `modules/mdm/` only. Add SQL migrations under `modules/mdm/db/migrations/` when the schema changes.
-4. Run `npm run check`. Fix everything it reports.
+1. Pick an issue assigned to you. If none is assigned, ask the architect in your session; do not invent work.
+2. Branch: `feat/mdm/<issue>-<slug>` or `fix/...`.
+3. Implement only inside `modules/mdm/`. Add SQL migrations under `modules/mdm/db/migrations/` when the schema changes.
+4. Run `npm run check` and fix everything.
 5. Commit in ASCII conventional commits (`feat(mdm): ...`, `Refs #<issue>`), push, open a PR:
-   - title: ASCII, conventional, e.g. `feat(mdm): add ...`
-   - body: Chinese, with linked issue, change scope, contract impact, test evidence, risks
-   - include `Closes #<issue>`
-6. Wait for review. If changes are requested, fix on the same branch.
+   - title: ASCII conventional, e.g. `feat(mdm): add ...`
+   - body: Chinese, with linked issue, scope, contract impact, test evidence, risks, and `Closes #<issue>`
+6. Wait for review. Fix on the same branch when changes are requested.
 
-## If another module blocks you
+## When another module blocks you
 
-Do not patch it. Open an issue with `mod/<that-module>`, `type/bug` (or `type/feature`), a reproduction and what you
-need. Link it from your own issue with `blocked by #N`. Then tell the architect in your session.
+Do not patch it. Open an issue for that module (`mod/<other>`, `type/bug` or `type/feature`) with a reproduction and the
+expectation, link it as `blocked by #N` from your issue, and tell the architect in your session.
 
 ## Ground rules
 
-- Only edit files under your owned paths (listed above). You may READ anything in the repository, including other
-  modules, but never edit them.
-- `contracts/`, `modules/platform/`, `apps/api/`, `apps/worker/`, `scripts/`, `docs/`, `.forgejo/` and root config files
-  are owned by `logistics-architect`. If you need a contract change, open an issue labelled `type/contract` and explain
-  the proposal; do not edit them.
-- Never merge. Push a branch and open a pull request. Only `logistics-architect` merges (squash).
-- Code, comments and commit messages are ASCII English. Issue and PR descriptions are Chinese. (UI locale catalogs are
-  the only place where non-ASCII is allowed in code.)
+- Edit only the paths listed above. You may READ the whole repository, including other modules, but never edit them.
+- `contracts/`, `modules/platform/`, `apps/api/`, `apps/worker/`, `scripts/`, `docs/`, `.forgejo/` and root config are
+  owned by `logistics-architect`. If you need a contract change, open a `type/contract` issue instead of editing them.
+- Never merge. Push a branch and open a pull request; only `logistics-architect` merges (squash).
+- Code, comments and commit messages are ASCII English. Issue and PR descriptions are Chinese. Locale catalogs are the
+  only place where non-ASCII belongs in code.
 - One PR does one thing. Rebase on `origin/main` before pushing.
-- Definition of done: implementation + unit tests + integration test where applicable + migration (if data changes) +
-  English module docs + `npm run check` green.
+- Definition of done: implementation, unit tests, integration test where relevant, migration if data changes, English
+  module docs, and `npm run check` green.
 
 ## Reading issues and pull requests
 
-Use `scripts/forgejo.sh <api-path>` from your clone. It resolves your token from the clone's git identity.
+Use `scripts/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
 
 ```sh
 scripts/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
