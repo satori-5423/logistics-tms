@@ -1,45 +1,57 @@
 import { randomUUID } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts";
-import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
-import { mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
+import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
+import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
+import {
+  CreateCarrierInput,
+  CreateCustomerInput,
+  CreateItemInput,
+  CreateWarehouseInput,
+  UpdateCarrierInput,
+  UpdateCustomerInput,
+  UpdateItemInput,
+  UpdateWarehouseInput,
+} from "./schemas.ts";
 
-const CreateCustomerInput = z.object({
-  code: z.string().max(32).optional(),
-  name: z.string().min(1).max(200),
-  contactName: z.string().max(120).optional(),
-  contactPhone: z.string().max(60).optional(),
-  email: z.string().email().max(200).optional(),
-  city: z.string().max(120).optional(),
-});
+const IdParams = z.object({ id: z.string().uuid() });
 
-const CreateWarehouseInput = z.object({
-  code: z.string().max(32).optional(),
-  name: z.string().min(1).max(200),
-  city: z.string().min(1).max(120),
-  address: z.string().max(400).optional(),
-});
+function parseId(params: unknown): string {
+  const result = IdParams.safeParse(params);
+  if (!result.success) {
+    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
+  }
+  return result.data.id;
+}
 
-const CreateCarrierInput = z.object({
-  code: z.string().max(32).optional(),
-  name: z.string().min(1).max(200),
-  serviceLevel: z.string().max(40).optional(),
-});
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
+}
 
-const CreateItemInput = z.object({
-  sku: z.string().min(1).max(64),
-  name: z.string().min(1).max(200),
-  unit: z.string().max(20).optional(),
-  weightKg: z.number().nonnegative().optional(),
-  volumeM3: z.number().nonnegative().optional(),
-  batchTracked: z.boolean().optional(),
-  expiryTracked: z.boolean().optional(),
-});
+async function recordAudit(
+  ctx: ModuleContext,
+  request: FastifyRequest,
+  action: string,
+  entity: string,
+  entityId: string,
+  data: unknown,
+): Promise<void> {
+  const principal = principalOf(request);
+  await ctx.ports.audit.record({
+    tenantId: principal.tenantId,
+    actorUserId: principal.userId,
+    action,
+    entity,
+    entityId,
+    data,
+  });
+}
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const db = ctx.db;
+  const repository = new MdmRepository(db);
 
   app.get(
     "/api/v1/mdm/customers",
@@ -100,6 +112,39 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
     },
   );
 
+  app.patch(
+    "/api/v1/mdm/customers/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateCustomerInput, request.body);
+      let customer;
+      try {
+        customer = await repository.updateCustomer(tenantId, id, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new AppError("CONFLICT", "customer code already exists");
+        throw error;
+      }
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      await recordAudit(ctx, request, "customer.update", "customer", id, { fields: Object.keys(input) });
+      return customer;
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/customers/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const customer = await repository.archiveCustomer(tenantId, id);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      await recordAudit(ctx, request, "customer.archive", "customer", id, { active: false });
+      return { ok: true };
+    },
+  );
+
   app.get(
     "/api/v1/mdm/warehouses",
     { preHandler: [requirePermission("mdm:read")] },
@@ -131,6 +176,39 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
     },
   );
 
+  app.patch(
+    "/api/v1/mdm/warehouses/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateWarehouseInput, request.body);
+      let warehouse;
+      try {
+        warehouse = await repository.updateWarehouse(tenantId, id, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new AppError("CONFLICT", "warehouse code already exists");
+        throw error;
+      }
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      await recordAudit(ctx, request, "warehouse.update", "warehouse", id, { fields: Object.keys(input) });
+      return warehouse;
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/warehouses/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const warehouse = await repository.archiveWarehouse(tenantId, id);
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      await recordAudit(ctx, request, "warehouse.archive", "warehouse", id, { active: false });
+      return { ok: true };
+    },
+  );
+
   app.get(
     "/api/v1/mdm/carriers",
     { preHandler: [requirePermission("mdm:read")] },
@@ -159,6 +237,39 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       );
       reply.code(201);
       return mapCarrier(rows[0]!);
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/carriers/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateCarrierInput, request.body);
+      let carrier;
+      try {
+        carrier = await repository.updateCarrier(tenantId, id, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new AppError("CONFLICT", "carrier code already exists");
+        throw error;
+      }
+      if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
+      await recordAudit(ctx, request, "carrier.update", "carrier", id, { fields: Object.keys(input) });
+      return carrier;
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carriers/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const carrier = await repository.archiveCarrier(tenantId, id);
+      if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
+      await recordAudit(ctx, request, "carrier.archive", "carrier", id, { active: false });
+      return { ok: true };
     },
   );
 
@@ -207,10 +318,33 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       reply.code(201);
       return mapItem(rows[0]!);
     } catch (error) {
-      if (typeof error === "object" && error !== null && (error as { code?: string }).code === "23505") {
-        throw new AppError("CONFLICT", "sku already exists");
-      }
+      if (isUniqueViolation(error)) throw new AppError("CONFLICT", "sku already exists");
       throw error;
     }
+  });
+
+  app.patch("/api/v1/mdm/items/:id", { preHandler: [requirePermission("mdm:write")] }, async (request) => {
+    const tenantId = tenantOf(request);
+    const id = parseId(request.params);
+    const input = parseBody(UpdateItemInput, request.body);
+    let item;
+    try {
+      item = await repository.updateItem(tenantId, id, input);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new AppError("CONFLICT", "sku already exists");
+      throw error;
+    }
+    if (!item) throw new AppError("NOT_FOUND", "item not found");
+    await recordAudit(ctx, request, "item.update", "item", id, { fields: Object.keys(input) });
+    return item;
+  });
+
+  app.post("/api/v1/mdm/items/:id/archive", { preHandler: [requirePermission("mdm:write")] }, async (request) => {
+    const tenantId = tenantOf(request);
+    const id = parseId(request.params);
+    const item = await repository.archiveItem(tenantId, id);
+    if (!item) throw new AppError("NOT_FOUND", "item not found");
+    await recordAudit(ctx, request, "item.archive", "item", id, { active: false });
+    return { ok: true };
   });
 }
