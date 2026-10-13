@@ -55,5 +55,7 @@ jobs:
 
       - name: Migrations and seed smoke test
         run: |
+          node -e "const {Client}=require('pg'); const url=process.env.DATABASE_URL||''; console.log('db url:', url.replace(/:[^:@]+@/, ':***@')); const c=new Client({connectionString:url}); c.connect().then(async()=>{const r=await c.query(\"select current_database() db, current_user usr\"); console.log('connected:', r.rows); await c.end();}).catch((e)=>{console.error(e); process.exit(1);})"
           npm run db:migrate
+          node -e "const {Client}=require('pg'); const c=new Client({connectionString:process.env.DATABASE_URL}); c.connect().then(async()=>{const r=await c.query(\"select nspname from pg_namespace where nspname in ('platform','mdm','orders')\").catch(()=>({rows:[]})); console.log('schemas:', r.rows); await c.end();}).catch(()=>{})"
           npm run db:seed
