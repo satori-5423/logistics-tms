@@ -1,0 +1,15 @@
+{
+  "nav": {
+    "account": "Account"
+  },
+  "account": {
+    "title": "Account",
+    "subtitle": "Your customer portal profile and company binding",
+    "username": "Username",
+    "binding": "Customer binding",
+    "bound": "Linked to a customer record",
+    "pending": "Pending staff approval",
+    "customerReference": "Customer reference",
+    "notLinked": "Not linked yet"
+  }
+}

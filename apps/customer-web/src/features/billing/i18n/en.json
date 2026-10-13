@@ -1,0 +1,22 @@
+{
+  "nav": {
+    "billing": "Billing"
+  },
+  "billing": {
+    "title": "Billing",
+    "subtitle": "Charges and invoices linked to your orders",
+    "charges": "Charges",
+    "chargesHint": "Freight charges recorded for your orders",
+    "description": "Description",
+    "waybill": "Waybill",
+    "amount": "Amount",
+    "createdAt": "Created",
+    "empty": "No charges recorded yet",
+    "invoicesTitle": "Invoices",
+    "invoicePlaceholder": "Invoices will be available for download here once they are issued.",
+    "downloadInvoice": "Download invoice",
+    "comingSoon": "Coming soon",
+    "notAvailable": "Charges could not be loaded right now. Please try again later.",
+    "pendingBody": "Your charges and invoices appear here once our staff link your account to your company."
+  }
+}

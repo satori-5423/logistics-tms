@@ -1,0 +1,15 @@
+{
+  "nav": {
+    "account": "账户"
+  },
+  "account": {
+    "title": "账户资料",
+    "subtitle": "客户门户资料与公司绑定状态",
+    "username": "用户名",
+    "binding": "客户绑定",
+    "bound": "已绑定客户档案",
+    "pending": "等待工作人员审核",
+    "customerReference": "客户编号",
+    "notLinked": "尚未绑定"
+  }
+}
