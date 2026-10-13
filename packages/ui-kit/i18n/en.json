@@ -1,0 +1,23 @@
+{
+  "nav": {
+    "dashboard": "Dashboard"
+  },
+  "dashboard": {
+    "title": "Operations dashboard",
+    "subtitle": "A live snapshot of orders, stock, transport and charges",
+    "openMenu": "Open navigation",
+    "orders": "Orders",
+    "activeWaybills": "Active waybills",
+    "availableStock": "Available stock",
+    "charges": "Charges",
+    "recentOrders": "Recent orders",
+    "recentOrdersHint": "The newest orders in your tenant",
+    "noOrders": "No orders yet",
+    "noOrdersDescription": "New orders will appear here as soon as they are created.",
+    "viewAll": "View all orders",
+    "reference": "Reference",
+    "customer": "Customer",
+    "status": "Status",
+    "createdAt": "Created"
+  }
+}

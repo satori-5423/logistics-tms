@@ -1,0 +1,23 @@
+{
+  "nav": {
+    "dashboard": "运营看板"
+  },
+  "dashboard": {
+    "title": "运营看板",
+    "subtitle": "订单、库存、运输与费用的实时概览",
+    "openMenu": "打开导航",
+    "orders": "订单总数",
+    "activeWaybills": "在途运单",
+    "availableStock": "可用库存",
+    "charges": "费用笔数",
+    "recentOrders": "最近订单",
+    "recentOrdersHint": "当前租户最新的订单",
+    "noOrders": "暂无订单",
+    "noOrdersDescription": "新订单创建后会显示在这里。",
+    "viewAll": "查看全部订单",
+    "reference": "单号",
+    "customer": "客户",
+    "status": "状态",
+    "createdAt": "创建时间"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "nav": {
+    "dashboard": "ダッシュボード"
+  },
+  "dashboard": {
+    "title": "オペレーションダッシュボード",
+    "subtitle": "受注・在庫・輸送・請求のライブ概況",
+    "openMenu": "ナビゲーションを開く",
+    "orders": "受注総数",
+    "activeWaybills": "輸送中の送り状",
+    "availableStock": "利用可能在庫",
+    "charges": "請求件数",
+    "recentOrders": "最近の受注",
+    "recentOrdersHint": "テナント内の最新の受注",
+    "noOrders": "受注はまだありません",
+    "noOrdersDescription": "受注が作成されるとここに表示されます。",
+    "viewAll": "すべての受注を表示",
+    "reference": "受注番号",
+    "customer": "顧客",
+    "status": "ステータス",
+    "createdAt": "作成日時"
+  }
+}

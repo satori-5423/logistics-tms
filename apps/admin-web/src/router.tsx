@@ -1,8 +1,15 @@
 import { createRootRoute, createRoute, createRouter, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AppShell, type NavItem } from "@logistics/ui-kit";
+import {
+  AppShell,
+  Dashboard,
+  summarizeDashboard,
+  type DashboardLabels,
+  type NavItem,
+} from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "./auth.tsx";
-import { LoadingBlock } from "./components.tsx";
+import { ErrorBlock, LoadingBlock } from "./components.tsx";
 import LoginPage from "./pages/LoginPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
@@ -11,7 +18,7 @@ import WaybillsPage from "./pages/WaybillsPage.tsx";
 import ChargesPage from "./pages/ChargesPage.tsx";
 import CustomersPage from "./pages/CustomersPage.tsx";
 
-type NavTarget = "/orders" | "/stock" | "/waybills" | "/charges" | "/customers";
+type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers";
 
 function Shell() {
   const { t } = useTranslation();
@@ -23,12 +30,14 @@ function Shell() {
   if (!principal) return <LoginPage />;
 
   const navItems: Array<NavItem & { path: NavTarget }> = [
+    { key: "dashboard", label: t("nav.dashboard"), path: "/dashboard" },
     { key: "orders", label: t("nav.orders"), path: "/orders" },
     { key: "stock", label: t("nav.stock"), path: "/stock" },
     { key: "waybills", label: t("nav.waybills"), path: "/waybills" },
     { key: "charges", label: t("nav.charges"), path: "/charges" },
     { key: "customers", label: t("nav.customers"), path: "/customers" },
   ].filter((item) => {
+    if (item.key === "dashboard") return true;
     if (item.key === "orders") return hasPermission(principal, "orders:read");
     if (item.key === "stock") return hasPermission(principal, "warehouse:read");
     if (item.key === "waybills") return hasPermission(principal, "transport:read");
@@ -45,6 +54,7 @@ function Shell() {
       userName={principal.username}
       roleLabel={principal.roles.join(", ")}
       logoutLabel={t("actions.logout")}
+      menuLabel={t("dashboard.openMenu")}
       onLogout={logout}
     >
       <Outlet />
@@ -54,12 +64,98 @@ function Shell() {
 
 const rootRoute = createRootRoute({ component: Shell });
 
+function DashboardRoute() {
+  const { t, i18n } = useTranslation();
+  const { api, principal } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const canOrders = hasPermission(principal, "orders:read");
+  const canWaybills = hasPermission(principal, "transport:read");
+  const canStock = hasPermission(principal, "warehouse:read");
+  const canCharges = hasPermission(principal, "billing:read");
+
+  const orders = useQuery({
+    queryKey: ["dashboard", "orders"],
+    queryFn: () => api.orders.list({ pageSize: 100 }),
+    enabled: canOrders,
+  });
+  const waybills = useQuery({
+    queryKey: ["dashboard", "waybills"],
+    queryFn: () => api.waybills.list(),
+    enabled: canWaybills,
+  });
+  const stock = useQuery({
+    queryKey: ["dashboard", "stock"],
+    queryFn: () => api.stock.list(),
+    enabled: canStock,
+  });
+  const charges = useQuery({
+    queryKey: ["dashboard", "charges"],
+    queryFn: () => api.charges.list(),
+    enabled: canCharges,
+  });
+
+  const summary = summarizeDashboard({
+    orders: orders.data,
+    waybills: waybills.data?.items,
+    stock: stock.data?.items,
+    charges: charges.data?.items,
+  });
+  const loading =
+    (canOrders && orders.isLoading) ||
+    (canWaybills && waybills.isLoading) ||
+    (canStock && stock.isLoading) ||
+    (canCharges && charges.isLoading);
+  const error = [orders.error, waybills.error, stock.error, charges.error].find(Boolean);
+
+  const labels: DashboardLabels = {
+    title: t("dashboard.title"),
+    subtitle: t("dashboard.subtitle"),
+    refresh: t("actions.refresh"),
+    orders: t("dashboard.orders"),
+    activeWaybills: t("dashboard.activeWaybills"),
+    availableStock: t("dashboard.availableStock"),
+    charges: t("dashboard.charges"),
+    recentOrders: t("dashboard.recentOrders"),
+    recentOrdersHint: t("dashboard.recentOrdersHint"),
+    noOrders: t("dashboard.noOrders"),
+    noOrdersDescription: t("dashboard.noOrdersDescription"),
+    noAccess: t("common.noPermission"),
+    viewAll: t("dashboard.viewAll"),
+    reference: t("dashboard.reference"),
+    customer: t("dashboard.customer"),
+    status: t("dashboard.status"),
+    createdAt: t("dashboard.createdAt"),
+  };
+
+  return (
+    <Dashboard
+      labels={labels}
+      summary={summary}
+      locale={i18n.language}
+      loading={loading}
+      canViewOrders={canOrders}
+      error={error ? <ErrorBlock error={error} /> : undefined}
+      onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["dashboard"] })}
+      onViewAll={() => void navigate({ to: "/orders" })}
+      onOpenOrder={(order) => void navigate({ to: "/orders/$orderId", params: { orderId: order.id } })}
+    />
+  );
+}
+
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/orders" });
+    throw redirect({ to: "/dashboard" });
   },
+});
+
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/dashboard",
+  component: DashboardRoute,
 });
 
 const ordersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/orders", component: OrdersPage });
@@ -75,6 +171,7 @@ const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cu
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  dashboardRoute,
   ordersRoute,
   orderDetailRoute,
   stockRoute,

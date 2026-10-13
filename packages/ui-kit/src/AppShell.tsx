@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AppBar,
   Box,
   Button,
   Drawer,
+  IconButton,
   List,
   ListItemButton,
   ListItemText,
@@ -12,8 +13,11 @@ import {
   Divider,
   Stack,
   Chip,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import MenuIcon from "@mui/icons-material/Menu";
 import LanguageSwitcher from "./LanguageSwitcher.tsx";
 
 export interface NavItem {
@@ -30,6 +34,8 @@ export interface AppShellProps {
   userName: string;
   roleLabel?: string;
   logoutLabel: string;
+  /** Accessible label for the mobile navigation toggle. Falls back to the brand. */
+  menuLabel?: string;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -44,9 +50,48 @@ export default function AppShell({
   userName,
   roleLabel,
   logoutLabel,
+  menuLabel,
   onLogout,
   children,
 }: AppShellProps) {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  function navigate(path: string) {
+    if (isMobile) setMobileOpen(false);
+    onNavigate(path);
+  }
+
+  const drawerContent = (
+    <>
+      <Toolbar />
+      <List sx={{ px: 1 }}>
+        {navItems.map((item) => {
+          const selected = activePath === item.path || activePath.startsWith(`${item.path}/`);
+          return (
+            <ListItemButton
+              key={item.key}
+              selected={selected}
+              aria-current={selected ? "page" : undefined}
+              onClick={() => navigate(item.path)}
+              sx={{ borderRadius: 1, mb: 0.5 }}
+            >
+              <ListItemText primary={item.label} />
+            </ListItemButton>
+          );
+        })}
+      </List>
+      <Box sx={{ flexGrow: 1 }} />
+      <Divider />
+      <Box sx={{ p: 2 }}>
+        <Typography variant="caption" color="text.secondary" noWrap component="div">
+          {userName}
+        </Typography>
+      </Box>
+    </>
+  );
+
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <AppBar
@@ -57,52 +102,75 @@ export default function AppShell({
           color: "text.primary",
         }}
       >
-        <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1, letterSpacing: 0.5 }}>
+        <Toolbar sx={{ gap: 1 }}>
+          <IconButton
+            edge="start"
+            color="inherit"
+            aria-label={menuLabel ?? brand}
+            title={menuLabel ?? brand}
+            onClick={() => setMobileOpen((open) => !open)}
+            sx={{ display: { md: "none" } }}
+          >
+            <MenuIcon />
+          </IconButton>
+          <Typography
+            variant="h6"
+            noWrap
+            sx={{ flexGrow: 1, minWidth: 0, letterSpacing: 0.5, fontSize: { xs: "1rem", sm: "1.25rem" } }}
+          >
             {brand}
           </Typography>
-          <Stack direction="row" spacing={2} alignItems="center">
+          <Stack direction="row" spacing={{ xs: 1, sm: 2 }} alignItems="center">
             <LanguageSwitcher />
-            {roleLabel ? <Chip size="small" label={roleLabel} variant="outlined" /> : null}
-            <Typography variant="body2" color="text.secondary">
+            {roleLabel ? (
+              <Chip
+                size="small"
+                label={roleLabel}
+                variant="outlined"
+                sx={{ display: { xs: "none", md: "flex" } }}
+              />
+            ) : null}
+            <Typography variant="body2" color="text.secondary" noWrap sx={{ display: { xs: "none", sm: "block" } }}>
               {userName}
             </Typography>
-            <Button size="small" startIcon={<LogoutIcon />} onClick={onLogout}>
-              {logoutLabel}
+            <Button
+              size="small"
+              startIcon={<LogoutIcon />}
+              onClick={onLogout}
+              aria-label={logoutLabel}
+              title={logoutLabel}
+              sx={{ minWidth: 0 }}
+            >
+              <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+                {logoutLabel}
+              </Box>
             </Button>
           </Stack>
         </Toolbar>
       </AppBar>
-      <Drawer
-        variant="permanent"
-        sx={{
-          width: DRAWER_WIDTH,
-          flexShrink: 0,
-          [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: "border-box" },
-        }}
-      >
-        <Toolbar />
-        <List sx={{ px: 1 }}>
-          {navItems.map((item) => (
-            <ListItemButton
-              key={item.key}
-              selected={activePath === item.path || activePath.startsWith(`${item.path}/`)}
-              onClick={() => onNavigate(item.path)}
-              sx={{ borderRadius: 1, mb: 0.5 }}
-            >
-              <ListItemText primary={item.label} />
-            </ListItemButton>
-          ))}
-        </List>
-        <Box sx={{ flexGrow: 1 }} />
-        <Divider />
-        <Box sx={{ p: 2 }}>
-          <Typography variant="caption" color="text.secondary">
-            {userName}
-          </Typography>
-        </Box>
-      </Drawer>
-      <Box component="main" sx={{ flexGrow: 1, p: 3, pt: 11, minWidth: 0 }}>
+      {isMobile ? (
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          ModalProps={{ keepMounted: true }}
+          sx={{ [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
+        >
+          {drawerContent}
+        </Drawer>
+      ) : (
+        <Drawer
+          variant="permanent"
+          sx={{
+            width: DRAWER_WIDTH,
+            flexShrink: 0,
+            [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: "border-box" },
+          }}
+        >
+          {drawerContent}
+        </Drawer>
+      )}
+      <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 }, pt: { xs: 10, md: 11 }, minWidth: 0 }}>
         {children}
       </Box>
     </Box>
