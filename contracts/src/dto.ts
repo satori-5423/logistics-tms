@@ -238,6 +238,7 @@ export type PublicTracking = z.infer<typeof PublicTrackingSchema>;
 
 export const ChargeSchema = z.object({
   id: IdSchema,
+  customerId: CustomerIdSchema.nullable(),
   orderId: OrderIdSchema,
   waybillNo: z.string().nullable(),
   description: z.string(),

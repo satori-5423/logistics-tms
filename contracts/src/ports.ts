@@ -73,6 +73,7 @@ export interface TransportPort {
 export interface BillingPort {
   createCharge(input: {
     tenantId: string;
+    customerId: string;
     orderId: string;
     waybillNo?: string;
     description: string;

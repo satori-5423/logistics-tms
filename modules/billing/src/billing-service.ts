@@ -3,6 +3,7 @@ import type { BillingPort, Charge, Db } from "@logistics/contracts";
 
 interface ChargeRow {
   id: string;
+  customer_id: string | null;
   order_id: string;
   waybill_no: string | null;
   description: string;
@@ -18,6 +19,7 @@ function iso(value: Date | string): string {
 function mapCharge(row: ChargeRow): Charge {
   return {
     id: row.id,
+    customerId: row.customer_id,
     orderId: row.order_id,
     waybillNo: row.waybill_no,
     description: row.description,
@@ -31,6 +33,7 @@ export class BillingService implements BillingPort {
 
   async createCharge(input: {
     tenantId: string;
+    customerId: string;
     orderId: string;
     waybillNo?: string;
     description: string;
@@ -38,11 +41,12 @@ export class BillingService implements BillingPort {
   }): Promise<void> {
     await this.db.query(
       `insert into billing.charge
-         (id, tenant_id, order_id, waybill_no, description, amount, currency)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
+         (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         randomUUID(),
         input.tenantId,
+        input.customerId,
         input.orderId,
         input.waybillNo ?? null,
         input.description,
@@ -56,6 +60,16 @@ export class BillingService implements BillingPort {
     const { rows } = await this.db.query<ChargeRow>(
       `select * from billing.charge where tenant_id = $1 order by created_at desc limit 200`,
       [tenantId],
+    );
+    return rows.map(mapCharge);
+  }
+
+  async listForCustomer(tenantId: string, customerId: string): Promise<Charge[]> {
+    const { rows } = await this.db.query<ChargeRow>(
+      `select * from billing.charge
+        where tenant_id = $1 and customer_id = $2
+        order by created_at desc limit 200`,
+      [tenantId, customerId],
     );
     return rows.map(mapCharge);
   }

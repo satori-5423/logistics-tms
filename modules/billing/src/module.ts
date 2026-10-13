@@ -26,6 +26,7 @@ export const billingModule: AppModule = {
       if (event.name !== "shipment.delivered") return;
       await ctx.ports.billing.createCharge({
         tenantId: event.tenantId,
+        customerId: event.payload.customerId,
         orderId: event.payload.orderId,
         waybillNo: event.payload.waybillNo,
         description: "Freight charge",
