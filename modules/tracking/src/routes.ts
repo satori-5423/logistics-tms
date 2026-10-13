@@ -2,8 +2,21 @@ import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, CreateTrackingEventInputSchema } from "@logistics/contracts";
 import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import type { SlidingWindowRateLimiter } from "./rate-limit.ts";
+import {
+  createPublicTrackingLimiter,
+  publicTrackingUnavailable,
+  redactWaybillNo,
+} from "./public-tracking.ts";
 
-export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
+export interface TrackingRouteDeps {
+  /** Shared per-process limiter; tests inject one with a controllable clock. */
+  publicTrackingLimiter?: SlidingWindowRateLimiter;
+}
+
+export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext, deps: TrackingRouteDeps = {}): void {
+  const publicTrackingLimiter = deps.publicTrackingLimiter ?? createPublicTrackingLimiter();
+
   app.post(
     "/api/v1/tracking/events",
     { preHandler: [requirePermission("tracking:write")] },
@@ -37,13 +50,34 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext)
     },
   );
 
-  app.get("/api/v1/public/tracking/:waybillNo", async (request) => {
-    if (!ctx.config.publicTrackingEnabled) {
-      throw new AppError("NOT_FOUND", "public tracking is disabled");
-    }
+  app.get("/api/v1/public/tracking/:waybillNo", async (request, reply) => {
     const params = request.params as { waybillNo: string };
+    const ip = request.ip;
+    const waybillLog = redactWaybillNo(params.waybillNo);
+
+    // Count every request before any lookup: the limiter must not become an
+    // oracle that only activates for existing or missing waybills.
+    const decision = publicTrackingLimiter.check(ip);
+    if (!decision.allowed) {
+      reply.header("retry-after", String(Math.max(1, Math.ceil(decision.retryAfterMs / 1000))));
+      request.log.warn(
+        { ip, waybillNo: waybillLog, retryAfterMs: decision.retryAfterMs, reason: "rate_limited" },
+        "public tracking request throttled",
+      );
+      throw publicTrackingUnavailable();
+    }
+
+    if (!ctx.config.publicTrackingEnabled) {
+      request.log.warn({ ip, waybillNo: waybillLog, reason: "disabled" }, "public tracking request rejected");
+      throw publicTrackingUnavailable();
+    }
+
     const waybill = await ctx.ports.transport.getByWaybillNoAnyTenant(params.waybillNo);
-    if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+    if (!waybill) {
+      request.log.info({ ip, waybillNo: waybillLog, reason: "unknown_waybill" }, "public tracking lookup failed");
+      throw publicTrackingUnavailable();
+    }
+
     const events = await ctx.ports.tracking.listEvents(waybill.tenantId, params.waybillNo);
     return {
       waybillNo: waybill.waybillNo,
