@@ -116,7 +116,7 @@ def notify(ids: dict[str, str], login: str, key: str, text: str) -> None:
         return
     message_id = "msg_" + hashlib.sha1(key.encode()).hexdigest()[:32]
     footer = (
-        "\n\n---\n工具提示：在你自己的克隆里跑 `npm run check`；"
+        "\n\n---\n工具提示：开始前先 `git fetch origin && git rebase origin/main`；在你自己的克隆里跑 `npm run check`；"
         "开 PR 用 `sh /home/satori/Projects/GitHub/logistics-tms/scripts/open-pr.sh \"<ASCII title>\" <body-file>`"
         "（脚本按当前克隆的分支和 git 身份工作）。不要合并，不要推 main。"
     )
