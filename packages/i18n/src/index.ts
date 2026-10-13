@@ -92,4 +92,21 @@ export function setLanguage(language: LanguageCode): void {
   void i18n.changeLanguage(language);
 }
 
+export {
+  DEFAULT_CURRENCY,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  type DateInput,
+  type FormatDateOptions,
+  type FormatDateTimeOptions,
+  type FormatMoneyOptions,
+  type FormatNumberOptions,
+  type LocaleInput,
+  type MoneyInput,
+} from "./format.ts";
+
 export { en, zhCN, ja };
