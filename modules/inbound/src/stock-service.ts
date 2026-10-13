@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Db, Stock, StockCheckResult, StockLineInput, StockPort } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
+import {
+  allocatedQuantity,
+  planAllocation,
+  type AllocatableLot,
+  type AllocationPick,
+} from "./allocation-policy.ts";
 
 interface StockRow {
   id: string;
@@ -9,13 +15,36 @@ interface StockRow {
   item_id: string;
   batch: string;
   expiry_date: Date | string | null;
+  created_at: Date | string;
   qty_on_hand: number;
   qty_allocated: number;
 }
 
+interface LotRow {
+  id: string;
+  expiry_date: Date | string | null;
+  created_at: Date | string;
+  available: number | string;
+}
+
+interface AllocationRow {
+  stock_id: string;
+  quantity: number | string;
+}
+
 function dateOnly(value: Date | string | null): string | null {
   if (value === null) return null;
-  return (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+  if (typeof value === "string") return value.slice(0, 10);
+  // node-postgres parses `date` into a Date at local midnight, so ISO/UTC
+  // formatting would shift the calendar day in non-UTC timezones.
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function epochMillis(value: Date | string): number {
+  return value instanceof Date ? value.getTime() : Date.parse(value);
 }
 
 export class StockService implements StockPort {
@@ -78,41 +107,37 @@ export class StockService implements StockPort {
     return { ok: shortages.length === 0, shortages };
   }
 
+  /**
+   * Allocate stock for an order. A line that names a batch is served only from
+   * that batch; otherwise lots are chosen first-expired, first-out.
+   *
+   * Candidate lots are locked with `order by id for update`: the lock order is
+   * identical in every transaction, so two concurrent allocations cannot
+   * overwrite each other or deadlock on the same item. The FEFO decision itself
+   * is made by `planAllocation` from the locked, fully refreshed lot rows.
+   */
   async allocate(tenantId: string, orderId: string, warehouseId: string, lines: StockLineInput[]): Promise<void> {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
       for (const line of lines) {
-        const { rows } = await client.query<StockRow>(
-          `select * from inbound.stock
+        const { rows } = await client.query<LotRow>(
+          `select id, expiry_date, created_at, (qty_on_hand - qty_allocated) as available
+             from inbound.stock
             where tenant_id = $1 and warehouse_id = $2 and item_id = $3
               and ($4 = '' or batch = $4)
               and qty_on_hand - qty_allocated > 0
-            order by expiry_date asc nulls last, created_at asc
+            order by id
             for update`,
           [tenantId, warehouseId, line.itemId, line.batch ?? ""],
         );
-        let remaining = line.quantity;
-        for (const row of rows) {
-          if (remaining <= 0) break;
-          const take = Math.min(remaining, row.qty_on_hand - row.qty_allocated);
-          if (take <= 0) continue;
-          await client.query(`update inbound.stock set qty_allocated = qty_allocated + $2 where id = $1`, [
-            row.id,
-            take,
-          ]);
-          await client.query(
-            `insert into inbound.allocation (id, tenant_id, order_id, stock_id, quantity)
-             values ($1, $2, $3, $4, $5)`,
-            [randomUUID(), tenantId, orderId, row.id, take],
-          );
-          remaining -= take;
-        }
-        if (remaining > 0) {
-          throw new AppError("UNPROCESSABLE", "insufficient stock during allocation", {
-            itemId: line.itemId,
-            missing: remaining,
-          });
-        }
+        const lots: AllocatableLot[] = rows.map((row) => ({
+          id: row.id,
+          receivedAt: epochMillis(row.created_at),
+          expiryDate: dateOnly(row.expiry_date),
+          available: Number(row.available),
+        }));
+        const picks = planAllocation(lots, line.quantity);
+        await this.applyPicks(client, tenantId, orderId, picks, line.itemId, line.quantity);
       }
     });
   }
@@ -123,15 +148,56 @@ export class StockService implements StockPort {
     });
   }
 
+  private async applyPicks(
+    client: Db,
+    tenantId: string,
+    orderId: string,
+    picks: AllocationPick[],
+    itemId: string,
+    requested: number,
+  ): Promise<void> {
+    const planned = allocatedQuantity(picks);
+    for (const pick of picks) {
+      const updated = await client.query(
+        `update inbound.stock set qty_allocated = qty_allocated + $2
+          where id = $1 and qty_allocated + $2 <= qty_on_hand`,
+        [pick.lotId, pick.quantity],
+      );
+      if (updated.rowCount === 0) {
+        throw new AppError("CONFLICT", "stock changed during allocation", { stockId: pick.lotId });
+      }
+      await client.query(
+        `insert into inbound.allocation (id, tenant_id, order_id, stock_id, quantity)
+         values ($1, $2, $3, $4, $5)`,
+        [randomUUID(), tenantId, orderId, pick.lotId, pick.quantity],
+      );
+    }
+    if (planned < requested) {
+      throw new AppError("UNPROCESSABLE", "insufficient stock during allocation", {
+        itemId,
+        missing: requested - planned,
+      });
+    }
+  }
+
+  /**
+   * Release every allocation of an order. Rows are visited in stock id order so
+   * concurrent release/allocate transactions take stock locks in the same
+   * order.
+   */
   private async releaseIn(client: Db, tenantId: string, orderId: string): Promise<void> {
-    const { rows } = await client.query<{ stock_id: string; quantity: number }>(
-      `select stock_id, quantity from inbound.allocation where tenant_id = $1 and order_id = $2`,
+    const { rows } = await client.query<AllocationRow>(
+      `select stock_id, sum(quantity)::int as quantity
+         from inbound.allocation
+        where tenant_id = $1 and order_id = $2
+        group by stock_id
+        order by stock_id`,
       [tenantId, orderId],
     );
     for (const row of rows) {
       await client.query(
         `update inbound.stock set qty_allocated = greatest(0, qty_allocated - $2) where id = $1`,
-        [row.stock_id, row.quantity],
+        [row.stock_id, Number(row.quantity)],
       );
     }
     await client.query(`delete from inbound.allocation where tenant_id = $1 and order_id = $2`, [
