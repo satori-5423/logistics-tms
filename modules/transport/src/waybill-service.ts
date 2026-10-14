@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   Carrier,
+  CarrierRateQuote,
   Db,
   EventBus,
   MdmPort,
@@ -44,7 +45,15 @@ function iso(value: Date | string): string {
 
 function dateOnly(value: Date | string | null): string | null {
   if (value === null) return null;
-  return (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+  if (value instanceof Date) {
+    // postgres returns `date` columns as a Date at local midnight, so reading
+    // the UTC parts would shift the calendar day for any non-UTC timezone.
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
 }
 
 export function mapWaybill(row: WaybillRow): Waybill {
@@ -73,14 +82,16 @@ function mapPolicy(row: PolicyRow): CarrierPolicy {
 }
 
 /**
- * Builds the candidate list for one lane. Today the only facts available are
- * the carrier the caller asked for, the policy's preferred carrier and mdm's
- * default carrier; rate quotes join this list once #36 lands.
+ * Builds the candidate list for one lane. Rate quotes are the richest facts
+ * (service level, transit time, price) and win over the carrier the caller
+ * asked for, the policy's preferred carrier and mdm's default carrier, which
+ * are only added when the quote list does not already contain them.
  */
 export function buildCandidates(
   payload: { carrierId?: string; carrierName?: string },
   policy: CarrierPolicy | null,
   defaultCarrier: Carrier | null,
+  quotes: CarrierRateQuote[] = [],
 ): CarrierCandidate[] {
   const candidates: CarrierCandidate[] = [];
   const seen = new Set<string>();
@@ -90,36 +101,54 @@ export function buildCandidates(
     candidates.push(candidate);
   };
 
+  const quoted = new Map<string, CarrierRateQuote>();
+  for (const quote of quotes) {
+    if (quoted.has(quote.carrierId)) continue;
+    quoted.set(quote.carrierId, quote);
+    push({
+      carrierId: quote.carrierId,
+      carrierName: quote.carrierName,
+      serviceLevel: quote.serviceLevel,
+      transitDays: quote.transitDays,
+      amountMinor: quote.amount.amount,
+      currency: quote.amount.currency,
+      origin: "RATE",
+    });
+  }
+
   if (payload.carrierId) {
+    const quote = quoted.get(payload.carrierId);
     push({
       carrierId: payload.carrierId,
-      carrierName: payload.carrierName ?? defaultCarrier?.name ?? "UNKNOWN",
-      serviceLevel: null,
-      transitDays: null,
-      amountMinor: null,
-      currency: null,
+      carrierName: quote?.carrierName ?? payload.carrierName ?? defaultCarrier?.name ?? "UNKNOWN",
+      serviceLevel: quote?.serviceLevel ?? null,
+      transitDays: quote?.transitDays ?? null,
+      amountMinor: quote?.amount.amount ?? null,
+      currency: quote?.amount.currency ?? null,
       origin: "CALLER",
     });
   }
   if (policy?.preferredCarrierId) {
+    const quote = quoted.get(policy.preferredCarrierId);
     push({
       carrierId: policy.preferredCarrierId,
-      carrierName: policy.preferredCarrierName ?? "UNKNOWN",
-      serviceLevel: null,
-      transitDays: null,
-      amountMinor: null,
-      currency: null,
+      carrierName: quote?.carrierName ?? policy.preferredCarrierName ?? "UNKNOWN",
+      serviceLevel: quote?.serviceLevel ?? null,
+      transitDays: quote?.transitDays ?? null,
+      amountMinor: quote?.amount.amount ?? null,
+      currency: quote?.amount.currency ?? null,
       origin: "POLICY",
     });
   }
   if (defaultCarrier) {
+    const quote = quoted.get(defaultCarrier.id);
     push({
       carrierId: defaultCarrier.id,
-      carrierName: defaultCarrier.name,
-      serviceLevel: defaultCarrier.serviceLevel,
-      transitDays: null,
-      amountMinor: null,
-      currency: null,
+      carrierName: quote?.carrierName ?? defaultCarrier.name,
+      serviceLevel: quote?.serviceLevel ?? defaultCarrier.serviceLevel,
+      transitDays: quote?.transitDays ?? null,
+      amountMinor: quote?.amount.amount ?? null,
+      currency: quote?.amount.currency ?? null,
       origin: "DEFAULT",
     });
   }
@@ -142,14 +171,23 @@ export class WaybillService implements TransportPort {
     );
     if (existing[0]) return mapWaybill(existing[0]);
 
-    const [policy, defaultCarrier] = await Promise.all([
-      this.getPolicy(tenantId),
+    const policy = await this.getPolicy(tenantId);
+    // Rate quotes are only needed once a tenant asks for automatic selection;
+    // without a policy the caller or mdm's default carrier decides and the
+    // historical behaviour stays untouched.
+    const [defaultCarrier, quotes] = await Promise.all([
       this.mdm.getDefaultCarrier(tenantId),
+      policy
+        ? this.mdm.quoteCarrierRates(tenantId, {
+            originCity: payload.originCity,
+            destinationCity: payload.destinationCity,
+          })
+        : Promise.resolve<CarrierRateQuote[]>([]),
     ]);
     const selection = selectCarrier({
       policy,
       requestedCarrierId: payload.carrierId ?? null,
-      candidates: buildCandidates(payload, policy, defaultCarrier),
+      candidates: buildCandidates(payload, policy, defaultCarrier, quotes),
     });
     if (!selection) {
       throw new AppError("UNPROCESSABLE", "no carrier is available for this waybill");

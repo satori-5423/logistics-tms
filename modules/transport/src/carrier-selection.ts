@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 /**
- * Carrier selection is transport's own business rule: mdm/rate providers only
- * supply facts (lane, transit time, price) and transport decides which carrier
- * to use. Keeping the decision pure makes every strategy unit-testable without
- * a database.
+ * Carrier selection is transport's own business rule: mdm only supplies facts
+ * (lane, transit time, price) through `quoteCarrierRates` and transport decides
+ * which carrier to use. Keeping the decision pure makes every strategy
+ * unit-testable without a database.
  *
- * Rate quotes are not wired yet: `MdmPort` has no rate query, tracked as
- * contract issue #36. Until that lands, candidates carry `null` for
- * `transitDays`/`amountMinor` and the strategies fall back deterministically.
+ * When a tenant has no policy, transport keeps the caller's carrier (or mdm's
+ * default carrier) and never asks for quotes, so the historical behaviour is
+ * unchanged for tenants that do not opt in.
  */
 export const CARRIER_SELECTION_STRATEGIES = ["LOWEST_PRICE", "FASTEST", "SPECIFIED"] as const;
 export type CarrierSelectionStrategy = (typeof CARRIER_SELECTION_STRATEGIES)[number];

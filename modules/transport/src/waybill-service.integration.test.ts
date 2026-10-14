@@ -5,7 +5,14 @@ import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { Carrier, DomainEventInput, MdmPort, ModuleContext, Principal } from "@logistics/contracts";
+import type {
+  Carrier,
+  CarrierRateQuote,
+  DomainEventInput,
+  MdmPort,
+  ModuleContext,
+  Principal,
+} from "@logistics/contracts";
 import { registerTransportRoutes } from "./routes.ts";
 import { WaybillService } from "./waybill-service.ts";
 
@@ -36,6 +43,8 @@ describeWithDb("transport carrier policy and selection", () => {
   let published: DomainEventInput[];
   let sequence: number;
   let service: WaybillService;
+  let quotes: CarrierRateQuote[];
+  let quoteLanes: { originCity: string; destinationCity: string }[];
 
   beforeAll(async () => {
     pool = new pg.Pool({ connectionString: databaseUrl });
@@ -47,13 +56,18 @@ describeWithDb("transport carrier policy and selection", () => {
   beforeEach(async () => {
     published = [];
     sequence = 0;
+    quotes = [];
+    quoteLanes = [];
     const mdm: MdmPort = {
       getCustomer: async () => null,
       getWarehouse: async () => null,
       getItem: async () => null,
       getDefaultCarrier: async () => defaultCarrier,
-      getCarrier: async () => defaultCarrier,
-      quoteCarrierRates: async () => [],
+      getCarrier: async (_tenantId, carrierId) => (carrierId === defaultCarrier.id ? defaultCarrier : null),
+      quoteCarrierRates: async (_tenantId, query) => {
+        quoteLanes.push({ originCity: query.originCity, destinationCity: query.destinationCity });
+        return quotes;
+      },
       itemNames: async () => new Map(),
       customerNames: async () => new Map(),
       warehouseNames: async () => new Map(),
@@ -117,6 +131,28 @@ describeWithDb("transport carrier policy and selection", () => {
     return rows[0];
   }
 
+  function rate(
+    carrierId: string,
+    carrierName: string,
+    transitDays: number,
+    amount: number,
+    currency = "CNY",
+  ): CarrierRateQuote {
+    return {
+      carrierId,
+      carrierName,
+      serviceLevel: "STANDARD",
+      transitDays,
+      amount: { amount, currency },
+      validFrom: null,
+      validTo: null,
+    };
+  }
+
+  function inDays(days: number): string {
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+
   it("records the caller carrier when no policy is configured", async () => {
     const carrierId = randomUUID();
     const orderId = randomUUID();
@@ -127,6 +163,8 @@ describeWithDb("transport carrier policy and selection", () => {
     expect(row.selection_strategy).toBe("CALLER");
     expect(row.selection_reason).toContain("no carrier policy");
     expect(published.map((event) => event.name)).toEqual(["waybill.created"]);
+    // Tenants without a policy keep the historical path: no rate query at all.
+    expect(quoteLanes).toEqual([]);
   });
 
   it("falls back to mdm's default carrier and records the default strategy", async () => {
@@ -166,6 +204,55 @@ describeWithDb("transport carrier policy and selection", () => {
     const row = await rowOf(orderId);
     expect(row.selection_strategy).toBe("SPECIFIED");
     expect(row.selection_reason).toContain("carrier policy");
+  });
+
+  it("picks the cheapest quote for LOWEST_PRICE and uses its transit time", async () => {
+    await service.setPolicy(tenantId, { strategy: "LOWEST_PRICE" });
+    const fastId = randomUUID();
+    const cheapId = randomUUID();
+    quotes = [rate(fastId, "Fast Express", 2, 8000), rate(cheapId, "Cheap Standard", 4, 5500)];
+
+    const orderId = randomUUID();
+    const waybill = await service.createWaybill(payload(orderId));
+    expect(waybill.carrierId).toBe(cheapId);
+    expect(waybill.carrierName).toBe("Cheap Standard");
+    expect(waybill.estimatedDelivery).toBe(inDays(4));
+
+    const row = await rowOf(orderId);
+    expect(row.selection_strategy).toBe("LOWEST_PRICE");
+    expect(row.selection_reason).toContain("5500 CNY");
+    expect(quoteLanes).toEqual([{ originCity: "Shanghai", destinationCity: "Beijing" }]);
+  });
+
+  it("picks the fastest quote for FASTEST", async () => {
+    await service.setPolicy(tenantId, { strategy: "FASTEST" });
+    const fastId = randomUUID();
+    const cheapId = randomUUID();
+    quotes = [rate(cheapId, "Cheap Standard", 4, 5500), rate(fastId, "Fast Express", 2, 8000)];
+
+    const orderId = randomUUID();
+    const waybill = await service.createWaybill(payload(orderId));
+    expect(waybill.carrierId).toBe(fastId);
+    expect(waybill.estimatedDelivery).toBe(inDays(2));
+
+    const row = await rowOf(orderId);
+    expect(row.selection_strategy).toBe("FASTEST");
+    expect(row.selection_reason).toContain("2 day(s)");
+  });
+
+  it("uses the quote of the configured carrier for SPECIFIED", async () => {
+    const preferredCarrierId = randomUUID();
+    await service.setPolicy(tenantId, {
+      strategy: "SPECIFIED",
+      preferredCarrierId,
+      preferredCarrierName: "Preferred Logistics",
+    });
+    quotes = [rate(preferredCarrierId, "Preferred Logistics", 5, 12000)];
+
+    const orderId = randomUUID();
+    const waybill = await service.createWaybill(payload(orderId));
+    expect(waybill.estimatedDelivery).toBe(inDays(5));
+    expect((await rowOf(orderId)).selection_strategy).toBe("SPECIFIED");
   });
 
   it("upserts and reads the policy over HTTP", async () => {

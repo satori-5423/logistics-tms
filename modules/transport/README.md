@@ -17,11 +17,11 @@ No cross-schema foreign keys; other modules are referenced by id only.
 `src/carrier-selection.ts` is a pure decision function; it never touches the
 database, which keeps every strategy unit-testable.
 
-Candidate facts (lane, transit days, price) are supplied by the caller; today
-the only candidates are the carrier requested by the caller, the carrier
-configured in the policy and mdm's default carrier. Rate quotes from mdm are
-pending the contract addition tracked as issue #36, after which candidates with
-`transitDays`/`amountMinor` simply join the same list.
+Candidate facts (lane, transit days, price) come from `MdmPort.quoteCarrierRates`
+when the tenant has a carrier policy. The caller's carrier, the policy's
+preferred carrier and mdm's default carrier are still added as fallbacks (and
+enriched with the quote when they have one), so a missing rate never fails a
+shipment.
 
 Rules:
 
