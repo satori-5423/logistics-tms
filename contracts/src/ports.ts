@@ -2,6 +2,7 @@ import type {
   Carrier,
   CarrierRateQuery,
   CarrierRateQuote,
+  FileObject,
   ShipmentDetail,
   ShipmentMetrics,
   ShipmentLine,
@@ -142,12 +143,34 @@ export interface AuditPort {
   }): Promise<void>;
 }
 
+export interface SaveFileInput {
+  tenantId: string;
+  ownerEntity?: string;
+  ownerId?: string;
+  filename: string;
+  contentType: string;
+  data: Uint8Array;
+  uploadedBy?: string;
+}
+
+export interface StoredFile {
+  meta: FileObject;
+  data: Uint8Array;
+}
+
+/** Durable binary storage implemented by the platform module. */
+export interface FilePort {
+  save(input: SaveFileInput): Promise<FileObject>;
+  get(tenantId: string, fileId: string): Promise<StoredFile | null>;
+}
+
 export interface OrdersPort {
   getShipmentMetrics(tenantId: string, orderId: string): Promise<ShipmentMetrics | null>;
 }
 
 export interface Ports {
   orders: OrdersPort;
+  files: FilePort;
   stock: StockPort;
   outbound: OutboundPort;
   transport: TransportPort;

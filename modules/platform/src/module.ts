@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import type { AppModule } from "@logistics/contracts";
+import { FileService } from "./file-service.ts";
+import { registerFileRoutes } from "./file-routes.ts";
 import { AuditService, SequenceService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 
@@ -11,11 +13,17 @@ export const platformModule: AppModule = {
     return {
       reference: new SequenceService(base.db),
       audit: new AuditService(base.db),
+      files: new FileService(
+        base.db,
+        base.config.uploadDir ?? "var/uploads",
+        base.config.maxUploadBytes ?? 10 * 1024 * 1024,
+      ),
     };
   },
 
-  registerRoutes(app, ctx) {
+  async registerRoutes(app, ctx) {
     registerPlatformRoutes(app, ctx);
+    await registerFileRoutes(app, ctx);
   },
 };
 

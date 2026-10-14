@@ -9,6 +9,7 @@ const MODULES_ROOT = fileURLToPath(new URL("../../../modules/", import.meta.url)
 
 const REQUIRED_PORTS = [
   "orders",
+  "files",
   "stock",
   "outbound",
   "transport",

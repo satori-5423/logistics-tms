@@ -1,0 +1,82 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Db, FileObject, FilePort, SaveFileInput, StoredFile } from "@logistics/contracts";
+import { AppError } from "@logistics/contracts";
+
+interface FileRow {
+  id: string;
+  tenant_id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number | string;
+  storage_path: string;
+  created_at: Date | string;
+}
+
+function iso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapFile(row: FileRow): FileObject {
+  return {
+    id: row.id,
+    filename: row.filename,
+    contentType: row.content_type,
+    sizeBytes: Number(row.size_bytes),
+    createdAt: iso(row.created_at),
+  };
+}
+
+/**
+ * Local disk storage. Files are addressed by their generated id, so the user
+ * supplied filename never participates in path construction.
+ */
+export class FileService implements FilePort {
+  constructor(
+    private readonly db: Db,
+    private readonly root: string,
+    private readonly maxBytes: number,
+  ) {}
+
+  async save(input: SaveFileInput): Promise<FileObject> {
+    if (input.data.byteLength === 0) throw new AppError("VALIDATION_FAILED", "empty file");
+    if (input.data.byteLength > this.maxBytes) {
+      throw new AppError("UNPROCESSABLE", `file exceeds the ${this.maxBytes} byte limit`);
+    }
+    const id = randomUUID();
+    const directory = join(this.root, input.tenantId);
+    const storagePath = join(directory, id);
+    await mkdir(directory, { recursive: true });
+    await writeFile(storagePath, input.data);
+
+    const { rows } = await this.db.query<FileRow>(
+      `insert into platform.file_object
+         (id, tenant_id, owner_entity, owner_id, filename, content_type, size_bytes, storage_path)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       returning *`,
+      [
+        id,
+        input.tenantId,
+        input.ownerEntity ?? null,
+        input.ownerId ?? null,
+        input.filename.slice(0, 255),
+        input.contentType.slice(0, 200),
+        input.data.byteLength,
+        storagePath,
+      ],
+    );
+    return mapFile(rows[0]!);
+  }
+
+  async get(tenantId: string, fileId: string): Promise<StoredFile | null> {
+    const { rows } = await this.db.query<FileRow>(
+      `select * from platform.file_object where tenant_id = $1 and id = $2`,
+      [tenantId, fileId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const data = await readFile(row.storage_path);
+    return { meta: mapFile(row), data: new Uint8Array(data) };
+  }
+}

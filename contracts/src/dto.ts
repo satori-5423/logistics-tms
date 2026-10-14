@@ -376,6 +376,15 @@ export const FreightQuoteSchema = z.object({
 });
 export type FreightQuote = z.infer<typeof FreightQuoteSchema>;
 
+export const FileObjectSchema = z.object({
+  id: IdSchema,
+  filename: z.string(),
+  contentType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: TimestampSchema,
+});
+export type FileObject = z.infer<typeof FileObjectSchema>;
+
 export const ShipmentMetricsSchema = z.object({
   weightKg: z.number().nonnegative(),
   volumeM3: z.number().nonnegative(),
