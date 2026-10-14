@@ -1,5 +1,9 @@
 import type {
   Carrier,
+  ShipmentDetail,
+  ShipmentLine,
+  ShipmentLineInput,
+  ShipmentLineQuantityInput,
   CreateWaybillInput,
   Customer,
   Item,
@@ -52,10 +56,28 @@ export interface CreateShipmentInput {
   tenantId: string;
   orderId: string;
   warehouseId: string;
+  lines?: ShipmentLineInput[];
 }
 
 export interface OutboundPort {
   createShipment(input: CreateShipmentInput): Promise<Shipment>;
+  getShipment(tenantId: string, shipmentId: string): Promise<ShipmentDetail | null>;
+  listLines(tenantId: string, shipmentId: string): Promise<ShipmentLine[]>;
+  setShipmentLines(
+    tenantId: string,
+    shipmentId: string,
+    lines: ShipmentLineInput[],
+  ): Promise<ShipmentDetail>;
+  confirmPick(
+    tenantId: string,
+    shipmentId: string,
+    lines: ShipmentLineQuantityInput[],
+  ): Promise<ShipmentDetail>;
+  confirmPack(
+    tenantId: string,
+    shipmentId: string,
+    lines: ShipmentLineQuantityInput[],
+  ): Promise<ShipmentDetail>;
   markDispatched(tenantId: string, shipmentId: string): Promise<void>;
   markDelivered(tenantId: string, shipmentId: string): Promise<void>;
   list(tenantId: string): Promise<Shipment[]>;

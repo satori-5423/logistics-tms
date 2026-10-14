@@ -158,6 +158,47 @@ export const ShipmentSchema = z.object({
 });
 export type Shipment = z.infer<typeof ShipmentSchema>;
 
+export const ShipmentLineSchema = z.object({
+  id: IdSchema,
+  shipmentId: ShipmentIdSchema,
+  orderLineId: IdSchema.nullable(),
+  itemId: IdSchema,
+  itemName: z.string(),
+  quantity: z.number().int().positive(),
+  pickedQuantity: z.number().int().nonnegative(),
+  packedQuantity: z.number().int().nonnegative(),
+});
+export type ShipmentLine = z.infer<typeof ShipmentLineSchema>;
+
+export const ShipmentDetailSchema = ShipmentSchema.extend({
+  lines: z.array(ShipmentLineSchema),
+});
+export type ShipmentDetail = z.infer<typeof ShipmentDetailSchema>;
+
+export const ShipmentLineInputSchema = z.object({
+  orderLineId: IdSchema.optional(),
+  itemId: IdSchema,
+  itemName: z.string().min(1).max(200),
+  quantity: z.number().int().positive(),
+});
+export type ShipmentLineInput = z.infer<typeof ShipmentLineInputSchema>;
+
+export const SetShipmentLinesInputSchema = z.object({
+  lines: z.array(ShipmentLineInputSchema).min(1),
+});
+export type SetShipmentLinesInput = z.infer<typeof SetShipmentLinesInputSchema>;
+
+export const ShipmentLineQuantityInputSchema = z.object({
+  lineId: IdSchema,
+  quantity: z.number().int().nonnegative(),
+});
+export type ShipmentLineQuantityInput = z.infer<typeof ShipmentLineQuantityInputSchema>;
+
+export const ConfirmShipmentLinesInputSchema = z.object({
+  lines: z.array(ShipmentLineQuantityInputSchema).min(1),
+});
+export type ConfirmShipmentLinesInput = z.infer<typeof ConfirmShipmentLinesInputSchema>;
+
 export const WaybillStatusSchema = z.enum([
   "CREATED",
   "PICKED_UP",
