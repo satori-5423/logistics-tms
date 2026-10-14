@@ -5,11 +5,15 @@ import {
   clampPage,
   errorCodeOf,
   errorMessageOf,
+  hasActiveFilters,
   isEligible,
+  MAX_SEARCH_LENGTH,
+  normalizeSearchTerm,
   ORDER_STATUSES,
   pageCount,
   partitionForBatch,
   summarizeBatch,
+  toOrdersListQuery,
 } from "./lib.ts";
 
 function order(id: string, status: Order["status"]): Order {
@@ -111,5 +115,41 @@ describe("pagination helpers", () => {
     expect(clampPage(0, 41, 20)).toBe(1);
     expect(clampPage(2, 41, 20)).toBe(2);
     expect(clampPage(5, 41, 20)).toBe(3);
+  });
+});
+
+describe("order list filters", () => {
+  const empty = { status: "", customerId: "", q: "" } as const;
+
+  it("omits empty filters", () => {
+    expect(toOrdersListQuery(empty, 1, 20)).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it("passes status, customer and reference search", () => {
+    expect(
+      toOrdersListQuery(
+        { status: "CREATED", customerId: "00000000-0000-4000-8000-000000000001", q: "SO-2026" },
+        2,
+        50,
+      ),
+    ).toEqual({
+      status: "CREATED",
+      customerId: "00000000-0000-4000-8000-000000000001",
+      q: "SO-2026",
+      page: 2,
+      pageSize: 50,
+    });
+  });
+
+  it("trims and caps the search term", () => {
+    expect(normalizeSearchTerm("  SO-1  ")).toBe("SO-1");
+    expect(normalizeSearchTerm("x".repeat(300))).toHaveLength(MAX_SEARCH_LENGTH);
+    expect(toOrdersListQuery({ ...empty, q: "   " }, 1, 20)).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it("detects active filters, including a pending search term", () => {
+    expect(hasActiveFilters(empty)).toBe(false);
+    expect(hasActiveFilters({ status: "SHIPPED", customerId: "", q: "" })).toBe(true);
+    expect(hasActiveFilters({ ...empty, q: "  SO  " })).toBe(true);
   });
 });

@@ -86,3 +86,37 @@ export function pageCount(total: number, pageSize: number): number {
 export function clampPage(page: number, total: number, pageSize: number): number {
   return Math.min(Math.max(1, page), pageCount(total, pageSize));
 }
+
+/** Filters the orders list accepts; mirrors the query parameters of the API. */
+export interface OrdersFilterState {
+  status: OrderStatus | "";
+  customerId: string;
+  q: string;
+}
+
+/** Matches the maximum length of the `q` query parameter. */
+export const MAX_SEARCH_LENGTH = 200;
+
+export function normalizeSearchTerm(value: string): string {
+  return value.trim().slice(0, MAX_SEARCH_LENGTH);
+}
+
+/** Builds the list query, dropping empty filters so the URL stays clean. */
+export function toOrdersListQuery(
+  filters: OrdersFilterState,
+  page: number,
+  pageSize: number,
+): { status?: string; q?: string; customerId?: string; page: number; pageSize: number } {
+  const q = normalizeSearchTerm(filters.q);
+  return {
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(q ? { q } : {}),
+    ...(filters.customerId ? { customerId: filters.customerId } : {}),
+    page,
+    pageSize,
+  };
+}
+
+export function hasActiveFilters(filters: OrdersFilterState): boolean {
+  return Boolean(filters.status || filters.customerId || normalizeSearchTerm(filters.q));
+}

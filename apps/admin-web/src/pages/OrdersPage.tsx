@@ -32,9 +32,12 @@ import {
   clampPage,
   errorCodeOf,
   errorMessageOf,
+  hasActiveFilters,
+  normalizeSearchTerm,
   ORDER_STATUSES,
   partitionForBatch,
   summarizeBatch,
+  toOrdersListQuery,
   type BatchAction,
   type BatchOutcome,
   type BatchSummary,
@@ -69,6 +72,9 @@ export default function OrdersPage() {
   const queryClient = useQueryClient();
 
   const [status, setStatus] = useState<OrderStatus | "">("");
+  const [filterCustomerId, setFilterCustomerId] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selected, setSelected] = useState<Map<string, Order>>(new Map());
@@ -81,13 +87,13 @@ export default function OrdersPage() {
   const [warehouseId, setWarehouseId] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([{ itemId: "", quantity: 1 }]);
 
+  const filters = { status, customerId: filterCustomerId, q: searchTerm };
   const orders = useQuery({
-    queryKey: ["orders", { status, page, pageSize }],
-    queryFn: () =>
-      api.orders.list({ ...(status ? { status } : {}), page, pageSize }),
+    queryKey: ["orders", { ...filters, page, pageSize }],
+    queryFn: () => api.orders.list(toOrdersListQuery(filters, page, pageSize)),
     placeholderData: keepPreviousData,
   });
-  const customers = useQuery({ queryKey: ["customers"], queryFn: () => api.mdm.listCustomers(), enabled: open });
+  const customers = useQuery({ queryKey: ["customers"], queryFn: () => api.mdm.listCustomers() });
   const warehouses = useQuery({
     queryKey: ["warehouses"],
     queryFn: () => api.mdm.listWarehouses(),
@@ -188,6 +194,15 @@ export default function OrdersPage() {
 
   function resetFilters() {
     setStatus("");
+    setFilterCustomerId("");
+    setSearchInput("");
+    setSearchTerm("");
+    setPage(1);
+    setSelected(new Map());
+  }
+
+  function applySearch() {
+    setSearchTerm(normalizeSearchTerm(searchInput));
     setPage(1);
     setSelected(new Map());
   }
@@ -243,7 +258,7 @@ export default function OrdersPage() {
             setPage(1);
             setSelected(new Map());
           }}
-          sx={{ minWidth: 200 }}
+          sx={{ minWidth: 180 }}
         >
           <MenuItem value="">{t("orders.allStatuses")}</MenuItem>
           {ORDER_STATUSES.map((value) => (
@@ -252,7 +267,45 @@ export default function OrdersPage() {
             </MenuItem>
           ))}
         </TextField>
-        <Button size="small" onClick={resetFilters} disabled={!status && selected.size === 0}>
+        <TextField
+          select
+          size="small"
+          label={t("orders.filterCustomer")}
+          value={filterCustomerId}
+          onChange={(event) => {
+            setFilterCustomerId(event.target.value);
+            setPage(1);
+            setSelected(new Map());
+          }}
+          sx={{ minWidth: 220 }}
+        >
+          <MenuItem value="">{t("orders.allCustomers")}</MenuItem>
+          {(customers.data?.items ?? []).map((customer) => (
+            <MenuItem key={customer.id} value={customer.id}>
+              {customer.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Stack direction="row" spacing={1}>
+          <TextField
+            size="small"
+            label={t("orders.searchReference")}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") applySearch();
+            }}
+            sx={{ minWidth: 200 }}
+          />
+          <Button size="small" onClick={applySearch} disabled={searchTerm === normalizeSearchTerm(searchInput)}>
+            {t("actions.search")}
+          </Button>
+        </Stack>
+        <Button
+          size="small"
+          onClick={resetFilters}
+          disabled={!hasActiveFilters({ status, customerId: filterCustomerId, q: searchInput }) && selected.size === 0}
+        >
           {t("orders.resetFilters")}
         </Button>
         <Box sx={{ flexGrow: 1 }} />
