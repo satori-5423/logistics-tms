@@ -1,10 +1,20 @@
-import { Box, Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
+import { useState } from "react";
+import { Box, Button, Card, CardContent, Divider, Snackbar, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Page, StatusChip } from "@logistics/ui-kit";
+import { formatDateTime } from "@logistics/i18n";
 import { useAuth } from "../auth.tsx";
-import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { LoadingBlock } from "../components.tsx";
+import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
+import type { OrderAction } from "../features/orders/lib.ts";
+
+const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
+  allocate: "orders.allocatedNotice",
+  ship: "orders.shippedNotice",
+  cancel: "orders.cancelledNotice",
+};
 
 export default function OrderDetailPage() {
   const { t, i18n } = useTranslation();
@@ -12,6 +22,7 @@ export default function OrderDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { orderId } = useParams({ from: "/orders/$orderId" });
+  const [notice, setNotice] = useState<string | null>(null);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const tracking = useQuery({
@@ -21,18 +32,19 @@ export default function OrderDetailPage() {
   });
 
   const action = useMutation({
-    mutationFn: async (kind: "allocate" | "ship" | "cancel"): Promise<unknown> => {
+    mutationFn: async (kind: OrderAction): Promise<unknown> => {
       if (kind === "allocate") return api.orders.allocate(orderId);
       if (kind === "ship") return api.orders.ship(orderId);
       return api.orders.cancel(orderId);
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, kind) => {
+      setNotice(ACTION_NOTICE_KEYS[kind]);
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 
   if (order.isLoading) return <LoadingBlock />;
-  if (order.isError) return <ErrorBlock error={order.error} />;
+  if (order.isError) return <ApiErrorAlert error={order.error} />;
   if (!order.data) return null;
   const data = order.data;
 
@@ -43,24 +55,24 @@ export default function OrderDetailPage() {
         <Stack direction="row" spacing={1}>
           <Button onClick={() => void navigate({ to: "/orders" })}>{t("actions.back")}</Button>
           {data.status === "CREATED" ? (
-            <Button variant="contained" onClick={() => action.mutate("allocate")}>
+            <Button variant="contained" disabled={action.isPending} onClick={() => action.mutate("allocate")}>
               {t("orders.allocate")}
             </Button>
           ) : null}
           {data.status === "ALLOCATED" ? (
-            <Button variant="contained" onClick={() => action.mutate("ship")}>
+            <Button variant="contained" disabled={action.isPending} onClick={() => action.mutate("ship")}>
               {t("orders.ship")}
             </Button>
           ) : null}
-          {(data.status === "CREATED" || data.status === "ALLOCATED") ? (
-            <Button color="inherit" onClick={() => action.mutate("cancel")}>
+          {data.status === "CREATED" || data.status === "ALLOCATED" ? (
+            <Button color="inherit" disabled={action.isPending} onClick={() => action.mutate("cancel")}>
               {t("orders.cancelOrder")}
             </Button>
           ) : null}
         </Stack>
       }
     >
-      {action.isError ? <ErrorBlock error={action.error} /> : null}
+      {action.isError ? <ApiErrorAlert error={action.error} /> : null}
       <Card>
         <CardContent>
           <Stack direction="row" spacing={4} flexWrap="wrap">
@@ -92,7 +104,7 @@ export default function OrderDetailPage() {
               <Typography variant="caption" color="text.secondary">
                 {t("orders.createdAt")}
               </Typography>
-              <Typography>{new Date(data.createdAt).toLocaleString(i18n.language)}</Typography>
+              <Typography>{formatDateTime(data.createdAt, { locale: i18n.language })}</Typography>
             </Stack>
           </Stack>
           <Divider sx={{ my: 2 }} />
@@ -120,6 +132,7 @@ export default function OrderDetailPage() {
           <Typography variant="subtitle2" gutterBottom>
             {t("orders.tracking")}
           </Typography>
+          {tracking.isError ? <ApiErrorAlert error={tracking.error} /> : null}
           {!data.waybillNo ? (
             <Typography variant="body2" color="text.secondary">
               {t("orders.noTracking")}
@@ -146,7 +159,7 @@ export default function OrderDetailPage() {
                       {event.location ? ` - ${event.location}` : ""}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      {new Date(event.occurredAt).toLocaleString(i18n.language)}
+                      {formatDateTime(event.occurredAt, { locale: i18n.language })}
                     </Typography>
                   </Box>
                 </Stack>
@@ -155,6 +168,13 @@ export default function OrderDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <Snackbar
+        open={notice !== null}
+        autoHideDuration={4000}
+        onClose={() => setNotice(null)}
+        message={notice ? t(notice) : ""}
+      />
     </Page>
   );
 }

@@ -1,0 +1,88 @@
+import type { Order, OrderStatus } from "@logistics/contracts";
+import { ApiError } from "@logistics/api-client";
+
+/** Order statuses in the order the console lists them. */
+export const ORDER_STATUSES: readonly OrderStatus[] = [
+  "CREATED",
+  "ALLOCATED",
+  "SHIPPED",
+  "DELIVERED",
+  "CANCELLED",
+];
+
+/** Single-order actions exposed by the orders API. */
+export type OrderAction = "allocate" | "ship" | "cancel";
+
+/** Actions that can be applied to several selected orders at once. */
+export type BatchAction = Extract<OrderAction, "allocate" | "cancel">;
+
+/**
+ * Mirrors the status guards of the orders module: only CREATED orders can be
+ * allocated, and only CREATED or ALLOCATED orders can be cancelled.
+ */
+export function isEligible(order: Pick<Order, "status">, action: BatchAction): boolean {
+  if (action === "allocate") return order.status === "CREATED";
+  return order.status === "CREATED" || order.status === "ALLOCATED";
+}
+
+/** Splits a selection into orders the batch action can run on and the rest. */
+export function partitionForBatch(
+  orders: readonly Order[],
+  action: BatchAction,
+): { eligible: Order[]; skipped: Order[] } {
+  const eligible: Order[] = [];
+  const skipped: Order[] = [];
+  for (const order of orders) {
+    if (isEligible(order, action)) eligible.push(order);
+    else skipped.push(order);
+  }
+  return { eligible, skipped };
+}
+
+export interface BatchOutcome {
+  id: string;
+  reference: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface BatchSummary {
+  total: number;
+  succeeded: number;
+  failed: number;
+  failures: BatchOutcome[];
+}
+
+/**
+ * Batch actions call the single-order endpoints one by one, so the UI has to
+ * aggregate the per-order results instead of relying on one response.
+ */
+export function summarizeBatch(outcomes: readonly BatchOutcome[]): BatchSummary {
+  const failures = outcomes.filter((outcome) => !outcome.ok);
+  return {
+    total: outcomes.length,
+    succeeded: outcomes.length - failures.length,
+    failed: failures.length,
+    failures,
+  };
+}
+
+/** Error code of an API failure, if the server returned one. */
+export function errorCodeOf(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.code : undefined;
+}
+
+export function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function pageCount(total: number, pageSize: number): number {
+  if (pageSize <= 0) return 1;
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/** Keeps the requested page inside the pages the server reported. */
+export function clampPage(page: number, total: number, pageSize: number): number {
+  return Math.min(Math.max(1, page), pageCount(total, pageSize));
+}

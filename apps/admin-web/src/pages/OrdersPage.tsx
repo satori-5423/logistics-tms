@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
+  AlertTitle,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -7,39 +10,121 @@ import {
   DialogTitle,
   IconButton,
   MenuItem,
+  Snackbar,
   Stack,
   TextField,
+  Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
-import type { GridColDef } from "@mui/x-data-grid";
-import type { Order } from "@logistics/contracts";
-import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
+import type { GridRowSelectionModel } from "@mui/x-data-grid";
+import type { Order, OrderStatus } from "@logistics/contracts";
+import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
-import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { LoadingBlock } from "../components.tsx";
+import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
+import OrdersGrid from "../features/orders/OrdersGrid.tsx";
+import {
+  clampPage,
+  errorCodeOf,
+  errorMessageOf,
+  ORDER_STATUSES,
+  partitionForBatch,
+  summarizeBatch,
+  type BatchAction,
+  type BatchOutcome,
+  type BatchSummary,
+  type OrderAction,
+} from "../features/orders/lib.ts";
 
 interface LineDraft {
   itemId: string;
   quantity: number;
 }
 
+const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
+  allocate: "orders.allocatedNotice",
+  ship: "orders.shippedNotice",
+  cancel: "orders.cancelledNotice",
+};
+
+const BATCH_CONFIRM_KEYS: Record<BatchAction, string> = {
+  allocate: "orders.batchConfirmAllocate",
+  cancel: "orders.batchConfirmCancel",
+};
+
+const BATCH_LABEL_KEYS: Record<BatchAction, string> = {
+  allocate: "orders.batchAllocate",
+  cancel: "orders.batchCancel",
+};
+
 export default function OrdersPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const [status, setStatus] = useState<OrderStatus | "">("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [selected, setSelected] = useState<Map<string, Order>>(new Map());
+  const [confirmAction, setConfirmAction] = useState<BatchAction | null>(null);
+  const [batchResult, setBatchResult] = useState<BatchSummary | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<unknown>(null);
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([{ itemId: "", quantity: 1 }]);
 
-  const orders = useQuery({ queryKey: ["orders"], queryFn: () => api.orders.list({ pageSize: 100 }) });
-  const customers = useQuery({ queryKey: ["customers"], queryFn: () => api.mdm.listCustomers() });
-  const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: () => api.mdm.listWarehouses() });
-  const items = useQuery({ queryKey: ["items"], queryFn: () => api.mdm.listItems() });
+  const orders = useQuery({
+    queryKey: ["orders", { status, page, pageSize }],
+    queryFn: () =>
+      api.orders.list({ ...(status ? { status } : {}), page, pageSize }),
+    placeholderData: keepPreviousData,
+  });
+  const customers = useQuery({ queryKey: ["customers"], queryFn: () => api.mdm.listCustomers(), enabled: open });
+  const warehouses = useQuery({
+    queryKey: ["warehouses"],
+    queryFn: () => api.mdm.listWarehouses(),
+    enabled: open,
+  });
+  const items = useQuery({ queryKey: ["items"], queryFn: () => api.mdm.listItems(), enabled: open });
+
+  const rows = orders.data?.items ?? [];
+  const total = orders.data?.total ?? 0;
+
+  useEffect(() => {
+    if (!orders.data) return;
+    const clamped = clampPage(page, orders.data.total, pageSize);
+    if (clamped !== page) setPage(clamped);
+  }, [orders.data, page, pageSize]);
+
+  const selectionModel: GridRowSelectionModel = useMemo(
+    () => ({ type: "include", ids: new Set(selected.keys()) }),
+    [selected],
+  );
+
+  const selectedOrders = useMemo(() => Array.from(selected.values()), [selected]);
+  const allocateSelection = useMemo(() => partitionForBatch(selectedOrders, "allocate"), [selectedOrders]);
+  const cancelSelection = useMemo(() => partitionForBatch(selectedOrders, "cancel"), [selectedOrders]);
+
+  function handleSelectionChange(model: GridRowSelectionModel) {
+    const rowsById = new Map(rows.map((row) => [row.id, row]));
+    setSelected((current) => {
+      const next = new Map<string, Order>();
+      for (const id of model.ids) {
+        const key = String(id);
+        const row = rowsById.get(key) ?? current.get(key);
+        if (row) next.set(key, row);
+      }
+      return next;
+    });
+  }
 
   const create = useMutation({
     mutationFn: () =>
@@ -51,88 +136,202 @@ export default function OrdersPage() {
     onSuccess: async () => {
       setOpen(false);
       setLines([{ itemId: "", quantity: 1 }]);
+      setNotice("orders.createdNotice");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 
   const action = useMutation({
-    mutationFn: async ({ kind, id }: { kind: "allocate" | "ship" | "cancel"; id: string }) => {
+    mutationFn: async ({ action: kind, id }: { action: OrderAction; id: string }): Promise<unknown> => {
       if (kind === "allocate") return api.orders.allocate(id);
       if (kind === "ship") return api.orders.ship(id);
       return api.orders.cancel(id);
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      setActionError(null);
+      setNotice(ACTION_NOTICE_KEYS[variables.action]);
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+    onError: (error) => {
+      setActionError(error);
+    },
+  });
+
+  const batch = useMutation({
+    mutationFn: async ({ action: kind, orders: targets }: { action: BatchAction; orders: Order[] }) => {
+      const outcomes: BatchOutcome[] = [];
+      for (const order of targets) {
+        try {
+          if (kind === "allocate") await api.orders.allocate(order.id);
+          else await api.orders.cancel(order.id);
+          outcomes.push({ id: order.id, reference: order.reference, ok: true });
+        } catch (error) {
+          outcomes.push({
+            id: order.id,
+            reference: order.reference,
+            ok: false,
+            code: errorCodeOf(error),
+            message: errorMessageOf(error),
+          });
+        }
+      }
+      return outcomes;
+    },
+    onSuccess: async (outcomes) => {
+      setConfirmAction(null);
+      setBatchResult(summarizeBatch(outcomes));
+      const succeeded = new Set(outcomes.filter((outcome) => outcome.ok).map((outcome) => outcome.id));
+      setSelected((current) => new Map([...current].filter(([id]) => !succeeded.has(id))));
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 
-  const columns: GridColDef<Order>[] = [
-    {
-      field: "reference",
-      headerName: t("orders.reference"),
-      width: 160,
-      renderCell: (params) => (
-        <Button size="small" onClick={() => void navigate({ to: "/orders/$orderId", params: { orderId: params.row.id } })}>
-          {params.row.reference}
-        </Button>
-      ),
-    },
-    { field: "customerName", headerName: t("orders.customer"), flex: 1, minWidth: 160 },
-    { field: "warehouseName", headerName: t("orders.warehouse"), flex: 1, minWidth: 160 },
-    {
-      field: "status",
-      headerName: t("orders.status"),
-      width: 140,
-      renderCell: (params) => <StatusChip status={params.row.status} />,
-    },
-    { field: "lineCount", headerName: t("orders.lines"), width: 90 },
-    { field: "waybillNo", headerName: t("orders.waybill"), width: 160 },
-    {
-      field: "actions",
-      headerName: "",
-      width: 240,
-      sortable: false,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5}>
-          {params.row.status === "CREATED" ? (
-            <Button size="small" onClick={() => action.mutate({ kind: "allocate", id: params.row.id })}>
-              {t("orders.allocate")}
-            </Button>
-          ) : null}
-          {params.row.status === "ALLOCATED" ? (
-            <Button size="small" onClick={() => action.mutate({ kind: "ship", id: params.row.id })}>
-              {t("orders.ship")}
-            </Button>
-          ) : null}
-          {(params.row.status === "CREATED" || params.row.status === "ALLOCATED") ? (
-            <Button size="small" color="inherit" onClick={() => action.mutate({ kind: "cancel", id: params.row.id })}>
-              {t("orders.cancelOrder")}
-            </Button>
-          ) : null}
-        </Stack>
-      ),
-    },
-  ];
+  function resetFilters() {
+    setStatus("");
+    setPage(1);
+    setSelected(new Map());
+  }
+
+  function openOrder(order: Order) {
+    void navigate({ to: "/orders/$orderId", params: { orderId: order.id } });
+  }
+
+  function startBatch(kind: BatchAction) {
+    const partition = kind === "allocate" ? allocateSelection : cancelSelection;
+    if (partition.eligible.length === 0) return;
+    setBatchResult(null);
+    setConfirmAction(kind);
+  }
+
+  function runBatch() {
+    if (!confirmAction) return;
+    const partition = confirmAction === "allocate" ? allocateSelection : cancelSelection;
+    if (partition.eligible.length === 0) return;
+    batch.mutate({ action: confirmAction, orders: partition.eligible });
+  }
+
+  const confirmPartition = confirmAction === "allocate" ? allocateSelection : cancelSelection;
 
   return (
     <Page
       title={t("orders.title")}
       subtitle={t("orders.subtitle")}
       actions={
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
-          {t("orders.newOrder")}
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button startIcon={<RefreshIcon />} onClick={() => void orders.refetch()} disabled={orders.isFetching}>
+            {t("actions.refresh")}
+          </Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+            {t("orders.newOrder")}
+          </Button>
+        </Stack>
       }
     >
-      {orders.isError ? <ErrorBlock error={orders.error} /> : null}
-      {action.isError ? <ErrorBlock error={action.error} /> : null}
+      <Stack
+        direction={{ xs: "column", md: "row" }}
+        spacing={1.5}
+        alignItems={{ xs: "stretch", md: "center" }}
+        sx={{ mb: 2 }}
+      >
+        <TextField
+          select
+          size="small"
+          label={t("orders.filterStatus")}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value as OrderStatus | "");
+            setPage(1);
+            setSelected(new Map());
+          }}
+          sx={{ minWidth: 200 }}
+        >
+          <MenuItem value="">{t("orders.allStatuses")}</MenuItem>
+          {ORDER_STATUSES.map((value) => (
+            <MenuItem key={value} value={value}>
+              {t(`status.${value}`)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Button size="small" onClick={resetFilters} disabled={!status && selected.size === 0}>
+          {t("orders.resetFilters")}
+        </Button>
+        <Box sx={{ flexGrow: 1 }} />
+        {selected.size > 0 ? (
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Typography variant="body2" color="text.secondary">
+              {t("orders.selectedCount", { selected: selected.size })}
+            </Typography>
+            <Button size="small" onClick={() => setSelected(new Map())}>
+              {t("orders.clearSelection")}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={allocateSelection.eligible.length === 0 || batch.isPending}
+              onClick={() => startBatch("allocate")}
+            >
+              {t(BATCH_LABEL_KEYS.allocate, { eligible: allocateSelection.eligible.length })}
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              disabled={cancelSelection.eligible.length === 0 || batch.isPending}
+              onClick={() => startBatch("cancel")}
+            >
+              {t(BATCH_LABEL_KEYS.cancel, { eligible: cancelSelection.eligible.length })}
+            </Button>
+          </Stack>
+        ) : null}
+      </Stack>
+
+      {orders.isError ? <ApiErrorAlert error={orders.error} /> : null}
+      {actionError ? <ApiErrorAlert error={actionError} /> : null}
+      {batchResult ? (
+        <Alert
+          severity={batchResult.failed > 0 ? "warning" : "success"}
+          onClose={() => setBatchResult(null)}
+          sx={{ mb: 2 }}
+        >
+          <AlertTitle>{t("orders.batchResultTitle")}</AlertTitle>
+          {t("orders.batchSummary", { succeeded: batchResult.succeeded, failed: batchResult.failed })}
+          {batchResult.failures.length > 0 ? (
+            <Stack spacing={0.5} sx={{ mt: 1 }}>
+              <Typography variant="subtitle2">{t("orders.batchFailures")}</Typography>
+              {batchResult.failures.map((failure) => (
+                <Typography key={failure.id} variant="body2">
+                  {t("orders.batchFailureLine", {
+                    reference: failure.reference,
+                    label: failure.code ? t(`orders.errors.${failure.code}`, { defaultValue: failure.code }) : "",
+                    code: failure.code ?? "-",
+                    message: failure.message ?? "",
+                  })}
+                </Typography>
+              ))}
+            </Stack>
+          ) : null}
+        </Alert>
+      ) : null}
+
       {orders.isLoading ? (
         <LoadingBlock />
       ) : (
-        <DataTable
-          rows={orders.data?.items ?? []}
-          columns={columns}
-          onRowClick={(row) => void navigate({ to: "/orders/$orderId", params: { orderId: row.id } })}
+        <OrdersGrid
+          rows={rows}
+          total={total}
+          loading={orders.isFetching}
+          page={page}
+          pageSize={pageSize}
+          selection={selectionModel}
+          actionPending={action.isPending || batch.isPending}
+          onSelectionChange={handleSelectionChange}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          onOpen={openOrder}
+          onAction={(kind, order) => {
+            setActionError(null);
+            action.mutate({ action: kind, id: order.id });
+          }}
         />
       )}
 
@@ -211,7 +410,7 @@ export default function OrdersPage() {
                 {t("orders.addLine")}
               </Button>
             </Stack>
-            {create.isError ? <ErrorBlock error={create.error} /> : null}
+            {create.isError ? <ApiErrorAlert error={create.error} /> : null}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -225,6 +424,36 @@ export default function OrdersPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Dialog open={confirmAction !== null} onClose={() => setConfirmAction(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{t("orders.batchConfirmTitle")}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1}>
+            <Typography>
+              {confirmAction ? t(BATCH_CONFIRM_KEYS[confirmAction], { eligible: confirmPartition.eligible.length }) : null}
+            </Typography>
+            {confirmPartition.skipped.length > 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                {t("orders.batchSkippedHint", { skipped: confirmPartition.skipped.length })}
+              </Typography>
+            ) : null}
+            {batch.isError ? <ApiErrorAlert error={batch.error} /> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmAction(null)}>{t("actions.cancel")}</Button>
+          <Button variant="contained" disabled={batch.isPending} onClick={runBatch}>
+            {t("orders.batchConfirm")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={notice !== null}
+        autoHideDuration={4000}
+        onClose={() => setNotice(null)}
+        message={notice ? t(notice) : ""}
+      />
     </Page>
   );
 }
