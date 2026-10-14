@@ -6,6 +6,31 @@
     "carrier": "運送会社",
     "origin": "出発地",
     "destination": "目的地",
-    "estimated": "配達予定日"
+    "estimated": "配達予定日",
+    "detail": "詳細",
+    "openDetail": "開く",
+    "detailTitle": "送り状の追跡",
+    "close": "閉じる",
+    "currentStatus": "現在のステータス",
+    "route": "経路",
+    "routeValue": "{{origin}} -> {{destination}}",
+    "timeline": "追跡履歴",
+    "noEvents": "追跡イベントはまだありません",
+    "noEventsHint": "集荷後に最初のチェックポイントを登録してください。",
+    "trackingNoPermission": "追跡履歴の表示には tracking:read 権限が必要です。",
+    "reportTitle": "追跡イベントを登録",
+    "reportHint": "登録すると送り状のステータスがすぐに更新されます。",
+    "reportNoPermission": "イベントの登録には tracking:write 権限が必要です。",
+    "status": "イベントステータス",
+    "location": "場所",
+    "locationPlaceholder": "都市またはチェックポイント",
+    "note": "備考",
+    "notePlaceholder": "運用チーム向けの補足（任意）",
+    "submitEvent": "イベントを登録",
+    "reported": "追跡イベントを登録しました",
+    "errors": {
+      "waybillNoRequired": "送り状番号は必須です。",
+      "statusRequired": "ステータスを選択してください。"
+    }
   }
 }
