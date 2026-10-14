@@ -3,6 +3,7 @@ import type {
   CarrierRateQuery,
   CarrierRateQuote,
   ShipmentDetail,
+  ShipmentMetrics,
   ShipmentLine,
   ShipmentLineInput,
   ShipmentLineQuantityInput,
@@ -141,7 +142,12 @@ export interface AuditPort {
   }): Promise<void>;
 }
 
+export interface OrdersPort {
+  getShipmentMetrics(tenantId: string, orderId: string): Promise<ShipmentMetrics | null>;
+}
+
 export interface Ports {
+  orders: OrdersPort;
   stock: StockPort;
   outbound: OutboundPort;
   transport: TransportPort;

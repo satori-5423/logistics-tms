@@ -297,6 +297,92 @@ export type PublicTracking = z.infer<typeof PublicTrackingSchema>;
 
 /* -------------------------------------------------------------------- billing */
 
+export const RateBasisSchema = z.enum(["WEIGHT", "VOLUME", "PIECE", "FLAT"]);
+export type RateBasis = z.infer<typeof RateBasisSchema>;
+
+export const RateCardSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  customerId: CustomerIdSchema.nullable(),
+  active: z.boolean(),
+  effectiveFrom: DateOnlySchema.nullable(),
+  effectiveTo: DateOnlySchema.nullable(),
+  createdAt: TimestampSchema,
+});
+export type RateCard = z.infer<typeof RateCardSchema>;
+
+export const RateRuleSchema = z.object({
+  id: IdSchema,
+  rateCardId: IdSchema,
+  name: z.string(),
+  priority: z.number().int(),
+  originCity: z.string().nullable(),
+  destinationCity: z.string().nullable(),
+  basis: RateBasisSchema,
+  unitPrice: MoneySchema,
+  minimumCharge: MoneySchema,
+  active: z.boolean(),
+  createdAt: TimestampSchema,
+});
+export type RateRule = z.infer<typeof RateRuleSchema>;
+
+export const CreateRateCardInputSchema = z.object({
+  name: z.string().min(1).max(200),
+  customerId: CustomerIdSchema.nullable().optional(),
+  effectiveFrom: DateOnlySchema.nullable().optional(),
+  effectiveTo: DateOnlySchema.nullable().optional(),
+});
+export type CreateRateCardInput = z.infer<typeof CreateRateCardInputSchema>;
+
+export const UpdateRateCardInputSchema = CreateRateCardInputSchema.partial().extend({
+  active: z.boolean().optional(),
+});
+
+export const CreateRateRuleInputSchema = z.object({
+  rateCardId: IdSchema,
+  name: z.string().min(1).max(200),
+  priority: z.number().int().min(0).max(1000).optional(),
+  originCity: z.string().max(120).nullable().optional(),
+  destinationCity: z.string().max(120).nullable().optional(),
+  basis: RateBasisSchema,
+  unitPrice: MoneySchema,
+  minimumCharge: MoneySchema,
+});
+export type CreateRateRuleInput = z.infer<typeof CreateRateRuleInputSchema>;
+
+export const UpdateRateRuleInputSchema = CreateRateRuleInputSchema.partial().extend({
+  active: z.boolean().optional(),
+});
+
+export const QuoteFreightInputSchema = z.object({
+  customerId: CustomerIdSchema,
+  originCity: z.string().max(120).optional(),
+  destinationCity: z.string().max(120).optional(),
+  weightKg: z.number().nonnegative().optional(),
+  volumeM3: z.number().nonnegative().optional(),
+  pieces: z.number().int().nonnegative().optional(),
+});
+export type QuoteFreightInput = z.infer<typeof QuoteFreightInputSchema>;
+
+export const FreightQuoteSchema = z.object({
+  rateCardId: IdSchema.nullable(),
+  rateRuleId: IdSchema.nullable(),
+  basis: RateBasisSchema,
+  billableQuantity: z.number().nonnegative(),
+  unitPrice: MoneySchema.nullable(),
+  computedAmount: MoneySchema,
+  minimumApplied: z.boolean(),
+  amount: MoneySchema,
+});
+export type FreightQuote = z.infer<typeof FreightQuoteSchema>;
+
+export const ShipmentMetricsSchema = z.object({
+  weightKg: z.number().nonnegative(),
+  volumeM3: z.number().nonnegative(),
+  pieces: z.number().int().nonnegative(),
+});
+export type ShipmentMetrics = z.infer<typeof ShipmentMetricsSchema>;
+
 export const ChargeSchema = z.object({
   id: IdSchema,
   customerId: CustomerIdSchema.nullable(),
@@ -304,6 +390,12 @@ export const ChargeSchema = z.object({
   waybillNo: z.string().nullable(),
   description: z.string(),
   amount: MoneySchema,
+  rateCardId: IdSchema.nullable(),
+  rateRuleId: IdSchema.nullable(),
+  basis: RateBasisSchema.nullable(),
+  billableQuantity: z.number().nonnegative().nullable(),
+  unitPrice: MoneySchema.nullable(),
+  minimumApplied: z.boolean().nullable(),
   createdAt: TimestampSchema,
 });
 export type Charge = z.infer<typeof ChargeSchema>;
