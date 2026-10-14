@@ -32,6 +32,7 @@ import {
 
 const ListOrdersQuery = PageQuerySchema.extend({
   status: z.string().trim().max(40).optional(),
+  customerId: z.string().uuid().optional(),
 });
 
 const ImportOrdersBody = z.object({
@@ -332,23 +333,34 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     const query = parseQuery(ListOrdersQuery, request.query);
     const status = query.status ?? "";
     const like = `%${query.q ?? ""}%`;
+    const customerFilter = query.customerId ?? null;
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1
           and ($2 = '' or status = $2)
           and ($3::uuid is null or customer_id = $3)
           and ($4 = '%%' or reference ilike $4)
+          and ($5::uuid is null or customer_id = $5)
         order by created_at desc
-        limit $5 offset $6`,
-      [principal.tenantId, status, scope, like, query.pageSize ?? 20, ((query.page ?? 1) - 1) * (query.pageSize ?? 20)],
+        limit $6 offset $7`,
+      [
+        principal.tenantId,
+        status,
+        scope,
+        like,
+        customerFilter,
+        query.pageSize ?? 20,
+        ((query.page ?? 1) - 1) * (query.pageSize ?? 20),
+      ],
     );
     const { rows: countRows } = await db.query(
       `select count(*)::int as total from orders.sales_order
         where tenant_id = $1
           and ($2 = '' or status = $2)
           and ($3::uuid is null or customer_id = $3)
-          and ($4 = '%%' or reference ilike $4)`,
-      [principal.tenantId, status, scope, like],
+          and ($4 = '%%' or reference ilike $4)
+          and ($5::uuid is null or customer_id = $5)`,
+      [principal.tenantId, status, scope, like, customerFilter],
     );
     const items = await hydrate(rows);
     return { items, page: query.page ?? 1, pageSize: query.pageSize ?? 20, total: Number(countRows[0]?.["total"] ?? 0) };

@@ -83,9 +83,17 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       listItems: () => get<Page<Item>>("/api/v1/mdm/items"),
     },
     orders: {
-      list: (query: { status?: string; page?: number; pageSize?: number } = {}) => {
+      list: (query: {
+        status?: string;
+        q?: string;
+        customerId?: string;
+        page?: number;
+        pageSize?: number;
+      } = {}) => {
         const params = new URLSearchParams();
         if (query.status) params.set("status", query.status);
+        if (query.q) params.set("q", query.q);
+        if (query.customerId) params.set("customerId", query.customerId);
         if (query.page) params.set("page", String(query.page));
         if (query.pageSize) params.set("pageSize", String(query.pageSize));
         const suffix = params.toString() ? `?${params.toString()}` : "";
