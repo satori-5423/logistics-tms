@@ -66,6 +66,14 @@ const ITEMS = [
   { id: "ffffffff-0000-4000-8000-000000000005", sku: "SKU-3001", name: "USB-C Cable 2m", unit: "PCS", weight: 0.08, volume: 0.0005, batch: false, expiry: false },
 ];
 
+const RATES = [
+  { id: "bbbbbbbb-0000-4000-8000-000000000001", carrier: "eeeeeeee-0000-4000-8000-000000000001", origin: "Shanghai", destination: "Beijing", service: "EXPRESS", days: 2, amount: 8000 },
+  { id: "bbbbbbbb-0000-4000-8000-000000000002", carrier: "eeeeeeee-0000-4000-8000-000000000002", origin: "Shanghai", destination: "Beijing", service: "STANDARD", days: 4, amount: 5500 },
+  { id: "bbbbbbbb-0000-4000-8000-000000000003", carrier: "eeeeeeee-0000-4000-8000-000000000001", origin: "Shanghai", destination: "Shanghai", service: "EXPRESS", days: 1, amount: 3000 },
+  { id: "bbbbbbbb-0000-4000-8000-000000000004", carrier: "eeeeeeee-0000-4000-8000-000000000002", origin: "Shanghai", destination: "Shanghai", service: "STANDARD", days: 1, amount: 2000 },
+  { id: "bbbbbbbb-0000-4000-8000-000000000005", carrier: "eeeeeeee-0000-4000-8000-000000000001", origin: "Beijing", destination: "Shanghai", service: "EXPRESS", days: 2, amount: 8500 }
+];
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL ?? "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics",
   max: 4,
@@ -120,6 +128,15 @@ async function main(): Promise<void> {
       `insert into mdm.item (id, tenant_id, sku, name, unit, weight_kg, volume_m3, batch_tracked, expiry_tracked)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing`,
       [item.id, T, item.sku, item.name, item.unit, item.weight, item.volume, item.batch, item.expiry],
+    );
+  }
+
+  for (const rate of RATES) {
+    await pool.query(
+      `insert into mdm.carrier_rate
+         (id, tenant_id, carrier_id, origin_city, destination_city, service_level, transit_days, amount, currency)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, 'CNY') on conflict (id) do nothing`,
+      [rate.id, T, rate.carrier, rate.origin, rate.destination, rate.service, rate.days, rate.amount],
     );
   }
 

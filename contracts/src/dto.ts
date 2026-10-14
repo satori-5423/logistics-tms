@@ -57,6 +57,26 @@ export const ItemSchema = z.object({
 });
 export type Item = z.infer<typeof ItemSchema>;
 
+export const CarrierRateQuerySchema = z.object({
+  originCity: z.string().min(1),
+  destinationCity: z.string().min(1),
+  serviceLevel: z.string().optional(),
+  weightKg: z.number().nonnegative().optional(),
+  volumeM3: z.number().nonnegative().optional(),
+});
+export type CarrierRateQuery = z.infer<typeof CarrierRateQuerySchema>;
+
+export const CarrierRateQuoteSchema = z.object({
+  carrierId: IdSchema,
+  carrierName: z.string(),
+  serviceLevel: z.string(),
+  transitDays: z.number().int().positive(),
+  amount: MoneySchema,
+  validFrom: DateOnlySchema.nullable(),
+  validTo: DateOnlySchema.nullable(),
+});
+export type CarrierRateQuote = z.infer<typeof CarrierRateQuoteSchema>;
+
 /* --------------------------------------------------------------------- orders */
 
 export const OrderStatusSchema = z.enum([
