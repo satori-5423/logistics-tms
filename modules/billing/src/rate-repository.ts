@@ -1,29 +1,17 @@
 import { randomUUID } from "node:crypto";
-import type { Db } from "@logistics/contracts";
-import { isRateBasis, type RateBasis, type RateCard, type RateRule } from "./pricing.ts";
+import type {
+  CreateRateCardInput,
+  CreateRateRuleInput,
+  Db,
+  RateCard,
+  RateRule,
+} from "@logistics/contracts";
+import type { z } from "zod";
+import type { UpdateRateCardInputSchema, UpdateRateRuleInputSchema } from "@logistics/contracts";
+import { isRateBasis, type RateCardWithRules } from "./pricing.ts";
 
-export interface CreateRateCardInput {
-  tenantId: string;
-  name: string;
-  customerId?: string | null;
-  active?: boolean;
-  effectiveFrom?: string | null;
-  effectiveTo?: string | null;
-}
-
-export interface CreateRateRuleInput {
-  tenantId: string;
-  rateCardId: string;
-  name: string;
-  priority?: number;
-  originCity?: string | null;
-  destinationCity?: string | null;
-  basis: RateBasis;
-  unitPrice: number;
-  currency?: string;
-  minimumCharge?: number;
-  active?: boolean;
-}
+type UpdateRateCardInput = z.infer<typeof UpdateRateCardInputSchema>;
+type UpdateRateRuleInput = z.infer<typeof UpdateRateRuleInputSchema>;
 
 interface CardRow {
   id: string;
@@ -32,25 +20,7 @@ interface CardRow {
   active: boolean;
   effective_from: string | null;
   effective_to: string | null;
-}
-
-interface CardRuleRow {
-  card_id: string;
-  card_name: string;
-  customer_id: string | null;
-  card_active: boolean;
-  effective_from: string | null;
-  effective_to: string | null;
-  rule_id: string | null;
-  rule_name: string | null;
-  priority: number | null;
-  origin_city: string | null;
-  destination_city: string | null;
-  basis: string | null;
-  unit_price: number | null;
-  currency: string | null;
-  minimum_charge: number | null;
-  rule_active: boolean | null;
+  created_at: Date | string;
 }
 
 interface RuleRow {
@@ -65,6 +35,32 @@ interface RuleRow {
   currency: string;
   minimum_charge: number;
   active: boolean;
+  created_at: Date | string;
+}
+
+interface CardRuleRow {
+  card_id: string;
+  card_name: string;
+  customer_id: string | null;
+  card_active: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  card_created_at: Date | string;
+  rule_id: string | null;
+  rule_name: string | null;
+  priority: number | null;
+  origin_city: string | null;
+  destination_city: string | null;
+  basis: string | null;
+  unit_price: number | null;
+  currency: string | null;
+  minimum_charge: number | null;
+  rule_active: boolean | null;
+  rule_created_at: Date | string | null;
+}
+
+function iso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapCard(row: CardRow): RateCard {
@@ -75,7 +71,7 @@ function mapCard(row: CardRow): RateCard {
     active: row.active,
     effectiveFrom: row.effective_from,
     effectiveTo: row.effective_to,
-    rules: [],
+    createdAt: iso(row.created_at),
   };
 }
 
@@ -91,15 +87,15 @@ function mapRule(row: RuleRow): RateRule {
     originCity: row.origin_city,
     destinationCity: row.destination_city,
     basis: row.basis,
-    unitPrice: row.unit_price,
-    currency: row.currency,
-    minimumCharge: row.minimum_charge,
+    unitPrice: { amount: row.unit_price, currency: row.currency },
+    minimumCharge: { amount: row.minimum_charge, currency: row.currency },
     active: row.active,
+    createdAt: iso(row.created_at),
   };
 }
 
-function groupCards(rows: CardRuleRow[]): RateCard[] {
-  const cards = new Map<string, RateCard>();
+function groupCards(rows: CardRuleRow[]): RateCardWithRules[] {
+  const cards = new Map<string, RateCardWithRules>();
   for (const row of rows) {
     let card = cards.get(row.card_id);
     if (!card) {
@@ -110,6 +106,7 @@ function groupCards(rows: CardRuleRow[]): RateCard[] {
         active: row.card_active,
         effectiveFrom: row.effective_from,
         effectiveTo: row.effective_to,
+        createdAt: iso(row.card_created_at),
         rules: [],
       };
       cards.set(card.id, card);
@@ -124,14 +121,27 @@ function groupCards(rows: CardRuleRow[]): RateCard[] {
       originCity: row.origin_city,
       destinationCity: row.destination_city,
       basis: row.basis,
-      unitPrice: row.unit_price,
-      currency: row.currency ?? "CNY",
-      minimumCharge: row.minimum_charge ?? 0,
+      unitPrice: { amount: row.unit_price, currency: row.currency ?? "CNY" },
+      minimumCharge: {
+        amount: row.minimum_charge ?? 0,
+        currency: row.currency ?? "CNY",
+      },
       active: row.rule_active ?? false,
+      createdAt: row.rule_created_at === null ? iso(row.card_created_at) : iso(row.rule_created_at),
     });
   }
   return [...cards.values()];
 }
+
+const CARD_COLUMNS = `
+  id, name, customer_id, active,
+  effective_from::text as effective_from, effective_to::text as effective_to, created_at
+`;
+
+const RULE_COLUMNS = `
+  id, rate_card_id, name, priority, origin_city, destination_city, basis,
+  unit_price, currency, minimum_charge, active, created_at
+`;
 
 const CARD_RULE_SELECT = `
   select c.id            as card_id,
@@ -140,6 +150,7 @@ const CARD_RULE_SELECT = `
          c.active        as card_active,
          c.effective_from::text as effective_from,
          c.effective_to::text   as effective_to,
+         c.created_at    as card_created_at,
          r.id            as rule_id,
          r.name          as rule_name,
          r.priority,
@@ -149,7 +160,8 @@ const CARD_RULE_SELECT = `
          r.unit_price,
          r.currency,
          r.minimum_charge,
-         r.active        as rule_active
+         r.active        as rule_active,
+         r.created_at    as rule_created_at
     from billing.rate_card c
     left join billing.rate_rule r
       on r.tenant_id = c.tenant_id and r.rate_card_id = c.id
@@ -158,19 +170,17 @@ const CARD_RULE_SELECT = `
 export class RateRepository {
   constructor(private readonly db: Db) {}
 
-  async createCard(input: CreateRateCardInput): Promise<RateCard> {
+  async createCard(tenantId: string, input: CreateRateCardInput): Promise<RateCard> {
     const { rows } = await this.db.query<CardRow>(
       `insert into billing.rate_card
-         (id, tenant_id, name, customer_id, active, effective_from, effective_to)
-       values ($1, $2, $3, $4, $5, $6, $7)
-       returning id, name, customer_id, active,
-                 effective_from::text as effective_from, effective_to::text as effective_to`,
+         (id, tenant_id, name, customer_id, effective_from, effective_to)
+       values ($1, $2, $3, $4, $5, $6)
+       returning ${CARD_COLUMNS}`,
       [
         randomUUID(),
-        input.tenantId,
+        tenantId,
         input.name,
         input.customerId ?? null,
-        input.active ?? true,
         input.effectiveFrom ?? null,
         input.effectiveTo ?? null,
       ],
@@ -178,41 +188,137 @@ export class RateRepository {
     return mapCard(rows[0]!);
   }
 
-  async createRule(input: CreateRateRuleInput): Promise<RateRule> {
+  async getCard(tenantId: string, id: string): Promise<RateCard | null> {
+    const { rows } = await this.db.query<CardRow>(
+      `select ${CARD_COLUMNS} from billing.rate_card where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapCard(rows[0]) : null;
+  }
+
+  async listCards(tenantId: string): Promise<RateCard[]> {
+    const { rows } = await this.db.query<CardRow>(
+      `select ${CARD_COLUMNS} from billing.rate_card
+        where tenant_id = $1
+        order by created_at desc, id`,
+      [tenantId],
+    );
+    return rows.map(mapCard);
+  }
+
+  async updateCard(
+    tenantId: string,
+    id: string,
+    input: UpdateRateCardInput,
+  ): Promise<RateCard | null> {
+    const params: unknown[] = [];
+    const assignments: string[] = [];
+    const assign = (column: string, value: unknown): void => {
+      params.push(value);
+      assignments.push(`${column} = $${params.length}`);
+    };
+
+    if (input.name !== undefined) assign("name", input.name);
+    if (input.customerId !== undefined) assign("customer_id", input.customerId);
+    if (input.effectiveFrom !== undefined) assign("effective_from", input.effectiveFrom);
+    if (input.effectiveTo !== undefined) assign("effective_to", input.effectiveTo);
+    if (input.active !== undefined) assign("active", input.active);
+    if (assignments.length === 0) return this.getCard(tenantId, id);
+
+    params.push(tenantId);
+    const tenantParam = params.length;
+    params.push(id);
+    const idParam = params.length;
+    const { rows } = await this.db.query<CardRow>(
+      `update billing.rate_card
+          set ${assignments.join(", ")}
+        where tenant_id = $${tenantParam} and id = $${idParam}
+        returning ${CARD_COLUMNS}`,
+      params,
+    );
+    return rows[0] ? mapCard(rows[0]) : null;
+  }
+
+  async createRule(tenantId: string, input: CreateRateRuleInput): Promise<RateRule> {
     const { rows } = await this.db.query<RuleRow>(
       `insert into billing.rate_rule
          (id, tenant_id, rate_card_id, name, priority, origin_city, destination_city,
-          basis, unit_price, currency, minimum_charge, active)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-       returning id, rate_card_id, name, priority, origin_city, destination_city,
-                 basis, unit_price, currency, minimum_charge, active`,
+          basis, unit_price, currency, minimum_charge)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       returning ${RULE_COLUMNS}`,
       [
         randomUUID(),
-        input.tenantId,
+        tenantId,
         input.rateCardId,
         input.name,
         input.priority ?? 0,
         input.originCity ?? null,
         input.destinationCity ?? null,
         input.basis,
-        input.unitPrice,
-        input.currency ?? "CNY",
-        input.minimumCharge ?? 0,
-        input.active ?? true,
+        input.unitPrice.amount,
+        input.unitPrice.currency,
+        input.minimumCharge.amount,
       ],
     );
     return mapRule(rows[0]!);
   }
 
-  /** All cards of a tenant, including inactive ones, for administration. */
-  async listCards(tenantId: string): Promise<RateCard[]> {
-    const { rows } = await this.db.query<CardRuleRow>(
-      `${CARD_RULE_SELECT}
-        where c.tenant_id = $1
-        order by c.id, r.priority desc, r.id`,
-      [tenantId],
+  async getRule(tenantId: string, id: string): Promise<RateRule | null> {
+    const { rows } = await this.db.query<RuleRow>(
+      `select ${RULE_COLUMNS} from billing.rate_rule where tenant_id = $1 and id = $2`,
+      [tenantId, id],
     );
-    return groupCards(rows);
+    return rows[0] ? mapRule(rows[0]) : null;
+  }
+
+  async listRules(tenantId: string, rateCardId: string): Promise<RateRule[]> {
+    const { rows } = await this.db.query<RuleRow>(
+      `select ${RULE_COLUMNS} from billing.rate_rule
+        where tenant_id = $1 and rate_card_id = $2
+        order by priority desc, id`,
+      [tenantId, rateCardId],
+    );
+    return rows.map(mapRule);
+  }
+
+  async updateRule(
+    tenantId: string,
+    id: string,
+    input: UpdateRateRuleInput,
+  ): Promise<RateRule | null> {
+    const params: unknown[] = [];
+    const assignments: string[] = [];
+    const assign = (column: string, value: unknown): void => {
+      params.push(value);
+      assignments.push(`${column} = $${params.length}`);
+    };
+
+    if (input.rateCardId !== undefined) assign("rate_card_id", input.rateCardId);
+    if (input.name !== undefined) assign("name", input.name);
+    if (input.priority !== undefined) assign("priority", input.priority);
+    if (input.originCity !== undefined) assign("origin_city", input.originCity);
+    if (input.destinationCity !== undefined) assign("destination_city", input.destinationCity);
+    if (input.basis !== undefined) assign("basis", input.basis);
+    if (input.unitPrice !== undefined) {
+      assign("unit_price", input.unitPrice.amount);
+      assign("currency", input.unitPrice.currency);
+    }
+    if (input.minimumCharge !== undefined) assign("minimum_charge", input.minimumCharge.amount);
+    if (input.active !== undefined) assign("active", input.active);
+    if (assignments.length === 0) return this.getRule(tenantId, id);
+
+    params.push(tenantId);
+    const tenantParam = params.length;
+    params.push(id);
+    const idParam = params.length;
+    const { rows } = await this.db.query<RuleRow>(
+      `update billing.rate_rule
+          set ${assignments.join(", ")}
+        where tenant_id = $${tenantParam} and id = $${idParam}
+        returning ${RULE_COLUMNS}`,
+      params,
+    );
+    return rows[0] ? mapRule(rows[0]) : null;
   }
 
   /**
@@ -220,7 +326,11 @@ export class RateRepository {
    * the tenant-default cards, limited to the effective-date window. Rules are
    * returned together so the engine can pick the winner without extra queries.
    */
-  async findApplicableCards(tenantId: string, customerId: string, asOf: string): Promise<RateCard[]> {
+  async findApplicableCards(
+    tenantId: string,
+    customerId: string,
+    asOf: string,
+  ): Promise<RateCardWithRules[]> {
     const { rows } = await this.db.query<CardRuleRow>(
       `${CARD_RULE_SELECT}
         where c.tenant_id = $1

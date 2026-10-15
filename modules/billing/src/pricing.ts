@@ -1,56 +1,18 @@
+import { RateBasisSchema } from "@logistics/contracts";
+import type { FreightQuote, RateBasis, RateCard, RateRule, ShipmentMetrics } from "@logistics/contracts";
+
 /**
  * Pure freight pricing engine.
  *
- * The engine has no database or contract dependency on purpose: it takes a
- * snapshot of the applicable rate cards and the shipment metrics, and returns
- * either a quote with full rule traceability or null when nothing matches.
- * HTTP routes and the shipment.delivered handler are wired once the additive
- * contract from issue #39 is available.
+ * The engine takes a snapshot of the applicable rate cards and the shipment
+ * metrics, then returns a quote with full rule traceability or null when no
+ * rule matches. Repository, HTTP routes and the shipment.delivered handler are
+ * the only persistence/wiring layers.
  */
 
-export const RATE_BASES = ["WEIGHT", "VOLUME", "PIECE", "FLAT"] as const;
-export type RateBasis = (typeof RATE_BASES)[number];
-
-export function isRateBasis(value: string): value is RateBasis {
-  return (RATE_BASES as readonly string[]).includes(value);
-}
-
-export interface RateRule {
-  id: string;
-  rateCardId: string;
-  name: string;
-  /** Higher wins when customer and route specificity are equal. */
-  priority: number;
-  /** null means "any origin". */
-  originCity: string | null;
-  /** null means "any destination". */
-  destinationCity: string | null;
-  basis: RateBasis;
-  /** Minor units per billable unit (kg, m3, piece, or a flat fee). */
-  unitPrice: number;
-  currency: string;
-  /** Minor units. Applied when the computed amount is lower. */
-  minimumCharge: number;
-  active: boolean;
-}
-
-export interface RateCard {
-  id: string;
-  name: string;
-  /** null means the tenant-default card. */
-  customerId: string | null;
-  active: boolean;
-  /** ISO date (YYYY-MM-DD), inclusive. */
-  effectiveFrom: string | null;
-  /** ISO date (YYYY-MM-DD), inclusive. */
-  effectiveTo: string | null;
+/** A rate card plus its rules, grouped for matching. */
+export interface RateCardWithRules extends RateCard {
   rules: RateRule[];
-}
-
-export interface ShipmentMetrics {
-  weightKg: number;
-  volumeM3: number;
-  pieces: number;
 }
 
 export interface QuoteRequest {
@@ -62,25 +24,15 @@ export interface QuoteRequest {
   asOf: string;
 }
 
-export interface FreightQuote {
-  rateCardId: string;
-  rateRuleId: string;
-  basis: RateBasis;
-  billableQuantity: number;
-  unitPrice: number;
-  currency: string;
-  /** Amount before the minimum charge is applied, in minor units. */
-  computedAmount: number;
-  minimumApplied: boolean;
-  /** Final amount in minor units. */
-  amount: number;
-}
-
 interface Candidate {
-  card: RateCard;
+  card: RateCardWithRules;
   rule: RateRule;
   customerSpecific: number;
   routeSpecificity: number;
+}
+
+export function isRateBasis(value: string): value is RateBasis {
+  return RateBasisSchema.safeParse(value).success;
 }
 
 function normalizedCity(value: string | null): string | null {
@@ -142,7 +94,10 @@ export function billableQuantity(basis: RateBasis, metrics: ShipmentMetrics): nu
  *
  * Returns null when no active card and rule combination matches.
  */
-export function quoteFreight(cards: readonly RateCard[], request: QuoteRequest): FreightQuote | null {
+export function quoteFreight(
+  cards: readonly RateCardWithRules[],
+  request: QuoteRequest,
+): FreightQuote | null {
   const candidates: Candidate[] = [];
 
   for (const card of cards) {
@@ -169,21 +124,21 @@ export function quoteFreight(cards: readonly RateCard[], request: QuoteRequest):
   const winner = candidates[0]!;
   const { rule } = winner;
 
-  const unitPrice = Math.max(0, Math.trunc(rule.unitPrice));
-  const minimumCharge = Math.max(0, Math.trunc(rule.minimumCharge));
+  const unitPrice = Math.max(0, Math.trunc(rule.unitPrice.amount));
+  const minimumCharge = Math.max(0, Math.trunc(rule.minimumCharge.amount));
+  const currency = rule.unitPrice.currency;
   const quantity = billableQuantity(rule.basis, request.metrics);
-  const computedAmount = Math.round(unitPrice * quantity);
-  const minimumApplied = computedAmount < minimumCharge;
+  const computed = Math.round(unitPrice * quantity);
+  const minimumApplied = computed < minimumCharge;
 
   return {
     rateCardId: winner.card.id,
     rateRuleId: rule.id,
     basis: rule.basis,
     billableQuantity: quantity,
-    unitPrice,
-    currency: rule.currency,
-    computedAmount,
+    unitPrice: { amount: unitPrice, currency },
+    computedAmount: { amount: computed, currency },
     minimumApplied,
-    amount: minimumApplied ? minimumCharge : computedAmount,
+    amount: { amount: minimumApplied ? minimumCharge : computed, currency },
   };
 }

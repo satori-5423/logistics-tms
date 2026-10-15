@@ -1,12 +1,13 @@
 import { fileURLToPath } from "node:url";
 import type { AppModule, EventHandler } from "@logistics/contracts";
 import { BillingService } from "./billing-service.ts";
+import { RateRepository } from "./rate-repository.ts";
+import { RateService } from "./rate-service.ts";
 import { registerBillingRoutes } from "./routes.ts";
 
 /**
- * Fallback while the rate-card contract from issue #39 is pending: a flat
- * freight fee per delivered shipment. The pricing engine in pricing.ts already
- * supports customer, route, weight, volume, piece and minimum-charge rules.
+ * Fallback when no rate rule matches, or when the order metrics cannot be
+ * resolved. Rate cards take precedence as soon as a rule matches.
  */
 const FLAT_FREIGHT_FEE = { amount: 5000, currency: "CNY" };
 
@@ -23,15 +24,47 @@ export const billingModule: AppModule = {
   },
 
   createEventHandlers(ctx) {
+    const rates = new RateService(new RateRepository(ctx.db));
+    const billing = ctx.ports.billing as BillingService;
+
     const shipmentDelivered: EventHandler = async (event) => {
       if (event.name !== "shipment.delivered") return;
-      await ctx.ports.billing.createCharge({
-        tenantId: event.tenantId,
-        customerId: event.payload.customerId,
-        orderId: event.payload.orderId,
-        waybillNo: event.payload.waybillNo,
-        description: "Freight charge",
-        amount: FLAT_FREIGHT_FEE,
+
+      const { tenantId } = event;
+      const { orderId, customerId, waybillNo } = event.payload;
+      const [metrics, waybill] = await Promise.all([
+        ctx.ports.orders.getShipmentMetrics(tenantId, orderId),
+        ctx.ports.transport.getByWaybillNo(tenantId, waybillNo),
+      ]);
+
+      const quote = metrics
+        ? await rates.quote(
+            tenantId,
+            {
+              customerId,
+              originCity: waybill?.originCity,
+              destinationCity: waybill?.destinationCity,
+              weightKg: metrics.weightKg,
+              volumeM3: metrics.volumeM3,
+              pieces: metrics.pieces,
+            },
+            event.occurredAt.slice(0, 10),
+          )
+        : null;
+
+      await billing.createCharge({
+        tenantId,
+        customerId,
+        orderId,
+        waybillNo,
+        description: quote ? "Freight charge" : "Freight charge (flat fallback)",
+        amount: quote ? quote.amount : FLAT_FREIGHT_FEE,
+        rateCardId: quote?.rateCardId ?? null,
+        rateRuleId: quote?.rateRuleId ?? null,
+        basis: quote?.basis ?? null,
+        billableQuantity: quote?.billableQuantity ?? null,
+        unitPrice: quote?.unitPrice?.amount ?? null,
+        minimumApplied: quote?.minimumApplied ?? false,
       });
     };
     return { "shipment.delivered": shipmentDelivered };

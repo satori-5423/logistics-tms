@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { BillingPort, Charge, Db } from "@logistics/contracts";
-import type { RateBasis } from "./pricing.ts";
+import type { BillingPort, Charge, Db, RateBasis } from "@logistics/contracts";
+import { isRateBasis } from "./pricing.ts";
 
 interface ChargeRow {
   id: string;
@@ -10,6 +10,12 @@ interface ChargeRow {
   description: string;
   amount: number;
   currency: string;
+  rate_card_id: string | null;
+  rate_rule_id: string | null;
+  basis: string | null;
+  billable_quantity: string | number | null;
+  unit_price: number | null;
+  minimum_applied: boolean | null;
   created_at: Date | string;
 }
 
@@ -43,12 +49,13 @@ function mapCharge(row: ChargeRow): Charge {
     waybillNo: row.waybill_no,
     description: row.description,
     amount: { amount: row.amount, currency: row.currency },
-    rateCardId: null,
-    rateRuleId: null,
-    basis: null,
-    billableQuantity: null,
-    unitPrice: null,
-    minimumApplied: null,
+    rateCardId: row.rate_card_id,
+    rateRuleId: row.rate_rule_id,
+    basis: row.basis !== null && isRateBasis(row.basis) ? row.basis : null,
+    billableQuantity: row.billable_quantity === null ? null : Number(row.billable_quantity),
+    unitPrice:
+      row.unit_price === null ? null : { amount: row.unit_price, currency: row.currency },
+    minimumApplied: row.minimum_applied,
     createdAt: iso(row.created_at),
   };
 }
