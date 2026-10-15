@@ -8,6 +8,8 @@ import {
   publicTrackingUnavailable,
   redactWaybillNo,
 } from "./public-tracking.ts";
+import { registerPodRoutes } from "./pod-routes.ts";
+import { registerExceptionRoutes } from "./exception-routes.ts";
 
 export interface TrackingRouteDeps {
   /** Shared per-process limiter; tests inject one with a controllable clock. */
@@ -16,6 +18,9 @@ export interface TrackingRouteDeps {
 
 export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext, deps: TrackingRouteDeps = {}): void {
   const publicTrackingLimiter = deps.publicTrackingLimiter ?? createPublicTrackingLimiter();
+
+  registerPodRoutes(app, ctx);
+  registerExceptionRoutes(app, ctx);
 
   app.post(
     "/api/v1/tracking/events",
