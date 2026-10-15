@@ -253,7 +253,7 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     ).rejects.toMatchObject({ code: "UNPROCESSABLE" });
 
     await expect(lotsFor(tenantId)).resolves.toMatchObject([{ qtyAllocated: 8, available: 2 }]);
-  }, 20_000);
+  });
 
   it("lets two orders split stock across lots without deadlocking", { retry: 2 }, async () => {
     const tenantId = newTenant();
@@ -273,5 +273,5 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     const lots = await lotsFor(tenantId);
     expect(lots.reduce((total, entry) => total + entry.qtyAllocated, 0)).toBe(12);
     expect(lots.every((entry) => entry.available === 0)).toBe(true);
-  }, 20_000);
+  });
 });
