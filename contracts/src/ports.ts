@@ -166,6 +166,8 @@ export interface FilePort {
 
 export interface OrdersPort {
   getShipmentMetrics(tenantId: string, orderId: string): Promise<ShipmentMetrics | null>;
+  /** Customer that owns the order, used for object-level file authorization. */
+  getOrderCustomer(tenantId: string, orderId: string): Promise<string | null>;
 }
 
 export interface Ports {

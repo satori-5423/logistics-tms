@@ -11,6 +11,14 @@ export class OrderMetricsService implements OrdersPort {
     private readonly mdm: MdmPort,
   ) {}
 
+  async getOrderCustomer(tenantId: string, orderId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ customer_id: string }>(
+      `select customer_id from orders.sales_order where tenant_id = $1 and id = $2`,
+      [tenantId, orderId],
+    );
+    return rows[0]?.customer_id ?? null;
+  }
+
   async getShipmentMetrics(tenantId: string, orderId: string): Promise<ShipmentMetrics | null> {
     const { rows } = await this.db.query<{ item_id: string; quantity: number }>(
       `select l.item_id, l.quantity
