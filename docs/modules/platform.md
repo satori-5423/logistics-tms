@@ -26,8 +26,8 @@ POST /auth/register, POST /auth/login, GET /auth/me, GET /platform/users, POST /
 
 ### Files
 
-- `POST /api/v1/files` (multipart field `file`, optional `ownerEntity`/`ownerId` query) stores a file for the caller's tenant and returns a `FileObject`.
-- `GET /api/v1/files/:id` streams the file back to authenticated tenant members.
+- `POST /api/v1/files` (multipart field `file`, optional `ownerEntity`/`ownerId` query) stores a file for the caller's tenant and returns a `FileObject`. Requires `files:write`.
+- `GET /api/v1/files/:id` streams the file back to callers with `files:read`; customer accounts have no file permissions and must go through a tracking POD route once object-level ACL lands.
 - Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed by generated id so user filenames never touch the path.
 - Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
 - Object-level ACL (POD visible to the owning customer only) is still open; track it in issue #48. Do not expose these URLs publicly yet.
