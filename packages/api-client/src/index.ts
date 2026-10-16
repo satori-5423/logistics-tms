@@ -41,6 +41,32 @@ export interface Principal {
   customerId?: string;
 }
 
+export interface CarrierRate {
+  id: string;
+  carrierId: string;
+  carrierName: string;
+  originCity: string;
+  destinationCity: string;
+  serviceLevel: string;
+  transitDays: number;
+  amount: { amount: number; currency: string };
+  validFrom: string | null;
+  validTo: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CarrierRateInput {
+  carrierId: string;
+  originCity: string;
+  destinationCity: string;
+  serviceLevel?: string;
+  transitDays?: number;
+  amount: { amount: number; currency: string };
+  validFrom?: string | null;
+  validTo?: string | null;
+}
+
 export interface ApiClientOptions {
   baseUrl: string;
   getToken?: () => string | null;
@@ -81,6 +107,28 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<Customer>("/api/v1/mdm/customers", input),
       listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
       listItems: () => get<Page<Item>>("/api/v1/mdm/items"),
+      listCarrierRates: (query: {
+        carrierId?: string;
+        originCity?: string;
+        destinationCity?: string;
+        serviceLevel?: string;
+        active?: boolean;
+        page?: number;
+        pageSize?: number;
+      } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: CarrierRate[]; total: number }>(`/api/v1/mdm/carrier-rates${suffix}`);
+      },
+      createCarrierRate: (input: CarrierRateInput) =>
+        post<CarrierRate>("/api/v1/mdm/carrier-rates", input),
+      updateCarrierRate: (id: string, input: Partial<CarrierRateInput>) =>
+        request<CarrierRate>("PATCH", `/api/v1/mdm/carrier-rates/${id}`, input),
+      archiveCarrierRate: (id: string) =>
+        post<CarrierRate>(`/api/v1/mdm/carrier-rates/${id}/archive`),
     },
     orders: {
       list: (query: {
