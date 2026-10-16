@@ -1,17 +1,21 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { ModuleContext } from "@logistics/contracts";
+import type { ModuleContext, Principal } from "@logistics/contracts";
 import {
   AppError,
+  CreateInvoiceInputSchema,
   CreateRateCardInputSchema,
   CreateRateRuleInputSchema,
+  CreateStatementInputSchema,
   IdSchema,
   QuoteFreightInputSchema,
+  StatementStatusSchema,
   UpdateRateCardInputSchema,
   UpdateRateRuleInputSchema,
 } from "@logistics/contracts";
 import {
   parseBody,
+  parseQuery,
   principalOf,
   requireAuth,
   requirePermission,
@@ -20,8 +24,19 @@ import {
 import type { BillingService } from "./billing-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
+import { invoiceCsv, statementCsv } from "./statement-csv.ts";
+import { StatementService } from "./statement-service.ts";
 
 const IdParams = z.object({ id: IdSchema });
+
+const StatementListQuery = z.object({
+  customerId: IdSchema.optional(),
+  status: StatementStatusSchema.optional(),
+});
+
+const InvoiceListQuery = z.object({
+  customerId: IdSchema.optional(),
+});
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -50,8 +65,37 @@ async function recordAudit(
   });
 }
 
+/**
+ * Staff with billing:read see the whole tenant; a bound customer is limited to
+ * its own records. Unbound customers and unrelated staff roles are rejected.
+ */
+function customerScope(principal: Principal): string | null {
+  if (principal.customerId) return principal.customerId;
+  if (principal.permissions.includes("billing:read")) return null;
+  throw new AppError("FORBIDDEN", "missing permission: billing:read");
+}
+
+function assertVisible(principal: Principal, customerId: string, entity: string): void {
+  if (principal.customerId) {
+    if (principal.customerId !== customerId) {
+      throw new AppError("NOT_FOUND", `${entity} not found`);
+    }
+    return;
+  }
+  if (!principal.permissions.includes("billing:read")) {
+    throw new AppError("FORBIDDEN", "missing permission: billing:read");
+  }
+}
+
+function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyReply {
+  reply.header("Content-Type", "text/csv; charset=utf-8");
+  reply.header("Content-Disposition", `attachment; filename="${filename}"`);
+  return reply.send(csv);
+}
+
 export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const rates = new RateService(new RateRepository(ctx.db));
+  const statements = new StatementService(ctx.db, ctx.ports.reference, ctx.clock);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -172,6 +216,118 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       );
       if (!quote) throw new AppError("UNPROCESSABLE", "no matching rate rule");
       return quote;
+    },
+  );
+
+  app.get("/api/v1/statements", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const scope = customerScope(principal);
+    const query = parseQuery(StatementListQuery, request.query);
+    const items = await statements.list(principal.tenantId, {
+      customerId: scope ?? query.customerId,
+      status: query.status,
+    });
+    return { items };
+  });
+
+  app.post(
+    "/api/v1/statements",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateStatementInputSchema, request.body);
+      const customer = await ctx.ports.mdm.getCustomer(tenantId, input.customerId);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+
+      const statement = await statements.generate(tenantId, input);
+      await recordAudit(ctx, request, "statement.generate", "statement", statement.id, {
+        customerId: statement.customerId,
+        periodStart: statement.periodStart,
+        periodEnd: statement.periodEnd,
+        chargeCount: statement.chargeCount,
+      });
+      reply.code(201);
+      return statement;
+    },
+  );
+
+  app.get("/api/v1/statements/:id", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const statement = await statements.get(principal.tenantId, parseId(request.params));
+    if (!statement) throw new AppError("NOT_FOUND", "statement not found");
+    assertVisible(principal, statement.customerId, "statement");
+    return statement;
+  });
+
+  app.post(
+    "/api/v1/statements/:id/lock",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const statement = await statements.lock(tenantId, id);
+      if (!statement) throw new AppError("NOT_FOUND", "statement not found");
+      await recordAudit(ctx, request, "statement.lock", "statement", statement.id, {
+        customerId: statement.customerId,
+      });
+      return statement;
+    },
+  );
+
+  app.get(
+    "/api/v1/statements/:id/export",
+    { preHandler: [requireAuth()] },
+    async (request, reply) => {
+      const principal = principalOf(request);
+      const id = parseId(request.params);
+      const statement = await statements.get(principal.tenantId, id);
+      if (!statement) throw new AppError("NOT_FOUND", "statement not found");
+      assertVisible(principal, statement.customerId, "statement");
+      return sendCsv(reply, `statement-${statement.id}.csv`, statementCsv(statement));
+    },
+  );
+
+  app.post(
+    "/api/v1/invoices",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(CreateInvoiceInputSchema, request.body);
+      const invoice = await statements.createInvoice(tenantOf(request), input.statementId);
+      await recordAudit(ctx, request, "invoice.issue", "invoice", invoice.id, {
+        statementId: invoice.statementId,
+        invoiceNo: invoice.invoiceNo,
+      });
+      reply.code(201);
+      return invoice;
+    },
+  );
+
+  app.get("/api/v1/invoices", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const scope = customerScope(principal);
+    const query = parseQuery(InvoiceListQuery, request.query);
+    const items = await statements.listInvoices(principal.tenantId, scope ?? query.customerId);
+    return { items };
+  });
+
+  app.get("/api/v1/invoices/:id", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const invoice = await statements.getInvoice(principal.tenantId, parseId(request.params));
+    if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
+    assertVisible(principal, invoice.customerId, "invoice");
+    return invoice;
+  });
+
+  app.get(
+    "/api/v1/invoices/:id/export",
+    { preHandler: [requireAuth()] },
+    async (request, reply) => {
+      const principal = principalOf(request);
+      const id = parseId(request.params);
+      const invoice = await statements.getInvoice(principal.tenantId, id);
+      if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
+      assertVisible(principal, invoice.customerId, "invoice");
+      return sendCsv(reply, `invoice-${invoice.id}.csv`, invoiceCsv(invoice));
     },
   );
 }

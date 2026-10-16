@@ -10,6 +10,9 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.charge` | One freight charge per delivered order, with the pricing snapshot |
 | `billing.rate_card` | Named price list, either customer-specific or tenant-default |
 | `billing.rate_rule` | A price line inside a rate card |
+| `billing.statement` | One period statement per customer and currency |
+| `billing.statement_line` | Charge snapshots included in a statement |
+| `billing.invoice` | Invoice issued from a locked statement |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
 also have an effective-date window (`effective_from` / `effective_to`, both
@@ -65,6 +68,22 @@ Every charge stores the winning `rate_card_id`, `rate_rule_id`, `basis`,
 historical snapshots and intentionally have no foreign key, so changing or
 retiring a rate card never rewrites how a delivered shipment was billed.
 
+## Statements and invoices
+
+A statement aggregates one customer's charges for a period and currency. The
+period is inclusive; generation copies the matching charges into
+`billing.statement_line`, so later charge edits never rewrite the document.
+Charges already included in a locked statement are excluded from new drafts.
+
+- `POST /api/v1/statements` creates or refreshes a `DRAFT`.
+- Regenerating a `DRAFT` replaces its lines and totals; a `LOCKED` statement
+  returns `CONFLICT`.
+- `POST /api/v1/statements/:id/lock` freezes the lines and rejects any charge
+  that is already locked in another statement.
+- `POST /api/v1/invoices` requires a locked statement. It issues one immutable
+  invoice per statement (`INV-<year>-<sequence>`) and is idempotent on retry.
+- Statement and invoice CSV exports return `text/csv`; amounts use major units.
+
 ## HTTP API
 
 | Method | Path | Permission | Purpose |
@@ -77,10 +96,20 @@ retiring a rate card never rewrites how a delivered shipment was billed.
 | GET | `/api/v1/rate-cards/:id/rules` | `billing:read` | List a card's rules |
 | POST | `/api/v1/rate-rules` | `billing:write` | Create a rule |
 | PATCH | `/api/v1/rate-rules/:id` | `billing:write` | Update or deactivate a rule |
+| GET | `/api/v1/statements` | `billing:read`, or a bound customer | List statements |
+| POST | `/api/v1/statements` | `billing:write` | Generate or refresh a draft statement |
+| GET | `/api/v1/statements/:id` | `billing:read`, or the owning customer | Statement detail with lines |
+| POST | `/api/v1/statements/:id/lock` | `billing:write` | Lock a statement |
+| GET | `/api/v1/statements/:id/export` | `billing:read`, or the owning customer | Statement CSV |
+| POST | `/api/v1/invoices` | `billing:write` | Issue an invoice from a locked statement |
+| GET | `/api/v1/invoices` | `billing:read`, or a bound customer | List invoices |
+| GET | `/api/v1/invoices/:id` | `billing:read`, or the owning customer | Invoice detail with lines |
+| GET | `/api/v1/invoices/:id/export` | `billing:read`, or the owning customer | Invoice CSV |
 
-Staff see all charges of the tenant. A customer account only sees charges whose
-`customer_id` matches the account, which is why `createCharge` takes the
-customer id from the event. Rate-card management and quoting are staff-only.
+Staff see all charges, statements and invoices of the tenant. A customer account
+only sees records whose `customer_id` matches the account, which is why
+`createCharge` takes the customer id from the event. Rate-card management,
+statement generation/locking and invoicing are staff-only.
 
 ## Tests
 
@@ -93,5 +122,10 @@ customer id from the event. Rate-card management and quoting are staff-only.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
+- `src/statement-csv.test.ts`: CSV headers, amount formatting and escaping.
+- `src/statement-service.integration.test.ts`: generation, draft refresh,
+  locking, overlapping-charge conflict, invoicing and CSV data.
+- `src/statement-routes.integration.test.ts`: HTTP generation/lock/invoice,
+  customer scoping, permissions, validation and exports.
 
 Database-backed tests skip when no database is reachable.
