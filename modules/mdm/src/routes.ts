@@ -6,11 +6,15 @@ import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 import {
+  CarrierRateListQuery,
+  type CarrierRateFilters,
   CreateCarrierInput,
+  CreateCarrierRateInput,
   CreateCustomerInput,
   CreateItemInput,
   CreateWarehouseInput,
   UpdateCarrierInput,
+  UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateWarehouseInput,
@@ -47,6 +51,25 @@ async function recordAudit(
     entityId,
     data,
   });
+}
+
+function assertValidityWindow(
+  validFrom: string | null | undefined,
+  validTo: string | null | undefined,
+): void {
+  if (validFrom && validTo && validFrom > validTo) {
+    throw new AppError("VALIDATION_FAILED", "validFrom must not be after validTo");
+  }
+}
+
+async function ensureActiveCarrier(
+  repository: MdmRepository,
+  tenantId: string,
+  carrierId: string,
+): Promise<void> {
+  const carrier = await repository.getCarrier(tenantId, carrierId);
+  if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
+  if (!carrier.active) throw new AppError("UNPROCESSABLE", "carrier is archived");
 }
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -269,6 +292,86 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const carrier = await repository.archiveCarrier(tenantId, id);
       if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
       await recordAudit(ctx, request, "carrier.archive", "carrier", id, { active: false });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/carrier-rates",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(CarrierRateListQuery, request.query);
+      const filters: CarrierRateFilters = {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? 20,
+        ...(query.carrierId ? { carrierId: query.carrierId } : {}),
+        ...(query.originCity ? { originCity: query.originCity } : {}),
+        ...(query.destinationCity ? { destinationCity: query.destinationCity } : {}),
+        ...(query.serviceLevel ? { serviceLevel: query.serviceLevel } : {}),
+        ...(query.validFrom ? { validFrom: query.validFrom } : {}),
+        ...(query.validTo ? { validTo: query.validTo } : {}),
+        ...(query.active === undefined ? {} : { active: query.active === "true" }),
+      };
+      const { items, total } = await repository.listCarrierRates(tenantId, filters);
+      return { items, page: filters.page, pageSize: filters.pageSize, total };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carrier-rates",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateCarrierRateInput, request.body);
+      await ensureActiveCarrier(repository, tenantId, input.carrierId);
+      assertValidityWindow(input.validFrom, input.validTo);
+      const rate = await repository.createCarrierRate(tenantId, input);
+      await recordAudit(ctx, request, "carrier_rate.create", "carrier_rate", rate.id, {
+        carrierId: rate.carrierId,
+        originCity: rate.originCity,
+        destinationCity: rate.destinationCity,
+        amount: rate.amount,
+      });
+      reply.code(201);
+      return rate;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/carrier-rates/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateCarrierRateInput, request.body);
+      const existing = await repository.getCarrierRate(tenantId, id);
+      if (!existing) throw new AppError("NOT_FOUND", "carrier rate not found");
+      if (input.carrierId !== undefined) {
+        await ensureActiveCarrier(repository, tenantId, input.carrierId);
+      }
+      assertValidityWindow(
+        input.validFrom !== undefined ? input.validFrom : existing.validFrom,
+        input.validTo !== undefined ? input.validTo : existing.validTo,
+      );
+      const rate = await repository.updateCarrierRate(tenantId, id, input);
+      if (!rate) throw new AppError("NOT_FOUND", "carrier rate not found");
+      await recordAudit(ctx, request, "carrier_rate.update", "carrier_rate", id, {
+        fields: Object.keys(input),
+      });
+      return rate;
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carrier-rates/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const rate = await repository.archiveCarrierRate(tenantId, id);
+      if (!rate) throw new AppError("NOT_FOUND", "carrier rate not found");
+      await recordAudit(ctx, request, "carrier_rate.archive", "carrier_rate", id, { active: false });
       return { ok: true };
     },
   );

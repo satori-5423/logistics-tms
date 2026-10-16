@@ -1,7 +1,8 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers and items in schema `mdm`. Other modules store
-master-data ids only and read records through `MdmPort`; they never query `mdm.*` tables.
+Owns customers, warehouses, carriers, carrier rates and items in schema `mdm`. Other
+modules store master-data ids only and read records through `MdmPort`; they never
+query `mdm.*` tables.
 
 ## HTTP API
 
@@ -19,6 +20,10 @@ master-data ids only and read records through `MdmPort`; they never query `mdm.*
 | POST | `/api/v1/mdm/carriers` | `mdm:write` | Create a carrier |
 | PATCH | `/api/v1/mdm/carriers/:id` | `mdm:write` | Update carrier fields |
 | POST | `/api/v1/mdm/carriers/:id/archive` | `mdm:write` | Archive a carrier |
+| GET | `/api/v1/mdm/carrier-rates` | `mdm:read` | List carrier rates with filters |
+| POST | `/api/v1/mdm/carrier-rates` | `mdm:write` | Create a carrier rate |
+| PATCH | `/api/v1/mdm/carrier-rates/:id` | `mdm:write` | Update a carrier rate |
+| POST | `/api/v1/mdm/carrier-rates/:id/archive` | `mdm:write` | Archive a carrier rate |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -49,16 +54,37 @@ Warehouse and carrier DTOs expose `active`. Customer and item DTOs do not expose
 yet; adding it is an additive contract change and should be proposed separately if
 the API needs to surface archive state for those two entities.
 
+## Carrier rate maintenance
+
+`mdm.carrier_rate` stores lane prices consumed by `MdmPort.quoteCarrierRates`. The
+maintenance API creates, updates, lists and archives rate rows. Creating or moving a
+rate to a carrier requires an existing active carrier.
+
+`GET /api/v1/mdm/carrier-rates` supports these optional filters:
+
+- `carrierId`, `originCity`, `destinationCity`, `serviceLevel`
+- `active=true|false`
+- `validFrom` / `validTo` as an ISO date window; a rate is included when its validity
+  overlaps the window (null bounds are open-ended)
+- `page` / `pageSize` (defaults 1 / 20, maximum page size 200)
+
+The response is `{ items, page, pageSize, total }`. `amount` is a `Money` object in
+minor units plus the ISO currency code. `PATCH` requires at least one field and
+validates that `validFrom` is not after `validTo` after merging with the stored row.
+Archive sets `active=false` only. All create, update and archive calls write an audit
+entry with action `carrier_rate.create`, `carrier_rate.update` or
+`carrier_rate.archive`.
+
 ## Migrations
 
-- `0001_mdm.sql` creates the four tables.
-- `0002_mdm_active.sql` adds `active` to customers and items (warehouses and carriers
-  already had it).
+- `0001_mdm.sql` creates the four master-data tables.
+- `0002_mdm_active.sql` adds `active` to customers and items.
+- `0003_carrier_rate.sql` creates `mdm.carrier_rate` and its lane index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update-body validation.
-- `src/repository.test.ts` covers row mapping.
+- `src/schemas.test.ts` covers update and carrier-rate body/query validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

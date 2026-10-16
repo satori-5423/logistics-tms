@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import type {
   Carrier,
@@ -8,7 +9,11 @@ import type {
   Warehouse,
 } from "@logistics/contracts";
 import type {
+  CarrierRate,
+  CarrierRateFilters,
+  CreateCarrierRateInput,
   UpdateCarrierInput,
+  UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateWarehouseInput,
@@ -16,6 +21,17 @@ import type {
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
+}
+
+function dateOnly(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
 }
 
 export function mapCustomer(row: Record<string, unknown>): Customer {
@@ -100,6 +116,23 @@ const ITEM_COLUMNS: Record<string, string> = {
   expiryTracked: "expiry_tracked",
 };
 
+export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
+  return {
+    id: String(row["id"]),
+    carrierId: String(row["carrier_id"]),
+    carrierName: String(row["carrier_name"]),
+    originCity: String(row["origin_city"]),
+    destinationCity: String(row["destination_city"]),
+    serviceLevel: String(row["service_level"]),
+    transitDays: Number(row["transit_days"]),
+    amount: { amount: Number(row["amount"]), currency: String(row["currency"]) },
+    validFrom: dateOnly(row["valid_from"]),
+    validTo: dateOnly(row["valid_to"]),
+    active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
 export class MdmRepository {
   constructor(private readonly db: Db) {}
 
@@ -150,9 +183,129 @@ export class MdmRepository {
       serviceLevel: String(row["service_level"]),
       transitDays: Number(row["transit_days"]),
       amount: { amount: Number(row["amount"]), currency: String(row["currency"]) },
-      validFrom: row["valid_from"] == null ? null : String(row["valid_from"]).slice(0, 10),
-      validTo: row["valid_to"] == null ? null : String(row["valid_to"]).slice(0, 10),
+      validFrom: dateOnly(row["valid_from"]),
+      validTo: dateOnly(row["valid_to"]),
     }));
+  }
+
+  async listCarrierRates(
+    tenantId: string,
+    query: CarrierRateFilters,
+  ): Promise<{ items: CarrierRate[]; total: number }> {
+    const filters = [
+      tenantId,
+      query.carrierId ?? null,
+      query.originCity ?? null,
+      query.destinationCity ?? null,
+      query.serviceLevel ?? null,
+      query.active ?? null,
+      query.validFrom ?? null,
+      query.validTo ?? null,
+    ];
+    const where = `from mdm.carrier_rate r
+         join mdm.carrier c
+           on c.id = r.carrier_id and c.tenant_id = r.tenant_id
+        where r.tenant_id = $1
+          and ($2::uuid is null or r.carrier_id = $2)
+          and ($3::text is null or lower(r.origin_city) = lower($3))
+          and ($4::text is null or lower(r.destination_city) = lower($4))
+          and ($5::text is null or r.service_level = $5)
+          and ($6::boolean is null or r.active = $6)
+          and ($7::date is null or r.valid_to is null or r.valid_to >= $7)
+          and ($8::date is null or r.valid_from is null or r.valid_from <= $8)`;
+    const { rows } = await this.db.query(
+      `select r.*, c.name as carrier_name ${where}
+        order by r.created_at desc
+        limit $9 offset $10`,
+      [...filters, query.pageSize, (query.page - 1) * query.pageSize],
+    );
+    const { rows: countRows } = await this.db.query(
+      `select count(*)::int as total ${where}`,
+      filters,
+    );
+    return {
+      items: rows.map(mapCarrierRate),
+      total: Number(countRows[0]?.["total"] ?? 0),
+    };
+  }
+
+  async getCarrierRate(tenantId: string, id: string): Promise<CarrierRate | null> {
+    const { rows } = await this.db.query(
+      `select r.*, c.name as carrier_name
+         from mdm.carrier_rate r
+         join mdm.carrier c
+           on c.id = r.carrier_id and c.tenant_id = r.tenant_id
+        where r.tenant_id = $1 and r.id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapCarrierRate(rows[0]) : null;
+  }
+
+  async createCarrierRate(tenantId: string, input: CreateCarrierRateInput): Promise<CarrierRate> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.carrier_rate
+         (id, tenant_id, carrier_id, origin_city, destination_city, service_level,
+          transit_days, amount, currency, valid_from, valid_to)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [
+        id,
+        tenantId,
+        input.carrierId,
+        input.originCity,
+        input.destinationCity,
+        input.serviceLevel ?? "STANDARD",
+        input.transitDays ?? 3,
+        input.amount.amount,
+        input.amount.currency,
+        input.validFrom ?? null,
+        input.validTo ?? null,
+      ],
+    );
+    const rate = await this.getCarrierRate(tenantId, id);
+    if (!rate) throw new Error("carrier rate was not persisted");
+    return rate;
+  }
+
+  async updateCarrierRate(
+    tenantId: string,
+    id: string,
+    input: UpdateCarrierRateInput,
+  ): Promise<CarrierRate | null> {
+    const values: unknown[] = [tenantId, id];
+    const assignments: string[] = [];
+    const add = (column: string, value: unknown): void => {
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    };
+    if (input.carrierId !== undefined) add("carrier_id", input.carrierId);
+    if (input.originCity !== undefined) add("origin_city", input.originCity);
+    if (input.destinationCity !== undefined) add("destination_city", input.destinationCity);
+    if (input.serviceLevel !== undefined) add("service_level", input.serviceLevel);
+    if (input.transitDays !== undefined) add("transit_days", input.transitDays);
+    if (input.amount !== undefined) {
+      add("amount", input.amount.amount);
+      add("currency", input.amount.currency);
+    }
+    if (input.validFrom !== undefined) add("valid_from", input.validFrom);
+    if (input.validTo !== undefined) add("valid_to", input.validTo);
+    if (assignments.length === 0) return this.getCarrierRate(tenantId, id);
+    const { rowCount } = await this.db.query(
+      `update mdm.carrier_rate set ${assignments.join(", ")}
+        where tenant_id = $1 and id = $2`,
+      values,
+    );
+    if (!rowCount) return null;
+    return this.getCarrierRate(tenantId, id);
+  }
+
+  async archiveCarrierRate(tenantId: string, id: string): Promise<CarrierRate | null> {
+    const { rowCount } = await this.db.query(
+      `update mdm.carrier_rate set active = false where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    if (!rowCount) return null;
+    return this.getCarrierRate(tenantId, id);
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {
