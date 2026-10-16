@@ -107,7 +107,7 @@ A single dispatcher automation runs from the architect's session:
   into the matching OpenCode session (`delivery: queue`, idempotent message ids).
 - Peak window check lives in `scripts/dispatch.sh`; the automation itself never needs to be re-scheduled.
 
-A second automation, `idle pipeline pump`, runs every 10 minutes. It stops during peak hours and otherwise nudges
+A second automation, `idle pipeline pump`, runs every 3 minutes. It stops during peak hours and otherwise nudges
 `logistics-architect` whenever there are no open PRs, no running agent sessions, ready unassigned issues, and the
 architect is idle with an empty inbox. It has no cooldown, so an idle pipeline cannot stay silent for long; it never
 creates or assigns work by itself.
