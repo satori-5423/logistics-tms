@@ -2,9 +2,14 @@
   "nav": {
     "billing": "账单"
   },
+  "status": {
+    "DRAFT": "草稿",
+    "LOCKED": "已锁定",
+    "ISSUED": "已开具"
+  },
   "billing": {
     "title": "账单与发票",
-    "subtitle": "与您订单相关的费用和发票",
+    "subtitle": "与您订单相关的费用、对账单和发票",
     "charges": "费用明细",
     "chargesHint": "为您订单记录的各项运费",
     "description": "费用说明",
@@ -12,11 +17,26 @@
     "amount": "金额",
     "createdAt": "创建时间",
     "empty": "暂无费用记录",
+    "status": "状态",
+    "period": "账期",
+    "total": "合计",
     "invoicesTitle": "发票",
-    "invoicePlaceholder": "发票开具后将在此提供下载。",
-    "downloadInvoice": "下载发票",
-    "comingSoon": "即将开放",
-    "notAvailable": "暂时无法加载费用数据，请稍后重试。",
-    "pendingBody": "工作人员将您的账户绑定到公司后，费用与发票会显示在这里。"
+    "invoicesHint": "根据对账单开具的发票",
+    "invoiceNo": "发票号",
+    "invoiceDetailTitle": "发票 {{number}}",
+    "emptyInvoices": "暂无已开具的发票",
+    "statementsTitle": "对账单",
+    "statementsHint": "按周期汇总的费用对账单",
+    "chargeCount": "费用条数",
+    "statementDetailTitle": "对账单 {{period}}",
+    "emptyStatements": "暂无已生成的对账单",
+    "viewDetail": "查看明细",
+    "downloadCsv": "下载 CSV",
+    "lines": "明细",
+    "noLines": "该单据暂无明细",
+    "close": "关闭",
+    "downloadFailed": "CSV 下载失败，请稍后重试。",
+    "notAvailable": "暂时无法加载账单数据，请稍后重试。",
+    "pendingBody": "工作人员将您的账户绑定到公司后，费用、对账单与发票会显示在这里。"
   }
 }

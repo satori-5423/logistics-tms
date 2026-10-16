@@ -2,9 +2,14 @@
   "nav": {
     "billing": "Billing"
   },
+  "status": {
+    "DRAFT": "Draft",
+    "LOCKED": "Locked",
+    "ISSUED": "Issued"
+  },
   "billing": {
     "title": "Billing",
-    "subtitle": "Charges and invoices linked to your orders",
+    "subtitle": "Charges, statements and invoices linked to your orders",
     "charges": "Charges",
     "chargesHint": "Freight charges recorded for your orders",
     "description": "Description",
@@ -12,11 +17,26 @@
     "amount": "Amount",
     "createdAt": "Created",
     "empty": "No charges recorded yet",
+    "status": "Status",
+    "period": "Period",
+    "total": "Total",
     "invoicesTitle": "Invoices",
-    "invoicePlaceholder": "Invoices will be available for download here once they are issued.",
-    "downloadInvoice": "Download invoice",
-    "comingSoon": "Coming soon",
-    "notAvailable": "Charges could not be loaded right now. Please try again later.",
-    "pendingBody": "Your charges and invoices appear here once our staff link your account to your company."
+    "invoicesHint": "Issued invoices for your statements",
+    "invoiceNo": "Invoice number",
+    "invoiceDetailTitle": "Invoice {{number}}",
+    "emptyInvoices": "No invoices issued yet",
+    "statementsTitle": "Statements",
+    "statementsHint": "Period statements generated from your charges",
+    "chargeCount": "Charges",
+    "statementDetailTitle": "Statement {{period}}",
+    "emptyStatements": "No statements generated yet",
+    "viewDetail": "View details",
+    "downloadCsv": "Download CSV",
+    "lines": "Lines",
+    "noLines": "No lines in this document",
+    "close": "Close",
+    "downloadFailed": "The CSV download failed. Please try again.",
+    "notAvailable": "Billing data could not be loaded right now. Please try again later.",
+    "pendingBody": "Your charges, statements and invoices appear here once our staff link your account to your company."
   }
 }
