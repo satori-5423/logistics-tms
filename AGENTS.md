@@ -11,6 +11,14 @@ Hard rules:
 - One PR does one thing. `npm run check` must be green. Include tests and migrations when relevant.
 - If another module blocks you, open an issue for that module and link `blocked by #N`; do not patch it.
 
+Local toolchain: if `/usr/bin/node` is broken on this machine, run Node commands through the transient nix shell:
+
+```sh
+nix shell nixpkgs#nodejs_24 -c npm run check
+```
+
+Do not install packages into the system or the nix profile; use `nix shell` only.
+
 Tools:
 
 - `scripts/forgejo.sh <api-path>`: authenticated GET against the Forgejo API (`/repos/logistics/logistics-tms/...`).
