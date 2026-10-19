@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BillingPort, Charge, Db, RateBasis } from "@logistics/contracts";
+import { withTransaction } from "@logistics/module-platform";
 import { isRateBasis } from "./pricing.ts";
 
 interface ChargeRow {
@@ -16,6 +17,10 @@ interface ChargeRow {
   billable_quantity: string | number | null;
   unit_price: number | null;
   minimum_applied: boolean | null;
+  origin_city: string | null;
+  destination_city: string | null;
+  carrier_id: string | null;
+  carrier_name: string | null;
   created_at: Date | string;
 }
 
@@ -35,6 +40,11 @@ export interface CreateChargeInput {
   billableQuantity?: number | null;
   unitPrice?: number | null;
   minimumApplied?: boolean;
+  /** Route and carrier snapshot taken from TransportPort at delivery time. */
+  originCity?: string | null;
+  destinationCity?: string | null;
+  carrierId?: string | null;
+  carrierName?: string | null;
 }
 
 function iso(value: Date | string): string {
@@ -64,30 +74,61 @@ export class BillingService implements BillingPort {
   constructor(private readonly db: Db) {}
 
   async createCharge(input: CreateChargeInput): Promise<void> {
-    await this.db.query(
-      `insert into billing.charge
-         (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency,
-          charge_key, rate_card_id, rate_rule_id, basis, billable_quantity, unit_price, minimum_applied)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-       on conflict (tenant_id, order_id, charge_key) do nothing`,
-      [
-        randomUUID(),
-        input.tenantId,
-        input.customerId,
-        input.orderId,
-        input.waybillNo ?? null,
-        input.description,
-        input.amount.amount,
-        input.amount.currency,
-        input.chargeKey ?? "FREIGHT",
-        input.rateCardId ?? null,
-        input.rateRuleId ?? null,
-        input.basis ?? null,
-        input.billableQuantity ?? null,
-        input.unitPrice ?? null,
-        input.minimumApplied ?? false,
-      ],
-    );
+    await withTransaction(this.db, async (db) => {
+      const { rows } = await db.query<{ id: string; created_at: Date | string }>(
+        `insert into billing.charge
+           (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency,
+            charge_key, rate_card_id, rate_rule_id, basis, billable_quantity, unit_price,
+            minimum_applied, origin_city, destination_city, carrier_id, carrier_name)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+         on conflict (tenant_id, order_id, charge_key) do nothing
+         returning id, created_at`,
+        [
+          randomUUID(),
+          input.tenantId,
+          input.customerId,
+          input.orderId,
+          input.waybillNo ?? null,
+          input.description,
+          input.amount.amount,
+          input.amount.currency,
+          input.chargeKey ?? "FREIGHT",
+          input.rateCardId ?? null,
+          input.rateRuleId ?? null,
+          input.basis ?? null,
+          input.billableQuantity ?? null,
+          input.unitPrice ?? null,
+          input.minimumApplied ?? false,
+          input.originCity ?? null,
+          input.destinationCity ?? null,
+          input.carrierId ?? null,
+          input.carrierName ?? null,
+        ],
+      );
+
+      const charge = rows[0];
+      if (!charge) return;
+
+      await db.query(
+        `insert into billing.margin_daily
+           (tenant_id, customer_id, origin_city, destination_city, period_date, currency,
+            revenue_amount, cost_amount, charge_count)
+         values ($1, $2, $3, $4, ($5::timestamptz)::date, $6, $7, 0, 1)
+         on conflict (tenant_id, customer_id, origin_city, destination_city, period_date, currency)
+         do update set revenue_amount = billing.margin_daily.revenue_amount + excluded.revenue_amount,
+                       charge_count = billing.margin_daily.charge_count + excluded.charge_count,
+                       updated_at = now()`,
+        [
+          input.tenantId,
+          input.customerId,
+          input.originCity ?? "",
+          input.destinationCity ?? "",
+          charge.created_at,
+          input.amount.currency,
+          input.amount.amount,
+        ],
+      );
+    });
   }
 
   async list(tenantId: string): Promise<Charge[]> {

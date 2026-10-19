@@ -65,6 +65,10 @@ export const billingModule: AppModule = {
         billableQuantity: quote?.billableQuantity ?? null,
         unitPrice: quote?.unitPrice?.amount ?? null,
         minimumApplied: quote?.minimumApplied ?? false,
+        originCity: waybill?.originCity ?? null,
+        destinationCity: waybill?.destinationCity ?? null,
+        carrierId: waybill?.carrierId ?? null,
+        carrierName: waybill?.carrierName ?? null,
       });
     };
     return { "shipment.delivered": shipmentDelivered };

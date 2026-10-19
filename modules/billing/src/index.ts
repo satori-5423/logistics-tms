@@ -11,3 +11,13 @@ export {
 } from "./pricing.ts";
 export { StatementService, type StatementFilter } from "./statement-service.ts";
 export { invoiceCsv, statementCsv } from "./statement-csv.ts";
+export {
+  CarrierCostService,
+  MarginService,
+  type CarrierCost,
+  type CarrierCostFilter,
+  type CreateCarrierCostInput,
+  type MarginQuery,
+  type MarginReport,
+  type MarginRow,
+} from "./margin-service.ts";

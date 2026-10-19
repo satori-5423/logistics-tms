@@ -52,6 +52,7 @@ const billing = new BillingService(pool);
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
+    await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.rate_card where tenant_id = any($1::uuid[])", [tenants]);
   }
