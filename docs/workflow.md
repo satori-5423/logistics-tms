@@ -1,6 +1,6 @@
 # Development workflow
 
-This repository is run like a small kernel project.
+This repository is developed by several single-module agents under one architect.
 
 ## 1. Roles
 
@@ -35,7 +35,6 @@ git clone http://logistics-agent-orders:<token>@localhost:8420/logistics/logisti
   /var/tmp/GitHub/logistics-tms/agents/logistics-agent-orders
 ```
 
-The Chinese documentation mirror lives at `/var/tmp/GitHub/logistics-tms/docs-zh`.
 
 ## 4. Branch, commit and PR conventions
 
@@ -111,9 +110,3 @@ A second automation, `idle pipeline pump`, runs every 3 minutes. It stops during
 `logistics-architect` whenever there are no open PRs, no running agent sessions, ready unassigned issues, and the
 architect is idle with an empty inbox. It has no cooldown, so an idle pipeline cannot stay silent for long; it never
 creates or assigns work by itself.
-
-## 10. Documentation mirror
-
-English docs are part of the repository. The architect maintains the Chinese translations directly under
-`/var/tmp/GitHub/logistics-tms/docs-zh` (outside git) and runs `npm run docs:mirror` to refresh the index and report
-documents that are missing or older than their English source.

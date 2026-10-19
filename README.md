@@ -3,9 +3,9 @@
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 A modular logistics management system: order intake, warehouse operations, transport, tracking, billing, an internal
-operations console and a customer portal. The architecture follows a Linux-kernel style workflow: one architect owns
-contracts and integration, and each business module is implemented by a dedicated agent that only changes files inside
-its own module.
+operations console and a customer portal. Modules have explicit contracts and ownership boundaries; one architect owns
+the shared contracts and integration, and each business module is implemented by a dedicated agent that only changes
+files inside its own module.
 
 ## Stack
 
@@ -97,5 +97,3 @@ The seed data supports the full flow:
 - [Module specifications](docs/modules/)
 - [Agent briefings](docs/agents/)
 
-Chinese documentation mirror: `/var/tmp/GitHub/logistics-tms/docs-zh`. Translations live outside the repository;
-`npm run docs:mirror` reports missing or stale mirrors. The repository itself stays English.
