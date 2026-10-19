@@ -165,6 +165,60 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
     },
   );
 
+  const AuditQuery = z.object({
+    action: z.string().max(100).optional(),
+    entity: z.string().max(100).optional(),
+    entityId: z.string().max(200).optional(),
+    actorUserId: z.string().uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  });
+
+  app.get(
+    "/api/v1/platform/audit-logs",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const query = parseQuery(AuditQuery, request.query);
+      const { rows } = await ctx.db.query(
+        `select id, actor_user_id, action, entity, entity_id, data, created_at
+           from platform.audit_log
+          where tenant_id = $1
+            and ($2 = '' or action = $2)
+            and ($3 = '' or entity = $3)
+            and ($4 = '' or entity_id = $4)
+            and ($5::uuid is null or actor_user_id = $5)
+          order by created_at desc, id desc
+          limit $6 offset $7`,
+        [
+          principal.tenantId,
+          query.action ?? "",
+          query.entity ?? "",
+          query.entityId ?? "",
+          query.actorUserId ?? null,
+          query.limit,
+          query.offset,
+        ],
+      );
+      return {
+        items: rows.map((row) => ({
+          id: row["id"],
+          actorUserId: row["actor_user_id"],
+          action: row["action"],
+          entity: row["entity"],
+          entityId: row["entity_id"],
+          data: row["data"],
+          createdAt:
+            row["created_at"] instanceof Date
+              ? row["created_at"].toISOString()
+              : String(row["created_at"]),
+        })),
+        limit: query.limit,
+        offset: query.offset,
+      };
+    },
+  );
+
   app.get("/api/v1/platform/tenants/current", async (request) => {
     const principal = principalOf(request);
     const { rows } = await ctx.db.query(

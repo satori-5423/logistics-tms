@@ -74,6 +74,16 @@ export interface CarrierRateInput {
   validTo?: string | null;
 }
 
+export interface AuditLogEntry {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  data: unknown;
+  createdAt: string;
+}
+
 export interface ApiClientOptions {
   baseUrl: string;
   getToken?: () => string | null;
@@ -128,6 +138,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       register: (input: { username: string; email: string; password: string }) =>
         post<{ token: string; principal: Principal }>("/api/v1/auth/register", input),
       me: () => get<{ principal: Principal }>("/api/v1/auth/me"),
+    },
+    platform: {
+      listAuditLogs: (query: {
+        action?: string;
+        entity?: string;
+        entityId?: string;
+        actorUserId?: string;
+        limit?: number;
+        offset?: number;
+      } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: AuditLogEntry[]; limit: number; offset: number }>(
+          `/api/v1/platform/audit-logs${suffix}`,
+        );
+      },
     },
     mdm: {
       listCustomers: () => get<Page<Customer>>("/api/v1/mdm/customers"),
