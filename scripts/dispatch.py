@@ -56,7 +56,8 @@ SESSIONS = {
 
 FOOTER = (
     "\n\n---\n工具提示：开始前先 `git fetch origin && git rebase origin/main`；"
-    "在你自己的克隆里跑 `npm run check`。不要合并、不要推 main。"
+    "所有 Node 命令必须在 flake 环境中运行：`nix develop -c npm run check`。"
+    "不要使用系统 node/npm，不要往系统或 nix profile 安装软件。不要合并、不要推 main。"
 )
 
 
