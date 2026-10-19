@@ -1,12 +1,66 @@
 {
   "mdm": {
     "title": "顧客",
-    "subtitle": "受注と請求で利用する顧客マスタ",
+    "subtitle": "受注と請求で使用する顧客マスタ",
     "code": "コード",
     "name": "名称",
     "city": "都市",
     "contact": "担当者",
     "phone": "電話",
-    "newCustomer": "顧客を追加"
+    "newCustomer": "顧客を追加",
+    "tabs": {
+      "customers": "顧客",
+      "rates": "運賃管理"
+    },
+    "rates": {
+      "title": "運賃管理",
+      "subtitle": "輸送キャリア選択と見積に使用する区間運賃",
+      "newRate": "運賃を追加",
+      "createTitle": "運賃を作成",
+      "editTitle": "運賃を編集",
+      "carrier": "キャリア",
+      "allCarriers": "すべてのキャリア",
+      "origin": "出発都市",
+      "destination": "到着都市",
+      "lane": "{{origin}} → {{destination}}",
+      "serviceLevel": "サービスレベル",
+      "transitDays": "輸送日数",
+      "amount": "金額",
+      "currency": "通貨",
+      "amountHint": "主要単位で入力、小数点以下 {{digits}} 桁まで",
+      "invalidAmount": "有効な金額を入力してください",
+      "validFrom": "有効開始日",
+      "validTo": "有効終了日",
+      "openEnded": "制限なし",
+      "invalidWindow": "有効開始日は有効終了日以前にしてください",
+      "status": "ステータス",
+      "active": "有効",
+      "archived": "アーカイブ済み",
+      "allStatuses": "すべて",
+      "activeOnly": "有効のみ",
+      "archivedOnly": "アーカイブ済みのみ",
+      "actions": "操作",
+      "edit": "編集",
+      "save": "保存",
+      "archive": "アーカイブ",
+      "archiveTitle": "運賃をアーカイブ",
+      "archiveBody": "{{carrier}} {{origin}} → {{destination}} の運賃をアーカイブします。以降の見積には使用されません。",
+      "archiveConfirm": "アーカイブ",
+      "resetFilters": "フィルタをリセット",
+      "noCarriers": "利用可能なキャリアがないため、新しい運賃を作成できません。",
+      "truncated": "{{shown}} / {{total}} 件を表示しています。フィルタで絞り込んでください。",
+      "created": "運賃を作成しました",
+      "updated": "運賃を更新しました",
+      "archivedNotice": "運賃をアーカイブしました",
+      "errors": {
+        "VALIDATION_FAILED": "入力内容が正しくありません",
+        "UNAUTHORIZED": "セッションが切れました。再度ログインしてください",
+        "FORBIDDEN": "この操作の権限がありません",
+        "NOT_FOUND": "レコードが見つかりません",
+        "CONFLICT": "レコードが更新されました。再読み込みしてください",
+        "UNPROCESSABLE": "現在のステータスでは実行できません",
+        "INTERNAL": "サーバーエラー"
+      }
+    }
   }
 }
