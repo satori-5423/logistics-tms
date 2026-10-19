@@ -1,38 +1,42 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Alert, Tab, Tabs } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import type { GridColDef } from "@mui/x-data-grid";
-import type { Charge } from "@logistics/contracts";
-import { DataTable, Page } from "@logistics/ui-kit";
-import { useAuth } from "../auth.tsx";
-import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { Page } from "@logistics/ui-kit";
+import { hasPermission, useAuth } from "../auth.tsx";
+import ChargesPanel from "../features/billing/ChargesPanel.tsx";
+import InvoicesPanel from "../features/billing/InvoicesPanel.tsx";
+import StatementsPanel from "../features/billing/StatementsPanel.tsx";
+
+type BillingTab = "charges" | "statements" | "invoices";
 
 export default function ChargesPage() {
-  const { t, i18n } = useTranslation();
-  const { api } = useAuth();
-  const charges = useQuery({ queryKey: ["charges"], queryFn: () => api.charges.list() });
+  const { t } = useTranslation();
+  const { principal } = useAuth();
+  const [tab, setTab] = useState<BillingTab>("charges");
 
-  const columns: GridColDef<Charge>[] = [
-    { field: "description", headerName: t("billing.description"), flex: 1, minWidth: 200 },
-    { field: "orderId", headerName: t("billing.orderId"), width: 300 },
-    { field: "waybillNo", headerName: t("billing.waybill"), width: 180 },
-    {
-      field: "amount",
-      headerName: t("billing.amount"),
-      width: 160,
-      valueGetter: (_value, row) => `${(row.amount.amount / 100).toFixed(2)} ${row.amount.currency}`,
-    },
-    {
-      field: "createdAt",
-      headerName: t("orders.createdAt"),
-      width: 200,
-      valueGetter: (_value, row) => new Date(row.createdAt).toLocaleString(i18n.language),
-    },
-  ];
+  if (!hasPermission(principal, "billing:read")) {
+    return (
+      <Page title={t("billing.title")}>
+        <Alert severity="warning">{t("billing.noPermission")}</Alert>
+      </Page>
+    );
+  }
 
   return (
     <Page title={t("billing.title")} subtitle={t("billing.subtitle")}>
-      {charges.isError ? <ErrorBlock error={charges.error} /> : null}
-      {charges.isLoading ? <LoadingBlock /> : <DataTable rows={charges.data?.items ?? []} columns={columns} />}
+      <Tabs
+        value={tab}
+        onChange={(_event, value: BillingTab) => setTab(value)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+      >
+        <Tab value="charges" label={t("billing.tabs.charges")} />
+        <Tab value="statements" label={t("billing.tabs.statements")} />
+        <Tab value="invoices" label={t("billing.tabs.invoices")} />
+      </Tabs>
+      {tab === "charges" ? <ChargesPanel /> : null}
+      {tab === "statements" ? <StatementsPanel /> : null}
+      {tab === "invoices" ? <InvoicesPanel /> : null}
     </Page>
   );
 }

@@ -1,10 +1,61 @@
 {
   "billing": {
-    "title": "费用",
-    "subtitle": "由签收事件生成的运费",
+    "title": "计费与结算",
+    "subtitle": "运费费用、对账单与发票",
     "description": "费用项",
     "orderId": "订单 ID",
     "waybill": "运单",
-    "amount": "金额"
+    "amount": "金额",
+    "createdAt": "创建时间",
+    "customer": "客户",
+    "period": "周期",
+    "status": "状态",
+    "total": "合计金额",
+    "chargeCount": "费用笔数",
+    "chargeCreatedAt": "计费时间",
+    "actions": "操作",
+    "tabs": {
+      "charges": "费用",
+      "statements": "对账单",
+      "invoices": "发票"
+    },
+    "noPermission": "查看计费信息需要 billing:read 权限。",
+    "filterStatus": "按状态筛选",
+    "allStatuses": "全部状态",
+    "createStatement": "新建对账单",
+    "createStatementHint": "将周期内的费用快照到对账单；重新生成草稿会替换明细行。",
+    "periodStart": "周期开始",
+    "periodEnd": "周期结束",
+    "currency": "币种",
+    "statementStatus": {
+      "DRAFT": "草稿",
+      "LOCKED": "已锁定"
+    },
+    "invoiceStatus": {
+      "ISSUED": "已开票"
+    },
+    "statementDetail": "对账单详情",
+    "invoiceDetail": "发票详情",
+    "invoiceNo": "发票号",
+    "issuedAt": "开票时间",
+    "lockedAt": "锁定时间",
+    "lines": "明细行",
+    "lockStatement": "锁定对账单",
+    "lockConfirmTitle": "确认锁定对账单？",
+    "lockConfirmBody": "锁定后明细与金额将被冻结，无法撤销，之后的费用不会计入本对账单。",
+    "lockConfirm": "锁定",
+    "lockedNotice": "对账单已锁定",
+    "issueInvoice": "开具发票",
+    "invoiceIssuedNotice": "发票已开具",
+    "exportCsv": "导出 CSV",
+    "view": "查看",
+    "close": "关闭",
+    "errors": {
+      "customerRequired": "请选择客户。",
+      "periodStartInvalid": "请输入有效的开始日期。",
+      "periodEndInvalid": "请输入有效的结束日期。",
+      "periodOrder": "结束日期不能早于开始日期。",
+      "currencyInvalid": "请输入三位币种代码。"
+    }
   }
 }
