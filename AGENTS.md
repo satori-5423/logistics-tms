@@ -11,13 +11,18 @@ Hard rules:
 - One PR does one thing. `npm run check` must be green. Include tests and migrations when relevant.
 - If another module blocks you, open an issue for that module and link `blocked by #N`; do not patch it.
 
-Local toolchain: if `/usr/bin/node` is broken on this machine, run Node commands through the transient nix shell:
+## Toolchain
+
+All tools come from `flake.nix`. Never use the host's node/npm, and never install tools into the system or the nix
+profile. Run project commands inside the declared dev shell:
 
 ```sh
-nix shell nixpkgs#nodejs_24 -c npm run check
+nix develop -c npm run check
+nix develop -c npm run db:migrate
+nix develop -c npm test
 ```
 
-Do not install packages into the system or the nix profile; use `nix shell` only.
+If the dev shell is not materialised yet, the first `nix develop` downloads it; afterwards it is cached and fast.
 
 Tools:
 
