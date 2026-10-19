@@ -66,6 +66,10 @@ function mapCharge(row: ChargeRow): Charge {
     unitPrice:
       row.unit_price === null ? null : { amount: row.unit_price, currency: row.currency },
     minimumApplied: row.minimum_applied,
+    originCity: row.origin_city,
+    destinationCity: row.destination_city,
+    carrierId: row.carrier_id,
+    carrierName: row.carrier_name,
     createdAt: iso(row.created_at),
   };
 }

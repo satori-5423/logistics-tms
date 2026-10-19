@@ -104,6 +104,10 @@ export interface BillingPort {
     waybillNo?: string;
     description: string;
     amount: Money;
+    originCity?: string | null;
+    destinationCity?: string | null;
+    carrierId?: string | null;
+    carrierName?: string | null;
   }): Promise<void>;
 }
 

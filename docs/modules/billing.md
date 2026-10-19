@@ -24,6 +24,12 @@ Consumes shipment.delivered to create a charge.
 
 GET /charges - staff with `billing:read` see the whole tenant; a bound customer account sees only its own charges.
 
+Costs and margin:
+
+- `CarrierCost` records the carrier cost of an order/waybill, deriving customer, route and carrier from the freight charge.
+- `MarginReport` aggregates revenue, cost, margin and margin rate by customer and route for a period.
+- Charges snapshot origin/destination/city and carrier at delivery time so reporting never reads other modules' tables.
+
 ## Non-goals
 
 Anything outside this module's schema. Blocking needs in another module become issues.
