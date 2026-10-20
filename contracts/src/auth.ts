@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { IdSchema } from "./common.ts";
+
 export const RoleSchema = [
   "admin",
   "staff",
@@ -57,6 +60,16 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   customer: [],
 };
 
+export const PrincipalSchema = z.object({
+  userId: IdSchema,
+  tenantId: IdSchema,
+  username: z.string(),
+  roles: z.array(z.enum(RoleSchema)),
+  permissions: z.array(z.enum(PermissionSchema)),
+  customerId: IdSchema.optional(),
+});
+export type PrincipalShape = z.infer<typeof PrincipalSchema>;
+
 /**
  * Authenticated caller as resolved from the bearer token. `customerId` is set
  * only for customer portal accounts that have been approved by staff.
@@ -91,3 +104,26 @@ declare module "fastify" {
 
 /** Permission codes granted to a customer portal account (tenant scoped). */
 export const CUSTOMER_PORTAL_PERMISSIONS: Permission[] = [];
+
+export const RefreshTokenInputSchema = z.object({
+  refreshToken: z.string().min(1).max(500),
+});
+export type RefreshTokenInput = z.infer<typeof RefreshTokenInputSchema>;
+
+export const PasswordResetRequestInputSchema = z.object({
+  email: z.string().email().max(200),
+});
+export type PasswordResetRequestInput = z.infer<typeof PasswordResetRequestInputSchema>;
+
+export const PasswordResetConfirmInputSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: z.string().min(8).max(200),
+});
+export type PasswordResetConfirmInput = z.infer<typeof PasswordResetConfirmInputSchema>;
+
+export const AuthSessionSchema = z.object({
+  token: z.string(),
+  refreshToken: z.string(),
+  principal: PrincipalSchema,
+});
+export type AuthSession = z.infer<typeof AuthSessionSchema>;
