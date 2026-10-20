@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
+import AuthFrame from "./AuthFrame.tsx";
 
 export default function RegisterPage() {
   const { t } = useTranslation();
@@ -27,41 +28,49 @@ export default function RegisterPage() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default" }}>
-      <Card sx={{ width: 430 }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography variant="h5" gutterBottom>
-            {t("auth.registerTitle")}
+    <AuthFrame title={t("auth.registerTitle")} subtitle={t("auth.registerHint")}>
+      <form onSubmit={submit}>
+        <Stack spacing={2}>
+          <TextField
+            label={t("auth.username")}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            required
+            autoFocus
+            fullWidth
+          />
+          <TextField
+            label={t("auth.email")}
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+            fullWidth
+          />
+          <TextField
+            label={t("auth.password")}
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            required
+            fullWidth
+            helperText={t("auth.passwordTooShort")}
+          />
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          <Button type="submit" variant="contained" size="large" disabled={busy}>
+            {t("actions.register")}
+          </Button>
+          <Typography variant="body2" color="text.secondary">
+            {t("auth.haveAccount")}{" "}
+            <MuiLink component={Link} to="/login">
+              {t("actions.login")}
+            </MuiLink>
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            {t("auth.registerHint")}
-          </Typography>
-          <form onSubmit={submit}>
-            <Stack spacing={2}>
-              <TextField label={t("auth.username")} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
-              <TextField label={t("auth.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <TextField
-                label={t("auth.password")}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                helperText="min. 8 characters"
-              />
-              {error ? <Alert severity="error">{error}</Alert> : null}
-              <Button type="submit" variant="contained" size="large" disabled={busy}>
-                {t("actions.register")}
-              </Button>
-              <Typography variant="body2" color="text.secondary">
-                {t("auth.haveAccount")}{" "}
-                <MuiLink component={Link} to="/login">
-                  {t("actions.login")}
-                </MuiLink>
-              </Typography>
-            </Stack>
-          </form>
-        </CardContent>
-      </Card>
-    </Box>
+        </Stack>
+      </form>
+    </AuthFrame>
   );
 }
