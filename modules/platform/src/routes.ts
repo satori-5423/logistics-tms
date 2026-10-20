@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext, Principal, Role } from "@logistics/contracts";
 import { AppError, permissionsFor, RoleSchema } from "@logistics/contracts";
-import { parseBody, principalOf, requirePermission } from "./http.ts";
+import { parseBody, parseQuery, principalOf, requirePermission } from "./http.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
 
