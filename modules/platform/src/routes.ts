@@ -1,7 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext, Principal, Role } from "@logistics/contracts";
-import { AppError, permissionsFor, RoleSchema } from "@logistics/contracts";
+import {
+  AppError,
+  PasswordResetConfirmInputSchema,
+  PasswordResetRequestInputSchema,
+  permissionsFor,
+  RefreshTokenInputSchema,
+  RoleSchema,
+} from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requirePermission } from "./http.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
@@ -51,9 +58,17 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
       }
       throw error;
     }
-    const token = await service.issueToken({ id: user.id, tenantId: user.tenant_id, roles: user.roles });
+    const tokens = await service.issueSession({
+      id: user.id,
+      tenantId: user.tenant_id,
+      roles: user.roles,
+    });
     reply.code(201);
-    return { token, principal: toPrincipal(user) };
+    return {
+      token: tokens.token,
+      refreshToken: tokens.refreshToken,
+      principal: toPrincipal(user),
+    };
   });
 
   app.post("/api/v1/auth/login", async (request) => {
@@ -62,8 +77,67 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
     if (!user || !user.active) throw new AppError("UNAUTHORIZED", "invalid credentials");
     const ok = await service.verifyPassword(input.password, user.password_hash);
     if (!ok) throw new AppError("UNAUTHORIZED", "invalid credentials");
-    const token = await service.issueToken({ id: user.id, tenantId: user.tenant_id, roles: user.roles });
-    return { token, principal: toPrincipal(user) };
+    const tokens = await service.issueSession({
+      id: user.id,
+      tenantId: user.tenant_id,
+      roles: user.roles,
+    });
+    return {
+      token: tokens.token,
+      refreshToken: tokens.refreshToken,
+      principal: toPrincipal(user),
+    };
+  });
+
+  app.post("/api/v1/auth/refresh", async (request) => {
+    const input = parseBody(RefreshTokenInputSchema, request.body);
+    const session = await service.rotateRefreshToken(input.refreshToken);
+    if (!session) throw new AppError("UNAUTHORIZED", "invalid or expired refresh token");
+    return {
+      token: session.token,
+      refreshToken: session.refreshToken,
+      principal: toPrincipal(session.user),
+    };
+  });
+
+  app.post("/api/v1/auth/logout", async (request, reply) => {
+    const input = parseBody(RefreshTokenInputSchema, request.body);
+    await service.revokeRefreshToken(input.refreshToken);
+    reply.code(204);
+    return reply.send();
+  });
+
+  app.post("/api/v1/auth/password-reset/request", async (request, reply) => {
+    const input = parseBody(PasswordResetRequestInputSchema, request.body);
+    const reset = await service.requestPasswordReset(ctx.config.defaultTenantId, input.email);
+    if (reset && ctx.config.nodeEnv !== "production") {
+      const resetUrl = `/login?resetToken=${encodeURIComponent(reset.token)}`;
+      request.log.info(
+        {
+          userId: reset.user.id,
+          email: reset.user.email,
+          resetToken: reset.token,
+          resetUrl,
+          expiresAt: reset.expiresAt.toISOString(),
+        },
+        "password reset token issued (development delivery)",
+      );
+    }
+    reply.code(202);
+    return { ok: true };
+  });
+
+  app.post("/api/v1/auth/password-reset/confirm", async (request) => {
+    const input = parseBody(PasswordResetConfirmInputSchema, request.body);
+    const result = await service.resetPassword(input.token, input.password);
+    if (!result) throw new AppError("UNAUTHORIZED", "invalid or expired password reset token");
+    await ctx.ports.audit.record({
+      tenantId: result.tenantId,
+      action: "password.reset",
+      entity: "user",
+      entityId: result.userId,
+    });
+    return { ok: true };
   });
 
   app.get("/api/v1/auth/me", async (request) => {

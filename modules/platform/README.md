@@ -1,0 +1,62 @@
+# Module: Platform (kernel)
+
+Tenancy, users, roles, authentication, audit log, document sequences, transactional outbox and file storage. This is
+the only module other modules import.
+
+## Auth endpoints
+
+All endpoints are under `POST /api/v1/auth` unless noted.
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `/register` | `username, email, password, displayName?` | `201 { token, refreshToken, principal }` |
+| `/login` | `login, password` | `200 { token, refreshToken, principal }` |
+| `/refresh` | `refreshToken` | `200 { token, refreshToken, principal }` |
+| `/logout` | `refreshToken` | `204`, revokes the refresh token family |
+| `/password-reset/request` | `email` | `202 { ok: true }`, always generic |
+| `/password-reset/confirm` | `token, password` | `200 { ok: true }` |
+| `/me` | - | `200 { principal }` |
+
+### Refresh tokens
+
+Access tokens are 12h HS256 JWTs. Refresh tokens are opaque random values, stored only as SHA-256 hashes in
+`platform.refresh_token` with a 30 day lifetime. Every successful refresh revokes the presented token and issues a new
+one in the same family. Reusing a rotated token revokes the whole family. The access token carries the refresh family
+id (`sid`), and authentication requires that family to still have an active token, so logout and password reset also
+invalidate outstanding access tokens for that session.
+
+### Password reset
+
+A reset request stores a hashed token in `platform.password_reset_token` with a 30 minute lifetime and invalidates any
+previous unused token for the user. In non-production environments the API logs a development delivery record with the
+token and a `/login?resetToken=...` URL; no email provider is wired yet. Completing a reset updates the password,
+single-uses the token and revokes every refresh token of that user.
+
+## Persistence
+
+`platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
+`platform.password_reset_token`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
+`platform.file_object`.
+
+No cross-schema foreign keys. Other modules store ids only.
+
+## Ports and events
+
+Provides the `reference` (sequence numbers), `audit` (audit trail) and `files` (binary storage) ports. Publishes no
+domain events; it owns the outbox table used by every producer.
+
+## Files
+
+- `POST /api/v1/files` (multipart field `file`, optional `ownerEntity`/`ownerId` query) stores a file for the caller's
+  tenant and returns a `FileObject`. Requires `files:write`.
+- `GET /api/v1/files/:id` streams the file back to callers with `files:read`; customer accounts have no file
+  permissions and must go through a tracking POD route once object-level ACL lands.
+- Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed
+  by generated id so user filenames never touch the path.
+- Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
+- Object-level ACL (POD visible to the owning customer only) is still open; track it in issue #48. Do not expose these
+  URLs publicly yet.
+
+## Non-goals
+
+Anything outside this module's schema. Blocking needs in another module become issues.
