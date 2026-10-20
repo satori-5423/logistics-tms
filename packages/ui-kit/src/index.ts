@@ -13,4 +13,6 @@ export { default as DataTable } from "./DataTable.tsx";
 export { default as LanguageSwitcher } from "./LanguageSwitcher.tsx";
 export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardInput, DashboardSummary } from "./dashboard.ts";
+export { withRefreshRetry } from "./apiRetry.ts";
+export type { RefreshRetryOptions } from "./apiRetry.ts";
 export { uiKitResources } from "./resources.ts";
