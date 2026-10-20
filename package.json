@@ -22,8 +22,7 @@
     "dev:api": "npm -w @logistics/api run dev",
     "dev:worker": "npm -w @logistics/worker run dev",
     "dev:admin": "npm -w @logistics/admin-web run dev",
-    "dev:customer": "npm -w @logistics/customer-web run dev",
-    "docs:mirror": "node scripts/docs-mirror.mjs"
+    "dev:customer": "npm -w @logistics/customer-web run dev"
   },
   "engines": {
     "node": ">=22"

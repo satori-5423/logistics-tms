@@ -104,7 +104,7 @@ A single dispatcher automation runs from the architect's session:
 - It short-circuits during DeepSeek peak pricing (Asia/Shanghai, Monday-Friday 09:00-12:00 and 14:00-18:00).
 - It polls Forgejo for new PRs, review requests, issues assigned to agents and unassigned issues, then posts a prompt
   into the matching OpenCode session (`delivery: queue`, idempotent message ids).
-- Peak window check lives in `scripts/dispatch.sh`; the automation itself never needs to be re-scheduled.
+- Peak window check lives in `~/.config/logistics-agents/bin/dispatch.py`; the automation itself never needs to be re-scheduled.
 
 A second automation, `idle pipeline pump`, runs every 3 minutes. It stops during peak hours and otherwise nudges
 `logistics-architect` whenever there are no open PRs, no running agent sessions, ready unassigned issues, and the

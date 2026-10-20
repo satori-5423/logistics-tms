@@ -41,7 +41,7 @@ The setup must be reproducible without turning the machine into a snowflake.
 
 - Forgejo accounts and tokens live in `~/.config/logistics-agents/credentials.env` (0600), never in the repository.
 - JWT secret defaults to a development value and must be overridden outside local use.
-- Agents obtain their token through `scripts/forgejo.sh`, which reads the file based on the clone's git identity.
+- Agents obtain their token through `~/.config/logistics-agents/bin/forgejo.sh`, which reads the file based on the clone's git identity.
 
 ### Data and backups
 
