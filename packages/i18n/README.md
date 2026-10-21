@@ -4,6 +4,8 @@ Shared internationalization kernel for the admin console and the customer portal
 
 - i18next setup with English (`en`), Simplified Chinese (`zh-CN`) and Japanese (`ja`) resources.
 - Runtime language detection and switching through `createI18n`, `detectLanguage` and `setLanguage`.
+- The `<html lang>` attribute follows the active language (`en`, `zh-CN` or `ja`) for screen readers, browser
+  translation and spell checkers.
 - Feature catalog merging through `mergeLocaleBundles`; `npm run check:i18n` verifies key parity in CI.
 - Locale-aware date, time, number and money formatting.
 
@@ -78,3 +80,9 @@ at startup:
 const featureCatalogs = import.meta.glob("./features/*/i18n/*.json", { eager: true });
 const i18n = createI18n(mergeLocaleBundles(featureCatalogs));
 ```
+
+## Document language
+
+`createI18n` applies the detected language to `document.documentElement.lang` and keeps it in sync on every
+`languageChanged` event. `setLanguage` also updates it immediately, so the admin console and the customer portal expose
+the correct `lang` value without app-specific code.

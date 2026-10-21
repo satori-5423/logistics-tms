@@ -14,6 +14,23 @@ export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]["code"];
 
 const STORAGE_KEY = "logistics.language";
 
+/** Maps an i18next language tag to one of the supported document languages. */
+export function toLanguageCode(language: string): LanguageCode {
+  const normalized = language.toLowerCase();
+  if (normalized.startsWith("zh")) return "zh-CN";
+  if (normalized.startsWith("ja")) return "ja";
+  return "en";
+}
+
+/**
+ * Keeps the document language in sync with the UI language so screen readers,
+ * browser translation and spell checkers use the right rules.
+ */
+export function applyDocumentLanguage(language: string): void {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  document.documentElement.lang = toLanguageCode(language);
+}
+
 export const commonResources: Record<string, Record<string, unknown>> = {
   en: en as Record<string, unknown>,
   "zh-CN": zhCN as Record<string, unknown>,
@@ -73,12 +90,15 @@ export function deepMerge(
 
 export function createI18n(resources: Record<string, Record<string, unknown>>) {
   const instance = i18n.createInstance();
+  const initialLanguage = detectLanguage();
   const namespaced = Object.fromEntries(
     Object.entries(resources).map(([language, bundle]) => [language, { translation: bundle }]),
   );
+  applyDocumentLanguage(initialLanguage);
+  instance.on("languageChanged", (language) => applyDocumentLanguage(language));
   void instance.use(initReactI18next).init({
     resources: namespaced as unknown as Resource,
-    lng: detectLanguage(),
+    lng: initialLanguage,
     initImmediate: false,
     fallbackLng: "en",
     supportedLngs: SUPPORTED_LANGUAGES.map((item) => item.code),
@@ -96,6 +116,7 @@ export function setLanguage(
   instance: { changeLanguage(language: string): Promise<unknown> },
   language: LanguageCode,
 ): void {
+  applyDocumentLanguage(language);
   if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, language);
   void instance.changeLanguage(language);
 }
