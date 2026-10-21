@@ -8,6 +8,7 @@ import { formatDateTime } from "@logistics/i18n";
 import { useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
+import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
 import type { OrderAction } from "../features/orders/lib.ts";
 
 const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
@@ -23,6 +24,7 @@ export default function OrderDetailPage() {
   const queryClient = useQueryClient();
   const { orderId } = useParams({ from: "/orders/$orderId" });
   const [notice, setNotice] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const tracking = useQuery({
@@ -38,6 +40,7 @@ export default function OrderDetailPage() {
       return api.orders.cancel(orderId);
     },
     onSuccess: async (_result, kind) => {
+      setCancelTarget(null);
       setNotice(ACTION_NOTICE_KEYS[kind]);
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
@@ -65,14 +68,21 @@ export default function OrderDetailPage() {
             </Button>
           ) : null}
           {data.status === "CREATED" || data.status === "ALLOCATED" ? (
-            <Button color="inherit" disabled={action.isPending} onClick={() => action.mutate("cancel")}>
+            <Button
+              color="error"
+              disabled={action.isPending}
+              onClick={() => {
+                action.reset();
+                setCancelTarget({ id: data.id, reference: data.reference });
+              }}
+            >
               {t("orders.cancelOrder")}
             </Button>
           ) : null}
         </Stack>
       }
     >
-      {action.isError ? <ApiErrorAlert error={action.error} /> : null}
+      {action.isError && !cancelTarget ? <ApiErrorAlert error={action.error} /> : null}
       <Card>
         <CardContent>
           <Stack direction="row" spacing={4} flexWrap="wrap">
@@ -168,6 +178,14 @@ export default function OrderDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <CancelOrderDialog
+        target={cancelTarget}
+        pending={action.isPending}
+        error={cancelTarget && action.isError ? action.error : undefined}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={() => action.mutate("cancel")}
+      />
 
       <Snackbar
         open={notice !== null}

@@ -103,7 +103,7 @@ export default function OrdersGrid({
             {params.row.status === "CREATED" || params.row.status === "ALLOCATED" ? (
               <Button
                 size="small"
-                color="inherit"
+                color="error"
                 disabled={actionPending}
                 onClick={(event) => run(event, "cancel")}
               >
