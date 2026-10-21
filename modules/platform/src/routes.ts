@@ -142,7 +142,13 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
 
   app.get("/api/v1/auth/me", async (request) => {
     const principal = principalOf(request);
-    return { principal };
+    const customer = principal.customerId
+      ? await ctx.ports.mdm.getCustomer(principal.tenantId, principal.customerId)
+      : null;
+    return {
+      principal,
+      customer: customer ? { id: customer.id, code: customer.code, name: customer.name } : null,
+    };
   });
 
   app.get(

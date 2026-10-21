@@ -142,6 +142,28 @@ export class StockService implements StockPort {
     });
   }
 
+  async commit(tenantId: string, orderId: string): Promise<void> {
+    await withTransaction(this.db, async (client) => {
+      const { rows } = await client.query<{ stock_id: string; quantity: number }>(
+        `select stock_id, quantity from inbound.allocation where tenant_id = $1 and order_id = $2`,
+        [tenantId, orderId],
+      );
+      for (const row of rows) {
+        await client.query(
+          `update inbound.stock
+              set qty_on_hand = qty_on_hand - $2,
+                  qty_allocated = qty_allocated - $2
+            where id = $1`,
+          [row.stock_id, row.quantity],
+        );
+      }
+      await client.query(`delete from inbound.allocation where tenant_id = $1 and order_id = $2`, [
+        tenantId,
+        orderId,
+      ]);
+    });
+  }
+
   async release(tenantId: string, orderId: string): Promise<void> {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
