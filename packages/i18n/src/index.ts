@@ -87,9 +87,17 @@ export function createI18n(resources: Record<string, Record<string, unknown>>) {
   return instance;
 }
 
-export function setLanguage(language: LanguageCode): void {
+/**
+ * Switch an app's i18n instance and remember the choice. The instance must be
+ * the one created by createI18n for that app; the package-level default
+ * instance is never initialised.
+ */
+export function setLanguage(
+  instance: { changeLanguage(language: string): Promise<unknown> },
+  language: LanguageCode,
+): void {
   if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, language);
-  void i18n.changeLanguage(language);
+  void instance.changeLanguage(language);
 }
 
 export {
