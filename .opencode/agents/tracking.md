@@ -12,6 +12,12 @@ permissions:
   - action: edit
     resource: "modules/tracking/*"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*.env"
+    effect: deny
 ---
 # tracking
 

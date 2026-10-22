@@ -12,6 +12,12 @@ permissions:
   - action: edit
     resource: "apps/customer-web/*"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*.env"
+    effect: deny
 ---
 # ui-customer
 
