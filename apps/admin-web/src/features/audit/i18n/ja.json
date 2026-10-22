@@ -1,0 +1,31 @@
+{
+  "audit": {
+    "nav": "監査ログ",
+    "title": "監査ログ",
+    "subtitle": "特権操作のプラットフォーム監査証跡",
+    "noPermission": "監査ログの表示には platform:admin 権限が必要です。",
+    "filterAction": "アクション",
+    "filterEntity": "エンティティ",
+    "filterEntityId": "エンティティ ID",
+    "filterActor": "操作ユーザー ID",
+    "apply": "検索",
+    "reset": "リセット",
+    "time": "日時",
+    "action": "アクション",
+    "entity": "エンティティ",
+    "entityId": "エンティティ ID",
+    "actor": "操作者",
+    "data": "イベントデータ",
+    "page": "{{page}} ページ",
+    "pageSize": "ページサイズ",
+    "previous": "前へ",
+    "next": "次へ",
+    "errors": {
+      "actorInvalid": "操作ユーザー ID は UUID である必要があります。"
+    },
+    "expand": "イベントデータを展開",
+    "collapse": "イベントデータを折りたたむ",
+    "empty": "監査ログはありません",
+    "emptyHint": "フィルターを調整するか、後でもう一度お試しください。"
+  }
+}
