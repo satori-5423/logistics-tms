@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tab, Tabs, TextField } from "@mui/material";
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -9,6 +20,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import { isForbidden } from "../features/orders/lib.ts";
 
 type MdmTab = "customers" | "rates";
 
@@ -56,7 +68,12 @@ export default function CustomersPage() {
       subtitle={ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")}
       actions={
         ratesTab ? null : (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            disabled={customers.isError}
+            onClick={() => setOpen(true)}
+          >
             {t("mdm.newCustomer")}
           </Button>
         )
@@ -71,8 +88,17 @@ export default function CustomersPage() {
         <CarrierRatesPanel />
       ) : (
         <>
-          {customers.isError ? <ErrorBlock error={customers.error} /> : null}
-          {customers.isLoading ? <LoadingBlock /> : <DataTable rows={customers.data?.items ?? []} columns={columns} />}
+          {customers.isError ? (
+            isForbidden(customers.error) ? (
+              <Alert severity="warning">{t("common.noPermission")}</Alert>
+            ) : (
+              <ErrorBlock error={customers.error} />
+            )
+          ) : customers.isLoading ? (
+            <LoadingBlock />
+          ) : (
+            <DataTable rows={customers.data?.items ?? []} columns={columns} />
+          )}
 
           <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
             <DialogTitle>{t("mdm.newCustomer")}</DialogTitle>

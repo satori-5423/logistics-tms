@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import type { Stock } from "@logistics/contracts";
 import { DataTable, Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { isForbidden } from "../features/orders/lib.ts";
 
 export default function StockPage() {
   const { t } = useTranslation();
@@ -51,13 +52,23 @@ export default function StockPage() {
       title={t("warehouse.title")}
       subtitle={t("warehouse.subtitle")}
       actions={
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          disabled={stock.isError}
+          onClick={() => setOpen(true)}
+        >
           {t("warehouse.receive")}
         </Button>
       }
     >
-      {stock.isError ? <ErrorBlock error={stock.error} /> : null}
-      {stock.isLoading ? (
+      {stock.isError ? (
+        isForbidden(stock.error) ? (
+          <Alert severity="warning">{t("common.noPermission")}</Alert>
+        ) : (
+          <ErrorBlock error={stock.error} />
+        )
+      ) : stock.isLoading ? (
         <LoadingBlock />
       ) : (
         <DataTable rows={stock.data?.items ?? []} columns={columns} />
