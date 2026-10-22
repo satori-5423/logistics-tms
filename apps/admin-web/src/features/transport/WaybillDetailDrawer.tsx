@@ -7,6 +7,7 @@ import type { Waybill } from "@logistics/contracts";
 import { StatusChip } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import { isForbidden } from "./errors.ts";
 import TrackingEventForm from "./TrackingEventForm.tsx";
 import TrackingTimeline from "./TrackingTimeline.tsx";
 
@@ -85,7 +86,11 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
             {!canRead ? (
               <Alert severity="info">{t("transport.trackingNoPermission")}</Alert>
             ) : tracking.isError ? (
-              <ErrorBlock error={tracking.error} />
+              isForbidden(tracking.error) ? (
+                <Alert severity="warning">{t("common.noPermission")}</Alert>
+              ) : (
+                <ErrorBlock error={tracking.error} />
+              )
             ) : tracking.isLoading ? (
               <LoadingBlock height={120} />
             ) : (
