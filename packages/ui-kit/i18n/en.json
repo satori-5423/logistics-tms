@@ -38,5 +38,45 @@
     "resetFailed": "Could not reset the password. The link may have expired.",
     "backToLogin": "Back to sign in",
     "missingResetToken": "This reset link is invalid or incomplete."
+  },
+  "dataGrid": {
+    "rowsPerPage": "Rows per page",
+    "displayedRows": "{{from}}–{{to}} of {{count}}",
+    "displayedRowsMore": "{{from}}–{{to}} of more than {{to}}",
+    "selectedRows": "{{count}} row(s) selected",
+    "totalVisibleRows": "{{visible}} of {{total}}",
+    "columnMenuLabel": "Menu",
+    "columnMenuAriaLabel": "Menu for column {{column}}",
+    "columnMenuShowColumns": "Show columns",
+    "columnMenuManageColumns": "Manage columns",
+    "columnMenuFilter": "Filter",
+    "columnMenuHideColumn": "Hide column",
+    "columnMenuUnsort": "Unsort",
+    "columnMenuSortAsc": "Sort ascending",
+    "columnMenuSortDesc": "Sort descending",
+    "columnHeaderSortIconLabel": "Sort",
+    "filterPanelAddFilter": "Add filter",
+    "filterPanelRemoveAll": "Remove all",
+    "filterPanelDeleteIconLabel": "Delete",
+    "filterPanelLogicOperator": "Logic operator",
+    "filterPanelOperator": "Operator",
+    "filterPanelOperatorAnd": "And",
+    "filterPanelOperatorOr": "Or",
+    "filterPanelColumns": "Columns",
+    "filterPanelInputLabel": "Value",
+    "filterPanelInputPlaceholder": "Filter value",
+    "pagination": {
+      "first": "First page",
+      "last": "Last page",
+      "previous": "Previous page",
+      "next": "Next page"
+    }
+  },
+  "role": {
+    "admin": "Administrator",
+    "staff": "Operations staff",
+    "warehouse": "Warehouse operator",
+    "finance": "Finance",
+    "customer": "Customer"
   }
 }

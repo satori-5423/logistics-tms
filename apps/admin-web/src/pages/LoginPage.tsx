@@ -2,7 +2,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "../auth.tsx";
+import { LanguageSwitcher } from "@logistics/ui-kit";
+import { InternalAccessDeniedError, useAuth } from "../auth.tsx";
 
 function resetTokenFromLocation(): string | null {
   if (typeof window === "undefined") return null;
@@ -15,12 +16,23 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default" }}>
       <Card sx={{ width: 400, maxWidth: "calc(100vw - 32px)" }}>
         <CardContent sx={{ p: 4 }}>
-          <Typography variant="h5" gutterBottom>
-            {title}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            {subtitle}
-          </Typography>
+          <Stack
+            direction="row"
+            spacing={2}
+            alignItems="flex-start"
+            justifyContent="space-between"
+            sx={{ mb: 3 }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h5" gutterBottom>
+                {title}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {subtitle}
+              </Typography>
+            </Box>
+            <LanguageSwitcher />
+          </Stack>
           {children}
         </CardContent>
       </Card>
@@ -44,8 +56,8 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(username, password);
-    } catch {
-      setError(t("auth.loginFailed"));
+    } catch (error) {
+      setError(error instanceof InternalAccessDeniedError ? t("common.noPermission") : t("auth.loginFailed"));
     } finally {
       setBusy(false);
     }

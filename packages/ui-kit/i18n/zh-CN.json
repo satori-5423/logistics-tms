@@ -38,5 +38,45 @@
     "resetFailed": "密码重置失败，链接可能已过期。",
     "backToLogin": "返回登录",
     "missingResetToken": "重置链接无效或不完整。"
+  },
+  "dataGrid": {
+    "rowsPerPage": "每页行数",
+    "displayedRows": "第 {{from}}–{{to}} 条，共 {{count}} 条",
+    "displayedRowsMore": "第 {{from}}–{{to}} 条，共 {{to}} 条以上",
+    "selectedRows": "已选择 {{count}} 行",
+    "totalVisibleRows": "{{visible}} / {{total}}",
+    "columnMenuLabel": "菜单",
+    "columnMenuAriaLabel": "{{column}} 列菜单",
+    "columnMenuShowColumns": "显示列",
+    "columnMenuManageColumns": "管理列",
+    "columnMenuFilter": "筛选",
+    "columnMenuHideColumn": "隐藏列",
+    "columnMenuUnsort": "取消排序",
+    "columnMenuSortAsc": "升序排序",
+    "columnMenuSortDesc": "降序排序",
+    "columnHeaderSortIconLabel": "排序",
+    "filterPanelAddFilter": "添加筛选",
+    "filterPanelRemoveAll": "清除全部",
+    "filterPanelDeleteIconLabel": "删除",
+    "filterPanelLogicOperator": "逻辑运算符",
+    "filterPanelOperator": "运算符",
+    "filterPanelOperatorAnd": "且",
+    "filterPanelOperatorOr": "或",
+    "filterPanelColumns": "列",
+    "filterPanelInputLabel": "值",
+    "filterPanelInputPlaceholder": "筛选值",
+    "pagination": {
+      "first": "第一页",
+      "last": "最后一页",
+      "previous": "上一页",
+      "next": "下一页"
+    }
+  },
+  "role": {
+    "admin": "管理员",
+    "staff": "运营人员",
+    "warehouse": "仓库操作员",
+    "finance": "财务",
+    "customer": "客户"
   }
 }
