@@ -1,0 +1,6 @@
+{
+  "auth": {
+    "registerConflict": "该用户名或邮箱已被注册。",
+    "registerValidation": "请检查用户名、邮箱和密码。"
+  }
+}

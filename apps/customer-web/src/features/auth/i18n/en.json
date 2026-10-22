@@ -1,0 +1,6 @@
+{
+  "auth": {
+    "registerConflict": "That username or email is already registered.",
+    "registerValidation": "Please check the username, email and password."
+  }
+}

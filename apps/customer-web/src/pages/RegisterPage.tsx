@@ -3,6 +3,7 @@ import { Alert, Button, Link as MuiLink, Stack, TextField, Typography } from "@m
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
+import { formatApiError } from "../features/errors/messages.ts";
 import AuthFrame from "./AuthFrame.tsx";
 
 export default function RegisterPage() {
@@ -16,12 +17,21 @@ export default function RegisterPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    if (password.length < 8) {
+      setError(t("auth.passwordTooShort"));
+      return;
+    }
+    setBusy(true);
     try {
       await register({ username, email, password });
     } catch (value) {
-      setError(value instanceof Error && value.message ? value.message : t("auth.registerFailed"));
+      setError(
+        formatApiError(value, (key) => t(key), {
+          CONFLICT: "auth.registerConflict",
+          VALIDATION_FAILED: "auth.registerValidation",
+        }),
+      );
     } finally {
       setBusy(false);
     }
