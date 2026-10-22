@@ -107,7 +107,17 @@ function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyRep
 
 export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const rates = new RateService(new RateRepository(ctx.db));
-  const statements = new StatementService(ctx.db, ctx.ports.reference, ctx.clock);
+  const statements = new StatementService(ctx.db, ctx.ports.reference, ctx.clock, async (tenantId, waybillNo) => {
+    const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, waybillNo);
+    if (!waybill) return null;
+    return {
+      customerId: waybill.customerId,
+      originCity: waybill.originCity,
+      destinationCity: waybill.destinationCity,
+      carrierId: waybill.carrierId,
+      carrierName: waybill.carrierName,
+    };
+  });
   const carrierCosts = new CarrierCostService(ctx.db);
   const margin = new MarginService(ctx.db);
 

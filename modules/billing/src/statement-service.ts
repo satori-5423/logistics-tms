@@ -18,7 +18,21 @@ import {
   StatementStatusSchema,
 } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
+import { addRevenue } from "./margin-ledger.ts";
 import { invoiceCsv, statementCsv } from "./statement-csv.ts";
+
+export interface ResolvedChargeCustomer {
+  customerId: string;
+  originCity: string | null;
+  destinationCity: string | null;
+  carrierId: string | null;
+  carrierName: string | null;
+}
+
+export type MissingCustomerResolver = (
+  tenantId: string,
+  waybillNo: string,
+) => Promise<ResolvedChargeCustomer | null>;
 
 interface StatementRow {
   id: string;
@@ -65,6 +79,17 @@ interface ChargeRow {
   description: string;
   amount: number;
   currency: string;
+  created_at: Date | string;
+}
+
+interface UnassignedChargeRow {
+  id: string;
+  waybill_no: string | null;
+  origin_city: string | null;
+  destination_city: string | null;
+  carrier_id: string | null;
+  carrier_name: string | null;
+  amount: number;
   created_at: Date | string;
 }
 
@@ -151,6 +176,7 @@ export class StatementService {
     private readonly db: Db,
     private readonly reference: ReferencePort,
     private readonly clock: Clock,
+    private readonly resolveCustomer?: MissingCustomerResolver,
   ) {}
 
   async generate(tenantId: string, input: CreateStatementInput): Promise<StatementDetail> {
@@ -160,6 +186,8 @@ export class StatementService {
     const currency = (input.currency ?? "CNY").toUpperCase();
 
     return withTransaction(this.db, async (db) => {
+      await this.backfillMissingCustomers(db, tenantId, input.periodStart, input.periodEnd, currency);
+
       const inserted = await db.query<StatementRow>(
         `insert into billing.statement
            (id, tenant_id, customer_id, period_start, period_end, currency)
@@ -388,8 +416,90 @@ export class StatementService {
     return invoice === null ? null : invoiceCsv(invoice);
   }
 
-  private async detail(db: Db, tenantId: string, row: StatementRow): Promise<StatementDetail> {
-    const lines = await this.lines(db, tenantId, row.id);
+  /**
+   * Historical charges created before customer scoping may have a null
+   * customer. Resolve them from the waybill through TransportPort, snapshot the
+   * route/carrier and add their revenue to the margin read model. Any charge
+   * that still cannot be attributed blocks statement generation instead of
+   * silently disappearing from customer statements.
+   */
+  private async backfillMissingCustomers(
+    db: Db,
+    tenantId: string,
+    periodStart: string,
+    periodEnd: string,
+    currency: string,
+  ): Promise<void> {
+    const { rows } = await db.query<UnassignedChargeRow>(
+      `select id, waybill_no, origin_city, destination_city, carrier_id, carrier_name,
+              amount, created_at
+         from billing.charge
+        where tenant_id = $1
+          and customer_id is null
+          and currency = $2
+          and created_at >= $3::date
+          and created_at < ($4::date + interval '1 day')
+          and waybill_no is not null
+        for update`,
+      [tenantId, currency, periodStart, periodEnd],
+    );
+
+    if (this.resolveCustomer) {
+      for (const charge of rows) {
+        const resolved = await this.resolveCustomer(tenantId, charge.waybill_no!);
+        if (!resolved) continue;
+
+        await db.query(
+          `update billing.charge
+              set customer_id = $3,
+                  origin_city = coalesce(origin_city, $4),
+                  destination_city = coalesce(destination_city, $5),
+                  carrier_id = coalesce(carrier_id, $6),
+                  carrier_name = coalesce(carrier_name, $7)
+            where tenant_id = $1 and id = $2`,
+          [
+            tenantId,
+            charge.id,
+            resolved.customerId,
+            resolved.originCity,
+            resolved.destinationCity,
+            resolved.carrierId,
+            resolved.carrierName,
+          ],
+        );
+
+        await addRevenue(db, {
+          tenantId,
+          customerId: resolved.customerId,
+          originCity: charge.origin_city ?? resolved.originCity,
+          destinationCity: charge.destination_city ?? resolved.destinationCity,
+          currency,
+          amount: charge.amount,
+          occurredAt: charge.created_at,
+        });
+      }
+    }
+
+    const remaining = await db.query<{ count: number }>(
+      `select count(*)::int as count
+         from billing.charge
+        where tenant_id = $1
+          and customer_id is null
+          and currency = $2
+          and created_at >= $3::date
+          and created_at < ($4::date + interval '1 day')`,
+      [tenantId, currency, periodStart, periodEnd],
+    );
+    const count = remaining.rows[0]?.count ?? 0;
+    if (count > 0) {
+      throw new AppError(
+        "UNPROCESSABLE",
+        `${count} charge(s) in this period have no customer; resolve them before generating a statement`,
+      );
+    }
+  }
+
+  private async detail(db: Db, tenantId: string, row: StatementRow): Promise<StatementDetail> {    const lines = await this.lines(db, tenantId, row.id);
     return { ...mapStatement(row), lines };
   }
 

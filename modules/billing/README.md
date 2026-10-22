@@ -80,6 +80,11 @@ Charges already included in a locked statement are excluded from new drafts.
 - `POST /api/v1/statements` creates or refreshes a `DRAFT`.
 - Regenerating a `DRAFT` replaces its lines and totals; a `LOCKED` statement
   returns `CONFLICT`.
+- Charges created before customer scoping may have a null customer. Generation
+  resolves them from the waybill through `TransportPort`, snapshots the
+  route/carrier and adds their revenue to the margin model. If any charge in the
+  period still has no customer, generation fails with `UNPROCESSABLE` instead of
+  silently omitting it.
 - `POST /api/v1/statements/:id/lock` freezes the lines and rejects any charge
   that is already locked in another statement.
 - `POST /api/v1/invoices` requires a locked statement. It issues one immutable

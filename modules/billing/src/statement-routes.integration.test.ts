@@ -125,6 +125,15 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
           },
         },
         audit: { record: async () => undefined },
+        transport: {
+          getByWaybillNo: async () => ({
+            customerId: customerA,
+            originCity: "Shanghai",
+            destinationCity: "Beijing",
+            carrierId: randomUUID(),
+            carrierName: "Carrier A",
+          }),
+        },
         mdm: {
           getCustomer: async (_tenant: string, id: string) =>
             id === customerA || id === customerB
@@ -138,7 +147,7 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
     await app.ready();
   }
 
-  async function insertCharge(customerId: string, amount: number): Promise<void> {
+  async function insertCharge(customerId: string | null, amount: number): Promise<void> {
     await pool.query(
       `insert into billing.charge
          (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency, created_at)
@@ -183,6 +192,7 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
 
   afterEach(async () => {
     await app.close();
+    await pool.query(`delete from billing.margin_daily where tenant_id = $1`, [tenantId]);
     await pool.query(`delete from billing.invoice where tenant_id = $1`, [tenantId]);
     await pool.query(`delete from billing.statement where tenant_id = $1`, [tenantId]);
     await pool.query(`delete from billing.charge where tenant_id = $1`, [tenantId]);
@@ -318,5 +328,22 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
       url: `/api/v1/statements/${randomUUID()}/lock`,
     });
     expect(missingLock.statusCode).toBe(404);
+  });
+
+  it("backfills a charge without a customer before generating", async () => {
+    await buildApp(staff);
+    await insertCharge(null, 5000);
+
+    const statementId = await createStatement(customerA);
+    const detail = await app.inject({ method: "GET", url: `/api/v1/statements/${statementId}` });
+    expect(detail.statusCode).toBe(200);
+    const body = detail.json() as {
+      chargeCount: number;
+      totalAmount: { amount: number };
+      customerId: string;
+    };
+    expect(body.customerId).toBe(customerA);
+    expect(body.chargeCount).toBe(1);
+    expect(body.totalAmount.amount).toBe(5000);
   });
 });

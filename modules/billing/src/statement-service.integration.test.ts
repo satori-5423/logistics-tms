@@ -52,6 +52,7 @@ const service = new StatementService(pool, reference, clock);
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
+    await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.invoice where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.statement where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [tenants]);
@@ -61,7 +62,7 @@ afterAll(async () => {
 
 interface ChargeSeed {
   tenantId: string;
-  customerId: string;
+  customerId: string | null;
   amount: number;
   createdAt: string;
   currency?: string;
@@ -276,5 +277,87 @@ describe.skipIf(!databaseReady)("StatementService", () => {
 
     const locked = await service.list(tenantId, { status: "LOCKED" });
     expect(locked.map((statement) => statement.id)).toContain(draft.id);
+  });
+
+  it("backfills a charge with no customer from the waybill before generating", async () => {
+    const tenantId = newTenant();
+    const customerId = randomUUID();
+    await insertCharge({
+      tenantId,
+      customerId: null,
+      amount: 5000,
+      createdAt: "2026-12-08T12:00:00.000Z",
+      waybillNo: "WB-2026-000001",
+    });
+
+    const resolving = new StatementService(pool, reference, clock, async (_tenant, waybillNo) =>
+      waybillNo === "WB-2026-000001"
+        ? {
+            customerId,
+            originCity: "Shanghai",
+            destinationCity: "Beijing",
+            carrierId: randomUUID(),
+            carrierName: "Carrier A",
+          }
+        : null,
+    );
+
+    const statement = await resolving.generate(tenantId, {
+      customerId,
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+    expect(statement.chargeCount).toBe(1);
+    expect(statement.totalAmount).toEqual({ amount: 5000, currency: "CNY" });
+
+    const { rows } = await pool.query<{
+      customer_id: string;
+      origin_city: string;
+      destination_city: string;
+      carrier_name: string;
+    }>(
+      `select customer_id, origin_city, destination_city, carrier_name
+         from billing.charge where tenant_id = $1 and waybill_no = $2`,
+      [tenantId, "WB-2026-000001"],
+    );
+    expect(rows[0]?.customer_id).toBe(customerId);
+    expect(rows[0]?.origin_city).toBe("Shanghai");
+    expect(rows[0]?.destination_city).toBe("Beijing");
+    expect(rows[0]?.carrier_name).toBe("Carrier A");
+
+    const { rows: margin } = await pool.query<{ revenue_amount: number; charge_count: number }>(
+      `select revenue_amount, charge_count from billing.margin_daily
+        where tenant_id = $1 and customer_id = $2`,
+      [tenantId, customerId],
+    );
+    expect(margin[0]?.revenue_amount).toBe(5000);
+    expect(margin[0]?.charge_count).toBe(1);
+  });
+
+  it("refuses to generate when an unassigned charge cannot be resolved", async () => {
+    const tenantId = newTenant();
+    const customerId = randomUUID();
+    await insertCharge({
+      tenantId,
+      customerId: null,
+      amount: 5000,
+      createdAt: "2026-12-08T12:00:00.000Z",
+      waybillNo: "WB-UNKNOWN",
+    });
+
+    const unresolvable = new StatementService(pool, reference, clock, async () => null);
+    await expect(
+      unresolvable.generate(tenantId, {
+        customerId,
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+      }),
+    ).rejects.toMatchObject({ code: "UNPROCESSABLE" });
+
+    const { rows } = await pool.query<{ count: number }>(
+      `select count(*)::int as count from billing.statement where tenant_id = $1`,
+      [tenantId],
+    );
+    expect(rows[0]?.count).toBe(0);
   });
 });

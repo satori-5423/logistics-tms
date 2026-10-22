@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { BillingPort, Charge, Db, RateBasis } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
+import { addRevenue } from "./margin-ledger.ts";
 import { isRateBasis } from "./pricing.ts";
 
 interface ChargeRow {
@@ -113,25 +114,15 @@ export class BillingService implements BillingPort {
       const charge = rows[0];
       if (!charge) return;
 
-      await db.query(
-        `insert into billing.margin_daily
-           (tenant_id, customer_id, origin_city, destination_city, period_date, currency,
-            revenue_amount, cost_amount, charge_count)
-         values ($1, $2, $3, $4, ($5::timestamptz)::date, $6, $7, 0, 1)
-         on conflict (tenant_id, customer_id, origin_city, destination_city, period_date, currency)
-         do update set revenue_amount = billing.margin_daily.revenue_amount + excluded.revenue_amount,
-                       charge_count = billing.margin_daily.charge_count + excluded.charge_count,
-                       updated_at = now()`,
-        [
-          input.tenantId,
-          input.customerId,
-          input.originCity ?? "",
-          input.destinationCity ?? "",
-          charge.created_at,
-          input.amount.currency,
-          input.amount.amount,
-        ],
-      );
+      await addRevenue(db, {
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+        originCity: input.originCity ?? null,
+        destinationCity: input.destinationCity ?? null,
+        currency: input.amount.currency,
+        amount: input.amount.amount,
+        occurredAt: charge.created_at,
+      });
     });
   }
 
