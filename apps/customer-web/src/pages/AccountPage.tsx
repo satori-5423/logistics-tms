@@ -1,4 +1,5 @@
 import { Alert, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
@@ -17,11 +18,17 @@ function Field({ label, value }: { label: string; value: string }) {
 
 export default function AccountPage() {
   const { t } = useTranslation();
-  const { principal } = useAuth();
-  if (!principal) return null;
+  const { api, principal } = useAuth();
+  const summary = principal ? accountSummary(principal) : null;
+  const bound = summary?.binding === "bound";
 
-  const summary = accountSummary(principal);
-  const bound = summary.binding === "bound";
+  const customer = useQuery({
+    queryKey: ["my-customer"],
+    queryFn: async () => (await api.auth.me()).customer,
+    enabled: bound,
+  });
+
+  if (!principal || !summary) return null;
 
   return (
     <Page title={t("account.title")} subtitle={t("account.subtitle")}>
@@ -40,10 +47,12 @@ export default function AccountPage() {
                 sx={{ alignSelf: "flex-start" }}
               />
             </Stack>
-            <Field
-              label={t("account.customerReference")}
-              value={summary.customerReference ?? t("account.notLinked")}
-            />
+            {bound && customer.data ? (
+              <>
+                <Field label={t("account.customerCode")} value={customer.data.code} />
+                <Field label={t("account.customerName")} value={customer.data.name} />
+              </>
+            ) : null}
           </Stack>
           {bound ? null : (
             <Alert severity="info" sx={{ mt: 2 }}>
