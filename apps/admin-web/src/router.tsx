@@ -18,8 +18,9 @@ import StockPage from "./pages/StockPage.tsx";
 import WaybillsPage from "./pages/WaybillsPage.tsx";
 import ChargesPage from "./pages/ChargesPage.tsx";
 import CustomersPage from "./pages/CustomersPage.tsx";
+import AuditPage from "./pages/AuditPage.tsx";
 
-type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers";
+type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers" | "/audit";
 
 function Shell() {
   const { t } = useTranslation();
@@ -47,12 +48,14 @@ function Shell() {
     { key: "waybills", label: t("nav.waybills"), path: "/waybills" },
     { key: "charges", label: t("nav.charges"), path: "/charges" },
     { key: "customers", label: t("nav.customers"), path: "/customers" },
+    { key: "audit", label: t("audit.nav"), path: "/audit" },
   ].filter((item) => {
     if (item.key === "dashboard") return true;
     if (item.key === "orders") return hasPermission(principal, "orders:read");
     if (item.key === "stock") return hasPermission(principal, "warehouse:read");
     if (item.key === "waybills") return hasPermission(principal, "transport:read");
     if (item.key === "charges") return hasPermission(principal, "billing:read");
+    if (item.key === "audit") return hasPermission(principal, "platform:admin");
     return hasPermission(principal, "mdm:read");
   }) as Array<NavItem & { path: NavTarget }>;
 
@@ -191,6 +194,7 @@ const stockRoute = createRoute({ getParentRoute: () => rootRoute, path: "/stock"
 const waybillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/waybills", component: WaybillsPage });
 const chargesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/charges", component: ChargesPage });
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: CustomersPage });
+const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditPage });
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -204,6 +208,7 @@ const routeTree = rootRoute.addChildren([
   waybillsRoute,
   chargesRoute,
   customersRoute,
+  auditRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
