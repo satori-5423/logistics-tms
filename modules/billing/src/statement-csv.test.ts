@@ -19,6 +19,7 @@ const LINE = {
 
 const STATEMENT: StatementDetail = {
   id: "statement-1",
+  statementNo: "ST-2026-000001",
   customerId: "customer-1",
   periodStart: "2026-12-01",
   periodEnd: "2026-12-31",
@@ -33,6 +34,7 @@ const STATEMENT: StatementDetail = {
 const INVOICE: InvoiceDetail = {
   id: "invoice-1",
   statementId: "statement-1",
+  statementNo: "ST-2026-000001",
   invoiceNo: "INV-2026-000001",
   customerId: "customer-1",
   periodStart: "2026-12-01",
