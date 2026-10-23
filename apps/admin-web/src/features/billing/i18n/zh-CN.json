@@ -8,6 +8,7 @@
     "amount": "金额",
     "createdAt": "创建时间",
     "customer": "客户",
+    "order": "订单",
     "period": "周期",
     "status": "状态",
     "total": "合计金额",

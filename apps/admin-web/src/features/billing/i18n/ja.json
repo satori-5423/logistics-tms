@@ -8,6 +8,7 @@
     "amount": "金額",
     "createdAt": "作成日時",
     "customer": "顧客",
+    "order": "注文",
     "period": "期間",
     "status": "ステータス",
     "total": "合計金額",

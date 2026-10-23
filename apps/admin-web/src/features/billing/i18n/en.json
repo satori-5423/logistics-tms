@@ -8,6 +8,7 @@
     "amount": "Amount",
     "createdAt": "Created at",
     "customer": "Customer",
+    "order": "Order",
     "period": "Period",
     "status": "Status",
     "total": "Total",
