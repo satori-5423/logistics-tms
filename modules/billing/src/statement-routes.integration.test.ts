@@ -139,6 +139,8 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
             id === customerA || id === customerB
               ? { id, code: "C", name: "Customer", contactName: null, contactPhone: null, email: null, city: null, createdAt: "2026-01-01T00:00:00.000Z" }
               : null,
+          customerNames: async (_tenant: string, ids: string[]) =>
+            new Map(ids.map((id) => [id, id === customerA ? "Northwind Foods" : "Aurora Retail"])),
         },
       },
     } as unknown as ModuleContext;
@@ -228,18 +230,39 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
     expect(invoiceDetail.statusCode).toBe(200);
     expect((invoiceDetail.json() as { lines: unknown[] }).lines).toHaveLength(2);
 
+    const { rows: numbers } = await pool.query<{ statement_no: string }>(
+      `select statement_no from billing.statement where tenant_id = $1 and id = $2`,
+      [tenantId, statementId],
+    );
+    const statementNo = numbers[0]?.statement_no;
+    expect(statementNo).toMatch(/^ST-2026-\d{6}$/);
+
     const csv = await app.inject({ method: "GET", url: `/api/v1/statements/${statementId}/export` });
     expect(csv.statusCode).toBe(200);
     expect(csv.headers["content-type"]).toContain("text/csv");
-    expect(csv.body).toContain("statementId,customerId");
+    expect(csv.headers["content-disposition"]).toContain(`${statementNo}.csv`);
+    expect(csv.body).toContain("Statement No.,Customer");
+    expect(csv.body).toContain(statementNo!);
+    expect(csv.body).toContain("Northwind Foods");
     expect(csv.body).toContain("35.00,CNY");
+
+    const localized = await app.inject({
+      method: "GET",
+      url: `/api/v1/statements/${statementId}/export`,
+      headers: { "accept-language": "zh-CN,zh;q=0.9" },
+    });
+    expect(localized.body).toContain("对账单编号,客户");
+    expect(localized.body).toContain("已锁定");
 
     const invoiceCsvResponse = await app.inject({
       method: "GET",
       url: `/api/v1/invoices/${invoice.id}/export`,
     });
     expect(invoiceCsvResponse.statusCode).toBe(200);
+    expect(invoiceCsvResponse.headers["content-disposition"]).toContain(`${invoice.invoiceNo}.csv`);
     expect(invoiceCsvResponse.body).toContain(invoice.invoiceNo);
+    expect(invoiceCsvResponse.body).toContain(statementNo!);
+    expect(invoiceCsvResponse.body).toContain("Northwind Foods");
   });
 
   it("scopes statements and invoices to the bound customer", async () => {

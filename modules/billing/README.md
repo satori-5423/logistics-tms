@@ -89,7 +89,12 @@ Charges already included in a locked statement are excluded from new drafts.
   that is already locked in another statement.
 - `POST /api/v1/invoices` requires a locked statement. It issues one immutable
   invoice per statement (`INV-<year>-<sequence>`) and is idempotent on retry.
-- Statement and invoice CSV exports return `text/csv`; amounts use major units.
+- Each statement has a billing-local business number
+  (`ST-<year>-<sequence>`); an invoice snapshots the statement number it was
+  issued from.
+- Statement and invoice CSV exports use those business numbers, the customer
+  name, waybill and readable status, and localize headers/status from the
+  request `Accept-Language` (en, zh-CN, ja). Internal UUIDs are not exported.
 
 ## Carrier costs and margin
 

@@ -29,7 +29,7 @@ import type { BillingService } from "./billing-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
-import { invoiceCsv, statementCsv } from "./statement-csv.ts";
+import { invoiceCsv, csvLanguage, statementCsv } from "./statement-csv.ts";
 import { StatementService } from "./statement-service.ts";
 
 const IdParams = z.object({ id: IdSchema });
@@ -307,7 +307,16 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const statement = await statements.get(principal.tenantId, id);
       if (!statement) throw new AppError("NOT_FOUND", "statement not found");
       assertVisible(principal, statement.customerId, "statement");
-      return sendCsv(reply, `statement-${statement.id}.csv`, statementCsv(statement));
+
+      const names = await ctx.ports.mdm.customerNames(principal.tenantId, [statement.customerId]);
+      const statementNo = await statements.statementNumber(principal.tenantId, id);
+      if (!statementNo) throw new AppError("INTERNAL", "statement number missing");
+      const csv = statementCsv(statement, {
+        language: csvLanguage(request.headers["accept-language"] as string | undefined),
+        customerName: names.get(statement.customerId) ?? "",
+        statementNo,
+      });
+      return sendCsv(reply, `${statementNo}.csv`, csv);
     },
   );
 
@@ -351,7 +360,16 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const invoice = await statements.getInvoice(principal.tenantId, id);
       if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
       assertVisible(principal, invoice.customerId, "invoice");
-      return sendCsv(reply, `invoice-${invoice.id}.csv`, invoiceCsv(invoice));
+
+      const names = await ctx.ports.mdm.customerNames(principal.tenantId, [invoice.customerId]);
+      const statementNo = await statements.invoiceStatementNumber(principal.tenantId, id);
+      if (!statementNo) throw new AppError("INTERNAL", "statement number missing");
+      const csv = invoiceCsv(invoice, {
+        language: csvLanguage(request.headers["accept-language"] as string | undefined),
+        customerName: names.get(invoice.customerId) ?? "",
+        statementNo,
+      });
+      return sendCsv(reply, `${invoice.invoiceNo}.csv`, csv);
     },
   );
 

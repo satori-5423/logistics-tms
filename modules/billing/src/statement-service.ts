@@ -36,6 +36,7 @@ export type MissingCustomerResolver = (
 
 interface StatementRow {
   id: string;
+  statement_no: string;
   customer_id: string;
   period_start: string;
   period_end: string;
@@ -62,6 +63,7 @@ interface StatementLineRow {
 interface InvoiceRow {
   id: string;
   statement_id: string;
+  statement_no: string;
   invoice_no: string;
   customer_id: string;
   period_start: string;
@@ -99,7 +101,7 @@ export interface StatementFilter {
 }
 
 const STATEMENT_COLUMNS = `
-  id, customer_id, period_start::text as period_start, period_end::text as period_end,
+  id, statement_no, customer_id, period_start::text as period_start, period_end::text as period_end,
   status, currency, total_amount, charge_count, created_at, locked_at
 `;
 
@@ -108,7 +110,7 @@ const STATEMENT_LINE_COLUMNS = `
 `;
 
 const INVOICE_COLUMNS = `
-  id, statement_id, invoice_no, customer_id,
+  id, statement_id, statement_no, invoice_no, customer_id,
   period_start::text as period_start, period_end::text as period_end,
   status, currency, total_amount, issued_at
 `;
@@ -188,26 +190,45 @@ export class StatementService {
     return withTransaction(this.db, async (db) => {
       await this.backfillMissingCustomers(db, tenantId, input.periodStart, input.periodEnd, currency);
 
-      const inserted = await db.query<StatementRow>(
-        `insert into billing.statement
-           (id, tenant_id, customer_id, period_start, period_end, currency)
-         values ($1, $2, $3, $4, $5, $6)
-         on conflict (tenant_id, customer_id, period_start, period_end, currency) do nothing
-         returning ${STATEMENT_COLUMNS}`,
-        [randomUUID(), tenantId, input.customerId, input.periodStart, input.periodEnd, currency],
+      const existing = await db.query<StatementRow>(
+        `select ${STATEMENT_COLUMNS}
+           from billing.statement
+          where tenant_id = $1 and customer_id = $2
+            and period_start = $3 and period_end = $4 and currency = $5
+          for update`,
+        [tenantId, input.customerId, input.periodStart, input.periodEnd, currency],
       );
-
-      let row = inserted.rows[0];
+      let row = existing.rows[0];
       if (!row) {
-        const existing = await db.query<StatementRow>(
-          `select ${STATEMENT_COLUMNS}
-             from billing.statement
-            where tenant_id = $1 and customer_id = $2
-              and period_start = $3 and period_end = $4 and currency = $5
-            for update`,
-          [tenantId, input.customerId, input.periodStart, input.periodEnd, currency],
+        const statementNo = await this.nextStatementNo(db, tenantId);
+        const inserted = await db.query<StatementRow>(
+          `insert into billing.statement
+             (id, tenant_id, statement_no, customer_id, period_start, period_end, currency)
+           values ($1, $2, $3, $4, $5, $6, $7)
+           on conflict (tenant_id, customer_id, period_start, period_end, currency) do nothing
+           returning ${STATEMENT_COLUMNS}`,
+          [
+            randomUUID(),
+            tenantId,
+            statementNo,
+            input.customerId,
+            input.periodStart,
+            input.periodEnd,
+            currency,
+          ],
         );
-        row = existing.rows[0];
+        row = inserted.rows[0];
+        if (!row) {
+          const retry = await db.query<StatementRow>(
+            `select ${STATEMENT_COLUMNS}
+               from billing.statement
+              where tenant_id = $1 and customer_id = $2
+                and period_start = $3 and period_end = $4 and currency = $5
+              for update`,
+            [tenantId, input.customerId, input.periodStart, input.periodEnd, currency],
+          );
+          row = retry.rows[0];
+        }
       }
       if (!row) throw new AppError("CONFLICT", "statement could not be created");
       if (row.status === "LOCKED") {
@@ -364,14 +385,15 @@ export class StatementService {
       const invoiceNo = formatReference("INV", this.clock.now().getUTCFullYear(), sequence);
       const created = await db.query<InvoiceRow>(
         `insert into billing.invoice
-           (id, tenant_id, statement_id, invoice_no, customer_id, period_start, period_end,
-            status, currency, total_amount)
-         values ($1, $2, $3, $4, $5, $6, $7, 'ISSUED', $8, $9)
+           (id, tenant_id, statement_id, statement_no, invoice_no, customer_id,
+            period_start, period_end, status, currency, total_amount)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'ISSUED', $9, $10)
          returning ${INVOICE_COLUMNS}`,
         [
           randomUUID(),
           tenantId,
           statementId,
+          statement.statement_no,
           invoiceNo,
           statement.customer_id,
           statement.period_start,
@@ -406,14 +428,51 @@ export class StatementService {
     return { ...mapInvoice(rows[0]), lines };
   }
 
+  async statementNumber(tenantId: string, id: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ statement_no: string }>(
+      `select statement_no from billing.statement where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0]?.statement_no ?? null;
+  }
+
+  async invoiceStatementNumber(tenantId: string, id: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ statement_no: string }>(
+      `select statement_no from billing.invoice where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0]?.statement_no ?? null;
+  }
+
   async exportStatementCsv(tenantId: string, id: string): Promise<string | null> {
     const statement = await this.get(tenantId, id);
-    return statement === null ? null : statementCsv(statement);
+    if (statement === null) return null;
+    const statementNo = await this.statementNumber(tenantId, id);
+    return statementCsv(statement, { statementNo });
   }
 
   async exportInvoiceCsv(tenantId: string, id: string): Promise<string | null> {
     const invoice = await this.getInvoice(tenantId, id);
-    return invoice === null ? null : invoiceCsv(invoice);
+    if (invoice === null) return null;
+    const statementNo = await this.invoiceStatementNumber(tenantId, id);
+    return invoiceCsv(invoice, { statementNo });
+  }
+
+  /**
+   * Allocate a business statement number per tenant and year. The billing-local
+   * sequence keeps statement numbering independent from platform sequences.
+   */
+  private async nextStatementNo(db: Db, tenantId: string): Promise<string> {
+    const year = this.clock.now().getUTCFullYear();
+    const { rows } = await db.query<{ value: number }>(
+      `insert into billing.statement_sequence (tenant_id, year, value)
+       values ($1, $2, 1)
+       on conflict (tenant_id, year)
+       do update set value = billing.statement_sequence.value + 1
+       returning value`,
+      [tenantId, year],
+    );
+    return formatReference("ST", year, rows[0]!.value);
   }
 
   /**
