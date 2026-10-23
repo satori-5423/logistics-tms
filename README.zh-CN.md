@@ -2,8 +2,9 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-模块化的物流管理系统：订单接入、仓储作业、运输、轨迹、计费，以及内部运营后台和客户门户。各模块有明确的契约与归属
-边界：由一名总设计师负责共享契约与集成，每个业务模块由专属智能体实现，且只能修改自己模块内的文件。
+模块化的物流管理系统：订单接入、仓储作业、运输、轨迹、计费，以及内部运营后台和客户门户。
+
+本项目由 AI 智能体在人工架构评审下开发。
 
 ## 技术栈
 
@@ -19,7 +20,7 @@
 ## 目录
 
 ```
-contracts/          共享 DTO、事件、端口、权限（架构师所有）
+contracts/          共享 DTO、事件、端口、权限
 modules/
   platform/         租户、用户、认证、审计、outbox、单号序列
   mdm/              客户、仓库、承运商、货物
@@ -38,12 +39,9 @@ packages/
   api-client/       类型化 HTTP 客户端
   ui-kit/           MUI 主题、布局与通用组件
   i18n/             国际化核心与公共词条
-docs/               架构、流程、ADR、模块规格、智能体说明
-scripts/            迁移、种子数据、边界/三语/文档检查
+docs/               架构、ADR、模块规格
+scripts/            迁移、种子数据、边界/三语/ASCII 检查
 ```
-
-每个模块独占一个 Postgres schema（`platform`、`mdm`、`orders`、`inbound`、`outbound`、`transport`、`tracking`、
-`billing`）。模块之间不 import 彼此代码、不读彼此的表，只通过 `contracts/` 中声明的端口和领域事件协作。
 
 ## 快速开始
 
@@ -87,9 +85,6 @@ npm run dev:customer   # http://127.0.0.1:18081
 ## 文档
 
 - [架构](docs/architecture.md)
-- [开发流程](docs/workflow.md)
-- [模块归属](docs/ownership.json)
 - [ADR](docs/adr/)
 - [模块规格](docs/modules/)
-- [智能体说明](docs/agents/)
 

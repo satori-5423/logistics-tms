@@ -1,29 +1,29 @@
-## 关联 issue
+## Related issue
 
 Closes #
 
-## 变更范围
+## Scope
 
-<!-- 列出改动的目录和主要文件 -->
+<!-- List the directories and main files changed -->
 
-## 契约影响
+## Contract impact
 
-<!-- 是否修改 contracts/、端口或事件；没有写“无” -->
+<!-- Did you change contracts/, ports or events? Write "none" if not -->
 
-## 测试证据
+## Test evidence
 
-<!-- 运行了哪些命令、哪些测试、关键输出 -->
+<!-- Commands run, tests executed, key output -->
 
-## 风险与回滚
+## Risks and rollback
 
-<!-- 数据迁移、兼容性、需要架构师特别注意的点 -->
+<!-- Migrations, compatibility, anything the architect should check carefully -->
 
-## 完成标准
+## Definition of done
 
-- [ ] 改动路径全部属于本模块（`contracts/` 变更已获架构师批准）
-- [ ] 契约变更向后兼容或已版本化
-- [ ] 新行为有单元测试，新 HTTP/数据库路径有集成测试
-- [ ] `npm run check` 全绿
-- [ ] 迁移脚本只涉及本模块 schema
-- [ ] 模块文档（英文）已更新
-- [ ] 没有未挂 issue 的 TODO、没有密钥、没有手改生成物
+- [ ] All changed paths belong to this module (contracts/ changes approved in advance)
+- [ ] Contract changes are backward compatible or versioned
+- [ ] New behaviour has unit tests; new HTTP/database paths have integration tests
+- [ ] `nix develop -c npm run check` is green
+- [ ] Migrations only touch this module's schema
+- [ ] Module documentation (English) updated
+- [ ] No unlinked TODO, no secrets, no hand-edited generated files

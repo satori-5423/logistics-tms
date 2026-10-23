@@ -50,6 +50,9 @@ jobs:
       - name: i18n locale parity
         run: npm run check:i18n
 
+      - name: ASCII check
+        run: npm run check:ascii
+
       - name: Unit tests
         run: npm test
 

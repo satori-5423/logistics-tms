@@ -1,36 +1,36 @@
 name: Bug
-about: 报告缺陷（其他模块的缺陷也用它）
+about: Report a defect (also use it for defects in another module)
 title: "[bug] "
 labels: ["type/bug", "status/triage"]
 body:
   - type: input
     id: module
     attributes:
-      label: 缺陷所在模块
+      label: Module
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
-      description: 命令、请求或页面操作
+      label: Steps to reproduce
+      description: Commands, requests or UI actions
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 期望行为
+      label: Expected behaviour
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 实际行为
-      description: 错误信息、状态码、日志
+      label: Actual behaviour
+      description: Error message, status code, logs
     validations:
       required: true
   - type: input
     id: blocked
     attributes:
-      label: 被阻塞的 issue
-      description: 如 “blocked by #12”，没有可留空
+      label: Blocked issue
+      description: For example "blocked by #12"; leave empty if none

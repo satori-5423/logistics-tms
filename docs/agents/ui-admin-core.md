@@ -1,6 +1,6 @@
 # ui-admin-core
 
-Frontend maintainer: 内部后台：核心业务.
+Frontend maintainer: internal console, core business.
 
 Internal console screens for master data, orders and inventory, including their feature i18n catalogs.
 

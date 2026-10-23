@@ -60,7 +60,7 @@ inconsistent behaviour between languages, roles or screen sizes.
 | Existing customer | `customer1` | `Customer#2026` |
 | New customer | self register in the portal | your choice |
 
-Use the language switcher (English / 简体中文 / 日本語) and both a wide and a narrow window. Check the three languages
+Use the language switcher (English / Simplified Chinese / Japanese) and both a wide and a narrow window. Check the three languages
 for untranslated keys, awkward wording and layout breakage.
 
 ## What to test

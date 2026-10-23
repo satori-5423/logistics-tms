@@ -1,6 +1,6 @@
 # ui-admin-ops
 
-Frontend maintainer: 内部后台：运输与计费.
+Frontend maintainer: internal console, transport and billing.
 
 Internal console screens for waybills, tracking views and billing, including their feature i18n catalogs.
 

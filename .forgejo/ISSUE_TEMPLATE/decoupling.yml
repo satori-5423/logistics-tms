@@ -1,26 +1,26 @@
 name: Decoupling
-about: 发现模块间耦合，需要拆分契约
+about: Detected coupling that needs a contract split
 title: "[decoupling] "
 labels: ["type/decoupling", "status/triage"]
 body:
   - type: textarea
     id: coupling
     attributes:
-      label: 耦合点
-      description: 哪个模块为了什么去依赖了另一个模块的内部实现或表
+      label: Coupling
+      description: Which module depends on another module's internals or tables, and why
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: 解耦建议
-      description: 应补充哪个端口或事件
+      label: Suggested decoupling
+      description: Which port or event should be added
     validations:
       required: true
   - type: input
     id: modules
     attributes:
-      label: 涉及模块
-      description: 如 orders, inbound
+      label: Modules involved
+      description: For example orders, inbound
     validations:
       required: true

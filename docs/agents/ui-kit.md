@@ -1,6 +1,6 @@
 # ui-kit
 
-Frontend maintainer: 设计系统与后台外壳.
+Frontend maintainer: design system and console shell.
 
 Material Design (MUI) theme, AppShell, shared components, the admin app shell and its route wiring.
 
