@@ -29,7 +29,7 @@ user-visible string must come from `t()`.
 | --- | --- |
 | `/login`, `/register` | sign-in and customer registration |
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
-| `/orders`, `/orders/$orderId` | customer orders and tracking timeline |
+| `/orders`, `/orders/$orderId` | customer orders, tracking timeline and POD downloads |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
@@ -57,3 +57,11 @@ The page lists charges, period statements and issued invoices. Each statement an
 be opened for its line details and exported as CSV through `exportStatementCsv` /
 `exportInvoiceCsv`; the browser download is triggered client-side by
 `features/billing/download.ts`.
+
+## Proof of delivery
+
+When an order has a waybill, its detail page lists the POD attachments with
+`api.tracking.listPods(waybillNo)` and downloads each one through
+`api.tracking.downloadPod(waybillNo, fileId)`. The API only returns PODs of the bound
+customer's own orders. Download names are built from the waybill, POD kind and id by
+`features/tracking/pod.ts`.

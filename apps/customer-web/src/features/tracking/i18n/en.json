@@ -7,6 +7,17 @@
     "route": "Route",
     "estimated": "Estimated delivery",
     "notFound": "No shipment was found for that waybill number.",
-    "publicLink": "Track a shipment without signing in"
+    "publicLink": "Track a shipment without signing in",
+    "pods": "Proof of delivery",
+    "podsHint": "Signed delivery evidence uploaded for this shipment",
+    "noPods": "No proof of delivery uploaded yet",
+    "podKind": {
+      "PHOTO": "Photo",
+      "SIGNATURE": "Signature",
+      "DOCUMENT": "Document"
+    },
+    "podReceivedBy": "Received by",
+    "podCapturedAt": "Captured",
+    "downloadPod": "Download"
   }
 }
