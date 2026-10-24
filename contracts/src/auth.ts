@@ -24,6 +24,7 @@ export const PermissionSchema = [
   "tracking:write",
   "billing:read",
   "billing:write",
+  "reporting:read",
   "files:read",
   "files:write",
 ] as const;
@@ -43,6 +44,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "tracking:read",
     "tracking:write",
     "billing:read",
+    "reporting:read",
     "files:read",
     "files:write",
   ],
@@ -57,7 +59,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "files:read",
     "files:write",
   ],
-  finance: ["mdm:read", "orders:read", "billing:read", "billing:write", "files:read"],
+  finance: ["mdm:read", "orders:read", "billing:read", "billing:write", "reporting:read", "files:read"],
   customer: [],
 };
 
