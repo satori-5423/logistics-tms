@@ -30,7 +30,24 @@
     "reported": "轨迹节点已上报",
     "errors": {
       "waybillNoRequired": "运单号不能为空。",
-      "statusRequired": "请选择节点状态。"
-    }
+      "statusRequired": "请选择节点状态。",
+      "podFileRequired": "请选择要上传的文件。"
+    },
+    "pods": "签收凭证",
+    "podUpload": "上传签收凭证",
+    "podUploadHint": "上传签收照片、签名或签收单据。",
+    "chooseFile": "选择文件",
+    "podKindLabel": "类型",
+    "podKind": {
+      "PHOTO": "照片",
+      "SIGNATURE": "签名",
+      "DOCUMENT": "单据"
+    },
+    "receivedBy": "签收人",
+    "upload": "上传",
+    "podUploaded": "签收凭证已上传",
+    "noPods": "暂无签收凭证",
+    "noPodsHint": "签收后上传照片、签名或签收单据。",
+    "download": "下载"
   }
 }

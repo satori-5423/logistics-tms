@@ -30,7 +30,24 @@
     "reported": "Tracking event reported",
     "errors": {
       "waybillNoRequired": "Waybill number is required.",
-      "statusRequired": "Choose an event status."
-    }
+      "statusRequired": "Choose an event status.",
+      "podFileRequired": "Choose a file to upload."
+    },
+    "pods": "Proof of delivery",
+    "podUpload": "Upload POD",
+    "podUploadHint": "Attach the delivery photo, signature or signed document.",
+    "chooseFile": "Choose file",
+    "podKindLabel": "Kind",
+    "podKind": {
+      "PHOTO": "Photo",
+      "SIGNATURE": "Signature",
+      "DOCUMENT": "Document"
+    },
+    "receivedBy": "Received by",
+    "upload": "Upload",
+    "podUploaded": "POD uploaded",
+    "noPods": "No proof of delivery yet",
+    "noPodsHint": "Upload a photo, signature or signed document after delivery.",
+    "download": "Download"
   }
 }

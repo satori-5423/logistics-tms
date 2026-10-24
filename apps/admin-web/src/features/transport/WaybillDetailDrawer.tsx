@@ -8,6 +8,7 @@ import { StatusChip } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "./errors.ts";
+import PodSection from "./PodSection.tsx";
 import TrackingEventForm from "./TrackingEventForm.tsx";
 import TrackingTimeline from "./TrackingTimeline.tsx";
 
@@ -41,7 +42,7 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
 
   return (
     <Drawer anchor="right" open={waybill !== null} onClose={onClose}>
-      <Box sx={{ width: { xs: "100vw", sm: 540 }, p: 3 }}>
+      <Box sx={{ width: { xs: "100vw", sm: 640 }, p: 3 }}>
         {waybill ? (
           <>
             <Stack direction="row" alignItems="flex-start" spacing={1}>
@@ -96,6 +97,13 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
             ) : (
               <TrackingTimeline events={tracking.data?.events ?? []} />
             )}
+
+            {canRead ? (
+              <>
+                <Divider sx={{ my: 2.5 }} />
+                <PodSection waybillNo={waybill.waybillNo} canWrite={canWrite} />
+              </>
+            ) : null}
 
             <Divider sx={{ my: 2.5 }} />
 
