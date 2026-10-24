@@ -97,12 +97,29 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
     },
   );
 
+  /**
+   * POD list. Staff need tracking:read; a bound customer may list the PODs of
+   * a waybill whose order belongs to that customer, mirroring the download ACL.
+   */
   app.get(
     "/api/v1/tracking/:waybillNo/pods",
-    { preHandler: [requirePermission("tracking:read")] },
+    { preHandler: [requireAuth()] },
     async (request) => {
       const tenantId = tenantOf(request);
+      const principal = principalOf(request);
       const params = request.params as { waybillNo: string };
+
+      if (principal.customerId) {
+        const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, params.waybillNo);
+        if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+        const owner = await ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId);
+        if (owner !== principal.customerId) {
+          throw new AppError("FORBIDDEN", "pods are not available to this account");
+        }
+      } else if (!principal.permissions.includes("tracking:read")) {
+        throw new AppError("FORBIDDEN", "missing permission: tracking:read");
+      }
+
       const items = await service.listPods(tenantId, params.waybillNo);
       return { items };
     },

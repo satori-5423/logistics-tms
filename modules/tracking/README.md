@@ -20,7 +20,10 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/public/tracking/:waybillNo` - unauthenticated customer lookup.
 - `POST /api/v1/tracking/:waybillNo/pods` - multipart POD capture, field `file`; optional query `kind`
   (`PHOTO` default, `SIGNATURE`, `DOCUMENT`), `note`, `receivedBy`, `capturedAt` (`tracking:write`).
-- `GET /api/v1/tracking/:waybillNo/pods` - POD list for a waybill (`tracking:read`).
+- `GET /api/v1/tracking/:waybillNo/pods` - POD list for a waybill. Staff need `tracking:read`; a bound customer
+  only sees PODs of waybills whose order belongs to that customer (same object level ACL as the download route).
+- `GET /api/v1/tracking/:waybillNo/pods/:fileId` - single POD download with the same ACL; the bytes come from the
+  platform file service.
 - `GET|PUT /api/v1/tracking/pod-policy` - per tenant `requirePodOnDelivery` flag (`tracking:read` / `tracking:write`).
 - `GET /api/v1/tracking/exceptions` - exception list, filters `status`, `waybillNo`, `limit` (`tracking:read`).
 - `GET /api/v1/tracking/exceptions/:id` - exception plus its action history (`tracking:read`).
@@ -29,9 +32,14 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 ## Proof of delivery and exceptions
 
 - **POD storage.** Images are written through the platform `FilePort` (`ctx.ports.files.save`) with
-  `ownerEntity=tracking.waybill`; tracking only stores the returned `fileId`. Downloads stay on the authenticated
-  `GET /api/v1/files/:id` route. No public URL is derived from a file id: object level ACLs are tracked separately,
-  so the public tracking response never exposes POD data.
+  `ownerEntity=tracking.waybill`; tracking only stores the returned `fileId`. Tracking serves POD bytes through the
+  authenticated download route, which applies the same object level ACL as the list route. No public URL is derived
+  from a file id: object level ACLs are tracked separately (#50), so the public tracking response never exposes POD
+  data.
+- **Customer access.** A principal with `customerId` may list and download PODs only when
+  `ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId)` matches their customer. Unknown waybills return
+  `404`; other customers get a uniform `403 FORBIDDEN`. Staff without `tracking:read` get `403` from the same
+  endpoints.
 - **Configurable delivery gate.** `tracking.pod_policy.require_pod_on_delivery` (default `false`, per tenant) makes
   `appendEvent(DELIVERED)` fail with `422 UNPROCESSABLE` when the waybill has no POD. The check runs before the event
   row is written, so a rejected delivery leaves no timeline entry.
