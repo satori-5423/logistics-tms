@@ -74,6 +74,17 @@ export interface CarrierRateInput {
   validTo?: string | null;
 }
 
+export interface PlatformUser {
+  id: string;
+  username: string;
+  email: string;
+  active: boolean;
+  customerId: string | null;
+  customerStatus: string;
+  roles: string[];
+  createdAt: string;
+}
+
 export interface AuditLogEntry {
   id: string;
   actorUserId: string | null;
@@ -154,6 +165,16 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         }>("/api/v1/auth/me"),
     },
     platform: {
+      listUsers: (query: { status?: string; q?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: PlatformUser[] }>(`/api/v1/platform/users${suffix}`);
+      },
+      bindCustomer: (userId: string, input: { customerId: string }) =>
+        post<{ ok: boolean }>(`/api/v1/platform/users/${encodeURIComponent(userId)}/bind-customer`, input),
       listAuditLogs: (query: {
         action?: string;
         entity?: string;
