@@ -295,6 +295,22 @@ export const PublicTrackingSchema = z.object({
 });
 export type PublicTracking = z.infer<typeof PublicTrackingSchema>;
 
+export const PodKindSchema = z.enum(["PHOTO", "SIGNATURE", "DOCUMENT"]);
+export type PodKind = z.infer<typeof PodKindSchema>;
+
+export const PodSchema = z.object({
+  id: IdSchema,
+  waybillNo: z.string(),
+  fileId: IdSchema,
+  kind: PodKindSchema,
+  note: z.string().nullable(),
+  receivedBy: z.string().nullable(),
+  capturedAt: TimestampSchema.nullable(),
+  uploadedBy: IdSchema.nullable(),
+  createdAt: TimestampSchema,
+});
+export type Pod = z.infer<typeof PodSchema>;
+
 /* -------------------------------------------------------------------- billing */
 
 export const CarrierCostSchema = z.object({
