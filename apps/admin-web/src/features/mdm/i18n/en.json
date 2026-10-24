@@ -10,7 +10,17 @@
     "newCustomer": "New customer",
     "tabs": {
       "customers": "Customers",
-      "rates": "Carrier rates"
+      "rates": "Carrier rates",
+      "accounts": "Pending accounts"
+    },
+    "errors": {
+      "VALIDATION_FAILED": "Invalid input",
+      "UNAUTHORIZED": "Session expired, sign in again",
+      "FORBIDDEN": "You do not have permission for this action",
+      "NOT_FOUND": "Record not found",
+      "CONFLICT": "The record changed, reload and retry",
+      "UNPROCESSABLE": "The action cannot be applied",
+      "INTERNAL": "Server error"
     },
     "rates": {
       "title": "Carrier rates",
@@ -51,16 +61,26 @@
       "truncated": "Showing {{shown}} of {{total}} rates, narrow the filters to see the rest.",
       "created": "Carrier rate created",
       "updated": "Carrier rate updated",
-      "archivedNotice": "Carrier rate archived",
-      "errors": {
-        "VALIDATION_FAILED": "Invalid input",
-        "UNAUTHORIZED": "Session expired, sign in again",
-        "FORBIDDEN": "You do not have permission for this action",
-        "NOT_FOUND": "Record not found",
-        "CONFLICT": "The record changed, reload and retry",
-        "UNPROCESSABLE": "The action cannot be applied",
-        "INTERNAL": "Server error"
-      }
+      "archivedNotice": "Carrier rate archived"
+    },
+    "accounts": {
+      "title": "Pending accounts",
+      "subtitle": "Self-registered customer accounts waiting to be linked to a customer profile",
+      "username": "Username",
+      "email": "Email",
+      "roles": "Roles",
+      "registeredAt": "Registered",
+      "actions": "Actions",
+      "search": "Search username or email",
+      "reset": "Reset",
+      "bind": "Bind customer",
+      "bindTitle": "Bind customer account",
+      "bindBody": "Bind {{username}} to a customer profile. The account becomes active immediately.",
+      "bindConfirm": "Bind",
+      "bound": "Account bound to the customer",
+      "customer": "Customer",
+      "noCustomers": "No customer profile is available yet.",
+      "limitHint": "Showing the latest {{shown}} pending accounts. Refine the search to find others."
     }
   }
 }

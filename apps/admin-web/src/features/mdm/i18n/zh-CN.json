@@ -10,7 +10,17 @@
     "newCustomer": "新建客户",
     "tabs": {
       "customers": "客户",
-      "rates": "运价管理"
+      "rates": "运价管理",
+      "accounts": "待审核账号"
+    },
+    "errors": {
+      "VALIDATION_FAILED": "输入内容无效",
+      "UNAUTHORIZED": "登录已失效，请重新登录",
+      "FORBIDDEN": "没有执行该操作的权限",
+      "NOT_FOUND": "记录不存在",
+      "CONFLICT": "记录已变更，请刷新后重试",
+      "UNPROCESSABLE": "当前状态无法执行该操作",
+      "INTERNAL": "服务器错误"
     },
     "rates": {
       "title": "运价管理",
@@ -51,16 +61,26 @@
       "truncated": "显示 {{shown}} / {{total}} 条运价，请缩小筛选范围查看其余记录。",
       "created": "运价已创建",
       "updated": "运价已更新",
-      "archivedNotice": "运价已归档",
-      "errors": {
-        "VALIDATION_FAILED": "输入内容无效",
-        "UNAUTHORIZED": "登录已失效，请重新登录",
-        "FORBIDDEN": "没有执行该操作的权限",
-        "NOT_FOUND": "记录不存在",
-        "CONFLICT": "记录已变更，请刷新后重试",
-        "UNPROCESSABLE": "当前状态无法执行该操作",
-        "INTERNAL": "服务器错误"
-      }
+      "archivedNotice": "运价已归档"
+    },
+    "accounts": {
+      "title": "待审核账号",
+      "subtitle": "自助注册、等待绑定客户档案的客户账号",
+      "username": "用户名",
+      "email": "邮箱",
+      "roles": "角色",
+      "registeredAt": "注册时间",
+      "actions": "操作",
+      "search": "搜索用户名或邮箱",
+      "reset": "重置",
+      "bind": "绑定客户",
+      "bindTitle": "绑定客户账号",
+      "bindBody": "将 {{username}} 绑定到客户档案，绑定后账号立即生效。",
+      "bindConfirm": "绑定",
+      "bound": "账号已绑定客户",
+      "customer": "客户",
+      "noCustomers": "暂无可用客户档案。",
+      "limitHint": "仅显示最近 {{shown}} 个待审核账号，请细化搜索条件查看其他账号。"
     }
   }
 }

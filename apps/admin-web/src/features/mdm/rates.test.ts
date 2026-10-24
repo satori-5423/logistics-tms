@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@logistics/api-client";
 import {
   currencyFractionDigits,
   EMPTY_CARRIER_RATE_FILTERS,
@@ -8,8 +7,6 @@ import {
   isValidTransitDays,
   isValidValidityWindow,
   parseAmountToMinor,
-  rateErrorCode,
-  rateErrorMessage,
   toCarrierRateQuery,
 } from "./rates.ts";
 
@@ -102,18 +99,5 @@ describe("form validation", () => {
     expect(isValidTransitDays("0")).toBe(false);
     expect(isValidTransitDays("2.5")).toBe(false);
     expect(isValidTransitDays("abc")).toBe(false);
-  });
-});
-
-describe("rate error helpers", () => {
-  it("reads the code from an ApiError", () => {
-    const error = new ApiError(422, { error: { code: "UNPROCESSABLE", message: "carrier is archived" } });
-    expect(rateErrorCode(error)).toBe("UNPROCESSABLE");
-    expect(rateErrorMessage(error)).toBe("carrier is archived");
-  });
-
-  it("falls back for other errors", () => {
-    expect(rateErrorCode(new Error("boom"))).toBeUndefined();
-    expect(rateErrorMessage("boom")).toBe("boom");
   });
 });

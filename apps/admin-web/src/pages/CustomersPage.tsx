@@ -17,16 +17,17 @@ import { useTranslation } from "react-i18next";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { Customer } from "@logistics/contracts";
 import { DataTable, Page } from "@logistics/ui-kit";
-import { useAuth } from "../auth.tsx";
+import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
 
-type MdmTab = "customers" | "rates";
+type MdmTab = "customers" | "rates" | "accounts";
 
 export default function CustomersPage() {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<MdmTab>("customers");
   const [open, setOpen] = useState(false);
@@ -61,13 +62,19 @@ export default function CustomersPage() {
   ];
 
   const ratesTab = tab === "rates";
+  const accountsTab = tab === "accounts";
+  const canAdmin = hasPermission(principal, "platform:admin");
 
   return (
     <Page
-      title={ratesTab ? t("mdm.rates.title") : t("mdm.title")}
-      subtitle={ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")}
+      title={
+        accountsTab ? t("mdm.accounts.title") : ratesTab ? t("mdm.rates.title") : t("mdm.title")
+      }
+      subtitle={
+        accountsTab ? t("mdm.accounts.subtitle") : ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")
+      }
       actions={
-        ratesTab ? null : (
+        ratesTab || accountsTab ? null : (
           <Button
             variant="contained"
             startIcon={<AddIcon />}
@@ -82,9 +89,12 @@ export default function CustomersPage() {
       <Tabs value={tab} onChange={(_event, value: MdmTab) => setTab(value)} sx={{ borderBottom: 1, borderColor: "divider" }}>
         <Tab value="customers" label={t("mdm.tabs.customers")} />
         <Tab value="rates" label={t("mdm.tabs.rates")} />
+        {canAdmin ? <Tab value="accounts" label={t("mdm.tabs.accounts")} /> : null}
       </Tabs>
 
-      {ratesTab ? (
+      {accountsTab && canAdmin ? (
+        <PendingAccountsPanel />
+      ) : ratesTab ? (
         <CarrierRatesPanel />
       ) : (
         <>
