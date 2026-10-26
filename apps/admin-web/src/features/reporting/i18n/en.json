@@ -1,0 +1,28 @@
+{
+  "reporting": {
+    "nav": "Reports",
+    "title": "Reports",
+    "subtitle": "Operational summary by customer, route or day",
+    "noPermission": "You need the reporting:read permission to view reports.",
+    "from": "From",
+    "to": "To",
+    "groupBy": "Group by",
+    "groupCustomer": "Customer",
+    "groupRoute": "Route",
+    "groupDay": "Day",
+    "search": "Search",
+    "reset": "Reset",
+    "orderCount": "Orders",
+    "deliveredCount": "Delivered",
+    "cancelledCount": "Cancelled",
+    "revenue": "Revenue",
+    "currency": "Currency",
+    "empty": "No report data",
+    "emptyHint": "Adjust the date range or grouping and search again.",
+    "errors": {
+      "fromInvalid": "Enter a valid start date.",
+      "toInvalid": "Enter a valid end date.",
+      "rangeInvalid": "The end date must not be before the start date."
+    }
+  }
+}

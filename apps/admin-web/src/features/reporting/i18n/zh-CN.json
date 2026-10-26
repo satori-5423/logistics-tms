@@ -1,0 +1,28 @@
+{
+  "reporting": {
+    "nav": "报表",
+    "title": "报表",
+    "subtitle": "按客户、线路或日期汇总经营数据",
+    "noPermission": "查看报表需要 reporting:read 权限。",
+    "from": "开始日期",
+    "to": "结束日期",
+    "groupBy": "分组方式",
+    "groupCustomer": "客户",
+    "groupRoute": "线路",
+    "groupDay": "日期",
+    "search": "查询",
+    "reset": "重置",
+    "orderCount": "订单数",
+    "deliveredCount": "已送达",
+    "cancelledCount": "已取消",
+    "revenue": "收入",
+    "currency": "币种",
+    "empty": "暂无报表数据",
+    "emptyHint": "请调整日期范围或分组方式后重新查询。",
+    "errors": {
+      "fromInvalid": "请输入有效的开始日期。",
+      "toInvalid": "请输入有效的结束日期。",
+      "rangeInvalid": "结束日期不能早于开始日期。"
+    }
+  }
+}

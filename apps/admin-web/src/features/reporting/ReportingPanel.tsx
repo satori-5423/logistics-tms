@@ -1,0 +1,204 @@
+import { useState } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  LinearProgress,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+} from "@mui/material";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { ReportingSummaryRow } from "@logistics/contracts";
+import { EmptyState } from "@logistics/ui-kit";
+import { useAuth } from "../../auth.tsx";
+import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import {
+  defaultReportingPeriod,
+  formatRevenue,
+  isForbidden,
+  REPORTING_GROUP_BYS,
+  validateReportingRange,
+  type ReportingGroupByValue,
+  type ReportingRangeError,
+} from "./report.ts";
+
+interface PeriodDraft {
+  from: string;
+  to: string;
+}
+
+export default function ReportingPanel() {
+  const { t, i18n } = useTranslation();
+  const { api } = useAuth();
+  const defaults = defaultReportingPeriod();
+  const [draft, setDraft] = useState<PeriodDraft>(defaults);
+  const [filters, setFilters] = useState<PeriodDraft>(defaults);
+  const [groupBy, setGroupBy] = useState<ReportingGroupByValue>("customer");
+  const [rangeError, setRangeError] = useState<ReportingRangeError | null>(null);
+
+  const summary = useQuery({
+    queryKey: ["reporting", "summary", { ...filters, groupBy }],
+    queryFn: () => api.reporting.summary({ ...filters, groupBy }),
+    placeholderData: keepPreviousData,
+  });
+
+  const rows = summary.data?.rows ?? [];
+
+  function apply(): void {
+    const error = validateReportingRange(draft.from, draft.to);
+    setRangeError(error);
+    if (error) return;
+    setFilters({ ...draft });
+  }
+
+  function reset(): void {
+    const period = defaultReportingPeriod();
+    setDraft(period);
+    setFilters(period);
+    setGroupBy("customer");
+    setRangeError(null);
+  }
+
+  const groupLabel =
+    groupBy === "customer"
+      ? t("reporting.groupCustomer")
+      : groupBy === "route"
+        ? t("reporting.groupRoute")
+        : t("reporting.groupDay");
+
+  return (
+    <Stack spacing={2}>
+      <Card sx={{ p: 2 }}>
+        <Stack
+          component="form"
+          spacing={1.5}
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+        >
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+            <TextField
+              type="date"
+              size="small"
+              label={t("reporting.from")}
+              value={draft.from}
+              onChange={(event) => {
+                setDraft((current) => ({ ...current, from: event.target.value }));
+                setRangeError(null);
+              }}
+              error={rangeError === "fromInvalid"}
+              helperText={
+                rangeError === "fromInvalid" ? t("reporting.errors.fromInvalid") : undefined
+              }
+              slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ minWidth: 180 }}
+            />
+            <TextField
+              type="date"
+              size="small"
+              label={t("reporting.to")}
+              value={draft.to}
+              onChange={(event) => {
+                setDraft((current) => ({ ...current, to: event.target.value }));
+                setRangeError(null);
+              }}
+              error={rangeError === "toInvalid" || rangeError === "rangeInvalid"}
+              helperText={
+                rangeError === "rangeInvalid"
+                  ? t("reporting.errors.rangeInvalid")
+                  : rangeError === "toInvalid"
+                    ? t("reporting.errors.toInvalid")
+                    : undefined
+              }
+              slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ minWidth: 180 }}
+            />
+            <TextField
+              select
+              size="small"
+              label={t("reporting.groupBy")}
+              value={groupBy}
+              onChange={(event) => setGroupBy(event.target.value as ReportingGroupByValue)}
+              sx={{ minWidth: 170 }}
+            >
+              {REPORTING_GROUP_BYS.map((option) => (
+                <MenuItem key={option} value={option}>
+                  {option === "customer"
+                    ? t("reporting.groupCustomer")
+                    : option === "route"
+                      ? t("reporting.groupRoute")
+                      : t("reporting.groupDay")}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Button type="submit" variant="contained">
+              {t("reporting.search")}
+            </Button>
+            <Button onClick={reset}>{t("reporting.reset")}</Button>
+          </Stack>
+        </Stack>
+      </Card>
+
+      {summary.isFetching && !summary.isLoading ? <LinearProgress /> : null}
+      {summary.isError ? (
+        isForbidden(summary.error) ? (
+          <Alert severity="warning">{t("reporting.noPermission")}</Alert>
+        ) : (
+          <ErrorBlock error={summary.error} />
+        )
+      ) : summary.isLoading ? (
+        <LoadingBlock />
+      ) : rows.length === 0 ? (
+        <EmptyState title={t("reporting.empty")} description={t("reporting.emptyHint")} />
+      ) : (
+        <Card sx={{ overflow: "hidden" }}>
+          <TableContainer>
+            <Table stickyHeader size="small" sx={{ minWidth: 840 }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{groupLabel}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    {t("reporting.orderCount")}
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    {t("reporting.deliveredCount")}
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    {t("reporting.cancelledCount")}
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    {t("reporting.revenue")}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{t("reporting.currency")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row: ReportingSummaryRow, index) => (
+                  <TableRow key={`${row.key}-${row.currency}-${index}`}>
+                    <TableCell>{row.label}</TableCell>
+                    <TableCell align="right">{row.orderCount}</TableCell>
+                    <TableCell align="right">{row.deliveredCount}</TableCell>
+                    <TableCell align="right">{row.cancelledCount}</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      {formatRevenue(row.revenueAmount, row.currency, i18n.language)}
+                    </TableCell>
+                    <TableCell>{row.currency}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      )}
+    </Stack>
+  );
+}
