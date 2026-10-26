@@ -99,7 +99,7 @@ export function createI18n(resources: Record<string, Record<string, unknown>>) {
   void instance.use(initReactI18next).init({
     resources: namespaced as unknown as Resource,
     lng: initialLanguage,
-    initImmediate: false,
+    initAsync: false,
     fallbackLng: "en",
     supportedLngs: SUPPORTED_LANGUAGES.map((item) => item.code),
     interpolation: { escapeValue: false },

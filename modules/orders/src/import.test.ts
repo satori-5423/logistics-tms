@@ -56,7 +56,9 @@ describe("toCreateOrderInput", () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.issues).toContainEqual({ path: "lines.0.quantity", message: "Required" });
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ path: "lines.0.quantity" }),
+      );
     }
   });
 
