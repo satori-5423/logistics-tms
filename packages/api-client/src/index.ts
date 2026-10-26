@@ -13,6 +13,8 @@ import type {
   Page,
   Pod,
   PublicTracking,
+  ReportingGroupBy,
+  ReportingSummary,
   Statement,
   StatementDetail,
   Shipment,
@@ -178,6 +180,13 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           principal: Principal;
           customer: { id: string; code: string; name: string } | null;
         }>("/api/v1/auth/me"),
+    },
+    reporting: {
+      summary: (query: { from: string; to: string; groupBy?: ReportingGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return get<ReportingSummary>(`/api/v1/reporting/summary?${params.toString()}`);
+      },
     },
     platform: {
       listUsers: (query: { status?: string; q?: string } = {}) => {
