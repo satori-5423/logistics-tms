@@ -79,6 +79,6 @@ for untranslated keys, awkward wording and layout breakage.
 - One issue per distinct problem. Search for an existing issue first and comment instead of duplicating.
 - Title: short English summary. Body in Chinese with: persona, page/URL, language, steps, expected, actual, screenshot
   if useful.
-- Labels: `type/ux` plus the owning module label when obvious (`mod/ui-admin-core`, `mod/ui-admin-ops`,
-  `mod/ui-customer`, `mod/i18n`, ...).
+- Labels: `type/ux`, the owning module label when obvious (`mod/ui-admin-core`, `mod/ui-admin-ops`,
+  `mod/ui-customer`, `mod/i18n`, ...), and `status/triage` so the architect is woken to triage it.
 - Do not propose code changes. Describe the user-visible problem.
