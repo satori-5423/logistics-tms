@@ -87,6 +87,7 @@ The seed data supports the full flow:
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Releases](docs/releases.md)
 - [ADRs](docs/adr/)
 - [Module specifications](docs/modules/)
 

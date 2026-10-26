@@ -85,6 +85,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 ## 文档
 
 - [架构](docs/architecture.md)
+- [版本发布](docs/releases.md)
 - [ADR](docs/adr/)
 - [模块规格](docs/modules/)
 
