@@ -37,9 +37,10 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   from a file id: object level ACLs are tracked separately (#50), so the public tracking response never exposes POD
   data.
 - **Customer access.** A principal with `customerId` may list and download PODs only when
-  `ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId)` matches their customer. Unknown waybills return
-  `404`; other customers get a uniform `403 FORBIDDEN`. Staff without `tracking:read` get `403` from the same
-  endpoints.
+  `ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId)` matches their customer. For customer accounts an
+  unknown waybill, a waybill owned by another customer and a missing POD all return the same
+  `404 NOT_FOUND` body (`pod not found`), so sequential waybill numbers are not an existence oracle. Staff without
+  `tracking:read` still get `403` because that is a permission failure, not an existence signal.
 - **Configurable delivery gate.** `tracking.pod_policy.require_pod_on_delivery` (default `false`, per tenant) makes
   `appendEvent(DELIVERED)` fail with `422 UNPROCESSABLE` when the waybill has no POD. The check runs before the event
   row is written, so a rejected delivery leaves no timeline entry.

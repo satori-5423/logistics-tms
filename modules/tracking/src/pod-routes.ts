@@ -12,6 +12,11 @@ import {
 import type { TrackingService } from "./tracking-service.ts";
 import { CreatePodQuerySchema, PodPolicyInputSchema } from "./schemas.ts";
 
+/** Uniform 404 for every POD access failure so presence is not an oracle. */
+function podNotFound(): AppError {
+  return new AppError("NOT_FOUND", "pod not found");
+}
+
 export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.tracking as TrackingService;
 
@@ -73,21 +78,21 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const params = request.params as { waybillNo: string; fileId: string };
 
       const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, params.waybillNo);
-      if (!waybill) throw new AppError("NOT_FOUND", "pod not found");
+      if (!waybill) throw podNotFound();
       const pod = await service.getPod(tenantId, params.waybillNo, params.fileId);
-      if (!pod) throw new AppError("NOT_FOUND", "pod not found");
+      if (!pod) throw podNotFound();
 
       if (principal.customerId) {
         const owner = await ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId);
-        if (owner !== principal.customerId) {
-          throw new AppError("FORBIDDEN", "pod is not available to this account");
-        }
+        // A waybill owned by another customer must look exactly like a missing
+        // one, otherwise the sequential waybill numbers become an oracle.
+        if (owner !== principal.customerId) throw podNotFound();
       } else if (!principal.permissions.includes("tracking:read")) {
         throw new AppError("FORBIDDEN", "missing permission: tracking:read");
       }
 
       const stored = await ctx.ports.files.get(tenantId, params.fileId);
-      if (!stored) throw new AppError("NOT_FOUND", "pod not found");
+      if (!stored) throw podNotFound();
       reply.header("content-type", stored.meta.contentType);
       reply.header(
         "content-disposition",
@@ -111,11 +116,9 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
 
       if (principal.customerId) {
         const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, params.waybillNo);
-        if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+        if (!waybill) throw podNotFound();
         const owner = await ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId);
-        if (owner !== principal.customerId) {
-          throw new AppError("FORBIDDEN", "pods are not available to this account");
-        }
+        if (owner !== principal.customerId) throw podNotFound();
       } else if (!principal.permissions.includes("tracking:read")) {
         throw new AppError("FORBIDDEN", "missing permission: tracking:read");
       }
