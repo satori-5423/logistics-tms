@@ -10,6 +10,12 @@ import {
   RoleSchema,
 } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requirePermission } from "./http.ts";
+import type { AuthRateLimiters } from "./auth-rate-limit.ts";
+import {
+  assertAuthRateLimit,
+  createAuthRateLimiters,
+  loginRateLimitKey,
+} from "./auth-rate-limit.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
 
@@ -37,10 +43,24 @@ const RolesInput = z.object({
   roles: z.array(z.enum(RoleSchema)).min(1),
 });
 
-export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext): void {
+export interface PlatformRouteDeps {
+  /** Optional limiter overrides for tests and multi-instance deployments. */
+  rateLimiters?: Partial<AuthRateLimiters>;
+}
+
+export function registerPlatformRoutes(
+  app: FastifyInstance,
+  ctx: ModuleContext,
+  deps: PlatformRouteDeps = {},
+): void {
   const service = createPlatformService(ctx.db, ctx.config);
+  const defaults = createAuthRateLimiters();
+  const loginIpLimiter = deps.rateLimiters?.loginIp ?? defaults.loginIp;
+  const loginAccountLimiter = deps.rateLimiters?.loginAccount ?? defaults.loginAccount;
+  const registerLimiter = deps.rateLimiters?.register ?? defaults.register;
 
   app.post("/api/v1/auth/register", async (request, reply) => {
+    assertAuthRateLimit(request, reply, registerLimiter.check(request.ip), "registration");
     const input = parseBody(RegisterInput, request.body);
     let user;
     try {
@@ -71,8 +91,15 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
     };
   });
 
-  app.post("/api/v1/auth/login", async (request) => {
+  app.post("/api/v1/auth/login", async (request, reply) => {
+    assertAuthRateLimit(request, reply, loginIpLimiter.check(request.ip), "login");
     const input = parseBody(LoginInput, request.body);
+    assertAuthRateLimit(
+      request,
+      reply,
+      loginAccountLimiter.check(loginRateLimitKey(input.login)),
+      "login",
+    );
     const user = await service.findUserByLogin(ctx.config.defaultTenantId, input.login);
     if (!user || !user.active) throw new AppError("UNAUTHORIZED", "invalid credentials");
     const ok = await service.verifyPassword(input.password, user.password_hash);
@@ -155,6 +182,7 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
     "/api/v1/platform/users",
     { preHandler: [requirePermission("platform:admin")] },
     async (request) => {
+      const principal = principalOf(request);
       const query = request.query as { status?: string; q?: string };
       const status = query.status ?? "all";
       const q = query.q ?? "";
@@ -170,7 +198,7 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
           group by u.id
           order by u.created_at desc
           limit 200`,
-        [ctx.config.defaultTenantId, status, q],
+        [principal.tenantId, status, q],
       );
       return {
         items: rows.map((row) => ({
@@ -196,7 +224,7 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
       const principal = principalOf(request);
       const params = request.params as { id: string };
       const input = parseBody(BindCustomerInput, request.body);
-      const customer = await ctx.ports.mdm.getCustomer(ctx.config.defaultTenantId, input.customerId);
+      const customer = await ctx.ports.mdm.getCustomer(principal.tenantId, input.customerId);
       if (!customer) throw new AppError("NOT_FOUND", "customer not found");
       const { rowCount } = await ctx.db.query(
         `update platform.app_user
@@ -225,6 +253,11 @@ export function registerPlatformRoutes(app: FastifyInstance, ctx: ModuleContext)
       const params = request.params as { id: string };
       const input = parseBody(RolesInput, request.body);
       await withTransaction(ctx.db, async (client) => {
+        const { rowCount } = await client.query(
+          `select 1 from platform.app_user where tenant_id = $1 and id = $2 for update`,
+          [principal.tenantId, params.id],
+        );
+        if (!rowCount) throw new AppError("NOT_FOUND", "user not found");
         await client.query(`delete from platform.user_role where user_id = $1`, [params.id]);
         for (const role of input.roles) {
           await client.query(`insert into platform.user_role (user_id, role) values ($1, $2)`, [
