@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { createRootRoute, createRoute, createRouter, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   AppShell,
   Dashboard,
+  EmptyState,
+  Page,
   summarizeDashboard,
   type DashboardLabels,
   type NavItem,
@@ -20,7 +22,33 @@ import ChargesPage from "./pages/ChargesPage.tsx";
 import CustomersPage from "./pages/CustomersPage.tsx";
 import AuditPage from "./pages/AuditPage.tsx";
 
-type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers" | "/audit";
+type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers" | "/audit" | "/reporting";
+
+const reportingPageLoader = import.meta.glob("./pages/ReportingPage.tsx")["./pages/ReportingPage.tsx"];
+const ReportingPage = reportingPageLoader
+  ? lazy(async () => {
+      const module = (await reportingPageLoader()) as { default: ComponentType };
+      return { default: module.default };
+    })
+  : null;
+
+function ReportingPendingPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("reporting.nav", { defaultValue: t("nav.admin") })}>
+      <EmptyState title={t("common.empty")} />
+    </Page>
+  );
+}
+
+function ReportingRoutePage() {
+  if (!ReportingPage) return <ReportingPendingPage />;
+  return (
+    <Suspense fallback={<LoadingBlock height={400} />}>
+      <ReportingPage />
+    </Suspense>
+  );
+}
 
 function Shell() {
   const { t } = useTranslation();
@@ -49,6 +77,7 @@ function Shell() {
     { key: "charges", label: t("nav.charges"), path: "/charges" },
     { key: "customers", label: t("nav.customers"), path: "/customers" },
     { key: "audit", label: t("audit.nav"), path: "/audit" },
+    { key: "reporting", label: t("reporting.nav", { defaultValue: t("nav.admin") }), path: "/reporting" },
   ].filter((item) => {
     if (item.key === "dashboard") return true;
     if (item.key === "orders") return hasPermission(principal, "orders:read");
@@ -56,6 +85,7 @@ function Shell() {
     if (item.key === "waybills") return hasPermission(principal, "transport:read");
     if (item.key === "charges") return hasPermission(principal, "billing:read");
     if (item.key === "audit") return hasPermission(principal, "platform:admin");
+    if (item.key === "reporting") return hasPermission(principal, "reporting:read");
     return hasPermission(principal, "mdm:read");
   }) as Array<NavItem & { path: NavTarget }>;
 
@@ -195,6 +225,11 @@ const waybillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/way
 const chargesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/charges", component: ChargesPage });
 const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/customers", component: CustomersPage });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditPage });
+const reportingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reporting",
+  component: ReportingRoutePage,
+});
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -209,6 +244,7 @@ const routeTree = rootRoute.addChildren([
   chargesRoute,
   customersRoute,
   auditRoute,
+  reportingRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
