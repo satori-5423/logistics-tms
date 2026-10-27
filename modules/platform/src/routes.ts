@@ -13,6 +13,7 @@ import { parseBody, parseQuery, principalOf, requirePermission } from "./http.ts
 import type { AuthRateLimiters } from "./auth-rate-limit.ts";
 import {
   assertAuthRateLimit,
+  authRateLimitConfigFromEnv,
   createAuthRateLimiters,
   loginRateLimitKey,
 } from "./auth-rate-limit.ts";
@@ -54,7 +55,7 @@ export function registerPlatformRoutes(
   deps: PlatformRouteDeps = {},
 ): void {
   const service = createPlatformService(ctx.db, ctx.config);
-  const defaults = createAuthRateLimiters();
+  const defaults = createAuthRateLimiters(authRateLimitConfigFromEnv());
   const loginIpLimiter = deps.rateLimiters?.loginIp ?? defaults.loginIp;
   const loginAccountLimiter = deps.rateLimiters?.loginAccount ?? defaults.loginAccount;
   const registerLimiter = deps.rateLimiters?.register ?? defaults.register;

@@ -22,7 +22,10 @@
     "README.ja.md",
     "packages/api-client/",
     "AGENTS.md",
-    "PULL_REQUEST_TEMPLATE.md"
+    "PULL_REQUEST_TEMPLATE.md",
+    "e2e/",
+    "playwright.config.ts",
+    "vitest.config.ts"
   ],
   "owners": [
     {
