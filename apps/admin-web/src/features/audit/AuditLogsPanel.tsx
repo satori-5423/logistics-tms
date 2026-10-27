@@ -145,12 +145,20 @@ export default function AuditLogsPanel() {
 
       {logs.isError ? <ErrorBlock error={logs.error} /> : null}
 
-      <Card>
+      <Card sx={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
         {logs.isFetching ? <LinearProgress /> : null}
         {!logs.isLoading && items.length === 0 ? (
           <EmptyState title={t("audit.empty")} description={t("audit.emptyHint")} />
         ) : (
-          <TableContainer sx={{ maxHeight: 620 }}>
+          <TableContainer
+            sx={{
+              width: "100%",
+              maxWidth: "100%",
+              maxHeight: 620,
+              overflowX: "auto",
+              overflowY: "auto",
+            }}
+          >
             <Table stickyHeader size="small" sx={{ tableLayout: "fixed", minWidth: 1230 }}>
               <TableHead>
                 <TableRow>
