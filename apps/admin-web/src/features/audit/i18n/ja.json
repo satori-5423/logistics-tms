@@ -26,6 +26,47 @@
     "expand": "イベントデータを展開",
     "collapse": "イベントデータを折りたたむ",
     "empty": "監査ログはありません",
-    "emptyHint": "フィルターを調整するか、後でもう一度お試しください。"
+    "emptyHint": "フィルターを調整するか、後でもう一度お試しください。",
+    "actionLabels": {
+      "stock_receive": "在庫受入",
+      "password_reset": "パスワード再設定",
+      "customer_bind": "顧客紐付け",
+      "roles_update": "ロール更新",
+      "rate_card_create": "運賃カード作成",
+      "rate_card_update": "運賃カード更新",
+      "rate_rule_create": "運賃ルール作成",
+      "rate_rule_update": "運賃ルール更新",
+      "statement_generate": "請求明細生成",
+      "statement_lock": "請求明細確定",
+      "invoice_issue": "請求書発行",
+      "carrier_cost_create": "運送コスト作成",
+      "margin_rebuild": "粗利再構築",
+      "customer_update": "顧客更新",
+      "customer_archive": "顧客アーカイブ",
+      "warehouse_update": "倉庫更新",
+      "warehouse_archive": "倉庫アーカイブ",
+      "carrier_update": "運送会社更新",
+      "carrier_archive": "運送会社アーカイブ",
+      "carrier_rate_create": "運送会社運賃作成",
+      "carrier_rate_update": "運送会社運賃更新",
+      "carrier_rate_archive": "運送会社運賃アーカイブ",
+      "item_update": "品目更新",
+      "item_archive": "品目アーカイブ"
+    },
+    "entityLabels": {
+      "stock": "在庫",
+      "user": "ユーザー",
+      "rate_card": "運賃カード",
+      "rate_rule": "運賃ルール",
+      "statement": "請求明細",
+      "invoice": "請求書",
+      "carrier_cost": "運送コスト",
+      "margin": "粗利",
+      "customer": "顧客",
+      "warehouse": "倉庫",
+      "carrier": "運送会社",
+      "carrier_rate": "運送会社運賃",
+      "item": "品目"
+    }
   }
 }
