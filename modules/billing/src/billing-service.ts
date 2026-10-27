@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BillingPort, Charge, Db, RateBasis } from "@logistics/contracts";
+import type { BillingPort, Charge, Db, EventBus, RateBasis } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { addRevenue } from "./margin-ledger.ts";
 import { isRateBasis } from "./pricing.ts";
@@ -76,7 +76,10 @@ function mapCharge(row: ChargeRow): Charge {
 }
 
 export class BillingService implements BillingPort {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly events: EventBus,
+  ) {}
 
   async createCharge(input: CreateChargeInput): Promise<void> {
     await withTransaction(this.db, async (db) => {
@@ -122,6 +125,17 @@ export class BillingService implements BillingPort {
         currency: input.amount.currency,
         amount: input.amount.amount,
         occurredAt: charge.created_at,
+      });
+
+      await this.events.publish(db, {
+        name: "charge.created",
+        tenantId: input.tenantId,
+        payload: {
+          chargeId: charge.id,
+          orderId: input.orderId,
+          amount: input.amount.amount,
+          currency: input.amount.currency,
+        },
       });
     });
   }

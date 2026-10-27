@@ -102,7 +102,7 @@ describe.skipIf(!databaseReady)("billing rate-card routes", () => {
         publicTrackingEnabled: true,
       },
       ports: {
-        billing: new BillingService(pool),
+        billing: new BillingService(pool, { publish: async () => undefined }),
         audit: { record: async () => undefined },
       },
     } as unknown as ModuleContext;

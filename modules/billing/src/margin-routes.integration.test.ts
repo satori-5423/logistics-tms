@@ -113,7 +113,7 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
         publicTrackingEnabled: true,
       },
       ports: {
-        billing: new BillingService(pool),
+        billing: new BillingService(pool, { publish: async () => undefined }),
         reference: { next: async () => 1 },
         audit: { record: async () => undefined },
       },

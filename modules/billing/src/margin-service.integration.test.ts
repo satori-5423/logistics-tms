@@ -45,7 +45,7 @@ async function prepareDatabase(): Promise<boolean> {
 }
 
 const databaseReady = await prepareDatabase();
-const billing = new BillingService(pool);
+const billing = new BillingService(pool, { publish: async () => undefined });
 const costs = new CarrierCostService(pool);
 const margin = new MarginService(pool);
 
