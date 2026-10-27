@@ -280,7 +280,7 @@ export function registerPlatformRoutes(
   );
 
   const AuditQuery = z.object({
-    action: z.string().max(100).optional(),
+    action: z.string().trim().max(100).optional(),
     entity: z.string().max(100).optional(),
     entityId: z.string().max(200).optional(),
     actorUserId: z.string().uuid().optional(),
@@ -298,7 +298,7 @@ export function registerPlatformRoutes(
         `select id, actor_user_id, action, entity, entity_id, data, created_at
            from platform.audit_log
           where tenant_id = $1
-            and ($2 = '' or action = $2)
+            and ($2 = '' or position(lower($2) in lower(action)) > 0)
             and ($3 = '' or entity = $3)
             and ($4 = '' or entity_id = $4)
             and ($5::uuid is null or actor_user_id = $5)
