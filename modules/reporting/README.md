@@ -25,3 +25,14 @@ lifecycle updates keep the first timestamp.
 
 Requires `reporting:read`. Dates are inclusive and interpreted in
 Asia/Shanghai. Revenue is returned in minor units; rows are split by currency.
+
+## Read model backfill
+
+The read model only sees events that arrive after it was added. Replay the
+outbox into the facts with:
+
+```sh
+nix develop -c npm run db:backfill:reporting
+```
+
+The replay is idempotent and only reads `platform.outbox` plus ports.
