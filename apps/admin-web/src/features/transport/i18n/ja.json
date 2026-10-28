@@ -48,6 +48,15 @@
     "podUploaded": "受領証明をアップロードしました",
     "noPods": "受領証明はまだありません",
     "noPodsHint": "配達後に写真・署名・書類をアップロードしてください。",
-    "download": "ダウンロード"
+    "download": "ダウンロード",
+    "routeMapTitle": "ルート地図",
+    "routeMapAria": "送り状のルート地図",
+    "routeMapEmpty": "座標データがありません",
+    "routeMapEmptyHint": "追跡イベントに座標がまだありません。",
+    "routeMapStart": "起点",
+    "routeMapEnd": "終点",
+    "routeMapZoomIn": "拡大",
+    "routeMapZoomOut": "縮小",
+    "routeMapResetZoom": "ズームをリセット"
   }
 }

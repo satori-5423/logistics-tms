@@ -9,6 +9,7 @@ import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "./errors.ts";
 import PodSection from "./PodSection.tsx";
+import TrackingRouteMap from "./TrackingRouteMap.tsx";
 import TrackingEventForm from "./TrackingEventForm.tsx";
 import TrackingTimeline from "./TrackingTimeline.tsx";
 
@@ -81,9 +82,6 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
 
             <Divider sx={{ my: 2.5 }} />
 
-            <Typography variant="subtitle2" gutterBottom>
-              {t("transport.timeline")}
-            </Typography>
             {!canRead ? (
               <Alert severity="info">{t("transport.trackingNoPermission")}</Alert>
             ) : tracking.isError ? (
@@ -95,7 +93,20 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
             ) : tracking.isLoading ? (
               <LoadingBlock height={120} />
             ) : (
-              <TrackingTimeline events={tracking.data?.events ?? []} />
+              <Stack spacing={2.5}>
+                <Box>
+                  <Typography variant="subtitle2" gutterBottom>
+                    {t("transport.routeMapTitle")}
+                  </Typography>
+                  <TrackingRouteMap events={tracking.data?.events ?? []} />
+                </Box>
+                <Box>
+                  <Typography variant="subtitle2" gutterBottom>
+                    {t("transport.timeline")}
+                  </Typography>
+                  <TrackingTimeline events={tracking.data?.events ?? []} />
+                </Box>
+              </Stack>
             )}
 
             {canRead ? (

@@ -48,6 +48,15 @@
     "podUploaded": "签收凭证已上传",
     "noPods": "暂无签收凭证",
     "noPodsHint": "签收后上传照片、签名或签收单据。",
-    "download": "下载"
+    "download": "下载",
+    "routeMapTitle": "轨迹路线",
+    "routeMapAria": "运单轨迹路线图",
+    "routeMapEmpty": "暂无坐标数据",
+    "routeMapEmptyHint": "轨迹节点尚未包含经纬度。",
+    "routeMapStart": "起点",
+    "routeMapEnd": "终点",
+    "routeMapZoomIn": "放大",
+    "routeMapZoomOut": "缩小",
+    "routeMapResetZoom": "重置缩放"
   }
 }
