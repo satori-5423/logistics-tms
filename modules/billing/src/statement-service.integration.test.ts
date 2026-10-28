@@ -3,11 +3,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Clock, ReferencePort } from "@logistics/contracts";
+import { OutboxEventBus } from "@logistics/module-platform";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { StatementService } from "./statement-service.ts";
 
 const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
+const platformMigrationsDir = fileURLToPath(new URL("../../platform/db/migrations", import.meta.url));
 const connectionString =
   process.env["DATABASE_URL"] ??
   "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
@@ -27,6 +29,11 @@ async function prepareDatabase(): Promise<boolean> {
     client = await pool.connect();
     for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
       await client.query(readFileSync(join(migrationsDir, file), "utf8"));
+    }
+    for (const file of readdirSync(platformMigrationsDir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort()) {
+      await client.query(readFileSync(join(platformMigrationsDir, file), "utf8"));
     }
     return true;
   } catch (error) {
@@ -52,6 +59,7 @@ const service = new StatementService(pool, reference, clock);
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
+    await pool.query("delete from platform.outbox where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.invoice where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.statement where tenant_id = any($1::uuid[])", [tenants]);
@@ -67,7 +75,8 @@ interface ChargeSeed {
   createdAt: string;
   currency?: string;
   description?: string;
-  waybillNo?: string;
+  waybillNo?: string | null;
+  orderId?: string;
 }
 
 async function insertCharge(seed: ChargeSeed): Promise<string> {
@@ -80,7 +89,7 @@ async function insertCharge(seed: ChargeSeed): Promise<string> {
       id,
       seed.tenantId,
       seed.customerId,
-      randomUUID(),
+      seed.orderId ?? randomUUID(),
       seed.waybillNo ?? null,
       seed.description ?? "Freight charge",
       seed.amount,
@@ -295,8 +304,8 @@ describe.skipIf(!databaseReady)("StatementService", () => {
       waybillNo: "WB-2026-000001",
     });
 
-    const resolving = new StatementService(pool, reference, clock, async (_tenant, waybillNo) =>
-      waybillNo === "WB-2026-000001"
+    const resolving = new StatementService(pool, reference, clock, async (_tenant, charge) =>
+      charge.waybillNo === "WB-2026-000001"
         ? {
             customerId,
             originCity: "Shanghai",
@@ -337,6 +346,65 @@ describe.skipIf(!databaseReady)("StatementService", () => {
     );
     expect(margin[0]?.revenue_amount).toBe(5000);
     expect(margin[0]?.charge_count).toBe(1);
+  });
+
+  it("backfills a charge without a waybill from its order customer", async () => {
+    const tenantId = newTenant();
+    const customerId = randomUUID();
+    const orderId = randomUUID();
+    const chargeId = await insertCharge({
+      tenantId,
+      customerId: null,
+      orderId,
+      amount: 5000,
+      createdAt: "2026-12-08T12:00:00.000Z",
+      waybillNo: null,
+    });
+
+    const events = new OutboxEventBus();
+    const resolving = new StatementService(
+      pool,
+      reference,
+      clock,
+      async (_tenant, charge) =>
+        charge.orderId === orderId
+          ? {
+              customerId,
+              originCity: null,
+              destinationCity: null,
+              carrierId: null,
+              carrierName: null,
+            }
+          : null,
+      events,
+    );
+
+    const statement = await resolving.generate(tenantId, {
+      customerId,
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+    expect(statement.chargeCount).toBe(1);
+    expect(statement.totalAmount).toEqual({ amount: 5000, currency: "CNY" });
+
+    const { rows } = await pool.query<{ customer_id: string }>(
+      `select customer_id from billing.charge where tenant_id = $1 and order_id = $2`,
+      [tenantId, orderId],
+    );
+    expect(rows[0]?.customer_id).toBe(customerId);
+
+    const { rows: outbox } = await pool.query<{
+      payload: { chargeId: string; orderId: string; amount: number; currency: string };
+    }>(`select payload from platform.outbox where tenant_id = $1 and name = 'charge.created'`, [
+      tenantId,
+    ]);
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.payload).toMatchObject({
+      chargeId,
+      orderId,
+      amount: 5000,
+      currency: "CNY",
+    });
   });
 
   it("refuses to generate when an unassigned charge cannot be resolved", async () => {

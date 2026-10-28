@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BillingPort, Charge, Db, EventBus, RateBasis } from "@logistics/contracts";
+import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { addRevenue } from "./margin-ledger.ts";
 import { isRateBasis } from "./pricing.ts";
@@ -82,6 +83,9 @@ export class BillingService implements BillingPort {
   ) {}
 
   async createCharge(input: CreateChargeInput): Promise<void> {
+    if (!input.customerId) {
+      throw new AppError("UNPROCESSABLE", "charge customer is required");
+    }
     await withTransaction(this.db, async (db) => {
       const { rows } = await db.query<{ id: string; created_at: Date | string }>(
         `insert into billing.charge

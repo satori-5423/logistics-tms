@@ -3,6 +3,7 @@ import type {
   Clock,
   CreateStatementInput,
   Db,
+  EventBus,
   Invoice,
   InvoiceDetail,
   ReferencePort,
@@ -29,9 +30,14 @@ export interface ResolvedChargeCustomer {
   carrierName: string | null;
 }
 
+export interface MissingChargeRef {
+  orderId: string;
+  waybillNo: string | null;
+}
+
 export type MissingCustomerResolver = (
   tenantId: string,
-  waybillNo: string,
+  charge: MissingChargeRef,
 ) => Promise<ResolvedChargeCustomer | null>;
 
 interface StatementRow {
@@ -86,6 +92,7 @@ interface ChargeRow {
 
 interface UnassignedChargeRow {
   id: string;
+  order_id: string;
   waybill_no: string | null;
   origin_city: string | null;
   destination_city: string | null;
@@ -181,6 +188,7 @@ export class StatementService {
     private readonly reference: ReferencePort,
     private readonly clock: Clock,
     private readonly resolveCustomer?: MissingCustomerResolver,
+    private readonly events?: EventBus,
   ) {}
 
   async generate(tenantId: string, input: CreateStatementInput): Promise<StatementDetail> {
@@ -492,7 +500,7 @@ export class StatementService {
     currency: string,
   ): Promise<void> {
     const { rows } = await db.query<UnassignedChargeRow>(
-      `select id, waybill_no, origin_city, destination_city, carrier_id, carrier_name,
+      `select id, order_id, waybill_no, origin_city, destination_city, carrier_id, carrier_name,
               amount, created_at
          from billing.charge
         where tenant_id = $1
@@ -500,14 +508,16 @@ export class StatementService {
           and currency = $2
           and created_at >= $3::date
           and created_at < ($4::date + interval '1 day')
-          and waybill_no is not null
         for update`,
       [tenantId, currency, periodStart, periodEnd],
     );
 
     if (this.resolveCustomer) {
       for (const charge of rows) {
-        const resolved = await this.resolveCustomer(tenantId, charge.waybill_no!);
+        const resolved = await this.resolveCustomer(tenantId, {
+          orderId: charge.order_id,
+          waybillNo: charge.waybill_no,
+        });
         if (!resolved) continue;
 
         await db.query(
@@ -538,6 +548,19 @@ export class StatementService {
           amount: charge.amount,
           occurredAt: charge.created_at,
         });
+
+        if (this.events) {
+          await this.events.publish(db, {
+            name: "charge.created",
+            tenantId,
+            payload: {
+              chargeId: charge.id,
+              orderId: charge.order_id,
+              amount: charge.amount,
+              currency,
+            },
+          });
+        }
       }
     }
 
