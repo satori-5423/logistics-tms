@@ -106,6 +106,16 @@ A single dispatcher automation runs from the architect's session:
   into the matching OpenCode session (`delivery: queue`, idempotent message ids).
 - Peak window check lives in `~/.config/logistics-agents/bin/dispatch.py`; the automation itself never needs to be re-scheduled.
 
+After merging a review batch the architect does not wait for the pump. It runs
+
+```sh
+python3 ~/.config/logistics-agents/bin/next.py
+```
+
+immediately. The script prints open PRs, busy sessions, unassigned ready issues with a suggested owner, and assigned
+issues that have gone stale. If nothing is ready, the architect promotes the next backlog items for the current
+milestone and assigns them in the same turn. The pump remains the backstop for genuinely idle periods.
+
 A second automation, `idle pipeline pump`, runs every 3 minutes. It stops during peak hours and otherwise nudges
 `logistics-architect` whenever there are no open PRs, no running agent sessions, ready unassigned issues, and the
 architect is idle with an empty inbox. It has no cooldown, so an idle pipeline cannot stay silent for long; it never
