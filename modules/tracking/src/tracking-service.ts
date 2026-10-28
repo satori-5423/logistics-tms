@@ -11,6 +11,8 @@ interface TrackingRow {
   location: string | null;
   note: string | null;
   occurred_at: Date | string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 interface PodRow {
@@ -63,6 +65,8 @@ export function mapTrackingEvent(row: TrackingRow): TrackingEvent {
     location: row.location,
     note: row.note,
     occurredAt: iso(row.occurred_at),
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
   };
 }
 
@@ -193,8 +197,9 @@ export class TrackingService implements TrackingPort {
     }
 
     const { rows } = await this.db.query<TrackingRow>(
-      `insert into tracking.event (id, tenant_id, waybill_no, status, location, note, occurred_at)
-       values ($1, $2, $3, $4, $5, $6, $7) returning *`,
+      `insert into tracking.event
+         (id, tenant_id, waybill_no, status, location, note, occurred_at, latitude, longitude)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
       [
         randomUUID(),
         tenantId,
@@ -203,6 +208,8 @@ export class TrackingService implements TrackingPort {
         event.location,
         event.note,
         event.occurredAt,
+        event.latitude ?? null,
+        event.longitude ?? null,
       ],
     );
     const created = mapTrackingEvent(rows[0]!);

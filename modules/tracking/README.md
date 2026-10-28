@@ -50,6 +50,10 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   records a comment. Resolved exceptions reject further actions with `409 CONFLICT`. A later `DELIVERED` event resolves
   any remaining open exception with resolution `DELIVERED`.
 - **Claims are records only.** Compensation for `CLAIM` belongs to billing; tracking does not create charges.
+- **Event coordinates.** Timeline events accept optional `latitude` / `longitude` (validated by the contracts DTO to
+  -90..90 and -180..180). Authenticated reads return them or `null` when absent, including rows written before
+  migration `0003_event_coordinates.sql`. The public tracking response allowlists event fields, so coordinates are
+  never exposed there.
 
 ## Public tracking hardening
 

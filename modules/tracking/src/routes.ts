@@ -36,6 +36,8 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
         location: input.location ?? null,
         note: input.note ?? null,
         occurredAt: input.occurredAt ?? new Date().toISOString(),
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
       });
       reply.code(201);
       return event;
@@ -83,7 +85,16 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
       throw publicTrackingUnavailable();
     }
 
-    const events = await ctx.ports.tracking.listEvents(waybill.tenantId, params.waybillNo);
+    // Public tracking must never expose coordinates: allowlist the event fields
+    // instead of spreading the stored event.
+    const events = (await ctx.ports.tracking.listEvents(waybill.tenantId, params.waybillNo)).map((event) => ({
+      id: event.id,
+      waybillNo: event.waybillNo,
+      status: event.status,
+      location: event.location,
+      note: event.note,
+      occurredAt: event.occurredAt,
+    }));
     return {
       waybillNo: waybill.waybillNo,
       status: waybill.status,
