@@ -6,8 +6,11 @@ import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 import {
+  CarrierContractListQuery,
+  type CarrierContractFilters,
   CarrierRateListQuery,
   type CarrierRateFilters,
+  CreateCarrierContractInput,
   CreateCarrierInput,
   CreateCarrierRateInput,
   CreateCustomerInput,
@@ -70,6 +73,15 @@ async function ensureActiveCarrier(
   const carrier = await repository.getCarrier(tenantId, carrierId);
   if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
   if (!carrier.active) throw new AppError("UNPROCESSABLE", "carrier is archived");
+}
+
+async function ensureCarrierExists(
+  repository: MdmRepository,
+  tenantId: string,
+  carrierId: string,
+): Promise<void> {
+  const carrier = await repository.getCarrier(tenantId, carrierId);
+  if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
 }
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -372,6 +384,64 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const rate = await repository.archiveCarrierRate(tenantId, id);
       if (!rate) throw new AppError("NOT_FOUND", "carrier rate not found");
       await recordAudit(ctx, request, "carrier_rate.archive", "carrier_rate", id, { active: false });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/carrier-contracts",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(CarrierContractListQuery, request.query);
+      const filters: CarrierContractFilters = {
+        ...(query.carrierId ? { carrierId: query.carrierId } : {}),
+        ...(query.active === undefined ? {} : { active: query.active === "true" }),
+      };
+      const items = await repository.listCarrierContracts(tenantId, filters);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carrier-contracts",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateCarrierContractInput, request.body);
+      await ensureCarrierExists(repository, tenantId, input.carrierId);
+      assertValidityWindow(input.validFrom, input.validTo);
+      let contract;
+      try {
+        contract = await repository.createCarrierContract(tenantId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "contract number already exists");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "carrier_contract.create", "carrier_contract", contract.id, {
+        carrierId: contract.carrierId,
+        contractNo: contract.contractNo,
+        validFrom: contract.validFrom,
+        validTo: contract.validTo,
+      });
+      reply.code(201);
+      return contract;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/carrier-contracts/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const contract = await repository.archiveCarrierContract(tenantId, id);
+      if (!contract) throw new AppError("NOT_FOUND", "carrier contract not found");
+      await recordAudit(ctx, request, "carrier_contract.archive", "carrier_contract", id, {
+        archivedAt: contract.archivedAt,
+      });
       return { ok: true };
     },
   );

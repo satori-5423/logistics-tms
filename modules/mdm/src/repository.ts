@@ -9,8 +9,11 @@ import type {
   Warehouse,
 } from "@logistics/contracts";
 import type {
+  CarrierContract,
+  CarrierContractFilters,
   CarrierRate,
   CarrierRateFilters,
+  CreateCarrierContractInput,
   CreateCarrierRateInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
@@ -129,6 +132,20 @@ export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
     validFrom: dateOnly(row["valid_from"]),
     validTo: dateOnly(row["valid_to"]),
     active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapCarrierContract(row: Record<string, unknown>): CarrierContract {
+  return {
+    id: String(row["id"]),
+    carrierId: String(row["carrier_id"]),
+    carrierName: String(row["carrier_name"]),
+    contractNo: String(row["contract_no"]),
+    validFrom: dateOnly(row["valid_from"]) ?? "",
+    validTo: dateOnly(row["valid_to"]) ?? "",
+    notes: row["notes"] == null ? null : String(row["notes"]),
+    archivedAt: row["archived_at"] == null ? null : iso(row["archived_at"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -306,6 +323,73 @@ export class MdmRepository {
     );
     if (!rowCount) return null;
     return this.getCarrierRate(tenantId, id);
+  }
+
+  async listCarrierContracts(
+    tenantId: string,
+    query: CarrierContractFilters,
+  ): Promise<CarrierContract[]> {
+    const { rows } = await this.db.query(
+      `select ct.*, c.name as carrier_name
+         from mdm.carrier_contract ct
+         join mdm.carrier c
+           on c.id = ct.carrier_id and c.tenant_id = ct.tenant_id
+        where ct.tenant_id = $1
+          and ($2::uuid is null or ct.carrier_id = $2)
+          and ($3::boolean is null
+               or ($3 = true and ct.archived_at is null)
+               or ($3 = false and ct.archived_at is not null))
+        order by ct.created_at desc
+        limit 200`,
+      [tenantId, query.carrierId ?? null, query.active ?? null],
+    );
+    return rows.map(mapCarrierContract);
+  }
+
+  async getCarrierContract(tenantId: string, id: string): Promise<CarrierContract | null> {
+    const { rows } = await this.db.query(
+      `select ct.*, c.name as carrier_name
+         from mdm.carrier_contract ct
+         join mdm.carrier c
+           on c.id = ct.carrier_id and c.tenant_id = ct.tenant_id
+        where ct.tenant_id = $1 and ct.id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapCarrierContract(rows[0]) : null;
+  }
+
+  async createCarrierContract(
+    tenantId: string,
+    input: CreateCarrierContractInput,
+  ): Promise<CarrierContract> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.carrier_contract
+         (id, tenant_id, carrier_id, contract_no, valid_from, valid_to, notes)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        input.carrierId,
+        input.contractNo,
+        input.validFrom,
+        input.validTo,
+        input.notes ?? null,
+      ],
+    );
+    const contract = await this.getCarrierContract(tenantId, id);
+    if (!contract) throw new Error("carrier contract was not persisted");
+    return contract;
+  }
+
+  async archiveCarrierContract(tenantId: string, id: string): Promise<CarrierContract | null> {
+    const { rowCount } = await this.db.query(
+      `update mdm.carrier_contract set archived_at = coalesce(archived_at, now())
+        where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    if (!rowCount) return null;
+    return this.getCarrierContract(tenantId, id);
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

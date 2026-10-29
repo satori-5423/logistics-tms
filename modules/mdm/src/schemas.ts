@@ -7,6 +7,11 @@ function hasAtLeastOneField(value: object): boolean {
 
 const atLeastOneField = { message: "at least one field is required" };
 
+const CalendarDateSchema = DateOnlySchema.refine((value) => {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, { message: "invalid calendar date" });
+
 /* ---------------------------------------------------------------- customers */
 
 export const CreateCustomerInput = z
@@ -186,3 +191,43 @@ export const UpdateCarrierRateInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateCarrierRateInput = z.infer<typeof UpdateCarrierRateInput>;
+
+/* ---------------------------------------------------------- carrier contracts */
+
+export const CarrierContractSchema = z.object({
+  id: z.string().uuid(),
+  carrierId: z.string().uuid(),
+  carrierName: z.string(),
+  contractNo: z.string(),
+  validFrom: DateOnlySchema,
+  validTo: DateOnlySchema,
+  notes: z.string().nullable(),
+  archivedAt: TimestampSchema.nullable(),
+  createdAt: TimestampSchema,
+});
+
+export type CarrierContract = z.infer<typeof CarrierContractSchema>;
+
+export const CarrierContractListQuery = z.object({
+  carrierId: z.string().uuid().optional(),
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export type CarrierContractListQuery = z.infer<typeof CarrierContractListQuery>;
+
+export interface CarrierContractFilters {
+  carrierId?: string;
+  active?: boolean;
+}
+
+export const CreateCarrierContractInput = z
+  .object({
+    carrierId: z.string().uuid(),
+    contractNo: z.string().trim().min(1).max(64),
+    validFrom: CalendarDateSchema,
+    validTo: CalendarDateSchema,
+    notes: z.string().max(2000).optional(),
+  })
+  .strict();
+
+export type CreateCarrierContractInput = z.infer<typeof CreateCarrierContractInput>;
