@@ -27,7 +27,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/health` | Public |
 | GET | `/api/v1/public/tracking/:waybillNo` | Public, per-IP sliding window, uniform 404 |
 | POST | `/api/v1/auth/register` | Public, per-IP registration limit |
-| POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits |
+| POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits, 5-failure 15-minute lockout |
 | POST | `/api/v1/auth/refresh` | Public, opaque rotating refresh token |
 | POST | `/api/v1/auth/logout` | Public, refresh token family revocation |
 | POST | `/api/v1/auth/password-reset/request` | Public, always 202, hashed single-use token |
@@ -191,6 +191,9 @@ Neither module is modified here; they are assigned to their owners.
 - Password reset requests are not rate limited yet. They always return 202 and
   only log the development token, but a shared email provider will need its own
   throttle.
+- Account lockout can be used to deny a known account for 15 minutes. The rate
+  limits, uniform login errors and `auth.lockout` audit trail bound and expose
+  that abuse; a successful login or password reset clears the lock.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

@@ -35,6 +35,13 @@ previous unused token for the user. In non-production environments the API logs 
 token and a `/login?resetToken=...` URL; no email provider is wired yet. Completing a reset updates the password,
 single-uses the token and revokes every refresh token of that user.
 
+### Account lockout
+
+Five consecutive wrong passwords set `platform.app_user.failed_attempts` and lock the account for 15 minutes through
+`locked_until`. While locked, login returns the same `UNAUTHORIZED` response even when the password is correct. A
+successful login clears both columns, and a completed password reset also unlocks the account. Reaching the threshold
+writes one `auth.lockout` audit entry with the failure count and lock expiry.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
