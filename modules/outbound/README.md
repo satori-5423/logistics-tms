@@ -61,12 +61,74 @@ CREATED --(all lines picked)--> PICKED --(all lines packed + dispatch)--> DISPAT
 | `POST /api/v1/shipments/:id/pick` | `warehouse:write` | Confirm picked quantities. |
 | `POST /api/v1/shipments/:id/pack` | `warehouse:write` | Confirm packed quantities. |
 | `POST /api/v1/shipments/:id/dispatch` | `warehouse:write` | Dispatch when lines are picked and packed. |
+| `GET /api/v1/shipments/:id/handover` | `warehouse:read` | Driver handover manifest as JSON. |
+| `GET /api/v1/shipments/:id/handover.csv` | `warehouse:read` | The same manifest as UTF-8 CSV (`text/csv`). |
 
 Request bodies are validated with the contract schemas
 `SetShipmentLinesInputSchema` and `ConfirmShipmentLinesInputSchema`. Domain
 errors use the shared `AppError` codes: `NOT_FOUND` for an unknown shipment or
 line, `CONFLICT` for an illegal status transition, `UNPROCESSABLE` when picked
 or packed quantities exceed the previous step.
+
+## Handover manifest
+
+`GET /api/v1/shipments/:id/handover` builds a read-only manifest from the
+shipment lines plus the `orders` and `mdm` ports:
+
+```json
+{
+  "shipmentId": "<uuid>",
+  "orderId": "<uuid>",
+  "waybillNo": null,
+  "status": "PICKED",
+  "createdAt": "2026-12-09T00:00:00.000Z",
+  "recipient": {
+    "id": "<uuid>",
+    "name": "ACME Retail",
+    "contactName": "Li Wei",
+    "contactPhone": "+86 138",
+    "city": "Shanghai"
+  },
+  "warehouse": {
+    "id": "<uuid>",
+    "code": "WH-1",
+    "name": "Shanghai DC",
+    "city": "Shanghai",
+    "address": "123 Dock Road"
+  },
+  "lines": [
+    {
+      "lineId": "<uuid>",
+      "itemId": "<uuid>",
+      "itemName": "Widget",
+      "quantity": 5,
+      "pickedQuantity": 5,
+      "packedQuantity": 5
+    }
+  ],
+  "totals": { "lineCount": 1, "quantity": 5, "pickedQuantity": 5, "packedQuantity": 5 }
+}
+```
+
+`ctx.ports.orders.getOrderCustomer` resolves the customer id for the shipment
+order and `ctx.ports.mdm` provides the customer and warehouse details. When
+master data is missing the manifest still returns `200` with `null` fields;
+only an unknown shipment is `404`.
+
+`GET /api/v1/shipments/:id/handover.csv` writes the same data as one row per
+line (shipment and recipient fields repeat on every row), with the columns
+`shipmentId, orderId, waybillNo, status, customerName, contactName,
+contactPhone, city, warehouseName, itemName, quantity, pickedQuantity,
+packedQuantity`. Values containing a comma, quote, CR or newline are quoted
+per RFC 4180, rows end with CRLF and the body starts with a UTF-8 BOM so
+spreadsheets detect the encoding. Values that start with `=`, `+`, `-` or `@`
+(ignoring leading whitespace) are prefixed with an apostrophe so a customer or
+item name cannot be executed as a spreadsheet formula. A shipment without lines still gets one row
+so the file is never header-only. The response sets
+`Content-Disposition: attachment; filename="handover-<shipmentId>.csv"`.
+
+This is a handover manifest only; carrier label printing and PDF output are
+out of scope.
 
 ## Events
 
@@ -79,10 +141,13 @@ handler is idempotent.
   permissions, `404` handling and parameter forwarding.
 - `src/shipment-service.integration.test.ts` - service lifecycle against
   Postgres, including rejected over-picking.
+- `src/handover.test.ts` - manifest mapping, missing master data, CSV escaping
+  and the empty-lines row (no database).
 - `src/routes.integration.test.ts` - full HTTP lifecycle against Postgres:
-  lines, partial/full pick, partial/full pack, dispatch guard and post-dispatch
-  line lock. The integration tests apply the module migrations, use a random
-  tenant and clean up afterwards; they are skipped when `DATABASE_URL` is unset.
+  lines, partial/full pick, partial/full pack, dispatch guard, post-dispatch
+  line lock, handover JSON/CSV and `404` responses. The integration tests apply
+  the module migrations, use a random tenant and clean up afterwards; they are
+  skipped when `DATABASE_URL` is unset.
 
 ## Non-goals
 

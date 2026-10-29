@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import type {
   AppConfig,
+  Customer,
   Db,
   ModuleContext,
   OutboundPort,
@@ -12,6 +13,7 @@ import type {
   ShipmentLine,
   ShipmentLineInput,
   ShipmentLineQuantityInput,
+  Warehouse,
 } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { registerOutboundRoutes } from "./routes.ts";
@@ -23,8 +25,30 @@ const orderId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const warehouseId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const itemId = "11111111-1111-4111-8111-111111111111";
 const lineId = "22222222-2222-4222-8222-222222222222";
+const customerId = "33333333-3333-4333-8333-333333333333";
 const unknownId = "99999999-9999-4999-8999-999999999999";
 const now = "2026-12-09T00:00:00.000Z";
+
+const customer: Customer = {
+  id: customerId,
+  code: "CUS-1",
+  name: 'ACME, "North" Ltd',
+  contactName: "Li, Wei",
+  contactPhone: '+86 138"0000',
+  email: null,
+  city: "Shanghai",
+  createdAt: now,
+};
+
+const warehouse: Warehouse = {
+  id: warehouseId,
+  code: "WH-1",
+  name: "Shanghai DC",
+  city: "Shanghai",
+  address: "123 Dock Road",
+  active: true,
+  createdAt: now,
+};
 
 const line: ShipmentLine = {
   id: lineId,
@@ -124,12 +148,21 @@ const config: AppConfig = {
 };
 
 function createContext(port: OutboundPort): ModuleContext {
+  const orders = {
+    getOrderCustomer: async () => customerId,
+    getShipmentMetrics: async () => null,
+  } as unknown as Ports["orders"];
+  const mdm = {
+    getCustomer: async () => customer,
+    getWarehouse: async () => warehouse,
+  } as unknown as Ports["mdm"];
+
   return {
     db: {} as Db,
     events: { publish: async () => undefined },
     clock: { now: () => new Date(now) },
     config,
-    ports: { outbound: port } as unknown as Ports,
+    ports: { outbound: port, orders, mdm } as unknown as Ports,
   };
 }
 
@@ -319,6 +352,67 @@ describe("outbound routes", () => {
       expect(list.statusCode).toBe(200);
       expect(list.json()).toEqual({ items: [] });
       expect(calls.list).toEqual([tenantId]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns a handover manifest with customer and warehouse data", async () => {
+    const { app } = await buildApp();
+    try {
+      const response = await app.inject({ method: "GET", url: `/api/v1/shipments/${shipmentId}/handover` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        shipmentId,
+        orderId,
+        waybillNo: null,
+        status: "CREATED",
+        recipient: {
+          id: customerId,
+          name: 'ACME, "North" Ltd',
+          contactName: "Li, Wei",
+          contactPhone: '+86 138"0000',
+          city: "Shanghai",
+        },
+        warehouse: { id: warehouseId, name: "Shanghai DC", address: "123 Dock Road" },
+        lines: [{ lineId, itemName: "Widget", quantity: 5, pickedQuantity: 0, packedQuantity: 0 }],
+        totals: { lineCount: 1, quantity: 5, pickedQuantity: 0, packedQuantity: 0 },
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns 404 for the handover of an unknown shipment", async () => {
+    const { app } = await buildApp();
+    try {
+      const json = await app.inject({ method: "GET", url: `/api/v1/shipments/${unknownId}/handover` });
+      expect(json.statusCode).toBe(404);
+      expect(json.json().error).toMatchObject({ code: "NOT_FOUND", message: "shipment not found" });
+
+      const csv = await app.inject({ method: "GET", url: `/api/v1/shipments/${unknownId}/handover.csv` });
+      expect(csv.statusCode).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("downloads a BOM-prefixed, escaped handover CSV", async () => {
+    const { app } = await buildApp();
+    try {
+      const response = await app.inject({ method: "GET", url: `/api/v1/shipments/${shipmentId}/handover.csv` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/csv; charset=utf-8");
+      expect(response.headers["content-disposition"]).toBe(`attachment; filename="handover-${shipmentId}.csv"`);
+      expect(response.body.startsWith("\uFEFF")).toBe(true);
+      expect(response.body).toContain('"ACME, ""North"" Ltd"');
+      expect(response.body).toContain('"Li, Wei"');
+      expect(response.body).toContain('"\'+86 138""0000"');
+      expect(response.body.replace(/^\uFEFF/, "").split("\r\n")[0]).toBe(
+        "shipmentId,orderId,waybillNo,status,customerName,contactName,contactPhone,city,warehouseName,itemName,quantity,pickedQuantity,packedQuantity",
+      );
     } finally {
       await app.close();
     }
