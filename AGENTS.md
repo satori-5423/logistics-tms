@@ -6,7 +6,8 @@ Hard rules:
 
 - Edit only inside your module's owned paths. You may read everything, but never edit another module, `contracts/`,
   `modules/platform/`, `apps/api/`, `apps/worker/`, `docs/`, `scripts/` or root config.
-- Never merge or push to `main`. Push a feature branch and open a pull request.
+- Module agents never merge or push to `main`: push a feature branch and open a pull request. Only
+  `logistics-architect` reviews and squash-merges, and may push shared/contract fixes to `main` after a green check.
 - Code, comments and commit messages are ASCII English. PR and issue descriptions are Chinese.
 - One PR does one thing. `npm run check` must be green. Include tests and migrations when relevant.
 - If another module blocks you, open an issue for that module and link `blocked by #N`; do not patch it.
