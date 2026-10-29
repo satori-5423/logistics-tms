@@ -1,6 +1,6 @@
 import type { InvoiceDetail, Money, StatementDetail } from "@logistics/contracts";
 import { describe, expect, it } from "vitest";
-import { csvLanguage, invoiceCsv, statementCsv } from "./statement-csv.ts";
+import { csvLanguage, currencyFractionDigits, invoiceCsv, statementCsv } from "./statement-csv.ts";
 
 function money(amount: number, currency = "CNY"): Money {
   return { amount, currency };
@@ -54,6 +54,16 @@ describe("csvLanguage", () => {
   });
 });
 
+describe("currencyFractionDigits", () => {
+  it("uses ISO minor units for zero/three/four decimal currencies", () => {
+    expect(currencyFractionDigits("JPY")).toBe(0);
+    expect(currencyFractionDigits("kwd")).toBe(3);
+    expect(currencyFractionDigits("CLF")).toBe(4);
+    expect(currencyFractionDigits("CNY")).toBe(2);
+    expect(currencyFractionDigits("NOTACODE")).toBe(2);
+  });
+});
+
 describe("statementCsv", () => {
   it("writes friendly columns, customer name, status and escaped fields", () => {
     const csv = statementCsv(STATEMENT, {
@@ -89,6 +99,50 @@ describe("statementCsv", () => {
     const rows = csv.trimEnd().split("\r\n");
     expect(rows[0]).toBe("对账单编号,客户,期间开始,期间结束,状态,合计,币种,运单号,费用说明,费用金额,费用币种,费用日期");
     expect(rows[1]).toContain("草稿");
+  });
+
+  it("formats zero-decimal and three-decimal currencies by minor units", () => {
+    const jpy = statementCsv(
+      {
+        ...STATEMENT,
+        totalAmount: money(5000, "JPY"),
+        lines: [{ ...LINE, amount: money(5000, "JPY") }],
+      },
+      { customerName: "Northwind Foods", statementNo: "ST-2026-000001" },
+    );
+    expect(jpy).toContain("5000,JPY");
+    expect(jpy).not.toContain("50.00,JPY");
+
+    const kwd = statementCsv(
+      {
+        ...STATEMENT,
+        totalAmount: money(1250, "KWD"),
+        lines: [{ ...LINE, amount: money(1250, "KWD") }],
+      },
+      { customerName: "Northwind Foods", statementNo: "ST-2026-000001" },
+    );
+    expect(kwd).toContain("1.250,KWD");
+  });
+
+  it("neutralizes cells that Excel could treat as formulas", () => {
+    const csv = statementCsv(
+      {
+        ...STATEMENT,
+        lines: [
+          {
+            ...LINE,
+            waybillNo: "@SUM(1,2)",
+            description: "+SUM(A1:A2)",
+            amount: money(-1250),
+          },
+        ],
+      },
+      { customerName: "=Northwind", statementNo: "-DANGER" },
+    );
+    expect(csv).toContain("'-DANGER,'=Northwind");
+    expect(csv).toContain("'@SUM(1,2)");
+    expect(csv).toContain("'+SUM(A1:A2)");
+    expect(csv).toContain("'-12.50,CNY");
   });
 });
 

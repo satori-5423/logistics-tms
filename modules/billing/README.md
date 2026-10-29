@@ -97,6 +97,9 @@ Charges already included in a locked statement are excluded from new drafts.
 - Statement and invoice CSV exports use those business numbers, the customer
   name, waybill and readable status, and localize headers/status from the
   request `Accept-Language` (en, zh-CN, ja). Internal UUIDs are not exported.
+- CSV amounts use ISO 4217 minor units (for example JPY has 0 decimals and KWD
+  has 3). Cells beginning with `=`, `+`, `-` or `@` are prefixed with an
+  apostrophe so spreadsheet applications treat them as text, not formulas.
 
 ## Carrier costs and margin
 
