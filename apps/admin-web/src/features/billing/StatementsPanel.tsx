@@ -41,6 +41,7 @@ export default function StatementsPanel() {
   });
 
   const columns: GridColDef<Statement>[] = [
+    { field: "statementNo", headerName: t("billing.statementNo"), width: 180 },
     {
       field: "customerId",
       headerName: t("billing.customer"),
