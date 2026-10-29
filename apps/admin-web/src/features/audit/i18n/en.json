@@ -67,6 +67,7 @@
       "carrier": "Carrier",
       "carrier_rate": "Carrier rate",
       "item": "Item"
-    }
+    },
+    "systemActor": "System"
   }
 }

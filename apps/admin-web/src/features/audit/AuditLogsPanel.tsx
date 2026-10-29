@@ -37,9 +37,9 @@ import {
 } from "./audit.ts";
 import {
   actionLabelKey,
+  actorLabel,
   entityLabelKey,
   fallbackEntityId,
-  shortId,
   uniqueEntityIds,
 } from "./labels.ts";
 
@@ -111,10 +111,6 @@ export default function AuditLogsPanel() {
     return fallbackEntityId(entityId);
   }
 
-  function actorDisplayName(actorUserId: string | null): string {
-    if (!actorUserId) return "-";
-    return userNames.get(actorUserId) ?? shortId(actorUserId);
-  }
 
   function apply(): void {
     const error = validateAuditFilters(draft);
@@ -274,7 +270,7 @@ export default function AuditLogsPanel() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {actorDisplayName(entry.actorUserId)}
+                          {actorLabel(entry.actorUserId, userNames, t("audit.systemActor"))}
                         </TableCell>
                         <TableCell sx={{ width: 160 }}>
                           <IconButton

@@ -34,3 +34,14 @@ export function uniqueEntityIds(entries: readonly AuditLogEntry[], entity: strin
   }
   return [...seen];
 }
+
+/** System events have no actor; known users resolve to usernames. */
+export function actorLabel(
+  actorUserId: string | null,
+  userNames: ReadonlyMap<string, string>,
+  systemLabel: string,
+  length = 8,
+): string {
+  if (!actorUserId) return systemLabel;
+  return userNames.get(actorUserId) ?? shortId(actorUserId, length);
+}
