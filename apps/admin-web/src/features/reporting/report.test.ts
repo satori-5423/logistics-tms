@@ -5,6 +5,7 @@ import {
   formatRevenue,
   isDateOnly,
   isForbidden,
+  isUnroutedRouteLabel,
   validateReportingRange,
 } from "./report.ts";
 
@@ -69,5 +70,14 @@ describe("isForbidden", () => {
       isForbidden(new ApiError(500, { error: { code: "INTERNAL", message: "boom" } })),
     ).toBe(false);
     expect(isForbidden(new Error("denied"))).toBe(false);
+  });
+});
+
+describe("isUnroutedRouteLabel", () => {
+  it("matches only the missing-city route label", () => {
+    expect(isUnroutedRouteLabel("? -> ?")).toBe(true);
+    expect(isUnroutedRouteLabel("  ? -> ? ")).toBe(true);
+    expect(isUnroutedRouteLabel("Shanghai -> Tokyo")).toBe(false);
+    expect(isUnroutedRouteLabel("? -> Tokyo")).toBe(false);
   });
 });

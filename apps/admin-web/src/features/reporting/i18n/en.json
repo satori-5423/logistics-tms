@@ -23,6 +23,7 @@
       "fromInvalid": "Enter a valid start date.",
       "toInvalid": "Enter a valid end date.",
       "rangeInvalid": "The end date must not be before the start date."
-    }
+    },
+    "unrouted": "Not shipped"
   }
 }

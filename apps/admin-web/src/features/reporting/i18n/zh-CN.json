@@ -23,6 +23,7 @@
       "fromInvalid": "请输入有效的开始日期。",
       "toInvalid": "请输入有效的结束日期。",
       "rangeInvalid": "结束日期不能早于开始日期。"
-    }
+    },
+    "unrouted": "未发运"
   }
 }
