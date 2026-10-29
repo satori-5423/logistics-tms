@@ -9,6 +9,8 @@ export interface DataTableProps<R extends GridValidRowModel> {
   loading?: boolean;
   onRowClick?: (row: R) => void;
   height?: number;
+  /** Accessible name for the grid; pass the visible table heading when available. */
+  ariaLabel?: string;
 }
 
 function format(template: string, values: Record<string, string | number> = {}): string {
@@ -21,6 +23,7 @@ export default function DataTable<R extends GridValidRowModel>({
   loading,
   onRowClick,
   height = 560,
+  ariaLabel,
 }: DataTableProps<R>) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -67,6 +70,7 @@ export default function DataTable<R extends GridValidRowModel>({
         rows={rows}
         columns={columns}
         loading={loading}
+        aria-label={ariaLabel}
         disableRowSelectionOnClick
         onRowClick={(params) => onRowClick?.(params.row)}
         pageSizeOptions={[10, 20, 50]}
