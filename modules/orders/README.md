@@ -3,6 +3,23 @@
 Sales order intake and lifecycle. Owns `orders.sales_order` and
 `orders.sales_order_line` and publishes `order.*` events.
 
+## Idempotent order creation
+
+`POST /api/v1/orders` accepts an optional `Idempotency-Key` header of up to 200
+characters. The key is scoped to the authenticated tenant.
+
+- First request with a key creates the order and stores the key, the order id
+  and a hash of the validated request body in `orders.idempotency`.
+- Repeating the same key with the same body returns the existing order and does
+  not insert another order or publish another `order.created` event.
+- Reusing the key with a different body returns `409 CONFLICT`.
+- Requests without the header keep the previous behavior and always create a
+  new order.
+
+The request hash is computed from the validated `CreateOrderInput`, so JSON
+property order does not matter. The table primary key is `(tenant_id, key)`, so
+different tenants may use the same key independently.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts
