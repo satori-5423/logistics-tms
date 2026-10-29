@@ -23,6 +23,7 @@
     "invoicesTitle": "Invoices",
     "invoicesHint": "Issued invoices for your statements",
     "invoiceNo": "Invoice number",
+    "statementNo": "Statement number",
     "invoiceDetailTitle": "Invoice {{number}}",
     "emptyInvoices": "No invoices issued yet",
     "statementsTitle": "Statements",

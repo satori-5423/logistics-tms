@@ -23,6 +23,7 @@
     "invoicesTitle": "发票",
     "invoicesHint": "根据对账单开具的发票",
     "invoiceNo": "发票号",
+    "statementNo": "对账单编号",
     "invoiceDetailTitle": "发票 {{number}}",
     "emptyInvoices": "暂无已开具的发票",
     "statementsTitle": "对账单",

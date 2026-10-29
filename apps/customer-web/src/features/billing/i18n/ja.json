@@ -23,6 +23,7 @@
     "invoicesTitle": "請求書",
     "invoicesHint": "明細書に基づいて発行された請求書",
     "invoiceNo": "請求書番号",
+    "statementNo": "明細書番号",
     "invoiceDetailTitle": "請求書 {{number}}",
     "emptyInvoices": "発行済みの請求書はありません",
     "statementsTitle": "明細書",
