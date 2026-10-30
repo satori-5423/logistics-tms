@@ -250,11 +250,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         ),
     },
     mdm: {
-      listCustomers: () => get<Page<Customer>>("/api/v1/mdm/customers"),
+      listCustomers: (query: { page?: number; pageSize?: number; q?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<Page<Customer>>(`/api/v1/mdm/customers${suffix}`);
+      },
       createCustomer: (input: { name: string; city?: string; contactPhone?: string; email?: string }) =>
         post<Customer>("/api/v1/mdm/customers", input),
       listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
-      listItems: () => get<Page<Item>>("/api/v1/mdm/items"),
+      listItems: (query: { page?: number; pageSize?: number; q?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<Page<Item>>(`/api/v1/mdm/items${suffix}`);
+      },
       listCarriers: () => get<{ items: Carrier[] }>("/api/v1/mdm/carriers"),
       listCarrierRates: (query: {
         carrierId?: string;
