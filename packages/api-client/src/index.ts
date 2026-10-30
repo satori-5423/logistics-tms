@@ -152,6 +152,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     return response.blob();
   }
 
+  const auditQuery = (
+    query: {
+      action?: string;
+      entity?: string;
+      entityId?: string;
+      actorUserId?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+    format?: "csv" | "json",
+  ) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    if (format) params.set("format", format);
+    return params.toString() ? `?${params.toString()}` : "";
+  };
+
   const statementQuery = (query: { status?: string; customerId?: string } = {}) => {
     const params = new URLSearchParams();
     if (query.status) params.set("status", query.status);
@@ -206,16 +225,29 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         actorUserId?: string;
         limit?: number;
         offset?: number;
-      } = {}) => {
-        const params = new URLSearchParams();
-        for (const [key, value] of Object.entries(query)) {
-          if (value !== undefined) params.set(key, String(value));
-        }
-        const suffix = params.toString() ? `?${params.toString()}` : "";
-        return get<{ items: AuditLogEntry[]; limit: number; offset: number }>(
-          `/api/v1/platform/audit-logs${suffix}`,
-        );
-      },
+      } = {}) =>
+        get<{ items: AuditLogEntry[]; limit: number; offset: number }>(
+          `/api/v1/platform/audit-logs${auditQuery(query)}`,
+        ),
+      exportAuditLogsCsv: (query: {
+        action?: string;
+        entity?: string;
+        entityId?: string;
+        actorUserId?: string;
+        limit?: number;
+        offset?: number;
+      } = {}) => requestText("GET", `/api/v1/platform/audit-logs/export${auditQuery(query, "csv")}`),
+      exportAuditLogsJson: (query: {
+        action?: string;
+        entity?: string;
+        entityId?: string;
+        actorUserId?: string;
+        limit?: number;
+        offset?: number;
+      } = {}) =>
+        get<{ items: AuditLogEntry[] }>(
+          `/api/v1/platform/audit-logs/export${auditQuery(query, "json")}`,
+        ),
     },
     mdm: {
       listCustomers: () => get<Page<Customer>>("/api/v1/mdm/customers"),
