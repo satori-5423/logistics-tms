@@ -101,6 +101,21 @@ Charges already included in a locked statement are excluded from new drafts.
   has 3). Cells beginning with `=`, `+`, `-` or `@` are prefixed with an
   apostrophe so spreadsheet applications treat them as text, not formulas.
 
+## Charge preview
+
+`POST /api/v1/charges/preview` runs the pricing engine without writing a charge,
+margin row or outbox event. The body is either `{ "orderId": "..." }` or a
+`CreateOrderInput` draft.
+
+- An existing order is resolved through `OrdersPort` for the customer and
+  billable metrics; the route/carrier is taken from the shipment waybill through
+  `TransportPort`/`OutboundPort`.
+- A draft order resolves customer/warehouse/items through `MdmPort` and computes
+  weight/volume/pieces from the lines.
+- The response is a `FreightQuote`; when no rate rule matches it returns the
+  flat fallback with null card/rule ids and basis `FLAT`.
+- The endpoint requires `billing:write` but is read-only.
+
 ## Carrier costs and margin
 
 The delivery handler also snapshots `origin_city`, `destination_city`,
@@ -131,7 +146,8 @@ revenue is zero).
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/charges` | `billing:read`, or a bound customer | List charges |
-| POST | `/api/v1/charges/quote` | `billing:read` | Quote a shipment without charging it |
+| POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
+| POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
 | GET | `/api/v1/rate-cards` | `billing:read` | List rate cards |
 | POST | `/api/v1/rate-cards` | `billing:write` | Create a rate card |
 | PATCH | `/api/v1/rate-cards/:id` | `billing:write` | Update or deactivate a card |
@@ -165,6 +181,8 @@ statement generation/locking and invoicing are staff-only.
   updates, quoting and the charge snapshot/idempotency.
 - `src/rate-routes.integration.test.ts`: HTTP coverage for create/list/update,
   quoting, 422 for no match and 403 for missing permissions.
+- `src/charge-preview.integration.test.ts`: dry-run preview by order and draft
+  input, fallback, 404, permissions and no-write assertions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
