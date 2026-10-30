@@ -4,12 +4,12 @@
     "subtitle": "倉庫別の在庫と引当状況",
     "receive": "入庫",
     "warehouse": "倉庫",
-    "item": "商品",
+    "item": "品目",
     "quantity": "数量",
     "batch": "ロット",
     "expiry": "有効期限",
     "qtyOnHand": "在庫数",
-    "qtyAllocated": "引当済",
+    "qtyAllocated": "引当済み",
     "qtyAvailable": "引当可能"
   }
 }

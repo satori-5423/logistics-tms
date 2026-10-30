@@ -1,14 +1,14 @@
 {
   "orders": {
-    "title": "自分の注文",
-    "customerSubtitle": "物流ネットワークで処理される注文",
-    "reference": "受注番号",
+    "title": "ご注文一覧",
+    "customerSubtitle": "当社の物流ネットワークで処理されるご注文",
+    "reference": "ご注文番号",
     "status": "ステータス",
     "warehouse": "出荷倉庫",
     "lines": "明細",
     "waybill": "送り状番号",
     "createdAt": "作成日時",
-    "detailTitle": "受注",
+    "detailTitle": "ご注文",
     "tracking": "追跡",
     "noTracking": "送り状はまだありません",
     "quantity": "数量"

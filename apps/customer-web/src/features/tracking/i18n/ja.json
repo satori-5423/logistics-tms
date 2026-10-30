@@ -1,15 +1,15 @@
 {
   "tracking": {
     "title": "荷物追跡",
-    "subtitle": "送り状番号を入力して最新状況を確認",
+    "subtitle": "送り状番号を入力すると、最新の状況を確認できます。",
     "waybillNo": "送り状番号",
     "search": "追跡",
     "route": "経路",
     "estimated": "配達予定日",
     "notFound": "その送り状番号の荷物は見つかりませんでした。",
-    "publicLink": "ログインせずに追跡",
+    "publicLink": "ログインせずに追跡する",
     "pods": "受領証明",
-    "podsHint": "この荷物にアップロードされた受領証明",
+    "podsHint": "この荷物にアップロードされた受領証明です",
     "noPods": "受領証明はまだアップロードされていません",
     "podKind": {
       "PHOTO": "写真",

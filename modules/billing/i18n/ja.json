@@ -1,6 +1,6 @@
 {
   "columns": {
-    "statementNo": "明細書番号",
+    "statementNo": "請求明細書番号",
     "invoiceNo": "請求書番号",
     "customer": "顧客",
     "periodStart": "期間開始",
@@ -10,9 +10,9 @@
     "currency": "通貨",
     "waybill": "送り状番号",
     "description": "内容",
-    "chargeAmount": "請求金額",
-    "chargeCurrency": "請求通貨",
-    "chargeDate": "請求日"
+    "chargeAmount": "費用金額",
+    "chargeCurrency": "費用通貨",
+    "chargeDate": "費用発生日"
   },
   "status": {
     "DRAFT": "下書き",

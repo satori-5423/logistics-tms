@@ -1,7 +1,7 @@
 {
   "transport": {
     "title": "送り状",
-    "subtitle": "出荷済み注文の運送会社送り状",
+    "subtitle": "出荷済み注文に対して発行された運送会社の送り状",
     "waybillNo": "送り状番号",
     "carrier": "運送会社",
     "origin": "出発地",
@@ -13,7 +13,7 @@
     "close": "閉じる",
     "currentStatus": "現在のステータス",
     "route": "経路",
-    "routeValue": "{{origin}} -> {{destination}}",
+    "routeValue": "{{origin}} → {{destination}}",
     "timeline": "追跡履歴",
     "noEvents": "追跡イベントはまだありません",
     "noEventsHint": "集荷後に最初のチェックポイントを登録してください。",

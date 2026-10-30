@@ -4,10 +4,10 @@
   },
   "account": {
     "title": "アカウント情報",
-    "subtitle": "カスタマーポータルのプロフィールと企業紐付け",
+    "subtitle": "カスタマーポータルのプロフィールと会社情報の紐付け",
     "username": "ユーザー名",
-    "binding": "顧客紐付け",
-    "bound": "顧客レコードに紐付け済み",
+    "binding": "顧客との紐付け",
+    "bound": "顧客情報に紐付け済み",
     "pending": "担当者の承認待ち",
     "customerCode": "顧客番号",
     "customerName": "会社名"

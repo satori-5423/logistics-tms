@@ -1,7 +1,7 @@
 {
   "orders": {
     "title": "受注",
-    "subtitle": "倉庫と輸送ネットワークを流れる販売注文",
+    "subtitle": "倉庫と輸送ネットワークを通じて処理される販売注文",
     "newOrder": "新規受注",
     "reference": "受注番号",
     "customer": "顧客",
@@ -15,7 +15,7 @@
     "cancelConfirmTitle": "受注をキャンセルしますか？",
     "cancelConfirmBody": "受注 {{reference}} をキャンセルします。元に戻すことはできません。",
     "cancelConfirmAction": "キャンセルする",
-    "item": "商品",
+    "item": "品目",
     "quantity": "数量",
     "addLine": "明細を追加",
     "submit": "受注を作成",

@@ -14,7 +14,7 @@
     "reset": "リセット",
     "orderCount": "注文数",
     "deliveredCount": "配達済み",
-    "cancelledCount": "キャンセル",
+    "cancelledCount": "キャンセル済み",
     "revenue": "収益",
     "currency": "通貨",
     "empty": "レポートデータがありません",
