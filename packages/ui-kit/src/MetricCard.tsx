@@ -44,9 +44,13 @@ export default function MetricCard({ label, value, hint, icon, loading }: Metric
               </Typography>
             )}
             {hint ? (
-              <Typography variant="caption" color="text.secondary">
-                {hint}
-              </Typography>
+              loading ? (
+                <Skeleton width={120} height={16} />
+              ) : (
+                <Typography variant="caption" color="text.secondary">
+                  {hint}
+                </Typography>
+              )
             ) : null}
           </Box>
         </Stack>

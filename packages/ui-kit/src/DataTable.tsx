@@ -1,5 +1,5 @@
 import { DataGrid, type GridColDef, type GridLocaleText, type GridValidRowModel } from "@mui/x-data-grid";
-import { Card } from "@mui/material";
+import { Box, Card, Skeleton, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { uiKitText } from "./resources.ts";
 
@@ -11,6 +11,27 @@ export interface DataTableProps<R extends GridValidRowModel> {
   height?: number;
   /** Accessible name for the grid; pass the visible table heading when available. */
   ariaLabel?: string;
+  /** Number of skeleton rows shown on the first load when `rows` is empty. */
+  loadingRows?: number;
+}
+
+function TableSkeleton({ columns, rows, height }: { columns: number; rows: number; height: number }) {
+  const columnCount = Math.max(1, Math.min(columns, 6));
+  const rowCount = Math.max(1, rows);
+  return (
+    <Box sx={{ height, p: 2, overflow: "hidden" }} aria-hidden="true">
+      <Stack direction="row" spacing={2} sx={{ pb: 2 }}>
+        {Array.from({ length: columnCount }, (_, index) => (
+          <Skeleton key={`header-${index}`} variant="text" height={28} sx={{ flex: 1 }} />
+        ))}
+      </Stack>
+      <Stack spacing={1}>
+        {Array.from({ length: rowCount }, (_, index) => (
+          <Skeleton key={`row-${index}`} variant="rounded" height={40} />
+        ))}
+      </Stack>
+    </Box>
+  );
 }
 
 function format(template: string, values: Record<string, string | number> = {}): string {
@@ -24,6 +45,7 @@ export default function DataTable<R extends GridValidRowModel>({
   onRowClick,
   height = 560,
   ariaLabel,
+  loadingRows = 6,
 }: DataTableProps<R>) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -65,19 +87,26 @@ export default function DataTable<R extends GridValidRowModel>({
   };
 
   return (
-    <Card sx={{ height, width: "100%", minWidth: 0, overflow: "hidden" }}>
-      <DataGrid<R>
-        rows={rows}
-        columns={columns}
-        loading={loading}
-        aria-label={ariaLabel}
-        disableRowSelectionOnClick
-        onRowClick={(params) => onRowClick?.(params.row)}
-        pageSizeOptions={[10, 20, 50]}
-        initialState={{ pagination: { paginationModel: { pageSize: 20, page: 0 } } }}
-        localeText={localeText}
-        sx={{ minWidth: 0 }}
-      />
+    <Card
+      sx={{ height, width: "100%", minWidth: 0, overflow: "hidden" }}
+      aria-busy={loading || undefined}
+    >
+      {loading && rows.length === 0 ? (
+        <TableSkeleton columns={columns.length} rows={loadingRows} height={height} />
+      ) : (
+        <DataGrid<R>
+          rows={rows}
+          columns={columns}
+          loading={loading}
+          aria-label={ariaLabel}
+          disableRowSelectionOnClick
+          onRowClick={(params) => onRowClick?.(params.row)}
+          pageSizeOptions={[10, 20, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 20, page: 0 } } }}
+          localeText={localeText}
+          sx={{ minWidth: 0 }}
+        />
+      )}
     </Card>
   );
 }

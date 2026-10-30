@@ -1,16 +1,27 @@
 import type { ReactNode } from "react";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 
 export interface PageProps {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   children: ReactNode;
+  /** Show a full-width content skeleton instead of children during initial load. */
+  loading?: boolean;
+  /** Height of the content skeleton; defaults to 320. */
+  loadingHeight?: number;
 }
 
-export default function Page({ title, subtitle, actions, children }: PageProps) {
+export default function Page({
+  title,
+  subtitle,
+  actions,
+  children,
+  loading = false,
+  loadingHeight = 320,
+}: PageProps) {
   return (
-    <Stack spacing={2}>
+    <Stack spacing={2} aria-busy={loading || undefined}>
       <Stack
         direction={{ xs: "column", sm: "row" }}
         alignItems="flex-start"
@@ -30,7 +41,7 @@ export default function Page({ title, subtitle, actions, children }: PageProps) 
           <Box sx={{ flexShrink: 0, maxWidth: "100%", width: { xs: "100%", sm: "auto" } }}>{actions}</Box>
         ) : null}
       </Stack>
-      {children}
+      {loading ? <Skeleton variant="rounded" height={loadingHeight} aria-hidden="true" /> : children}
     </Stack>
   );
 }

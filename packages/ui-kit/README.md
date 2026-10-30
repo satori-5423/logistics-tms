@@ -63,6 +63,19 @@ Remaining follow-ups:
 - No automated axe/browser audit is wired in because the repository does not add UI test dependencies yet.
 - Form controls and dialogs are page-level MUI primitives, so new shared wrappers need a repeat review when introduced.
 
+## Loading placeholders (2026-12-09)
+
+- `Page` accepts optional `loading` and `loadingHeight`. When loading, it keeps the real title/subtitle/actions and
+  replaces `children` with a rounded skeleton, marking the region `aria-busy`.
+- `DataTable` keeps its fixed card height on first load and renders skeleton header/rows when `loading` is true with
+  an empty `rows` array. Refetches with existing rows keep the Data Grid overlay, so data is not replaced by skeletons.
+  `loadingRows` controls the skeleton row count.
+- `MetricCard` already kept its label visible; it now also replaces its hint with a smaller skeleton while loading.
+- All props are optional, so existing callers keep working without changes.
+
+Remaining: pages that want the full-page skeleton need to pass `loading` to `Page`; the business pages are intentionally
+left untouched in this pass.
+
 ## Responsive audit (390px, 2026-12-09)
 
 Scope: `AppShell` drawer, `DataTable`, `Page` header, and the MUI forms/dialogs used by the apps.
