@@ -42,6 +42,14 @@ Five consecutive wrong passwords set `platform.app_user.failed_attempts` and loc
 successful login clears both columns, and a completed password reset also unlocks the account. Reaching the threshold
 writes one `auth.lockout` audit entry with the failure count and lock expiry.
 
+### Audit export
+
+`GET /api/v1/platform/audit-logs/export?format=csv|json` requires `platform:admin` and accepts the same
+`action`/`entity`/`entityId`/`actorUserId`/`limit`/`offset` filters as the list endpoint. The default and maximum
+export size is 5000 rows; a larger `limit` returns `422 UNPROCESSABLE`. CSV is UTF-8 with a stable header, quotes
+commas/quotes/newlines, and prefixes cells beginning with `=`, `+`, `-` or `@` with an apostrophe to block spreadsheet
+formula injection. JSON returns `{ items }` with the same shape as the list endpoint.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
