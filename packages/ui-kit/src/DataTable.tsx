@@ -65,7 +65,7 @@ export default function DataTable<R extends GridValidRowModel>({
   };
 
   return (
-    <Card sx={{ height, overflow: "hidden" }}>
+    <Card sx={{ height, width: "100%", minWidth: 0, overflow: "hidden" }}>
       <DataGrid<R>
         rows={rows}
         columns={columns}
@@ -76,6 +76,7 @@ export default function DataTable<R extends GridValidRowModel>({
         pageSizeOptions={[10, 20, 50]}
         initialState={{ pagination: { paginationModel: { pageSize: 20, page: 0 } } }}
         localeText={localeText}
+        sx={{ minWidth: 0 }}
       />
     </Card>
   );

@@ -156,7 +156,13 @@ export default function AppShell({
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          sx={{ [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
+          sx={{
+            [`& .MuiDrawer-paper`]: {
+              width: `min(86vw, ${DRAWER_WIDTH}px)`,
+              maxWidth: "100vw",
+              boxSizing: "border-box",
+            },
+          }}
         >
           {drawerContent}
         </Drawer>
@@ -173,7 +179,15 @@ export default function AppShell({
           {drawerContent}
         </Drawer>
       )}
-      <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 }, pt: { xs: 10, md: 11 }, minWidth: 0 }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          p: { xs: 1.5, sm: 2, md: 3 },
+          pt: { xs: 9, sm: 10, md: 11 },
+          minWidth: 0,
+        }}
+      >
         {children}
       </Box>
     </Box>
