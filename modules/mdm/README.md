@@ -1,8 +1,8 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers, carrier rates, carrier contracts and items in
-schema `mdm`. Other modules store master-data ids only and read records through
-`MdmPort`; they never query `mdm.*` tables.
+Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses and
+items in schema `mdm`. Other modules store master-data ids only and read records
+through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -27,6 +27,10 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | GET | `/api/v1/mdm/carrier-contracts` | `mdm:read` | List carrier contracts with filters |
 | POST | `/api/v1/mdm/carrier-contracts` | `mdm:write` | Create a carrier contract |
 | PATCH | `/api/v1/mdm/carrier-contracts/:id/archive` | `mdm:write` | Archive a carrier contract |
+| GET | `/api/v1/mdm/addresses` | `mdm:read` | List addresses by owner |
+| POST | `/api/v1/mdm/addresses` | `mdm:write` | Create an address |
+| PATCH | `/api/v1/mdm/addresses/:id` | `mdm:write` | Update an address |
+| DELETE | `/api/v1/mdm/addresses/:id` | `mdm:write` | Delete an address |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -94,17 +98,35 @@ Archiving is idempotent: a second call keeps the original timestamp. Create and
 archive calls write audit entries with action `carrier_contract.create` and
 `carrier_contract.archive`.
 
+## Address book
+
+`mdm.address` stores addresses for customers and warehouses, including optional
+geocoding results and manual corrections. `owner_type` is `customer` or `warehouse`;
+the owner must exist in the same tenant. `label` is unique per owner.
+
+`GET /api/v1/mdm/addresses` accepts optional `ownerType` and `ownerId` filters and
+returns `{ items }`. `POST` requires `ownerType`, `ownerId`, `label`, `line1`, `city`
+and `country`; `line2`, `postalCode`, `latitude` and `longitude` are optional.
+`latitude` must be within -90..90 and `longitude` within -180..180.
+
+`PATCH /:id` updates the address fields but not the owner; at least one recognised
+field is required and nullable fields can be cleared with `null`. `DELETE /:id`
+removes the address because addresses are not referenced by other aggregates.
+Create, update and delete write audit entries with action `address.create`,
+`address.update` and `address.delete`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
 - `0002_mdm_active.sql` adds `active` to customers and items.
 - `0003_carrier_rate.sql` creates `mdm.carrier_rate` and its lane index.
 - `0004_carrier_contract.sql` creates `mdm.carrier_contract` and its carrier index.
+- `0005_address.sql` creates `mdm.address` and its owner index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate and carrier-contract validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates and contracts.
+- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract and address validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates, contracts and addresses.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

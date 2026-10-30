@@ -9,12 +9,16 @@ import type {
   Warehouse,
 } from "@logistics/contracts";
 import type {
+  Address,
+  AddressFilters,
   CarrierContract,
   CarrierContractFilters,
   CarrierRate,
   CarrierRateFilters,
+  CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierRateInput,
+  UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
@@ -85,7 +89,7 @@ export function mapItem(row: Record<string, unknown>): Item {
   };
 }
 
-type MdmTable = "customer" | "warehouse" | "carrier" | "item";
+type MdmTable = "customer" | "warehouse" | "carrier" | "item" | "address";
 
 const CUSTOMER_COLUMNS: Record<string, string> = {
   code: "code",
@@ -119,6 +123,17 @@ const ITEM_COLUMNS: Record<string, string> = {
   expiryTracked: "expiry_tracked",
 };
 
+const ADDRESS_COLUMNS: Record<string, string> = {
+  label: "label",
+  line1: "line1",
+  line2: "line2",
+  city: "city",
+  postalCode: "postal_code",
+  country: "country",
+  latitude: "latitude",
+  longitude: "longitude",
+};
+
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
   return {
     id: String(row["id"]),
@@ -146,6 +161,23 @@ export function mapCarrierContract(row: Record<string, unknown>): CarrierContrac
     validTo: dateOnly(row["valid_to"]) ?? "",
     notes: row["notes"] == null ? null : String(row["notes"]),
     archivedAt: row["archived_at"] == null ? null : iso(row["archived_at"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapAddress(row: Record<string, unknown>): Address {
+  return {
+    id: String(row["id"]),
+    ownerType: String(row["owner_type"]) as Address["ownerType"],
+    ownerId: String(row["owner_id"]),
+    label: String(row["label"]),
+    line1: String(row["line1"]),
+    line2: row["line2"] == null ? null : String(row["line2"]),
+    city: String(row["city"]),
+    postalCode: row["postal_code"] == null ? null : String(row["postal_code"]),
+    country: String(row["country"]),
+    latitude: row["latitude"] == null ? null : Number(row["latitude"]),
+    longitude: row["longitude"] == null ? null : Number(row["longitude"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -390,6 +422,71 @@ export class MdmRepository {
     );
     if (!rowCount) return null;
     return this.getCarrierContract(tenantId, id);
+  }
+
+  async listAddresses(tenantId: string, query: AddressFilters): Promise<Address[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.address
+        where tenant_id = $1
+          and ($2::text is null or owner_type = $2)
+          and ($3::uuid is null or owner_id = $3)
+        order by created_at asc
+        limit 200`,
+      [tenantId, query.ownerType ?? null, query.ownerId ?? null],
+    );
+    return rows.map(mapAddress);
+  }
+
+  async getAddress(tenantId: string, id: string): Promise<Address | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.address where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapAddress(rows[0]) : null;
+  }
+
+  async createAddress(tenantId: string, input: CreateAddressInput): Promise<Address> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.address
+         (id, tenant_id, owner_type, owner_id, label, line1, line2, city, postal_code,
+          country, latitude, longitude)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        id,
+        tenantId,
+        input.ownerType,
+        input.ownerId,
+        input.label,
+        input.line1,
+        input.line2 ?? null,
+        input.city,
+        input.postalCode ?? null,
+        input.country,
+        input.latitude ?? null,
+        input.longitude ?? null,
+      ],
+    );
+    const address = await this.getAddress(tenantId, id);
+    if (!address) throw new Error("address was not persisted");
+    return address;
+  }
+
+  async updateAddress(
+    tenantId: string,
+    id: string,
+    input: UpdateAddressInput,
+  ): Promise<Address | null> {
+    const row = await this.update("address", tenantId, id, input, ADDRESS_COLUMNS);
+    return row ? mapAddress(row) : null;
+  }
+
+  async deleteAddress(tenantId: string, id: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.address where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return Boolean(rowCount);
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {
