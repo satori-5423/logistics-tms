@@ -65,3 +65,14 @@ export function prettyJson(value: unknown): string {
 export function formatAuditTime(value: string, locale: string): string {
   return new Date(value).toLocaleString(locale);
 }
+
+/** Export filenames use the Asia/Shanghai calendar date and an ASCII suffix. */
+export function auditExportFilename(extension: "csv" | "json", now: Date = new Date()): string {
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return `audit-${date}.${extension}`;
+}
