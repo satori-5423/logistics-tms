@@ -21,6 +21,8 @@ All work is tracked in Forgejo issues, never in a separate spreadsheet.
   `mod/<module>`; `status/triage`, `status/ready`, `status/blocked`, `status/review`; `p0`..`p3`.
 - Milestones: `M0 Bootstrap`, `M1 Core`, `M2 Operations`, `M3 Billing & Analytics`, `M4 Hardening`.
 - Every issue states acceptance criteria and the owning module. The architect assigns it to the matching agent.
+- The i18n agent has one cross-cutting exception: it may edit any locale catalog
+  (`**/i18n/{en,zh-CN,ja}.json`, `packages/i18n/src/locales/*`). Feature code stays with its owner.
 - A PR description contains `Closes #<issue>`; the merge closes the issue automatically.
 
 ## 3. Workspace layout

@@ -67,6 +67,13 @@ function isShared(path) {
   return shared.some((prefix) => (prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix));
 }
 
+function isLocaleCatalog(path) {
+  return (
+    /(^|\/)i18n\/(?:en|zh-CN|ja)\.json$/.test(path) ||
+    /^packages\/i18n\/src\/locales\/(?:en|zh-CN|ja)\.json$/.test(path)
+  );
+}
+
 function ownerOf(path) {
   let best = null;
   for (const entry of owners) {
@@ -84,6 +91,9 @@ const errors = [];
 const touched = new Set();
 
 for (const path of files) {
+  if (actor === "logistics-agent-i18n" && isLocaleCatalog(path)) {
+    continue;
+  }
   if (isShared(path)) {
     if (actor && actor !== architect) {
       errors.push(`${path}: shared path, only ${architect} may change it (file an issue instead)`);
