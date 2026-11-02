@@ -1,6 +1,13 @@
 export { transportModule, default } from "./module.ts";
 export { WaybillService, buildCandidates, mapWaybill } from "./waybill-service.ts";
 export {
+  CarrierScorecardQuerySchema,
+  CarrierScorecardService,
+  SCORECARD_SAMPLE_LIMIT,
+  averageTransitHours,
+} from "./carrier-scorecard.ts";
+export type { CarrierScorecard, CarrierScorecardQuery, TransitSample } from "./carrier-scorecard.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,

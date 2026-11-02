@@ -40,16 +40,42 @@ Every waybill stores `selection_strategy` and `selection_reason` (English ASCII
 text) so the choice can be explained later. `estimated_delivery` uses the chosen
 transit time and defaults to three days when it is unknown.
 
+## Carrier scorecard
+
+`GET /api/v1/carriers/:id/scorecard?from=&to=` is a read-only performance view
+for one carrier (`transport:read`). It never writes and only queries this
+module's waybills plus the tracking port.
+
+- `totalWaybills`, `deliveredWaybills` (`status = DELIVERED`) and
+  `exceptionWaybills` (`status = EXCEPTION`) come from the waybill status and
+  are always numbers.
+- `averageTransitHours` is the mean of `waybill.created_at` to the earliest
+  `tracking.delivered` event, rounded to two decimals. It is `null` (with
+  `measuredDeliveries = 0`) when the carrier has no delivery events; a missing
+  timeline is not an error. Negative durations from clock skew are ignored.
+- `from`/`to` are inclusive UTC calendar days (`YYYY-MM-DD`); empty values mean
+  no bound and a reversed range is rejected with `VALIDATION_FAILED`.
+- At most `SCORECARD_SAMPLE_LIMIT` (200) delivered waybills, newest first, are
+  sampled so the endpoint stays cheap; `measuredDeliveries` reports the sample
+  that actually had a delivery timestamp.
+- An unknown or malformed carrier id returns `NOT_FOUND`.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
+- `GET /api/v1/carriers/:id/scorecard` (`transport:read`)
 
 ## Ports
 
-Consumes `ReferencePort` (waybill numbers), `MdmPort` (default carrier, later
-rate quotes) and the event bus. Provides `TransportPort`.
+Consumes `ReferencePort` (waybill numbers), `MdmPort` (default carrier, rate
+quotes, carrier lookup) and `TrackingPort` (delivery events for the scorecard),
+plus the event bus. Provides `TransportPort`.
+
+`TrackingPort` is resolved from the module context when routes are registered
+rather than in `createPorts`, because transport is composed before tracking and
+the port does not exist yet at that point.
 
 ## Events
 
