@@ -15,6 +15,7 @@ export type {
   TrackingExceptionRecord,
 } from "./tracking-service.ts";
 export {
+  ClaimStatusSchema,
   CreatePodQuerySchema,
   ExceptionActionSchema,
   ExceptionListQuerySchema,
@@ -22,6 +23,7 @@ export {
   PodKindSchema,
   PodPolicyInputSchema,
   RecordExceptionActionInputSchema,
+  UpdateClaimInputSchema,
 } from "./schemas.ts";
 export { SlidingWindowRateLimiter } from "./rate-limit.ts";
 export type { RateLimitDecision, SlidingWindowOptions } from "./rate-limit.ts";

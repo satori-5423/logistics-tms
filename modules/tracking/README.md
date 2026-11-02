@@ -28,6 +28,8 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/exceptions` - exception list, filters `status`, `waybillNo`, `limit` (`tracking:read`).
 - `GET /api/v1/tracking/exceptions/:id` - exception plus its action history (`tracking:read`).
 - `POST /api/v1/tracking/exceptions/:id/actions` - `REDELIVER`, `RETURN`, `CLAIM` or `NOTE` (`tracking:write`).
+- `POST /api/v1/tracking/exceptions/:id/claim` - compensation claim state machine, body `{ status, note? }`
+  (`tracking:write`).
 
 ## Proof of delivery and exceptions
 
@@ -49,6 +51,11 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   `REDELIVER` moves the exception to `IN_PROGRESS`, `RETURN` and `CLAIM` resolve it with that resolution, `NOTE` only
   records a comment. Resolved exceptions reject further actions with `409 CONFLICT`. A later `DELIVERED` event resolves
   any remaining open exception with resolution `DELIVERED`.
+- **Claim lifecycle.** Each exception carries `claimStatus` (`NONE`, `OPEN`, `APPROVED`, `REJECTED`) plus
+  `claimNote` / `claimUpdatedAt`; `null` in the database is read as `NONE`. The claim endpoint allows
+  `NONE -> OPEN` and `OPEN -> APPROVED | REJECTED`; any other transition returns `409 CONFLICT`, unknown exceptions
+  `404`, and invalid bodies `400`. Every successful transition writes an `AuditPort` entry
+  (`tracking.exception.claim` with `from`/`to`/`note`).
 - **Claims are records only.** Compensation for `CLAIM` belongs to billing; tracking does not create charges.
 - **Event coordinates.** Timeline events accept optional `latitude` / `longitude` (validated by the contracts DTO to
   -90..90 and -180..180). Authenticated reads return them or `null` when absent, including rows written before

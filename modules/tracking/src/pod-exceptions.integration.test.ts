@@ -50,6 +50,7 @@ describeWithDb("tracking POD and exception workflow", () => {
   let principal: Principal;
   let waybills: Map<string, Waybill>;
   let orderCustomers: Map<string, string>;
+  let auditEntries: Array<Record<string, unknown>>;
   let saveFile: ReturnType<typeof vi.fn>;
 
   const waybillKey = (tenant: string, no: string): string => `${tenant}:${no}`;
@@ -106,6 +107,7 @@ describeWithDb("tracking POD and exception workflow", () => {
     };
     waybills = new Map();
     orderCustomers = new Map();
+    auditEntries = [];
     seedWaybill(tenantId, waybillNo);
 
     const storedFiles = new Map<string, { meta: FileObject; data: Uint8Array }>();
@@ -154,6 +156,11 @@ describeWithDb("tracking POD and exception workflow", () => {
         orders: {
           getOrderCustomer: async (_tenant: string, orderId: string) => orderCustomers.get(orderId) ?? null,
           getShipmentMetrics: async () => null,
+        },
+        audit: {
+          record: async (entry: Record<string, unknown>) => {
+            auditEntries.push(entry);
+          },
         },
         files: {
           save: saveFile,
@@ -418,6 +425,104 @@ describeWithDb("tracking POD and exception workflow", () => {
     const response = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods` });
     expect(response.statusCode).toBe(200);
     expect((response.json() as { items: unknown[] }).items).toHaveLength(1);
+  });
+
+  async function openExceptionId(no = waybillNo, note = "damaged parcel"): Promise<string> {
+    const response = await appendEvent(no, "EXCEPTION", note);
+    expect(response.statusCode).toBe(201);
+    const list = await app.inject({ method: "GET", url: `/api/v1/tracking/exceptions?status=OPEN&waybillNo=${no}` });
+    return (list.json() as { items: Array<{ id: string }> }).items[0]!.id;
+  }
+
+  async function claim(exceptionId: string, status: string, note?: string) {
+    return app.inject({
+      method: "POST",
+      url: `/api/v1/tracking/exceptions/${exceptionId}/claim`,
+      payload: { status, ...(note ? { note } : {}) },
+    });
+  }
+
+  it("opens a compensation claim and writes an audit entry", async () => {
+    const exceptionId = await openExceptionId();
+    const response = await claim(exceptionId, "OPEN", "carrier liable");
+    expect(response.statusCode).toBe(200);
+    const exception = (response.json() as { exception: Record<string, unknown> }).exception;
+    expect(exception).toMatchObject({ claimStatus: "OPEN", claimNote: "carrier liable" });
+    expect(exception["claimUpdatedAt"]).not.toBeNull();
+
+    expect(auditEntries).toHaveLength(1);
+    expect(auditEntries[0]).toMatchObject({
+      action: "tracking.exception.claim",
+      entity: "tracking.exception",
+      entityId: exceptionId,
+      data: { from: "NONE", to: "OPEN", note: "carrier liable" },
+    });
+
+    const detail = await app.inject({ method: "GET", url: `/api/v1/tracking/exceptions/${exceptionId}` });
+    expect((detail.json() as { exception: Record<string, unknown> }).exception).toMatchObject({
+      claimStatus: "OPEN",
+      claimNote: "carrier liable",
+    });
+  });
+
+  it("approves an open claim", async () => {
+    const exceptionId = await openExceptionId();
+    expect((await claim(exceptionId, "OPEN")).statusCode).toBe(200);
+    const approved = await claim(exceptionId, "APPROVED", "paid 200 CNY");
+    expect(approved.statusCode).toBe(200);
+    const exception = (approved.json() as { exception: Record<string, unknown> }).exception;
+    expect(exception).toMatchObject({ claimStatus: "APPROVED", claimNote: "paid 200 CNY" });
+    expect(auditEntries.at(-1)).toMatchObject({ data: { from: "OPEN", to: "APPROVED" } });
+  });
+
+  it("rejects an open claim", async () => {
+    seedWaybill(tenantId, "WB-CLAIM-2");
+    const exceptionId = await openExceptionId("WB-CLAIM-2");
+    expect((await claim(exceptionId, "OPEN")).statusCode).toBe(200);
+    const rejected = await claim(exceptionId, "REJECTED", "insufficient evidence");
+    expect(rejected.statusCode).toBe(200);
+    expect((rejected.json() as { exception: Record<string, unknown> }).exception).toMatchObject({
+      claimStatus: "REJECTED",
+      claimNote: "insufficient evidence",
+    });
+  });
+
+  it("rejects invalid claim transitions", async () => {
+    const exceptionId = await openExceptionId();
+
+    const skipped = await claim(exceptionId, "APPROVED");
+    expect(skipped.statusCode).toBe(409);
+    expect(skipped.json().error.code).toBe("CONFLICT");
+
+    expect((await claim(exceptionId, "OPEN")).statusCode).toBe(200);
+    const reopen = await claim(exceptionId, "OPEN");
+    expect(reopen.statusCode).toBe(409);
+
+    expect((await claim(exceptionId, "APPROVED")).statusCode).toBe(200);
+    const terminal = await claim(exceptionId, "REJECTED");
+    expect(terminal.statusCode).toBe(409);
+
+    // Failed transitions must not write audit entries beyond the successful ones.
+    expect(auditEntries).toHaveLength(2);
+  });
+
+  it("validates the claim status and note", async () => {
+    const exceptionId = await openExceptionId();
+    const invalidStatus = await claim(exceptionId, "DONE");
+    expect(invalidStatus.statusCode).toBe(400);
+    expect(invalidStatus.json().error.code).toBe("VALIDATION_FAILED");
+
+    const longNote = await claim(exceptionId, "OPEN", "x".repeat(1001));
+    expect(longNote.statusCode).toBe(400);
+
+    const detail = await app.inject({ method: "GET", url: `/api/v1/tracking/exceptions/${exceptionId}` });
+    expect((detail.json() as { exception: Record<string, unknown> }).exception).toMatchObject({ claimStatus: "NONE" });
+  });
+
+  it("returns 404 when claiming an unknown exception", async () => {
+    const response = await claim(randomUUID(), "OPEN");
+    expect(response.statusCode).toBe(404);
+    expect(auditEntries).toHaveLength(0);
   });
 
   it("resolves open exceptions when the waybill is delivered", async () => {

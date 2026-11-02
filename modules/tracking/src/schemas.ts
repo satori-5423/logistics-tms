@@ -48,3 +48,15 @@ export const RecordExceptionActionInputSchema = z
   })
   .strict();
 export type RecordExceptionActionInput = z.infer<typeof RecordExceptionActionInputSchema>;
+
+export const ClaimStatusSchema = z.enum(["NONE", "OPEN", "APPROVED", "REJECTED"]);
+export type ClaimStatus = z.infer<typeof ClaimStatusSchema>;
+
+/** NONE is the absence of a claim, so it can only be reached by not opening one. */
+export const UpdateClaimInputSchema = z
+  .object({
+    status: z.enum(["OPEN", "APPROVED", "REJECTED"]),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type UpdateClaimInput = z.infer<typeof UpdateClaimInputSchema>;

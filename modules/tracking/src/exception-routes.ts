@@ -3,7 +3,11 @@ import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
-import { ExceptionListQuerySchema, RecordExceptionActionInputSchema } from "./schemas.ts";
+import {
+  ExceptionListQuerySchema,
+  RecordExceptionActionInputSchema,
+  UpdateClaimInputSchema,
+} from "./schemas.ts";
 
 export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.tracking as TrackingService;
@@ -26,6 +30,37 @@ export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext
       const result = await service.getException(tenantOf(request), params.id);
       if (!result) throw new AppError("NOT_FOUND", "exception not found");
       return result;
+    },
+  );
+
+  app.post(
+    "/api/v1/tracking/exceptions/:id/claim",
+    { preHandler: [requirePermission("tracking:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const principal = principalOf(request);
+      const params = request.params as { id: string };
+      const input = parseBody(UpdateClaimInputSchema, request.body);
+
+      const result = await service.updateClaim(tenantId, params.id, {
+        status: input.status,
+        note: input.note,
+      });
+      if (!result) throw new AppError("NOT_FOUND", "exception not found");
+
+      await ctx.ports.audit.record({
+        tenantId,
+        actorUserId: principal.userId,
+        action: "tracking.exception.claim",
+        entity: "tracking.exception",
+        entityId: result.exception.id,
+        data: {
+          from: result.previous,
+          to: result.exception.claimStatus,
+          note: result.exception.claimNote,
+        },
+      });
+      return { exception: result.exception };
     },
   );
 
