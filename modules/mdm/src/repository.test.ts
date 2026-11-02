@@ -6,6 +6,7 @@ import {
   mapCarrierRate,
   mapCustomer,
   mapItem,
+  mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";
 
@@ -143,6 +144,28 @@ describe("mdm row mapping", () => {
       country: "CN",
       latitude: 31.2304,
       longitude: 121.4737,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps vehicle type rows including capacities", () => {
+    expect(
+      mapVehicleType({
+        id: "vt1",
+        code: "VAN",
+        name: "Van",
+        max_weight_kg: "1500.000",
+        max_volume_m3: "8.5000",
+        active: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "vt1",
+      code: "VAN",
+      name: "Van",
+      maxWeightKg: 1500,
+      maxVolumeM3: 8.5,
+      active: true,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

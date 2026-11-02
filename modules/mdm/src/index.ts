@@ -7,5 +7,6 @@ export {
   mapCarrierRate,
   mapCustomer,
   mapItem,
+  mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";

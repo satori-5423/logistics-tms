@@ -6,12 +6,15 @@ import {
   CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierRateInput,
+  CreateVehicleTypeInput,
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
+  UpdateVehicleTypeInput,
   UpdateWarehouseInput,
+  VehicleTypeListQuery,
 } from "./schemas.ts";
 
 const updateSchemas = [
@@ -208,5 +211,42 @@ describe("address schemas", () => {
     expect(UpdateAddressInput.safeParse({}).success).toBe(false);
     expect(UpdateAddressInput.safeParse({ ownerType: "customer" }).success).toBe(false);
     expect(AddressListQuery.safeParse({ ownerType: "carrier" }).success).toBe(false);
+  });
+});
+
+describe("vehicle type schemas", () => {
+  it("accepts create and partial update payloads", () => {
+    expect(
+      CreateVehicleTypeInput.parse({
+        code: "VAN",
+        name: "Van",
+        maxWeightKg: 1500,
+        maxVolumeM3: 8.5,
+      }),
+    ).toEqual({ code: "VAN", name: "Van", maxWeightKg: 1500, maxVolumeM3: 8.5 });
+    expect(UpdateVehicleTypeInput.parse({ name: "Box truck" })).toEqual({ name: "Box truck" });
+    expect(VehicleTypeListQuery.parse({ active: "false" })).toEqual({ active: "false" });
+  });
+
+  it("rejects invalid vehicle type payloads", () => {
+    expect(
+      CreateVehicleTypeInput.safeParse({
+        code: "VAN",
+        name: "Van",
+        maxWeightKg: 0,
+        maxVolumeM3: 8.5,
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateVehicleTypeInput.safeParse({
+        code: "VAN",
+        name: "Van",
+        maxWeightKg: 1500,
+        maxVolumeM3: -1,
+      }).success,
+    ).toBe(false);
+    expect(UpdateVehicleTypeInput.safeParse({}).success).toBe(false);
+    expect(UpdateVehicleTypeInput.safeParse({ active: false }).success).toBe(false);
+    expect(VehicleTypeListQuery.safeParse({ active: "all" }).success).toBe(false);
   });
 });
