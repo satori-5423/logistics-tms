@@ -20,6 +20,23 @@ The request hash is computed from the validated `CreateOrderInput`, so JSON
 property order does not matter. The table primary key is `(tenant_id, key)`, so
 different tenants may use the same key independently.
 
+## Cancellation
+
+`POST /api/v1/orders/:id/cancel` accepts an optional JSON body:
+
+```json
+{ "reason": "Customer changed mind" }
+```
+
+`reason` is limited to 500 characters. A successful cancellation keeps the
+existing status rules: `ALLOCATED` orders release their stock, while `SHIPPED`
+and `DELIVERED` orders return `409 CONFLICT`, and an already `CANCELLED` order
+is a no-op.
+
+Each effective cancellation writes an audit entry through `ctx.ports.audit`
+with action `order.cancel`, entity `order`, the order id and the reason when
+present. The `order.cancelled` event carries the same optional reason.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts

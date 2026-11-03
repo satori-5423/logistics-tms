@@ -39,6 +39,10 @@ const ImportOrdersBody = z.object({
   csv: z.string().min(1),
 });
 
+const CancelOrderBody = z.object({
+  reason: z.string().max(500).optional(),
+});
+
 const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
 const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
 
@@ -647,7 +651,10 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     "/api/v1/orders/:id/cancel",
     { preHandler: [requirePermission("orders:write")] },
     async (request) => {
-      const tenantId = principalOf(request).tenantId;
+      const principal = principalOf(request);
+      const tenantId = principal.tenantId;
+      const body = parseBody(CancelOrderBody, request.body ?? {});
+      const reason = body.reason;
       const params = request.params as { id: string };
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
@@ -667,10 +674,22 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           where tenant_id = $1 and id = $2`,
         [tenantId, order.id],
       );
+      await ctx.ports.audit.record({
+        tenantId,
+        actorUserId: principal.userId,
+        action: "order.cancel",
+        entity: "order",
+        entityId: order.id,
+        data: reason === undefined ? {} : { reason },
+      });
       await ctx.events.publish(db, {
         name: "order.cancelled",
         tenantId,
-        payload: EventPayloads["order.cancelled"].parse({ orderId: order.id, reference: order.reference }),
+        payload: EventPayloads["order.cancelled"].parse({
+          orderId: order.id,
+          reference: order.reference,
+          ...(reason === undefined ? {} : { reason }),
+        }),
       });
       return { ok: true };
     },
