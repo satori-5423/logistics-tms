@@ -57,6 +57,16 @@
     "routeMapEnd": "終点",
     "routeMapZoomIn": "拡大",
     "routeMapZoomOut": "縮小",
-    "routeMapResetZoom": "ズームをリセット"
+    "routeMapResetZoom": "ズームをリセット",
+    "tableView": "テーブル",
+    "boardView": "ボード",
+    "boardEmpty": "送り状はありません",
+    "board": {
+      "todo": "未手配",
+      "assigned": "割当済み",
+      "inTransit": "輸送中",
+      "delivered": "配達済み",
+      "exception": "異常"
+    }
   }
 }
