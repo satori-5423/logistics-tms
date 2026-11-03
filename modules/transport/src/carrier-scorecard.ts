@@ -15,10 +15,13 @@ import { AppError, DateOnlySchema, IdSchema } from "@logistics/contracts";
 /** Upper bound on delivered waybills sampled for the transit average. */
 export const SCORECARD_SAMPLE_LIMIT = 200;
 
-const optionalDate = z.preprocess(
-  (value) => (value === "" || value === undefined ? undefined : value),
-  DateOnlySchema.optional(),
-);
+const optionalDate = z
+  .union([DateOnlySchema, z.literal("")])
+  .optional()
+  // A transform keeps the output type `string | undefined` explicit. With
+  // `z.preprocess` the inferred input is `unknown`, and older zod typings
+  // degrade `parseQuery`'s generic to `{}`, which breaks `tsc`.
+  .transform((value) => (value === "" ? undefined : value));
 
 export const CarrierScorecardQuerySchema = z
   .object({ from: optionalDate, to: optionalDate })

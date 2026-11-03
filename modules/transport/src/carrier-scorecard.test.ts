@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { CarrierScorecardQuery } from "./carrier-scorecard.ts";
 import { CarrierScorecardQuerySchema, averageTransitHours } from "./carrier-scorecard.ts";
 
 describe("averageTransitHours", () => {
@@ -68,5 +69,13 @@ describe("CarrierScorecardQuerySchema", () => {
 
   it("rejects a malformed date", () => {
     expect(CarrierScorecardQuerySchema.safeParse({ from: "01/02/2026" }).success).toBe(false);
+  });
+
+  it("infers string | undefined for the date parameters", () => {
+    // Guards #395: a schema whose inferred output degrades to `{}` (for example
+    // through `z.preprocess` with older zod typings) breaks the route's
+    // `from: string | null` mapping.
+    expectTypeOf<NonNullable<CarrierScorecardQuery["from"]>>().toEqualTypeOf<string>();
+    expectTypeOf<NonNullable<CarrierScorecardQuery["to"]>>().toEqualTypeOf<string>();
   });
 });
