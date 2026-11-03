@@ -6,7 +6,8 @@ Tracking timeline, public tracking and the delivery signal that drives order, sh
 
 ## Data
 
-`tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception` and `tracking.exception_action`.
+`tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception`, `tracking.exception_action`,
+`tracking.geofence` and `tracking.geofence_event`.
 No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
@@ -29,6 +30,11 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/exceptions/:id` - exception plus its action history (`tracking:read`).
 - `POST /api/v1/tracking/exceptions/:id/actions` - `REDELIVER`, `RETURN`, `CLAIM` or `NOTE` (`tracking:write`).
 - `POST /api/v1/tracking/exceptions/:id/claim` - compensation claim state machine, body `{ status, note? }`
+  (`tracking:write`).
+- `POST /api/v1/tracking/geofences` - create a geofence (`tracking:write`).
+- `GET /api/v1/tracking/geofences` - list the tenant geofences (`tracking:read`).
+- `DELETE /api/v1/tracking/geofences/:id` - delete a geofence and its detections (`tracking:write`).
+- `POST /api/v1/tracking/geofences/check` - evaluate a waybill position against every fence
   (`tracking:write`).
 
 ## Proof of delivery and exceptions
@@ -61,6 +67,19 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   -90..90 and -180..180). Authenticated reads return them or `null` when absent, including rows written before
   migration `0003_event_coordinates.sql`. The public tracking response allowlists event fields, so coordinates are
   never exposed there.
+
+## Geofences
+
+- **Fences.** `tracking.geofence` stores a center (`latitude`, `longitude`) and `radius_m` per tenant; requests are
+  validated to -90..90 / -180..180 and a positive radius up to 1000 km.
+- **Detection.** `POST /api/v1/tracking/geofences/check` evaluates every tenant fence with a great circle
+  (haversine) distance and treats the radius as inclusive. It records a `tracking.geofence_event` row with direction
+  `IN` or `OUT` only when the state differs from the last recorded event for that waybill and fence (events newer
+  than the supplied `occurredAt` are ignored). A waybill without history counts as outside, so the first detection
+  inside opens with `IN`. The response lists every fence with `inside` and the triggered `direction` (or `null`).
+- **No domain events yet.** Geofence detection only writes module records; emitting `tracking.updated` or a new
+  domain event is deliberately out of scope for this iteration.
+- Deleting a fence cascades its detections, so fences are treated as configuration rather than immutable history.
 
 ## Public tracking hardening
 
