@@ -1,9 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
-import { AppError, ReceiveStockInputSchema } from "@logistics/contracts";
-import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import { AppError, IdSchema, ReceiveStockInputSchema } from "@logistics/contracts";
+import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import {
+  CreateDockAppointmentInputSchema,
+  DockAppointmentService,
+  ListDockAppointmentsQuerySchema,
+} from "./dock-appointments.ts";
 
 export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
+  const dockAppointments = new DockAppointmentService(ctx.db);
+
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
     const query = request.query as { warehouseId?: string };
@@ -38,6 +45,61 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
       });
       reply.code(201);
       return stock;
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/dock-appointments",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(ListDockAppointmentsQuerySchema, request.query);
+      const items = await dockAppointments.list(tenantId, query);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/dock-appointments",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateDockAppointmentInputSchema, request.body);
+      const warehouse = await ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId);
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      const appointment = await dockAppointments.create(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "dock_appointment.create",
+        entity: "dock_appointment",
+        entityId: appointment.id,
+        data: {
+          warehouseId: appointment.warehouseId,
+          dockCode: appointment.dockCode,
+          startsAt: appointment.startsAt,
+          endsAt: appointment.endsAt,
+        },
+      });
+      reply.code(201);
+      return appointment;
+    },
+  );
+
+  app.patch(
+    "/api/v1/inbound/dock-appointments/:id/cancel",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const appointment = await dockAppointments.cancel(tenantId, id);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "dock_appointment.cancel",
+        entity: "dock_appointment",
+        entityId: appointment.id,
+      });
+      return appointment;
     },
   );
 }

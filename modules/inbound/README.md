@@ -30,11 +30,38 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## Dock appointments
+
+`inbound.dock_appointment` reserves a loading/unloading window on a warehouse
+dock. The module exposes:
+
+- `GET /api/v1/inbound/dock-appointments?warehouseId=&from=&to=` (`warehouse:read`)
+- `POST /api/v1/inbound/dock-appointments` (`warehouse:write`)
+- `PATCH /api/v1/inbound/dock-appointments/:id/cancel` (`warehouse:write`)
+
+A slot has a warehouse, dock code, start/end timestamp, optional carrier name and
+waybill number, and a `BOOKED`/`CANCELLED` status. `startsAt` must be before
+`endsAt`. The list filter matches appointments that intersect `[from, to)`.
+
+Two `BOOKED` appointments on the same tenant, warehouse and dock may not overlap;
+touching endpoints are allowed. The overlap check and insert run in one
+transaction under a Postgres advisory lock keyed by tenant/warehouse/dock, so
+concurrent bookings cannot race. Cancelling an appointment frees its slot, and
+cancelling twice is idempotent. All queries are tenant scoped; a foreign tenant's
+appointment is reported as not found on cancel and never listed.
+
+These routes are module-local: no DTOs or ports were added to `contracts/`
+because no other module consumes dock appointments yet.
+
 ## Tests
 
 - `src/allocation-policy.test.ts` - FEFO ordering and plan splitting (no database).
+- `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
   release restoring availability, and two concurrent allocations competing for
-  the same stock. The integration tests apply the module migrations, use a random
-  tenant per test, and clean up afterwards. They are skipped when Postgres is not
-  reachable.
+  the same stock.
+- `src/dock-appointments.integration.test.ts` - create, list, overlap conflicts,
+  touching slots, cancelled-slot rebooking, tenant isolation and permissions.
+
+The integration tests apply the module migrations, use a random tenant per test,
+and clean up afterwards. They are skipped when Postgres is not reachable.
