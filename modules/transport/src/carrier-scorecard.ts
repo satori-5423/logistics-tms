@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Db, MdmPort, TrackingPort } from "@logistics/contracts";
+import type { CarrierContract, Db, MdmPort, TrackingPort } from "@logistics/contracts";
 import { AppError, DateOnlySchema, IdSchema } from "@logistics/contracts";
 
 /**
@@ -41,6 +41,31 @@ export interface CarrierScorecard {
   /** Delivered waybills that had a delivery timestamp and were measured. */
   measuredDeliveries: number;
   averageTransitHours: number | null;
+  /** Contract covering the scorecard `to` day (or today), from mdm. */
+  contractNo: string | null;
+  contractValidTo: string | null;
+  /** True when an active, unarchived contract covers the judgement day. */
+  contractActive: boolean;
+}
+
+export interface ContractSummary {
+  contractNo: string | null;
+  contractValidTo: string | null;
+  contractActive: boolean;
+}
+
+/** Judgement day for the contract: `to` when given, otherwise today (UTC). */
+export function contractJudgementDay(to: string | null, now: Date = new Date()): string {
+  return to ?? now.toISOString().slice(0, 10);
+}
+
+export function contractSummary(contract: CarrierContract | null): ContractSummary {
+  if (!contract) return { contractNo: null, contractValidTo: null, contractActive: false };
+  return {
+    contractNo: contract.contractNo,
+    contractValidTo: contract.validTo,
+    contractActive: true,
+  };
 }
 
 export interface TransitSample {
@@ -99,28 +124,34 @@ export class CarrierScorecardService {
     const carrier = await this.mdm.getCarrier(tenantId, carrierId);
     if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
 
-    const { rows: aggregateRows } = await this.db.query<AggregateRow>(
-      `select count(*)::int as total,
-              count(*) filter (where status = 'DELIVERED')::int as delivered,
-              count(*) filter (where status = 'EXCEPTION')::int as exceptions
-         from transport.waybill
-        where tenant_id = $1 and carrier_id = $2
-          and ($3::date is null or (created_at at time zone 'UTC')::date >= $3::date)
-          and ($4::date is null or (created_at at time zone 'UTC')::date <= $4::date)`,
-      [tenantId, carrierId, range.from, range.to],
-    );
-    const aggregate = aggregateRows[0] ?? { total: 0, delivered: 0, exceptions: 0 };
-
-    const { rows: deliveredRows } = await this.db.query<DeliveredRow>(
-      `select waybill_no, created_at
-         from transport.waybill
-        where tenant_id = $1 and carrier_id = $2 and status = 'DELIVERED'
-          and ($3::date is null or (created_at at time zone 'UTC')::date >= $3::date)
-          and ($4::date is null or (created_at at time zone 'UTC')::date <= $4::date)
-        order by created_at desc
-        limit $5`,
-      [tenantId, carrierId, range.from, range.to, SCORECARD_SAMPLE_LIMIT],
-    );
+    const contractDay = contractJudgementDay(range.to);
+    // One aggregate query, one sample query and one mdm lookup per request;
+    // the contract is resolved once, not per waybill.
+    const [aggregateResult, deliveredResult, contract] = await Promise.all([
+      this.db.query<AggregateRow>(
+        `select count(*)::int as total,
+                count(*) filter (where status = 'DELIVERED')::int as delivered,
+                count(*) filter (where status = 'EXCEPTION')::int as exceptions
+           from transport.waybill
+          where tenant_id = $1 and carrier_id = $2
+            and ($3::date is null or (created_at at time zone 'UTC')::date >= $3::date)
+            and ($4::date is null or (created_at at time zone 'UTC')::date <= $4::date)`,
+        [tenantId, carrierId, range.from, range.to],
+      ),
+      this.db.query<DeliveredRow>(
+        `select waybill_no, created_at
+           from transport.waybill
+          where tenant_id = $1 and carrier_id = $2 and status = 'DELIVERED'
+            and ($3::date is null or (created_at at time zone 'UTC')::date >= $3::date)
+            and ($4::date is null or (created_at at time zone 'UTC')::date <= $4::date)
+          order by created_at desc
+          limit $5`,
+        [tenantId, carrierId, range.from, range.to, SCORECARD_SAMPLE_LIMIT],
+      ),
+      this.mdm.getActiveCarrierContract(tenantId, carrierId, contractDay),
+    ]);
+    const aggregate = aggregateResult.rows[0] ?? { total: 0, delivered: 0, exceptions: 0 };
+    const deliveredRows = deliveredResult.rows;
 
     const samples: TransitSample[] = await Promise.all(
       deliveredRows.map(async (row) => ({
@@ -139,6 +170,7 @@ export class CarrierScorecardService {
       exceptionWaybills: Number(aggregate.exceptions),
       measuredDeliveries: transit.measuredDeliveries,
       averageTransitHours: transit.averageTransitHours,
+      ...contractSummary(contract),
     };
   }
 

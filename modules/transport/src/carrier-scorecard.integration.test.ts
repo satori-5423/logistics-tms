@@ -7,6 +7,7 @@ import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type {
   Carrier,
+  CarrierContract,
   MdmPort,
   ModuleContext,
   Permission,
@@ -43,6 +44,8 @@ describeWithDb("carrier scorecard route", () => {
   let app: FastifyInstance;
   let events: Map<string, TrackingEvent[]>;
   let trackingCalls: string[];
+  let contract: CarrierContract | null;
+  let contractCalls: (string | undefined)[];
 
   beforeAll(async () => {
     pool = new pg.Pool({ connectionString: databaseUrl });
@@ -55,6 +58,8 @@ describeWithDb("carrier scorecard route", () => {
     permissions = ["transport:read"];
     events = new Map();
     trackingCalls = [];
+    contract = null;
+    contractCalls = [];
 
     const tracking: TrackingPort = {
       appendEvent: async () => {
@@ -71,7 +76,13 @@ describeWithDb("carrier scorecard route", () => {
       getItem: async () => null,
       getDefaultCarrier: async () => carrier,
       getCarrier: async (_tenantId, carrierId) => (carrierId === carrier.id ? carrier : null),
-      getActiveCarrierContract: async () => null,
+      getActiveCarrierContract: async (_tenantId, _carrierId, on) => {
+        contractCalls.push(on);
+        if (!contract) return null;
+        // Mirror mdm: only a contract covering the judgement day is active.
+        const day = on ?? new Date().toISOString().slice(0, 10);
+        return day >= contract.validFrom && day <= contract.validTo ? contract : null;
+      },
       quoteCarrierRates: async () => [],
       itemNames: async () => new Map(),
       customerNames: async () => new Map(),
@@ -156,7 +167,66 @@ describeWithDb("carrier scorecard route", () => {
       exceptionWaybills: 1,
       measuredDeliveries: 2,
       averageTransitHours: 30,
+      contractNo: null,
+      contractValidTo: null,
+      contractActive: false,
     });
+    // The contract is resolved once per request, not per waybill.
+    expect(contractCalls).toHaveLength(1);
+  });
+
+  function makeContract(validFrom: string, validTo: string, contractNo = "CT-2026-001"): CarrierContract {
+    return {
+      id: randomUUID(),
+      carrierId: carrier.id,
+      carrierName: carrier.name,
+      contractNo,
+      validFrom,
+      validTo,
+      notes: null,
+      archivedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  it("reports the active carrier contract next to the score", async () => {
+    contract = makeContract("2020-01-01", "2099-12-31", "CT-2026-042");
+    await insertWaybill({ carrierId: carrier.id, status: "DELIVERED", createdAt: "2026-01-10T00:00:00Z" });
+
+    const response = await app.inject({ method: "GET", url: `/api/v1/carriers/${carrier.id}/scorecard` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      totalWaybills: 1,
+      contractNo: "CT-2026-042",
+      contractValidTo: "2099-12-31",
+      contractActive: true,
+    });
+    expect(contractCalls).toHaveLength(1);
+  });
+
+  it("marks an expired contract as inactive", async () => {
+    contract = makeContract("2020-01-01", "2021-01-01");
+
+    const response = await app.inject({ method: "GET", url: `/api/v1/carriers/${carrier.id}/scorecard` });
+    expect(response.json()).toMatchObject({
+      contractNo: null,
+      contractValidTo: null,
+      contractActive: false,
+    });
+  });
+
+  it("judges the contract on the range end instead of today", async () => {
+    contract = makeContract("2025-01-01", "2025-06-30");
+
+    const historical = await app.inject({
+      method: "GET",
+      url: `/api/v1/carriers/${carrier.id}/scorecard?to=2025-06-30`,
+    });
+    expect(historical.json()).toMatchObject({ contractNo: "CT-2026-001", contractActive: true });
+    expect(contractCalls.at(-1)).toBe("2025-06-30");
+
+    const today = await app.inject({ method: "GET", url: `/api/v1/carriers/${carrier.id}/scorecard` });
+    expect(today.json()).toMatchObject({ contractActive: false });
   });
 
   it("returns a null average when the carrier has no delivery events", async () => {
