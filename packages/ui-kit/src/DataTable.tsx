@@ -1,6 +1,7 @@
 import { DataGrid, type GridColDef, type GridLocaleText, type GridValidRowModel } from "@mui/x-data-grid";
 import { Box, Card, Skeleton, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { isInteractiveKeyboardTarget, isRowActivationKey } from "./keyboard.ts";
 import { uiKitText } from "./resources.ts";
 
 export interface DataTableProps<R extends GridValidRowModel> {
@@ -101,6 +102,12 @@ export default function DataTable<R extends GridValidRowModel>({
           aria-label={ariaLabel}
           disableRowSelectionOnClick
           onRowClick={(params) => onRowClick?.(params.row)}
+          onCellKeyDown={(params, event) => {
+            if (!onRowClick || !isRowActivationKey(event.key)) return;
+            if (isInteractiveKeyboardTarget(event.target as { tagName?: string; role?: string | null })) return;
+            event.preventDefault();
+            onRowClick(params.row);
+          }}
           pageSizeOptions={[10, 20, 50]}
           initialState={{ pagination: { paginationModel: { pageSize: 20, page: 0 } } }}
           localeText={localeText}

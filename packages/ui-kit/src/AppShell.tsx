@@ -36,6 +36,8 @@ export interface AppShellProps {
   logoutLabel: string;
   /** Accessible label for the mobile navigation toggle. Falls back to the brand. */
   menuLabel?: string;
+  /** Optional skip link label; renders a keyboard shortcut to the main content. */
+  skipToContentLabel?: string;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -51,6 +53,7 @@ export default function AppShell({
   roleLabel,
   logoutLabel,
   menuLabel,
+  skipToContentLabel,
   onLogout,
   children,
 }: AppShellProps) {
@@ -95,7 +98,29 @@ export default function AppShell({
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+    <Box sx={{ display: "flex", minHeight: "100vh", position: "relative" }}>
+      {skipToContentLabel ? (
+        <Box
+          component="a"
+          href="#main-content"
+          sx={{
+            position: "absolute",
+            top: 8,
+            left: 8,
+            zIndex: (muiTheme) => muiTheme.zIndex.drawer + 2,
+            transform: "translateY(-200%)",
+            bgcolor: "background.paper",
+            color: "text.primary",
+            px: 2,
+            py: 1,
+            borderRadius: 1,
+            boxShadow: 1,
+            "&:focus-visible": { transform: "translateY(0)" },
+          }}
+        >
+          {skipToContentLabel}
+        </Box>
+      ) : null}
       <AppBar
         position="fixed"
         sx={{
@@ -181,6 +206,8 @@ export default function AppShell({
       )}
       <Box
         component="main"
+        id="main-content"
+        tabIndex={-1}
         sx={{
           flexGrow: 1,
           p: { xs: 1.5, sm: 2, md: 3 },
