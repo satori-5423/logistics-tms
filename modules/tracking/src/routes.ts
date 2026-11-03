@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, CreateTrackingEventInputSchema } from "@logistics/contracts";
 import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import type { TrackingService } from "./tracking-service.ts";
 import type { SlidingWindowRateLimiter } from "./rate-limit.ts";
 import {
   createPublicTrackingLimiter,
@@ -18,6 +19,7 @@ export interface TrackingRouteDeps {
 }
 
 export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext, deps: TrackingRouteDeps = {}): void {
+  const service = ctx.ports.tracking as TrackingService;
   const publicTrackingLimiter = deps.publicTrackingLimiter ?? createPublicTrackingLimiter();
 
   registerPodRoutes(app, ctx);
@@ -56,6 +58,17 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
       if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
       const events = await ctx.ports.tracking.listEvents(tenantId, params.waybillNo);
       return { waybill, events };
+    },
+  );
+
+  app.get(
+    "/api/v1/tracking/:waybillNo/eta",
+    { preHandler: [requirePermission("tracking:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const forecast = await service.getEta(tenantOf(request), params.waybillNo);
+      if (!forecast) throw new AppError("NOT_FOUND", "waybill not found");
+      return forecast;
     },
   );
 
