@@ -18,7 +18,8 @@
     "tabs": {
       "charges": "費用",
       "statements": "請求明細書",
-      "invoices": "請求書"
+      "invoices": "請求書",
+      "aging": "売掛金齢"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -58,6 +59,15 @@
       "periodOrder": "終了日は開始日より前にできません。",
       "currencyInvalid": "3 文字の通貨コードを入力してください。"
     },
-    "statementNo": "請求明細書番号"
+    "statementNo": "請求明細書番号",
+    "asOf": "基準日",
+    "agingToday": "今日",
+    "agingNetDays": "支払期限 {{days}} 日",
+    "aging0to30": "0-30 日",
+    "aging31to60": "31-60 日",
+    "aging61to90": "61-90 日",
+    "agingOver90": "90 日超",
+    "agingEmpty": "未回収の請求書はありません",
+    "agingEmptyHint": "この基準日の請求書はありません。"
   }
 }

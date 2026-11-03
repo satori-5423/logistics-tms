@@ -18,7 +18,8 @@
     "tabs": {
       "charges": "费用",
       "statements": "对账单",
-      "invoices": "发票"
+      "invoices": "发票",
+      "aging": "账龄"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -58,6 +59,15 @@
       "periodOrder": "结束日期不能早于开始日期。",
       "currencyInvalid": "请输入三位币种代码。"
     },
-    "statementNo": "对账单编号"
+    "statementNo": "对账单编号",
+    "asOf": "截止日期",
+    "agingToday": "今天",
+    "agingNetDays": "账期 {{days}} 天",
+    "aging0to30": "0-30 天",
+    "aging31to60": "31-60 天",
+    "aging61to90": "61-90 天",
+    "agingOver90": "90 天以上",
+    "agingEmpty": "暂无未收款发票",
+    "agingEmptyHint": "该日期暂无已开具发票。"
   }
 }
