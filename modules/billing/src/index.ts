@@ -2,6 +2,7 @@ export { billingModule, default } from "./module.ts";
 export { BillingService, type CreateChargeInput } from "./billing-service.ts";
 export { AgingService, type AgingReport, type AgingRow } from "./aging-service.ts";
 export { ChargePreviewService } from "./charge-preview-service.ts";
+export { CreditNoteService, type CreditNote, type CreateCreditNoteInput } from "./credit-note-service.ts";
 export { RateRepository } from "./rate-repository.ts";
 export { RateService } from "./rate-service.ts";
 export {
