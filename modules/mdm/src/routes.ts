@@ -17,6 +17,7 @@ import {
   CreateCarrierInput,
   CreateCarrierRateInput,
   CreateCustomerInput,
+  CreateDriverInput,
   CreateItemInput,
   CreateVehicleTypeInput,
   CreateWarehouseInput,
@@ -24,9 +25,12 @@ import {
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
+  UpdateDriverInput,
   UpdateItemInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
+  DriverListQuery,
+  type DriverFilters,
   VehicleTypeListQuery,
   type VehicleTypeFilters,
 } from "./schemas.ts";
@@ -624,6 +628,83 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       await recordAudit(ctx, request, "vehicle_type.archive", "vehicle_type", id, {
         active: false,
       });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/drivers",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(DriverListQuery, request.query);
+      const filters: DriverFilters = {
+        ...(query.active === undefined ? {} : { active: query.active === "true" }),
+        ...(query.expiringBefore ? { expiringBefore: query.expiringBefore } : {}),
+      };
+      const items = await repository.listDrivers(tenantId, filters);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/drivers",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateDriverInput, request.body);
+      let driver;
+      try {
+        driver = await repository.createDriver(tenantId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "driver code already exists");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "driver.create", "driver", driver.id, {
+        code: driver.code,
+        licenseNo: driver.licenseNo,
+        licenseExpiresOn: driver.licenseExpiresOn,
+      });
+      reply.code(201);
+      return driver;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/drivers/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateDriverInput, request.body);
+      let driver;
+      try {
+        driver = await repository.updateDriver(tenantId, id, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "driver code already exists");
+        }
+        throw error;
+      }
+      if (!driver) throw new AppError("NOT_FOUND", "driver not found");
+      await recordAudit(ctx, request, "driver.update", "driver", id, {
+        fields: Object.keys(input),
+      });
+      return driver;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/drivers/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const driver = await repository.archiveDriver(tenantId, id);
+      if (!driver) throw new AppError("NOT_FOUND", "driver not found");
+      await recordAudit(ctx, request, "driver.archive", "driver", id, { active: false });
       return { ok: true };
     },
   );

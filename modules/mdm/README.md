@@ -1,8 +1,8 @@
 # Master data module (mdm)
 
 Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses,
-vehicle types and items in schema `mdm`. Other modules store master-data ids only and
-read records through `MdmPort`; they never query `mdm.*` tables.
+vehicle types, drivers and items in schema `mdm`. Other modules store master-data ids
+only and read records through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -35,6 +35,10 @@ read records through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/vehicle-types` | `mdm:write` | Create a vehicle type |
 | PATCH | `/api/v1/mdm/vehicle-types/:id` | `mdm:write` | Update a vehicle type |
 | PATCH | `/api/v1/mdm/vehicle-types/:id/archive` | `mdm:write` | Archive a vehicle type |
+| GET | `/api/v1/mdm/drivers` | `mdm:read` | List drivers with active/expiry filters |
+| POST | `/api/v1/mdm/drivers` | `mdm:write` | Create a driver |
+| PATCH | `/api/v1/mdm/drivers/:id` | `mdm:write` | Update a driver |
+| PATCH | `/api/v1/mdm/drivers/:id/archive` | `mdm:write` | Archive a driver |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -131,6 +135,19 @@ capacities, and `PATCH /:id/archive` archives it. Create, update and archive wri
 audit entries with action `vehicle_type.create`, `vehicle_type.update` and
 `vehicle_type.archive`.
 
+## Drivers
+
+`mdm.driver` stores driver profiles, licence numbers and licence expiry dates.
+`code` is unique per tenant. Archiving sets `active=false` without deleting the row.
+
+`GET /api/v1/mdm/drivers` supports optional `active=true|false` and `expiringBefore`
+(ISO date) filters. `expiringBefore` returns drivers whose `license_expires_on` is on
+or before that date, which supports expiry reminders. `POST` creates a driver with
+`code`, `name`, `licenseNo` and `licenseExpiresOn`; `phone` is optional. `PATCH /:id`
+updates profile fields, and `PATCH /:id/archive` archives the driver. Create, update
+and archive write audit entries with action `driver.create`, `driver.update` and
+`driver.archive`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
@@ -139,11 +156,12 @@ audit entries with action `vehicle_type.create`, `vehicle_type.update` and
 - `0004_carrier_contract.sql` creates `mdm.carrier_contract` and its carrier index.
 - `0005_address.sql` creates `mdm.address` and its owner index.
 - `0006_vehicle_type.sql` creates `mdm.vehicle_type` and its active index.
+- `0007_driver.sql` creates `mdm.driver` and its expiry index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address and vehicle-type validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses and vehicle types.
+- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address, vehicle-type and driver validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses, vehicle types and drivers.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.
