@@ -67,9 +67,31 @@ module's waybills plus the tracking port.
   judgement day.
 - An unknown or malformed carrier id returns `NOT_FOUND`.
 
+## Delivery windows
+
+Each waybill can have any number of promised delivery windows, stored in
+`transport.delivery_window` (`starts_at`, `ends_at`, optional `note`). They are
+module local: no contract DTO or port is involved.
+
+- `GET /api/v1/waybills/:waybillNo/delivery-windows` (`transport:read`) lists the
+  windows of one waybill ordered by `starts_at`, then `created_at`.
+- `POST /api/v1/waybills/:waybillNo/delivery-windows` (`transport:write`) creates
+  a window and returns `201`. `startsAt`/`endsAt` are ISO-8601 timestamps with an
+  offset and must satisfy `startsAt < endsAt`; the note is trimmed and capped at
+  500 characters. Multiple windows per waybill are allowed (for example morning
+  and evening slots).
+- `DELETE /api/v1/waybills/:waybillNo/delivery-windows/:id` (`transport:write`)
+  removes one window and returns `204`.
+
+All three routes first resolve the waybill in the caller's tenant, so an unknown
+waybill, a malformed window id or a window owned by another tenant is `NOT_FOUND`
+instead of leaking data. The `starts_at < ends_at` rule is enforced by both the
+request schema and a database check constraint.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
+- `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)
