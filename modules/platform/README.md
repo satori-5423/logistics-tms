@@ -50,6 +50,15 @@ export size is 5000 rows; a larger `limit` returns `422 UNPROCESSABLE`. CSV is U
 commas/quotes/newlines, and prefixes cells beginning with `=`, `+`, `-` or `@` with an apostrophe to block spreadsheet
 formula injection. JSON returns `{ items }` with the same shape as the list endpoint.
 
+### TOTP two-factor authentication
+
+Admin and finance accounts can enable TOTP with `POST /api/v1/auth/totp/setup`, which returns a base32 secret and an
+`otpauth://` provisioning URI. `POST /api/v1/auth/totp/confirm` verifies a six digit code and enables the factor;
+`POST /api/v1/auth/totp/disable` verifies the current code and clears it. Codes are HMAC-SHA1 with a 30 second period
+and accept the current step plus one step either side. When TOTP is enabled, `POST /api/v1/auth/login` requires a
+`totpCode` field; missing or invalid codes return the same `401 UNAUTHORIZED` response as bad credentials. Enabling and
+disabling write `auth.totp.enable` / `auth.totp.disable` audit entries.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
