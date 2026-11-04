@@ -339,6 +339,26 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         get<{ waybill: Waybill; events: TrackingEvent[] }>(`/api/v1/tracking/${waybillNo}`),
       addEvent: (input: CreateTrackingEventInput) => post<TrackingEvent>("/api/v1/tracking/events", input),
       publicGet: (waybillNo: string) => get<PublicTracking>(`/api/v1/public/tracking/${waybillNo}`),
+      scorecard: (carrierId: string, query: { from?: string; to?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, value);
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{
+          carrierId: string;
+          from: string | null;
+          to: string | null;
+          totalWaybills: number;
+          deliveredWaybills: number;
+          exceptionWaybills: number;
+          measuredDeliveries: number;
+          averageTransitHours: number | null;
+          contractNo: string | null;
+          contractValidTo: string | null;
+          contractActive: boolean;
+        }>(`/api/v1/carriers/${encodeURIComponent(carrierId)}/scorecard${suffix}`);
+      },
       listPods: (waybillNo: string) =>
         get<{ items: Pod[] }>(`/api/v1/tracking/${encodeURIComponent(waybillNo)}/pods`),
       downloadPod: (waybillNo: string, fileId: string) =>
