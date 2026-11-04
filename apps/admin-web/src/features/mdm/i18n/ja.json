@@ -30,7 +30,8 @@
     "tabs": {
       "customers": "顧客",
       "rates": "運賃管理",
-      "accounts": "承認待ちアカウント"
+      "accounts": "承認待ちアカウント",
+      "items": "商品"
     },
     "errors": {
       "VALIDATION_FAILED": "入力内容が正しくありません",
@@ -40,6 +41,17 @@
       "CONFLICT": "レコードが更新されました。再読み込みしてください",
       "UNPROCESSABLE": "現在のステータスでは実行できません",
       "INTERNAL": "サーバーエラー"
+    },
+    "items": {
+      "title": "商品",
+      "subtitle": "商品マスタ（SKU の Code 128 バーコードを生成・印刷できます）",
+      "sku": "SKU",
+      "unit": "単位",
+      "actions": "操作",
+      "barcode": "バーコード",
+      "barcodeTitle": "Code 128 バーコード",
+      "print": "印刷",
+      "unsupported": "この SKU には Code 128 でエンコードできない文字が含まれています。"
     },
     "rates": {
       "title": "運賃管理",

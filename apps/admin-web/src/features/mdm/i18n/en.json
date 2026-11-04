@@ -30,7 +30,8 @@
     "tabs": {
       "customers": "Customers",
       "rates": "Carrier rates",
-      "accounts": "Pending accounts"
+      "accounts": "Pending accounts",
+      "items": "Items"
     },
     "errors": {
       "VALIDATION_FAILED": "Invalid input",
@@ -40,6 +41,17 @@
       "CONFLICT": "The record changed, reload and retry",
       "UNPROCESSABLE": "The action cannot be applied",
       "INTERNAL": "Server error"
+    },
+    "items": {
+      "title": "Items",
+      "subtitle": "Item master data with printable Code 128 barcodes",
+      "sku": "SKU",
+      "unit": "Unit",
+      "actions": "Actions",
+      "barcode": "Barcode",
+      "barcodeTitle": "Code 128 barcode",
+      "print": "Print",
+      "unsupported": "This SKU contains characters that Code 128 cannot encode."
     },
     "rates": {
       "title": "Carrier rates",
