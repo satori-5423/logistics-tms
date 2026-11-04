@@ -13,6 +13,7 @@ export const mdmModule: AppModule = {
       getCustomer: (tenantId, id) => repository.getCustomer(tenantId, id),
       getWarehouse: (tenantId, id) => repository.getWarehouse(tenantId, id),
       getItem: (tenantId, id) => repository.getItem(tenantId, id),
+      getItemBySku: (tenantId, sku) => repository.getItemBySku(tenantId, sku),
       getDefaultCarrier: (tenantId) => repository.getDefaultCarrier(tenantId),
       getCarrier: (tenantId, id) => repository.getCarrier(tenantId, id),
       getActiveCarrierContract: (tenantId, id, on) =>

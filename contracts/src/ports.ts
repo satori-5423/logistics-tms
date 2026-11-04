@@ -119,6 +119,7 @@ export interface MdmPort {
   getCustomer(tenantId: string, customerId: string): Promise<Customer | null>;
   getWarehouse(tenantId: string, warehouseId: string): Promise<Warehouse | null>;
   getItem(tenantId: string, itemId: string): Promise<Item | null>;
+  getItemBySku(tenantId: string, sku: string): Promise<Item | null>;
   getDefaultCarrier(tenantId: string): Promise<Carrier | null>;
   getCarrier(tenantId: string, carrierId: string): Promise<Carrier | null>;
   /** Latest non-archived contract covering `on` (UTC calendar day, default today). */
