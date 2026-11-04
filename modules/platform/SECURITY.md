@@ -10,6 +10,9 @@ customer ownership.
 - `principalOf()` rejects requests without a resolved bearer principal.
 - `requirePermission(code)` rejects authenticated callers without one permission.
 - `tenantOf()` returns the JWT tenant; all module queries must use it.
+- Bearer authentication tries JWT first, then `ltms_<prefix>_<secret>` API keys.
+  API keys carry their own roles and optional customer id; only the secret hash
+  is stored.
 - Customer accounts are tenant members with `customerId` and no internal
   permissions. Customer-scoped routes compare the record's `customer_id` with
   that id before returning data.
@@ -50,6 +53,9 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/users` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/users/:id/bind-customer` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/users/:id/roles` | `platform:admin`, target user checked in caller tenant |
+| GET | `/api/v1/platform/api-keys` | `platform:admin`, caller tenant only |
+| POST | `/api/v1/platform/api-keys` | `platform:admin`, customer validated in caller tenant |
+| DELETE | `/api/v1/platform/api-keys/:id` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
 
@@ -201,6 +207,8 @@ Neither module is modified here; they are assigned to their owners.
 - TOTP secrets are stored as base32 text in `platform.app_user`. The minimal
   scope has no recovery codes or admin reset flow yet; losing the authenticator
   requires an operator-assisted database reset.
+- API keys have no automatic expiry. Rotation is create-new-and-revoke-old, and
+  a leaked key remains valid until an admin revokes it.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

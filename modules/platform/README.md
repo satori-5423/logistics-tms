@@ -59,10 +59,20 @@ and accept the current step plus one step either side. When TOTP is enabled, `PO
 `totpCode` field; missing or invalid codes return the same `401 UNAUTHORIZED` response as bad credentials. Enabling and
 disabling write `auth.totp.enable` / `auth.totp.disable` audit entries.
 
+### API keys
+
+`platform:admin` accounts manage tenant-scoped API keys with `GET /api/v1/platform/api-keys`,
+`POST /api/v1/platform/api-keys` (`{ name, roles?, customerId? }`) and `DELETE /api/v1/platform/api-keys/:id`.
+Creation returns the plaintext token once; only the SHA-256 hash of the secret is stored. Tokens use
+`ltms_<prefix>_<secret>`; Bearer authentication first tries the JWT path and then looks the key up by prefix and
+verifies the secret. A key authenticates with its own roles and optional customer id, so a customer key is limited to
+that customer's records. Revoking a key takes effect immediately; rotate by creating a replacement and revoking the old
+key.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
-`platform.password_reset_token`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
+`platform.password_reset_token`, `platform.api_key`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
 `platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
