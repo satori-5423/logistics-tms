@@ -7,6 +7,7 @@ import type { Waybill } from "@logistics/contracts";
 import { StatusChip } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import CarrierScorecardSection from "./CarrierScorecardSection.tsx";
 import { isForbidden } from "./errors.ts";
 import PodSection from "./PodSection.tsx";
 import TrackingRouteMap from "./TrackingRouteMap.tsx";
@@ -79,6 +80,13 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
                 <Typography variant="body2">{waybill.estimatedDelivery ?? "-"}</Typography>
               </Field>
             </Stack>
+
+            <Divider sx={{ my: 2.5 }} />
+
+            <Typography variant="subtitle2" gutterBottom>
+              {t("transport.carrierScorecard")}
+            </Typography>
+            <CarrierScorecardSection carrierId={waybill.carrierId} />
 
             <Divider sx={{ my: 2.5 }} />
 

@@ -67,6 +67,17 @@
       "inTransit": "輸送中",
       "delivered": "配達済み",
       "exception": "異常"
-    }
+    },
+    "carrierScorecard": "運送会社スコアカード",
+    "scorecardTotal": "送り状数",
+    "scorecardDelivered": "配達済み",
+    "scorecardExceptions": "異常",
+    "scorecardAverageTransit": "平均輸送時間",
+    "scorecardHours": "{{hours}} 時間",
+    "noContract": "有効な契約はありません",
+    "contractNo": "契約番号",
+    "contractValidTo": "有効期限",
+    "contractActive": "有効",
+    "contractInactive": "期限切れ"
   }
 }
