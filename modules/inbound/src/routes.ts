@@ -7,6 +7,7 @@ import {
   DockAppointmentService,
   ListDockAppointmentsQuerySchema,
 } from "./dock-appointments.ts";
+import { ReceiveBySkuInputSchema } from "./receive-by-sku.ts";
 
 export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const dockAppointments = new DockAppointmentService(ctx.db);
@@ -42,6 +43,36 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
         entity: "stock",
         entityId: stock.id,
         data: { quantity: input.quantity },
+      });
+      reply.code(201);
+      return stock;
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/receive-by-sku",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(ReceiveBySkuInputSchema, request.body);
+      const warehouse = await ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId);
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      const item = await ctx.ports.mdm.getItemBySku(tenantId, input.sku);
+      if (!item) throw new AppError("NOT_FOUND", "item not found for sku", { sku: input.sku });
+      const stock = await ctx.ports.stock.receiveStock({
+        tenantId,
+        warehouseId: input.warehouseId,
+        itemId: item.id,
+        quantity: input.quantity,
+        ...(input.batch ? { batch: input.batch } : {}),
+        ...(input.expiryDate ? { expiryDate: input.expiryDate } : {}),
+      });
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "stock.receive_by_sku",
+        entity: "stock",
+        entityId: stock.id,
+        data: { sku: item.sku, quantity: input.quantity },
       });
       reply.code(201);
       return stock;
