@@ -93,6 +93,7 @@ describeWithDb("mdm update and archive routes", () => {
       for (const table of [
         "address",
         "driver",
+        "item_package",
         "vehicle_type",
         "carrier_contract",
         "carrier_rate",
@@ -306,6 +307,33 @@ describeWithDb("mdm update and archive routes", () => {
         overrides.licenseNo ?? `DL-${id.slice(0, 8)}`,
         overrides.licenseExpiresOn ?? "2026-12-31",
         overrides.active ?? true,
+      ],
+    );
+    return id;
+  }
+
+  async function seedItemPackage(
+    itemId: string,
+    overrides: {
+      unit?: string;
+      factor?: number;
+      barcode?: string | null;
+      isDefault?: boolean;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.item_package
+         (id, tenant_id, item_id, unit, factor, barcode, is_default)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        itemId,
+        overrides.unit ?? "BOX",
+        overrides.factor ?? 12,
+        overrides.barcode === undefined ? null : overrides.barcode,
+        overrides.isDefault ?? false,
       ],
     );
     return id;
@@ -1315,5 +1343,159 @@ describeWithDb("mdm update and archive routes", () => {
       payload: { name: "Nope" },
     });
     expect(badId.statusCode).toBe(400);
+  });
+
+  it("creates an item package and records an audit entry", async () => {
+    const itemId = await seedItem();
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+      payload: {
+        unit: "BOX",
+        factor: 12,
+        barcode: "6900000000000",
+        isDefault: true,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      itemId,
+      unit: "BOX",
+      factor: 12,
+      barcode: "6900000000000",
+      isDefault: true,
+    });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "item_package.create",
+      entity: "item_package",
+      entityId: response.json().id,
+    });
+  });
+
+  it("lists, updates and deletes item packages", async () => {
+    const itemId = await seedItem();
+    const packageId = await seedItemPackage(itemId, {
+      unit: "BOX",
+      factor: 12,
+      isDefault: true,
+    });
+
+    const list = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toHaveLength(1);
+    expect(list.json().items[0]).toMatchObject({ id: packageId, isDefault: true });
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/items/${itemId}/packages/${packageId}`,
+      payload: { factor: 24, barcode: null, isDefault: false },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toMatchObject({
+      id: packageId,
+      factor: 24,
+      barcode: null,
+      isDefault: false,
+    });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/items/${itemId}/packages/${packageId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(
+      `select count(*)::int as total from mdm.item_package where id = $1`,
+      [packageId],
+    );
+    expect(stored.rows[0]["total"]).toBe(0);
+
+    const missing = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/items/${itemId}/packages/${packageId}`,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(auditRecords.map((record) => record.action)).toEqual([
+      "item_package.update",
+      "item_package.delete",
+    ]);
+  });
+
+  it("enforces one default package and unique units per item", async () => {
+    const itemId = await seedItem();
+    const first = await seedItemPackage(itemId, { unit: "BOX", isDefault: true });
+
+    const secondDefault = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+      payload: { unit: "CARTON", factor: 24, isDefault: true },
+    });
+    expect(secondDefault.statusCode).toBe(409);
+
+    const duplicateUnit = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+      payload: { unit: "BOX", factor: 6 },
+    });
+    expect(duplicateUnit.statusCode).toBe(409);
+
+    const unsetDefault = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/items/${itemId}/packages/${first}`,
+      payload: { isDefault: false },
+    });
+    expect(unsetDefault.statusCode).toBe(200);
+
+    const newDefault = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+      payload: { unit: "CARTON", factor: 24, isDefault: true },
+    });
+    expect(newDefault.statusCode).toBe(201);
+  });
+
+  it("rejects invalid item package requests", async () => {
+    const itemId = await seedItem();
+    const packageId = await seedItemPackage(itemId);
+
+    const unknownItem = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/items/${randomUUID()}/packages`,
+    });
+    expect(unknownItem.statusCode).toBe(404);
+
+    const zeroFactor = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/packages`,
+      payload: { unit: "CARTON", factor: 0 },
+    });
+    expect(zeroFactor.statusCode).toBe(400);
+
+    const emptyPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/items/${itemId}/packages/${packageId}`,
+      payload: {},
+    });
+    expect(emptyPatch.statusCode).toBe(400);
+
+    const unknownPackage = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/items/${itemId}/packages/${randomUUID()}`,
+      payload: { factor: 2 },
+    });
+    expect(unknownPackage.statusCode).toBe(404);
+
+    const badPackageId = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/items/${itemId}/packages/not-a-uuid`,
+    });
+    expect(badPackageId.statusCode).toBe(400);
   });
 });

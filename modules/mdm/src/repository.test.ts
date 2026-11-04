@@ -7,6 +7,7 @@ import {
   mapCustomer,
   mapDriver,
   mapItem,
+  mapItemPackage,
   mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";
@@ -191,6 +192,28 @@ describe("mdm row mapping", () => {
       licenseNo: "DL-123456",
       licenseExpiresOn: "2026-12-31",
       active: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps item package rows including factor and default flag", () => {
+    expect(
+      mapItemPackage({
+        id: "p1",
+        item_id: "i1",
+        unit: "BOX",
+        factor: "12.000",
+        barcode: null,
+        is_default: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "p1",
+      itemId: "i1",
+      unit: "BOX",
+      factor: 12,
+      barcode: null,
+      isDefault: true,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

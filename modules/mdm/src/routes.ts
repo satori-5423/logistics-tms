@@ -19,6 +19,7 @@ import {
   CreateCustomerInput,
   CreateDriverInput,
   CreateItemInput,
+  CreateItemPackageInput,
   CreateVehicleTypeInput,
   CreateWarehouseInput,
   UpdateAddressInput,
@@ -27,6 +28,7 @@ import {
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateItemInput,
+  UpdateItemPackageInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   DriverListQuery,
@@ -36,6 +38,7 @@ import {
 } from "./schemas.ts";
 
 const IdParams = z.object({ id: z.string().uuid() });
+const PackageIdParams = z.object({ packageId: z.string().uuid() });
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -45,8 +48,22 @@ function parseId(params: unknown): string {
   return result.data.id;
 }
 
+function parsePackageId(params: unknown): string {
+  const result = PackageIdParams.safeParse(params);
+  if (!result.success) {
+    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
+  }
+  return result.data.packageId;
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
+}
+
+function uniqueViolationConstraint(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const candidate = error as { code?: string; constraint?: string };
+  return candidate.code === "23505" ? candidate.constraint : undefined;
 }
 
 async function recordAudit(
@@ -111,6 +128,25 @@ async function ensureAddressOwner(
   if (!(await repository.getWarehouse(tenantId, ownerId))) {
     throw new AppError("NOT_FOUND", "warehouse not found");
   }
+}
+
+async function ensureItemExists(
+  repository: MdmRepository,
+  tenantId: string,
+  itemId: string,
+): Promise<void> {
+  if (!(await repository.getItem(tenantId, itemId))) {
+    throw new AppError("NOT_FOUND", "item not found");
+  }
+}
+
+function packageConflict(error: unknown): AppError | undefined {
+  const constraint = uniqueViolationConstraint(error);
+  if (!constraint) return undefined;
+  if (constraint.includes("one_default")) {
+    return new AppError("CONFLICT", "another package is already the default");
+  }
+  return new AppError("CONFLICT", "package unit already exists for this item");
 }
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -705,6 +741,88 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const driver = await repository.archiveDriver(tenantId, id);
       if (!driver) throw new AppError("NOT_FOUND", "driver not found");
       await recordAudit(ctx, request, "driver.archive", "driver", id, { active: false });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/items/:id/packages",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      await ensureItemExists(repository, tenantId, itemId);
+      const items = await repository.listItemPackages(tenantId, itemId);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/items/:id/packages",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      const input = parseBody(CreateItemPackageInput, request.body);
+      await ensureItemExists(repository, tenantId, itemId);
+      let itemPackage;
+      try {
+        itemPackage = await repository.createItemPackage(tenantId, itemId, input);
+      } catch (error) {
+        const conflict = packageConflict(error);
+        if (conflict) throw conflict;
+        throw error;
+      }
+      await recordAudit(ctx, request, "item_package.create", "item_package", itemPackage.id, {
+        itemId,
+        unit: itemPackage.unit,
+        factor: itemPackage.factor,
+        isDefault: itemPackage.isDefault,
+      });
+      reply.code(201);
+      return itemPackage;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/items/:id/packages/:packageId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      const packageId = parsePackageId(request.params);
+      const input = parseBody(UpdateItemPackageInput, request.body);
+      await ensureItemExists(repository, tenantId, itemId);
+      let itemPackage;
+      try {
+        itemPackage = await repository.updateItemPackage(tenantId, itemId, packageId, input);
+      } catch (error) {
+        const conflict = packageConflict(error);
+        if (conflict) throw conflict;
+        throw error;
+      }
+      if (!itemPackage) throw new AppError("NOT_FOUND", "item package not found");
+      await recordAudit(ctx, request, "item_package.update", "item_package", packageId, {
+        itemId,
+        fields: Object.keys(input),
+      });
+      return itemPackage;
+    },
+  );
+
+  app.delete(
+    "/api/v1/mdm/items/:id/packages/:packageId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      const packageId = parsePackageId(request.params);
+      await ensureItemExists(repository, tenantId, itemId);
+      const deleted = await repository.deleteItemPackage(tenantId, itemId, packageId);
+      if (!deleted) throw new AppError("NOT_FOUND", "item package not found");
+      await recordAudit(ctx, request, "item_package.delete", "item_package", packageId, {
+        itemId,
+      });
       return { ok: true };
     },
   );

@@ -12,8 +12,10 @@ import type {
   Address,
   AddressFilters,
   CreateDriverInput,
+  CreateItemPackageInput,
   Driver,
   DriverFilters,
+  ItemPackage,
   CarrierContract,
   CarrierContractFilters,
   CarrierRate,
@@ -27,6 +29,7 @@ import type {
   UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
+  UpdateItemPackageInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   VehicleType,
@@ -164,6 +167,13 @@ const DRIVER_COLUMNS: Record<string, string> = {
   licenseExpiresOn: "license_expires_on",
 };
 
+const ITEM_PACKAGE_COLUMNS: Record<string, string> = {
+  unit: "unit",
+  factor: "factor",
+  barcode: "barcode",
+  isDefault: "is_default",
+};
+
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
   return {
     id: String(row["id"]),
@@ -233,6 +243,18 @@ export function mapDriver(row: Record<string, unknown>): Driver {
     licenseNo: String(row["license_no"]),
     licenseExpiresOn: dateOnly(row["license_expires_on"]) ?? "",
     active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapItemPackage(row: Record<string, unknown>): ItemPackage {
+  return {
+    id: String(row["id"]),
+    itemId: String(row["item_id"]),
+    unit: String(row["unit"]),
+    factor: Number(row["factor"]),
+    barcode: row["barcode"] == null ? null : String(row["barcode"]),
+    isDefault: Boolean(row["is_default"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -664,6 +686,91 @@ export class MdmRepository {
   async archiveDriver(tenantId: string, id: string): Promise<Driver | null> {
     const row = await this.archive("driver", tenantId, id);
     return row ? mapDriver(row) : null;
+  }
+
+  async listItemPackages(tenantId: string, itemId: string): Promise<ItemPackage[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_package
+        where tenant_id = $1 and item_id = $2
+        order by is_default desc, created_at asc`,
+      [tenantId, itemId],
+    );
+    return rows.map(mapItemPackage);
+  }
+
+  async getItemPackage(
+    tenantId: string,
+    itemId: string,
+    packageId: string,
+  ): Promise<ItemPackage | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_package
+        where tenant_id = $1 and item_id = $2 and id = $3`,
+      [tenantId, itemId, packageId],
+    );
+    return rows[0] ? mapItemPackage(rows[0]) : null;
+  }
+
+  async createItemPackage(
+    tenantId: string,
+    itemId: string,
+    input: CreateItemPackageInput,
+  ): Promise<ItemPackage> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.item_package
+         (id, tenant_id, item_id, unit, factor, barcode, is_default)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        itemId,
+        input.unit,
+        input.factor,
+        input.barcode ?? null,
+        input.isDefault ?? false,
+      ],
+    );
+    const itemPackage = await this.getItemPackage(tenantId, itemId, id);
+    if (!itemPackage) throw new Error("item package was not persisted");
+    return itemPackage;
+  }
+
+  async updateItemPackage(
+    tenantId: string,
+    itemId: string,
+    packageId: string,
+    input: UpdateItemPackageInput,
+  ): Promise<ItemPackage | null> {
+    const values: unknown[] = [tenantId, itemId, packageId];
+    const assignments: string[] = [];
+    for (const [key, value] of Object.entries(input)) {
+      const column = ITEM_PACKAGE_COLUMNS[key];
+      if (!column || value === undefined) continue;
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    }
+    if (assignments.length === 0) return this.getItemPackage(tenantId, itemId, packageId);
+    const { rowCount } = await this.db.query(
+      `update mdm.item_package set ${assignments.join(", ")}
+        where tenant_id = $1 and item_id = $2 and id = $3`,
+      values,
+    );
+    if (!rowCount) return null;
+    return this.getItemPackage(tenantId, itemId, packageId);
+  }
+
+  async deleteItemPackage(
+    tenantId: string,
+    itemId: string,
+    packageId: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.item_package
+        where tenant_id = $1 and item_id = $2 and id = $3`,
+      [tenantId, itemId, packageId],
+    );
+    return Boolean(rowCount);
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

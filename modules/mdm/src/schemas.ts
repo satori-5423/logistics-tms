@@ -397,3 +397,40 @@ export const UpdateDriverInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateDriverInput = z.infer<typeof UpdateDriverInput>;
+
+/* ------------------------------------------------------------- item packages */
+
+export const ItemPackageSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+  unit: z.string(),
+  factor: z.number().positive(),
+  barcode: z.string().nullable(),
+  isDefault: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type ItemPackage = z.infer<typeof ItemPackageSchema>;
+
+export const CreateItemPackageInput = z
+  .object({
+    unit: z.string().trim().min(1).max(20),
+    factor: z.number().positive(),
+    barcode: z.string().trim().max(64).nullable().optional(),
+    isDefault: z.boolean().optional(),
+  })
+  .strict();
+
+export type CreateItemPackageInput = z.infer<typeof CreateItemPackageInput>;
+
+export const UpdateItemPackageInput = z
+  .object({
+    unit: z.string().trim().min(1).max(20).optional(),
+    factor: z.number().positive().optional(),
+    barcode: z.string().trim().max(64).nullable().optional(),
+    isDefault: z.boolean().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateItemPackageInput = z.infer<typeof UpdateItemPackageInput>;

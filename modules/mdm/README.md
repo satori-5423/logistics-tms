@@ -1,8 +1,9 @@
 # Master data module (mdm)
 
 Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses,
-vehicle types, drivers and items in schema `mdm`. Other modules store master-data ids
-only and read records through `MdmPort`; they never query `mdm.*` tables.
+vehicle types, drivers, items and item packaging in schema `mdm`. Other modules store
+master-data ids only and read records through `MdmPort`; they never query `mdm.*`
+tables.
 
 ## HTTP API
 
@@ -39,6 +40,10 @@ only and read records through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/drivers` | `mdm:write` | Create a driver |
 | PATCH | `/api/v1/mdm/drivers/:id` | `mdm:write` | Update a driver |
 | PATCH | `/api/v1/mdm/drivers/:id/archive` | `mdm:write` | Archive a driver |
+| GET | `/api/v1/mdm/items/:id/packages` | `mdm:read` | List item packages |
+| POST | `/api/v1/mdm/items/:id/packages` | `mdm:write` | Create an item package |
+| PATCH | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` | Update an item package |
+| DELETE | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` | Delete an item package |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -148,6 +153,19 @@ updates profile fields, and `PATCH /:id/archive` archives the driver. Create, up
 and archive write audit entries with action `driver.create`, `driver.update` and
 `driver.archive`.
 
+## Item packages
+
+`mdm.item_package` defines packaging units for an item. `factor` is the number of
+base units in the package and must be positive; `unit` is unique per item. At most one
+package per item can have `is_default=true`, enforced by a partial unique index.
+
+`GET /api/v1/mdm/items/:id/packages` returns `{ items }` with the default package
+first. `POST` creates a package, `PATCH /:packageId` updates unit, factor, barcode or
+default flag, and `DELETE /:packageId` removes the package. Creating or updating to a
+second default returns `CONFLICT`; callers must clear the existing default first.
+Create, update and delete write audit entries with action `item_package.create`,
+`item_package.update` and `item_package.delete`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
@@ -157,11 +175,12 @@ and archive write audit entries with action `driver.create`, `driver.update` and
 - `0005_address.sql` creates `mdm.address` and its owner index.
 - `0006_vehicle_type.sql` creates `mdm.vehicle_type` and its active index.
 - `0007_driver.sql` creates `mdm.driver` and its expiry index.
+- `0008_item_package.sql` creates `mdm.item_package`, its unit uniqueness and single-default index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address, vehicle-type and driver validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses, vehicle types and drivers.
+- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses, vehicle types, drivers and item packages.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.
