@@ -23,6 +23,8 @@
     "tracking": "物流轨迹",
     "noTracking": "尚未生成运单",
     "waybill": "运单号",
+    "barcode": "条码",
+    "waybillBarcodeTitle": "运单条码",
     "actions": "操作",
     "filterStatus": "状态",
     "allStatuses": "全部状态",
