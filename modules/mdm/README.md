@@ -1,9 +1,9 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses,
-vehicle types, drivers, items and item packaging in schema `mdm`. Other modules store
-master-data ids only and read records through `MdmPort`; they never query `mdm.*`
-tables.
+Owns customers, warehouses, carriers, carrier rates, carrier contracts, carrier
+qualifications, addresses, vehicle types, drivers, items and item packaging in schema
+`mdm`. Other modules store master-data ids only and read records through `MdmPort`;
+they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -28,6 +28,9 @@ tables.
 | GET | `/api/v1/mdm/carrier-contracts` | `mdm:read` | List carrier contracts with filters |
 | POST | `/api/v1/mdm/carrier-contracts` | `mdm:write` | Create a carrier contract |
 | PATCH | `/api/v1/mdm/carrier-contracts/:id/archive` | `mdm:write` | Archive a carrier contract |
+| GET | `/api/v1/mdm/carrier-qualifications` | `mdm:read` | List carrier qualifications with filters |
+| POST | `/api/v1/mdm/carrier-qualifications` | `mdm:write` | Create a carrier qualification |
+| PATCH | `/api/v1/mdm/carrier-qualifications/:id/archive` | `mdm:write` | Archive a carrier qualification |
 | GET | `/api/v1/mdm/addresses` | `mdm:read` | List addresses by owner |
 | POST | `/api/v1/mdm/addresses` | `mdm:write` | Create an address |
 | PATCH | `/api/v1/mdm/addresses/:id` | `mdm:write` | Update an address |
@@ -111,6 +114,21 @@ Archiving is idempotent: a second call keeps the original timestamp. Create and
 archive calls write audit entries with action `carrier_contract.create` and
 `carrier_contract.archive`.
 
+## Carrier qualifications
+
+`mdm.carrier_qualification` stores carrier admission documents such as licences,
+insurance policies and certificates. `type` is `LICENSE`, `INSURANCE` or
+`CERTIFICATE`; `type` plus `reference_no` is unique per carrier and tenant. Both
+validity dates are required and `valid_from` must not be after `valid_to`. Creating a
+qualification requires an existing carrier in the same tenant.
+
+`GET /api/v1/mdm/carrier-qualifications` supports optional `carrierId` and `active`
+(`true` / `false`) filters and returns `{ items }`. `POST` creates a qualification with
+`carrierId`, `type`, `referenceNo`, `validFrom`, `validTo` and optional `notes`.
+`PATCH /:id/archive` sets `archived_at` without deleting the row; repeated archive calls
+keep the original timestamp. Create and archive write audit entries with action
+`carrier_qualification.create` and `carrier_qualification.archive`.
+
 ## Address book
 
 `mdm.address` stores addresses for customers and warehouses, including optional
@@ -176,11 +194,12 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0006_vehicle_type.sql` creates `mdm.vehicle_type` and its active index.
 - `0007_driver.sql` creates `mdm.driver` and its expiry index.
 - `0008_item_package.sql` creates `mdm.item_package`, its unit uniqueness and single-default index.
+- `0009_carrier_qualification.sql` creates `mdm.carrier_qualification` and its carrier index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

@@ -4,6 +4,7 @@ export {
   mapAddress,
   mapCarrier,
   mapCarrierContract,
+  mapCarrierQualification,
   mapCarrierRate,
   mapCustomer,
   mapDriver,

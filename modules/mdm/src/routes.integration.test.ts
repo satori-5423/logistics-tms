@@ -95,6 +95,7 @@ describeWithDb("mdm update and archive routes", () => {
         "driver",
         "item_package",
         "vehicle_type",
+        "carrier_qualification",
         "carrier_contract",
         "carrier_rate",
         "customer",
@@ -334,6 +335,37 @@ describeWithDb("mdm update and archive routes", () => {
         overrides.factor ?? 12,
         overrides.barcode === undefined ? null : overrides.barcode,
         overrides.isDefault ?? false,
+      ],
+    );
+    return id;
+  }
+
+  async function seedCarrierQualification(
+    carrierId: string,
+    overrides: {
+      type?: "LICENSE" | "INSURANCE" | "CERTIFICATE";
+      referenceNo?: string;
+      validFrom?: string;
+      validTo?: string;
+      notes?: string | null;
+      archivedAt?: Date | null;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.carrier_qualification
+         (id, tenant_id, carrier_id, type, reference_no, valid_from, valid_to, notes, archived_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        tenantId,
+        carrierId,
+        overrides.type ?? "LICENSE",
+        overrides.referenceNo ?? `REF-${id.slice(0, 8)}`,
+        overrides.validFrom ?? "2026-01-01",
+        overrides.validTo ?? "2026-12-31",
+        overrides.notes === undefined ? null : overrides.notes,
+        overrides.archivedAt ?? null,
       ],
     );
     return id;
@@ -1497,5 +1529,159 @@ describeWithDb("mdm update and archive routes", () => {
       url: `/api/v1/mdm/items/${itemId}/packages/not-a-uuid`,
     });
     expect(badPackageId.statusCode).toBe(400);
+  });
+
+  it("creates a carrier qualification and records an audit entry", async () => {
+    const carrierId = await seedCarrier();
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/carrier-qualifications",
+      payload: {
+        carrierId,
+        type: "INSURANCE",
+        referenceNo: "POL-2026-001",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+        notes: "cargo insurance",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      carrierId,
+      carrierName: "Fast",
+      type: "INSURANCE",
+      referenceNo: "POL-2026-001",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+      notes: "cargo insurance",
+      archivedAt: null,
+    });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "carrier_qualification.create",
+      entity: "carrier_qualification",
+      entityId: response.json().id,
+    });
+  });
+
+  it("lists carrier qualifications with carrier and active filters", async () => {
+    const carrierA = await seedCarrier();
+    const carrierB = await seedCarrier();
+    const active = await seedCarrierQualification(carrierA, { type: "LICENSE" });
+    const archived = await seedCarrierQualification(carrierA, {
+      type: "INSURANCE",
+      archivedAt: new Date(),
+    });
+    await seedCarrierQualification(carrierB, { type: "CERTIFICATE" });
+
+    const all = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/carrier-qualifications",
+    });
+    expect(all.statusCode).toBe(200);
+    expect(all.json().items).toHaveLength(3);
+
+    const byCarrier = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/carrier-qualifications?carrierId=${carrierA}`,
+    });
+    expect(byCarrier.statusCode).toBe(200);
+    expect(byCarrier.json().items).toHaveLength(2);
+
+    const onlyActive = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/carrier-qualifications?active=true",
+    });
+    expect(onlyActive.json().items.map((item: { id: string }) => item.id)).toContain(active);
+
+    const onlyArchived = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/carrier-qualifications?active=false",
+    });
+    expect(onlyArchived.json().items).toHaveLength(1);
+    expect(onlyArchived.json().items[0]).toMatchObject({ id: archived });
+  });
+
+  it("archives a carrier qualification without deleting it", async () => {
+    const carrierId = await seedCarrier();
+    const qualificationId = await seedCarrierQualification(carrierId);
+
+    const response = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/carrier-qualifications/${qualificationId}/archive`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(
+      `select archived_at from mdm.carrier_qualification where id = $1`,
+      [qualificationId],
+    );
+    expect(stored.rowCount).toBe(1);
+    expect(stored.rows[0]["archived_at"]).not.toBeNull();
+    expect(auditRecords.map((record) => record.action)).toEqual([
+      "carrier_qualification.archive",
+    ]);
+  });
+
+  it("rejects invalid carrier qualification requests", async () => {
+    const carrierId = await seedCarrier();
+    await seedCarrierQualification(carrierId, {
+      type: "LICENSE",
+      referenceNo: "REF-DUP",
+    });
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/carrier-qualifications",
+      payload: {
+        carrierId,
+        type: "LICENSE",
+        referenceNo: "REF-DUP",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const unknownCarrier = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/carrier-qualifications",
+      payload: {
+        carrierId: randomUUID(),
+        type: "LICENSE",
+        referenceNo: "REF-2",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      },
+    });
+    expect(unknownCarrier.statusCode).toBe(404);
+
+    const invertedValidity = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/carrier-qualifications",
+      payload: {
+        carrierId,
+        type: "LICENSE",
+        referenceNo: "REF-3",
+        validFrom: "2026-12-31",
+        validTo: "2026-01-01",
+      },
+    });
+    expect(invertedValidity.statusCode).toBe(400);
+
+    const unknownArchive = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/carrier-qualifications/${randomUUID()}/archive`,
+    });
+    expect(unknownArchive.statusCode).toBe(404);
+
+    const badId = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/mdm/carrier-qualifications/not-a-uuid/archive",
+    });
+    expect(badId.statusCode).toBe(400);
   });
 });

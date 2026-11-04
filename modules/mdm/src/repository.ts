@@ -18,10 +18,13 @@ import type {
   ItemPackage,
   CarrierContract,
   CarrierContractFilters,
+  CarrierQualification,
+  CarrierQualificationFilters,
   CarrierRate,
   CarrierRateFilters,
   CreateAddressInput,
   CreateCarrierContractInput,
+  CreateCarrierQualificationInput,
   CreateCarrierRateInput,
   UpdateAddressInput,
   UpdateCarrierInput,
@@ -255,6 +258,21 @@ export function mapItemPackage(row: Record<string, unknown>): ItemPackage {
     factor: Number(row["factor"]),
     barcode: row["barcode"] == null ? null : String(row["barcode"]),
     isDefault: Boolean(row["is_default"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapCarrierQualification(row: Record<string, unknown>): CarrierQualification {
+  return {
+    id: String(row["id"]),
+    carrierId: String(row["carrier_id"]),
+    carrierName: String(row["carrier_name"]),
+    type: String(row["type"]) as CarrierQualification["type"],
+    referenceNo: String(row["reference_no"]),
+    validFrom: dateOnly(row["valid_from"]) ?? "",
+    validTo: dateOnly(row["valid_to"]) ?? "",
+    notes: row["notes"] == null ? null : String(row["notes"]),
+    archivedAt: row["archived_at"] == null ? null : iso(row["archived_at"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -522,6 +540,80 @@ export class MdmRepository {
     );
     if (!rowCount) return null;
     return this.getCarrierContract(tenantId, id);
+  }
+
+  async listCarrierQualifications(
+    tenantId: string,
+    query: CarrierQualificationFilters,
+  ): Promise<CarrierQualification[]> {
+    const { rows } = await this.db.query(
+      `select q.*, c.name as carrier_name
+         from mdm.carrier_qualification q
+         join mdm.carrier c
+           on c.id = q.carrier_id and c.tenant_id = q.tenant_id
+        where q.tenant_id = $1
+          and ($2::uuid is null or q.carrier_id = $2)
+          and ($3::boolean is null
+               or ($3 = true and q.archived_at is null)
+               or ($3 = false and q.archived_at is not null))
+        order by q.valid_to asc, q.created_at asc
+        limit 200`,
+      [tenantId, query.carrierId ?? null, query.active ?? null],
+    );
+    return rows.map(mapCarrierQualification);
+  }
+
+  async getCarrierQualification(
+    tenantId: string,
+    id: string,
+  ): Promise<CarrierQualification | null> {
+    const { rows } = await this.db.query(
+      `select q.*, c.name as carrier_name
+         from mdm.carrier_qualification q
+         join mdm.carrier c
+           on c.id = q.carrier_id and c.tenant_id = q.tenant_id
+        where q.tenant_id = $1 and q.id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapCarrierQualification(rows[0]) : null;
+  }
+
+  async createCarrierQualification(
+    tenantId: string,
+    input: CreateCarrierQualificationInput,
+  ): Promise<CarrierQualification> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.carrier_qualification
+         (id, tenant_id, carrier_id, type, reference_no, valid_from, valid_to, notes)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        tenantId,
+        input.carrierId,
+        input.type,
+        input.referenceNo,
+        input.validFrom,
+        input.validTo,
+        input.notes ?? null,
+      ],
+    );
+    const qualification = await this.getCarrierQualification(tenantId, id);
+    if (!qualification) throw new Error("carrier qualification was not persisted");
+    return qualification;
+  }
+
+  async archiveCarrierQualification(
+    tenantId: string,
+    id: string,
+  ): Promise<CarrierQualification | null> {
+    const { rowCount } = await this.db.query(
+      `update mdm.carrier_qualification set archived_at = coalesce(archived_at, now())
+        where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    if (!rowCount) return null;
+    return this.getCarrierQualification(tenantId, id);
   }
 
   async listAddresses(tenantId: string, query: AddressFilters): Promise<Address[]> {
