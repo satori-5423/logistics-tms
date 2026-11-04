@@ -20,9 +20,9 @@ All tools come from `flake.nix`. Never use the host's node/npm, and never instal
 profile. Run project commands inside the declared dev shell:
 
 ```sh
-nix develop -c npm run check
-nix develop -c npm run db:migrate
-nix develop -c npm test
+TMPDIR=/var/tmp/nix-shell nix develop -c npm run check
+TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:migrate
+TMPDIR=/var/tmp/nix-shell nix develop -c npm test
 ```
 
 If the dev shell is not materialised yet, the first `nix develop` downloads it; afterwards it is cached and fast.

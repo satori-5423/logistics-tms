@@ -14,7 +14,7 @@
 ## Tagging
 
 1. `main` is clean and its CI run is green.
-2. `nix develop -c npm run check` is green on the commit being tagged.
+2. `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` is green on the commit being tagged.
 3. Tag from that commit with an annotated tag:
 
    ```sh
