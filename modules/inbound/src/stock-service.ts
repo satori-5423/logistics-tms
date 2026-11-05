@@ -8,6 +8,7 @@ import {
   type AllocatableLot,
   type AllocationPick,
 } from "./allocation-policy.ts";
+import { dateOnly } from "./dates.ts";
 
 interface StockRow {
   id: string;
@@ -30,17 +31,6 @@ interface LotRow {
 interface AllocationRow {
   stock_id: string;
   quantity: number | string;
-}
-
-function dateOnly(value: Date | string | null): string | null {
-  if (value === null) return null;
-  if (typeof value === "string") return value.slice(0, 10);
-  // node-postgres parses `date` into a Date at local midnight, so ISO/UTC
-  // formatting would shift the calendar day in non-UTC timezones.
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function epochMillis(value: Date | string): number {
