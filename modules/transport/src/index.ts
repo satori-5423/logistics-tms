@@ -16,6 +16,21 @@ export {
 } from "./delivery-window.ts";
 export type { CreateDeliveryWindowInput, DeliveryWindow } from "./delivery-window.ts";
 export {
+  CreateWaybillStopsInputSchema,
+  STOP_STATUSES,
+  UpdateStopStatusInputSchema,
+  WaybillStopService,
+  canTransition,
+  mapStop,
+} from "./waybill-stops.ts";
+export type {
+  CreateWaybillStopsInput,
+  StopStatus,
+  UpdateStopStatusInput,
+  WaybillStop,
+  WaybillStopInput,
+} from "./waybill-stops.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,

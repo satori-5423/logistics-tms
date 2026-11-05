@@ -7,6 +7,11 @@ import type { CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
 import { CarrierPolicyInputSchema } from "./carrier-selection.ts";
 import { CreateDeliveryWindowInputSchema, DeliveryWindowService } from "./delivery-window.ts";
 import type { WaybillService } from "./waybill-service.ts";
+import {
+  CreateWaybillStopsInputSchema,
+  UpdateStopStatusInputSchema,
+  WaybillStopService,
+} from "./waybill-stops.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -27,6 +32,13 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
   const service = ctx.ports.transport as WaybillService;
   const scorecards = new CarrierScorecardService(ctx.db, ctx.ports.tracking, ctx.ports.mdm);
   const deliveryWindows = new DeliveryWindowService(ctx.db);
+  const stops = new WaybillStopService(ctx.db);
+
+  /** Wraps a route param lookup into a 404 when the id is not a uuid. */
+  function stopIdOrNotFound(raw: string): string {
+    if (!IdSchema.safeParse(raw).success) throw new AppError("NOT_FOUND", "stop not found");
+    return raw;
+  }
 
   /** Delivery window routes are nested under a waybill, so it must exist. */
   async function requireWaybill(tenantId: string, waybillNo: string): Promise<void> {
@@ -114,6 +126,57 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
       if (!IdSchema.safeParse(params.id).success) throw new AppError("NOT_FOUND", "delivery window not found");
       const removed = await deliveryWindows.remove(tenantId, params.waybillNo, params.id);
       if (!removed) throw new AppError("NOT_FOUND", "delivery window not found");
+      reply.code(204);
+      return null;
+    },
+  );
+
+  app.get(
+    "/api/v1/waybills/:waybillNo/stops",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      return { items: await stops.list(tenantId, params.waybillNo) };
+    },
+  );
+
+  app.post(
+    "/api/v1/waybills/:waybillNo/stops",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateWaybillStopsInputSchema, request.body);
+      await requireWaybill(tenantId, params.waybillNo);
+      const created = await stops.create(tenantId, params.waybillNo, input);
+      reply.code(201);
+      return created.batch ? { items: created.items } : created.items[0];
+    },
+  );
+
+  app.patch(
+    "/api/v1/waybills/:waybillNo/stops/:stopId/status",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string; stopId: string };
+      const tenantId = tenantOf(request);
+      const input = parseBody(UpdateStopStatusInputSchema, request.body);
+      await requireWaybill(tenantId, params.waybillNo);
+      return stops.updateStatus(tenantId, params.waybillNo, stopIdOrNotFound(params.stopId), input.status);
+    },
+  );
+
+  app.delete(
+    "/api/v1/waybills/:waybillNo/stops/:stopId",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string; stopId: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      const removed = await stops.remove(tenantId, params.waybillNo, stopIdOrNotFound(params.stopId));
+      if (!removed) throw new AppError("NOT_FOUND", "stop not found");
       reply.code(204);
       return null;
     },

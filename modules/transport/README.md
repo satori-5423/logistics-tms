@@ -88,10 +88,36 @@ waybill, a malformed window id or a window owned by another tenant is `NOT_FOUND
 instead of leaking data. The `starts_at < ends_at` rule is enforced by both the
 request schema and a database check constraint.
 
+## Multi-stop delivery
+
+`transport.waybill_stop` holds the ordered stops of a multi-stop waybill. Each
+stop has a non-negative `sequence` (unique per waybill), city, optional address,
+optional planned time and a status that only moves forward:
+`PLANNED -> ARRIVED -> DEPARTED` (`DEPARTED` is terminal).
+
+- `GET /api/v1/waybills/:waybillNo/stops` (`transport:read`) lists the stops by
+  sequence.
+- `POST /api/v1/waybills/:waybillNo/stops` (`transport:write`) accepts either one
+  stop or `{ "stops": [...] }` (up to 50) and returns `201`. A missing `sequence`
+  continues after the highest existing one, skipping sequences pinned in the
+  same batch, so a batch keeps the caller's order. Reusing a sequence returns
+  `CONFLICT`.
+- `PATCH /api/v1/waybills/:waybillNo/stops/:stopId/status` (`transport:write`)
+  performs one valid transition; skipping a state (for example `PLANNED` to
+  `DEPARTED`) or repeating the current state returns `UNPROCESSABLE` and a
+  concurrent change returns `CONFLICT`.
+- `DELETE /api/v1/waybills/:waybillNo/stops/:stopId` (`transport:write`) removes
+  a stop and returns `204`.
+
+Every route resolves the waybill in the caller's tenant first, so an unknown
+waybill, a malformed stop id or another tenant's stop is `NOT_FOUND`.
+`plannedAt` is an ISO-8601 timestamp with an offset and is returned in UTC.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
+- `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)
