@@ -207,6 +207,14 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         return get<ReportingSummary>(`/api/v1/reporting/summary?${params.toString()}`);
       },
     },
+    notifications: {
+      list: () => get<{ items: Array<{ id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string }> }>("/api/v1/notifications"),
+      markRead: (id: string) => request<{ ok: boolean }>("PATCH", `/api/v1/notifications/${encodeURIComponent(id)}/read`),
+      markAllRead: () => post<{ ok: boolean; updated: number }>("/api/v1/notifications/read-all"),
+      preferences: () => get<{ items: Array<{ type: string; in_app: boolean; email: boolean }> }>("/api/v1/notifications/preferences"),
+      updatePreference: (type: string, input: { in_app: boolean; email: boolean }) =>
+        request<{ type: string; in_app: boolean; email: boolean }>("PUT", `/api/v1/notifications/preferences/${encodeURIComponent(type)}`, input),
+    },
     platform: {
       listUsers: (query: { status?: string; q?: string } = {}) => {
         const params = new URLSearchParams();
@@ -292,6 +300,16 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         request<CarrierRate>("PATCH", `/api/v1/mdm/carrier-rates/${id}`, input),
       archiveCarrierRate: (id: string) =>
         post<{ ok: boolean }>(`/api/v1/mdm/carrier-rates/${id}/archive`),
+      listCustomerContacts: (customerId: string) =>
+        get<{ items: Array<{ id: string; customerId: string; name: string; email: string | null; phone: string | null; title: string | null; isPrimary: boolean; createdAt: string }> }>(
+          `/api/v1/mdm/customers/${encodeURIComponent(customerId)}/contacts`,
+        ),
+      createCustomerContact: (customerId: string, input: { name: string; email?: string; phone?: string; title?: string; isPrimary?: boolean }) =>
+        post<{ id: string }>(`/api/v1/mdm/customers/${encodeURIComponent(customerId)}/contacts`, input),
+      updateCustomerContact: (customerId: string, contactId: string, input: { name?: string; email?: string | null; phone?: string | null; title?: string | null; isPrimary?: boolean }) =>
+        request<{ id: string }>("PATCH", `/api/v1/mdm/customers/${encodeURIComponent(customerId)}/contacts/${encodeURIComponent(contactId)}`, input),
+      deleteCustomerContact: (customerId: string, contactId: string) =>
+        request<{ ok: boolean }>("DELETE", `/api/v1/mdm/customers/${encodeURIComponent(customerId)}/contacts/${encodeURIComponent(contactId)}`),
     },
     orders: {
       list: (query: {
