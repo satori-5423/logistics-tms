@@ -2,9 +2,21 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { principalOf, requireAuth } from "./http.ts";
+import { parseBody, principalOf, requireAuth } from "./http.ts";
+import { NOTIFICATION_TYPES } from "./notification-types.ts";
 
 const NotificationIdParams = z.object({ id: z.string().uuid() });
+const NotificationTypeParams = z.object({ type: z.enum(NOTIFICATION_TYPES) });
+const NotificationPreferenceInput = z
+  .object({
+    in_app: z.boolean().optional(),
+    inApp: z.boolean().optional(),
+    email: z.boolean(),
+  })
+  .refine((value) => value.in_app !== undefined || value.inApp !== undefined, {
+    message: "in_app is required",
+    path: ["in_app"],
+  });
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
@@ -72,6 +84,62 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: ModuleCont
         [principal.tenantId, principal.userId],
       );
       return { ok: true, updated: rowCount ?? 0 };
+    },
+  );
+
+  app.get(
+    "/api/v1/notifications/preferences",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      const { rows } = await ctx.db.query(
+        `select type, in_app, email
+           from platform.notification_preference
+          where user_id = $1`,
+        [principal.userId],
+      );
+      const stored = new Map(rows.map((row) => [String(row["type"]), row]));
+      return {
+        items: NOTIFICATION_TYPES.map((type) => {
+          const row = stored.get(type);
+          return {
+            type,
+            in_app: row ? Boolean(row["in_app"]) : true,
+            email: row ? Boolean(row["email"]) : true,
+          };
+        }),
+      };
+    },
+  );
+
+  app.put(
+    "/api/v1/notifications/preferences/:type",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      const params = NotificationTypeParams.safeParse(request.params);
+      if (!params.success) {
+        throw new AppError("VALIDATION_FAILED", "invalid notification type", params.error.issues);
+      }
+      const input = parseBody(NotificationPreferenceInput, request.body);
+      const inApp = input.in_app ?? input.inApp;
+      if (inApp === undefined) {
+        throw new AppError("VALIDATION_FAILED", "in_app is required");
+      }
+      const { rows } = await ctx.db.query(
+        `insert into platform.notification_preference (user_id, type, in_app, email)
+         values ($1, $2, $3, $4)
+         on conflict (user_id, type) do update
+           set in_app = excluded.in_app, email = excluded.email
+         returning type, in_app, email`,
+        [principal.userId, params.data.type, inApp, input.email],
+      );
+      const row = rows[0]!;
+      return {
+        type: String(row["type"]),
+        in_app: Boolean(row["in_app"]),
+        email: Boolean(row["email"]),
+      };
     },
   );
 }

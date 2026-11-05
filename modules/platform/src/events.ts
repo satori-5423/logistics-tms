@@ -9,10 +9,13 @@ export function createPlatformEventHandlers(ctx: ModuleContext): Record<string, 
       `insert into platform.notification (id, tenant_id, user_id, type, title, body)
        select gen_random_uuid(), $1, u.id, $2, $3, $4
          from platform.app_user u
+         left join platform.notification_preference p
+           on p.user_id = u.id and p.type = $2
         where u.tenant_id = $1
           and u.customer_id = $5
           and u.customer_status = 'active'
           and u.active = true
+          and coalesce(p.in_app, true) = true
        on conflict (tenant_id, user_id, type, body) do nothing`,
       [
         event.tenantId,

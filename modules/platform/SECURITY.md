@@ -44,6 +44,8 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/notifications` | `auth`, current user only |
 | PATCH | `/api/v1/notifications/:id/read` | `auth`, current user only |
 | POST | `/api/v1/notifications/read-all` | `auth`, current user only |
+| GET | `/api/v1/notifications/preferences` | `auth`, current user only |
+| PUT | `/api/v1/notifications/preferences/:type` | `auth`, current user only |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |

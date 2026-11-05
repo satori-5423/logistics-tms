@@ -77,11 +77,18 @@ unread notifications for the caller. The `shipment.delivered` event creates one 
 each active user bound to the delivered customer; the event handler is idempotent, so outbox retries do not duplicate
 the same waybill notification. Titles and bodies currently use English text for the frontend to localize.
 
+### Notification preferences
+
+`GET /api/v1/notifications/preferences` returns the known notification types with the current user's `in_app` and
+`email` settings; missing rows default both to `true`. `PUT /api/v1/notifications/preferences/:type` accepts
+`{ in_app, email }` and upserts that user's preference. The `shipment.delivered` handler skips users whose `in_app`
+preference is false. Preferences are per user, not per tenant.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
-`platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.outbox`, `platform.audit_log`,
-`platform.sequence`, `platform.file_object`.
+`platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.notification_preference`,
+`platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
 

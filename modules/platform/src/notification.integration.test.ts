@@ -270,4 +270,54 @@ describeWithDb("in-app notifications", () => {
     const response = await app.inject({ method: "GET", url: "/api/v1/notifications" });
     expect(response.statusCode).toBe(401);
   });
+
+  it("stores per-user preferences and skips disabled in-app notifications", async () => {
+    const defaults = await app.inject({
+      method: "GET",
+      url: "/api/v1/notifications/preferences",
+      headers: auth(a1Token),
+    });
+    expect(defaults.statusCode).toBe(200);
+    expect(defaults.json()).toEqual({
+      items: [{ type: "shipment.delivered", in_app: true, email: true }],
+    });
+
+    const update = await app.inject({
+      method: "PUT",
+      url: "/api/v1/notifications/preferences/shipment.delivered",
+      headers: auth(a1Token),
+      payload: { in_app: false, email: false },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toEqual({
+      type: "shipment.delivered",
+      in_app: false,
+      email: false,
+    });
+
+    const otherUser = await app.inject({
+      method: "GET",
+      url: "/api/v1/notifications/preferences",
+      headers: auth(a2Token),
+    });
+    expect(otherUser.json()).toEqual({
+      items: [{ type: "shipment.delivered", in_app: true, email: true }],
+    });
+
+    const handler = createPlatformEventHandlers(notificationContext)["shipment.delivered"]!;
+    await handler(deliveredEvent("WB-2026-000002"), notificationContext);
+
+    const counts = await pool.query(
+      `select user_id, count(*)::int as count
+         from platform.notification
+        where tenant_id = $1 and user_id = any($2::uuid[])
+        group by user_id`,
+      [tenantId, [a1.id, a2.id]],
+    );
+    const byUser = new Map(
+      counts.rows.map((row) => [String(row["user_id"]), Number(row["count"])]),
+    );
+    expect(byUser.get(a1.id)).toBe(1);
+    expect(byUser.get(a2.id)).toBe(2);
+  });
 });
