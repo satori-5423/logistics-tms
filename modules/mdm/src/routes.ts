@@ -3,7 +3,14 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts";
-import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
+import {
+  parseBody,
+  parseQuery,
+  principalOf,
+  requirePermission,
+  tenantOf,
+  withTransaction,
+} from "@logistics/module-platform";
 import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 import {
   AddressListQuery,
@@ -19,6 +26,7 @@ import {
   CreateCarrierQualificationInput,
   CreateCarrierInput,
   CreateCarrierRateInput,
+  CreateCustomerContactInput,
   CreateCustomerInput,
   CreateDriverInput,
   CreateItemInput,
@@ -28,6 +36,7 @@ import {
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
+  UpdateCustomerContactInput,
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateItemInput,
@@ -42,6 +51,7 @@ import {
 
 const IdParams = z.object({ id: z.string().uuid() });
 const PackageIdParams = z.object({ packageId: z.string().uuid() });
+const ContactIdParams = z.object({ contactId: z.string().uuid() });
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -57,6 +67,14 @@ function parsePackageId(params: unknown): string {
     throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
   }
   return result.data.packageId;
+}
+
+function parseContactId(params: unknown): string {
+  const result = ContactIdParams.safeParse(params);
+  if (!result.success) {
+    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
+  }
+  return result.data.contactId;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -140,6 +158,16 @@ async function ensureItemExists(
 ): Promise<void> {
   if (!(await repository.getItem(tenantId, itemId))) {
     throw new AppError("NOT_FOUND", "item not found");
+  }
+}
+
+async function ensureCustomerExists(
+  repository: MdmRepository,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  if (!(await repository.getCustomer(tenantId, customerId))) {
+    throw new AppError("NOT_FOUND", "customer not found");
   }
 }
 
@@ -244,6 +272,95 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const customer = await repository.archiveCustomer(tenantId, id);
       if (!customer) throw new AppError("NOT_FOUND", "customer not found");
       await recordAudit(ctx, request, "customer.archive", "customer", id, { active: false });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/customers/:id/contacts",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      await ensureCustomerExists(repository, tenantId, customerId);
+      const items = await repository.listCustomerContacts(tenantId, customerId);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/customers/:id/contacts",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      const input = parseBody(CreateCustomerContactInput, request.body);
+      await ensureCustomerExists(repository, tenantId, customerId);
+      let contact;
+      try {
+        contact = await withTransaction(ctx.db, async (client) => {
+          const txRepository = new MdmRepository(client);
+          return txRepository.createCustomerContact(tenantId, customerId, input);
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "another primary contact already exists");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "customer_contact.create", "customer_contact", contact.id, {
+        customerId,
+        name: contact.name,
+        isPrimary: contact.isPrimary,
+      });
+      reply.code(201);
+      return contact;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/customers/:id/contacts/:contactId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      const contactId = parseContactId(request.params);
+      const input = parseBody(UpdateCustomerContactInput, request.body);
+      await ensureCustomerExists(repository, tenantId, customerId);
+      let contact;
+      try {
+        contact = await withTransaction(ctx.db, async (client) => {
+          const txRepository = new MdmRepository(client);
+          return txRepository.updateCustomerContact(tenantId, customerId, contactId, input);
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "another primary contact already exists");
+        }
+        throw error;
+      }
+      if (!contact) throw new AppError("NOT_FOUND", "customer contact not found");
+      await recordAudit(ctx, request, "customer_contact.update", "customer_contact", contactId, {
+        customerId,
+        fields: Object.keys(input),
+      });
+      return contact;
+    },
+  );
+
+  app.delete(
+    "/api/v1/mdm/customers/:id/contacts/:contactId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      const contactId = parseContactId(request.params);
+      await ensureCustomerExists(repository, tenantId, customerId);
+      const deleted = await repository.deleteCustomerContact(tenantId, customerId, contactId);
+      if (!deleted) throw new AppError("NOT_FOUND", "customer contact not found");
+      await recordAudit(ctx, request, "customer_contact.delete", "customer_contact", contactId, {
+        customerId,
+      });
       return { ok: true };
     },
   );

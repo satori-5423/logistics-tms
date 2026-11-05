@@ -1,9 +1,9 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers, carrier rates, carrier contracts, carrier
-qualifications, addresses, vehicle types, drivers, items and item packaging in schema
-`mdm`. Other modules store master-data ids only and read records through `MdmPort`;
-they never query `mdm.*` tables.
+Owns customers and customer contacts, warehouses, carriers, carrier rates, carrier
+contracts, carrier qualifications, addresses, vehicle types, drivers, items and item
+packaging in schema `mdm`. Other modules store master-data ids only and read records
+through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -13,6 +13,10 @@ they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/customers` | `mdm:write` | Create a customer |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` | Update customer fields |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` | Archive a customer |
+| GET | `/api/v1/mdm/customers/:id/contacts` | `mdm:read` | List customer contacts |
+| POST | `/api/v1/mdm/customers/:id/contacts` | `mdm:write` | Create a customer contact |
+| PATCH | `/api/v1/mdm/customers/:id/contacts/:contactId` | `mdm:write` | Update a customer contact |
+| DELETE | `/api/v1/mdm/customers/:id/contacts/:contactId` | `mdm:write` | Delete a customer contact |
 | GET | `/api/v1/mdm/warehouses` | `mdm:read` | List warehouses |
 | POST | `/api/v1/mdm/warehouses` | `mdm:write` | Create a warehouse |
 | PATCH | `/api/v1/mdm/warehouses/:id` | `mdm:write` | Update warehouse fields |
@@ -62,6 +66,20 @@ they never query `mdm.*` tables.
   returns `CONFLICT` (409).
 - Successful updates write an audit entry through `ctx.ports.audit` with action
   `<entity>.update` and the changed field names.
+
+## Customer contacts
+
+`mdm.customer_contact` stores multiple contacts per customer. Each contact has a
+required `name` and optional `email`, `phone` and `title`. Email values are validated
+when present. At most one contact per customer can have `is_primary=true`, enforced by
+a partial unique index.
+
+`GET /api/v1/mdm/customers/:id/contacts` returns `{ items }` with the primary contact
+first. `POST` creates a contact; `PATCH /:contactId` updates fields and `DELETE
+/:contactId` removes the contact. Setting `isPrimary=true` on create or update clears
+the previous primary contact for that customer inside a transaction. Create, update
+and delete write audit entries with action `customer_contact.create`,
+`customer_contact.update` and `customer_contact.delete`.
 
 ## Archive semantics
 
@@ -195,11 +213,12 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0007_driver.sql` creates `mdm.driver` and its expiry index.
 - `0008_item_package.sql` creates `mdm.item_package`, its unit uniqueness and single-default index.
 - `0009_carrier_qualification.sql` creates `mdm.carrier_qualification` and its carrier index.
+- `0010_customer_contact.sql` creates `mdm.customer_contact`, its single-primary index and customer index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, customer-contact, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer contacts, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

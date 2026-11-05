@@ -7,6 +7,7 @@ export {
   mapCarrierQualification,
   mapCarrierRate,
   mapCustomer,
+  mapCustomerContact,
   mapDriver,
   mapItem,
   mapItemPackage,

@@ -6,6 +6,7 @@ import {
   mapCarrierQualification,
   mapCarrierRate,
   mapCustomer,
+  mapCustomerContact,
   mapDriver,
   mapItem,
   mapItemPackage,
@@ -243,6 +244,30 @@ describe("mdm row mapping", () => {
       validTo: "2026-12-31",
       notes: null,
       archivedAt: null,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps customer contact rows including primary flag", () => {
+    expect(
+      mapCustomerContact({
+        id: "cc1",
+        customer_id: "c1",
+        name: "Wang Fang",
+        email: "wang@example.com",
+        phone: null,
+        title: "Buyer",
+        is_primary: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "cc1",
+      customerId: "c1",
+      name: "Wang Fang",
+      email: "wang@example.com",
+      phone: null,
+      title: "Buyer",
+      isPrimary: true,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

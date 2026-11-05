@@ -11,8 +11,10 @@ import type {
 import type {
   Address,
   AddressFilters,
+  CreateCustomerContactInput,
   CreateDriverInput,
   CreateItemPackageInput,
+  CustomerContact,
   Driver,
   DriverFilters,
   ItemPackage,
@@ -30,6 +32,7 @@ import type {
   UpdateCarrierInput,
   UpdateDriverInput,
   UpdateCarrierRateInput,
+  UpdateCustomerContactInput,
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateItemPackageInput,
@@ -177,6 +180,14 @@ const ITEM_PACKAGE_COLUMNS: Record<string, string> = {
   isDefault: "is_default",
 };
 
+const CUSTOMER_CONTACT_COLUMNS: Record<string, string> = {
+  name: "name",
+  email: "email",
+  phone: "phone",
+  title: "title",
+  isPrimary: "is_primary",
+};
+
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
   return {
     id: String(row["id"]),
@@ -273,6 +284,19 @@ export function mapCarrierQualification(row: Record<string, unknown>): CarrierQu
     validTo: dateOnly(row["valid_to"]) ?? "",
     notes: row["notes"] == null ? null : String(row["notes"]),
     archivedAt: row["archived_at"] == null ? null : iso(row["archived_at"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapCustomerContact(row: Record<string, unknown>): CustomerContact {
+  return {
+    id: String(row["id"]),
+    customerId: String(row["customer_id"]),
+    name: String(row["name"]),
+    email: row["email"] == null ? null : String(row["email"]),
+    phone: row["phone"] == null ? null : String(row["phone"]),
+    title: row["title"] == null ? null : String(row["title"]),
+    isPrimary: Boolean(row["is_primary"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -863,6 +887,116 @@ export class MdmRepository {
       [tenantId, itemId, packageId],
     );
     return Boolean(rowCount);
+  }
+
+  async listCustomerContacts(
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerContact[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.customer_contact
+        where tenant_id = $1 and customer_id = $2
+        order by is_primary desc, created_at asc`,
+      [tenantId, customerId],
+    );
+    return rows.map(mapCustomerContact);
+  }
+
+  async getCustomerContact(
+    tenantId: string,
+    customerId: string,
+    contactId: string,
+  ): Promise<CustomerContact | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.customer_contact
+        where tenant_id = $1 and customer_id = $2 and id = $3`,
+      [tenantId, customerId, contactId],
+    );
+    return rows[0] ? mapCustomerContact(rows[0]) : null;
+  }
+
+  async createCustomerContact(
+    tenantId: string,
+    customerId: string,
+    input: CreateCustomerContactInput,
+  ): Promise<CustomerContact> {
+    if (input.isPrimary) {
+      await this.clearPrimaryContact(tenantId, customerId);
+    }
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.customer_contact
+         (id, tenant_id, customer_id, name, email, phone, title, is_primary)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        tenantId,
+        customerId,
+        input.name,
+        input.email ?? null,
+        input.phone ?? null,
+        input.title ?? null,
+        input.isPrimary ?? false,
+      ],
+    );
+    const contact = await this.getCustomerContact(tenantId, customerId, id);
+    if (!contact) throw new Error("customer contact was not persisted");
+    return contact;
+  }
+
+  async updateCustomerContact(
+    tenantId: string,
+    customerId: string,
+    contactId: string,
+    input: UpdateCustomerContactInput,
+  ): Promise<CustomerContact | null> {
+    const existing = await this.getCustomerContact(tenantId, customerId, contactId);
+    if (!existing) return null;
+    if (input.isPrimary === true) {
+      await this.clearPrimaryContact(tenantId, customerId, contactId);
+    }
+    const values: unknown[] = [tenantId, customerId, contactId];
+    const assignments: string[] = [];
+    for (const [key, value] of Object.entries(input)) {
+      const column = CUSTOMER_CONTACT_COLUMNS[key];
+      if (!column || value === undefined) continue;
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    }
+    if (assignments.length === 0) return existing;
+    const { rowCount } = await this.db.query(
+      `update mdm.customer_contact set ${assignments.join(", ")}
+        where tenant_id = $1 and customer_id = $2 and id = $3`,
+      values,
+    );
+    if (!rowCount) return null;
+    return this.getCustomerContact(tenantId, customerId, contactId);
+  }
+
+  async deleteCustomerContact(
+    tenantId: string,
+    customerId: string,
+    contactId: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.customer_contact
+        where tenant_id = $1 and customer_id = $2 and id = $3`,
+      [tenantId, customerId, contactId],
+    );
+    return Boolean(rowCount);
+  }
+
+  private async clearPrimaryContact(
+    tenantId: string,
+    customerId: string,
+    exceptContactId?: string,
+  ): Promise<void> {
+    await this.db.query(
+      `update mdm.customer_contact set is_primary = false
+        where tenant_id = $1 and customer_id = $2 and is_primary
+          and ($3::uuid is null or id <> $3)`,
+      [tenantId, customerId, exceptContactId ?? null],
+    );
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

@@ -94,6 +94,7 @@ describeWithDb("mdm update and archive routes", () => {
         "address",
         "driver",
         "item_package",
+        "customer_contact",
         "vehicle_type",
         "carrier_qualification",
         "carrier_contract",
@@ -366,6 +367,35 @@ describeWithDb("mdm update and archive routes", () => {
         overrides.validTo ?? "2026-12-31",
         overrides.notes === undefined ? null : overrides.notes,
         overrides.archivedAt ?? null,
+      ],
+    );
+    return id;
+  }
+
+  async function seedCustomerContact(
+    customerId: string,
+    overrides: {
+      name?: string;
+      email?: string | null;
+      phone?: string | null;
+      title?: string | null;
+      isPrimary?: boolean;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.customer_contact
+         (id, tenant_id, customer_id, name, email, phone, title, is_primary)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        tenantId,
+        customerId,
+        overrides.name ?? "Wang Fang",
+        overrides.email === undefined ? null : overrides.email,
+        overrides.phone === undefined ? null : overrides.phone,
+        overrides.title === undefined ? null : overrides.title,
+        overrides.isPrimary ?? false,
       ],
     );
     return id;
@@ -1683,5 +1713,160 @@ describeWithDb("mdm update and archive routes", () => {
       url: "/api/v1/mdm/carrier-qualifications/not-a-uuid/archive",
     });
     expect(badId.statusCode).toBe(400);
+  });
+
+  it("creates a customer contact and records an audit entry", async () => {
+    const customerId = await seedCustomer();
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+      payload: {
+        name: "Wang Fang",
+        email: "wang@example.com",
+        phone: "13800000000",
+        title: "Buyer",
+        isPrimary: true,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      customerId,
+      name: "Wang Fang",
+      email: "wang@example.com",
+      phone: "13800000000",
+      title: "Buyer",
+      isPrimary: true,
+    });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "customer_contact.create",
+      entity: "customer_contact",
+      entityId: response.json().id,
+    });
+  });
+
+  it("keeps only one primary contact per customer", async () => {
+    const customerId = await seedCustomer();
+    const first = await seedCustomerContact(customerId, { name: "First", isPrimary: true });
+    await seedCustomerContact(customerId, { name: "Second" });
+
+    const created = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+      payload: { name: "Third", isPrimary: true },
+    });
+    expect(created.statusCode).toBe(201);
+    const third = created.json().id as string;
+
+    const afterCreate = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+    });
+    expect(afterCreate.statusCode).toBe(200);
+    expect(afterCreate.json().items).toHaveLength(3);
+    expect(afterCreate.json().items.filter((item: { isPrimary: boolean }) => item.isPrimary)).toEqual([
+      expect.objectContaining({ id: third }),
+    ]);
+
+    const promoted = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${first}`,
+      payload: { isPrimary: true },
+    });
+    expect(promoted.statusCode).toBe(200);
+
+    const afterPatch = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+    });
+    expect(afterPatch.json().items.filter((item: { isPrimary: boolean }) => item.isPrimary)).toEqual([
+      expect.objectContaining({ id: first }),
+    ]);
+  });
+
+  it("updates and deletes a customer contact", async () => {
+    const customerId = await seedCustomer();
+    const contactId = await seedCustomerContact(customerId, {
+      name: "Old",
+      email: null,
+      isPrimary: true,
+    });
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${contactId}`,
+      payload: { name: "New", email: "new@example.com", phone: null, isPrimary: false },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toMatchObject({
+      id: contactId,
+      name: "New",
+      email: "new@example.com",
+      phone: null,
+      isPrimary: false,
+    });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${contactId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(
+      `select count(*)::int as total from mdm.customer_contact where id = $1`,
+      [contactId],
+    );
+    expect(stored.rows[0]["total"]).toBe(0);
+
+    const missing = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${contactId}`,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(auditRecords.map((record) => record.action)).toEqual([
+      "customer_contact.update",
+      "customer_contact.delete",
+    ]);
+  });
+
+  it("rejects invalid customer contact requests", async () => {
+    const customerId = await seedCustomer();
+    const contactId = await seedCustomerContact(customerId);
+
+    const unknownCustomer = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${randomUUID()}/contacts`,
+    });
+    expect(unknownCustomer.statusCode).toBe(404);
+
+    const badEmail = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+      payload: { name: "Bad", email: "not-an-email" },
+    });
+    expect(badEmail.statusCode).toBe(400);
+
+    const emptyPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${contactId}`,
+      payload: {},
+    });
+    expect(emptyPatch.statusCode).toBe(400);
+
+    const unknownContact = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${randomUUID()}`,
+      payload: { name: "Nope" },
+    });
+    expect(unknownContact.statusCode).toBe(404);
+
+    const badContactId = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/not-a-uuid`,
+    });
+    expect(badContactId.statusCode).toBe(400);
   });
 });
