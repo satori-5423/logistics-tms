@@ -15,6 +15,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
+| `billing.surcharge_rule` | Customer/route/date surcharge applied as its own charge line |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -117,6 +118,22 @@ margin row or outbox event. The body is either `{ "orderId": "..." }` or a
   flat fallback with null card/rule ids and basis `FLAT`.
 - The endpoint requires `billing:write` but is read-only.
 
+## Surcharges
+
+Surcharge rules add independent charge lines on top of the base freight. A rule
+may target a customer (or all customers), origin/destination cities (or any),
+and an inclusive validity window. Every active matching rule applies; there is
+no precedence between surcharges.
+
+On `shipment.delivered` each matching rule writes one `billing.charge` with
+`charge_key = SURCHARGE:<ruleId>`, the rule currency and amount, and a
+description containing the rule note. Event replay remains idempotent because
+the charge key is stable. Surcharges publish `charge.created` and update the
+margin model exactly like base freight.
+
+`GET/POST /api/v1/billing/surcharge-rules` manage rules and
+`PATCH /api/v1/billing/surcharge-rules/:id/archive` deactivates one.
+
 ## Credit notes
 
 `POST /api/v1/invoices/:id/credit-notes` issues a red invoice for a partial or
@@ -180,6 +197,9 @@ revenue is zero).
 | POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
+| GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
+| POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
+| PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
 | GET | `/api/v1/rate-cards` | `billing:read` | List rate cards |
 | POST | `/api/v1/rate-cards` | `billing:write` | Create a rate card |
 | PATCH | `/api/v1/rate-cards/:id` | `billing:write` | Update or deactivate a card |
@@ -221,6 +241,10 @@ statement generation/locking and invoicing are staff-only.
   statements without invoices, default date and permissions.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
   currency, validation, 404 and permissions.
+- `src/surcharge-routes.integration.test.ts`: rule create/list/archive,
+  validation and permissions.
+- `src/surcharge-delivery.integration.test.ts`: matching by customer/route/date,
+  multi-currency, expired/inactive/cross-tenant exclusion and event emission.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
