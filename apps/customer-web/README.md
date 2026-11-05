@@ -58,6 +58,12 @@ be opened for its line details and exported as CSV through `exportStatementCsv` 
 `exportInvoiceCsv`; the browser download is triggered client-side by
 `features/billing/download.ts`.
 
+## Account and notifications
+
+The account page shows the profile and customer binding. It also lists the notification
+preferences returned by `api.notifications.preferences`; each event type has in-app and email
+switches saved with `api.notifications.updatePreference`, with per-row saving and feedback.
+
 ## Proof of delivery
 
 When an order has a waybill, its detail page lists the POD attachments with

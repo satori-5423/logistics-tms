@@ -10,6 +10,16 @@
     "bound": "顧客情報に紐付け済み",
     "pending": "担当者の承認待ち",
     "customerCode": "顧客番号",
-    "customerName": "会社名"
+    "customerName": "会社名",
+    "notificationsTitle": "通知設定",
+    "notificationsHint": "荷物イベントの連絡方法を選択してください。",
+    "inApp": "アプリ内",
+    "email": "メール",
+    "saving": "保存中...",
+    "notificationSaved": "通知設定を保存しました。",
+    "noNotifiableEvents": "設定できる通知はまだありません。",
+    "notificationTypes": {
+      "shipment.delivered": "荷物の配達完了"
+    }
   }
 }
