@@ -78,6 +78,19 @@
     "contractNo": "契約番号",
     "contractValidTo": "有効期限",
     "contractActive": "有効",
-    "contractInactive": "期限切れ"
+    "contractInactive": "期限切れ",
+    "bolOpen": "輸送書類",
+    "bolTitle": "船荷証券（BOL）",
+    "bolSubtitle": "運送会社の輸送書類",
+    "bolOrder": "注文",
+    "bolCustomer": "顧客",
+    "bolShipper": "荷主",
+    "bolCarrier": "運送会社",
+    "bolConsignee": "受取人",
+    "bolSignatureHint": "署名欄と日付",
+    "bolSignatureDate": "日付",
+    "bolIssuedAt": "発行日時",
+    "bolPrint": "印刷",
+    "notAvailable": "なし"
   }
 }

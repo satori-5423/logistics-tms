@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import CloseIcon from "@mui/icons-material/Close";
-import { Alert, Box, Divider, Drawer, IconButton, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Divider, Drawer, IconButton, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { Waybill } from "@logistics/contracts";
 import { StatusChip } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import BolDialog from "./BolDialog.tsx";
 import CarrierScorecardSection from "./CarrierScorecardSection.tsx";
 import { isForbidden } from "./errors.ts";
 import PodSection from "./PodSection.tsx";
@@ -35,6 +36,7 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
   const { api, principal } = useAuth();
   const canRead = hasPermission(principal, "tracking:read");
   const canWrite = hasPermission(principal, "tracking:write");
+  const [bolOpen, setBolOpen] = useState(false);
 
   const tracking = useQuery({
     queryKey: ["tracking", waybill?.waybillNo],
@@ -43,8 +45,9 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
   });
 
   return (
-    <Drawer anchor="right" open={waybill !== null} onClose={onClose}>
-      <Box sx={{ width: { xs: "100vw", sm: 640 }, p: 3 }}>
+    <>
+      <Drawer anchor="right" open={waybill !== null} onClose={onClose}>
+        <Box sx={{ width: { xs: "100vw", sm: 640 }, p: 3 }}>
         {waybill ? (
           <>
             <Stack direction="row" alignItems="flex-start" spacing={1}>
@@ -54,6 +57,9 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
                   {waybill.waybillNo}
                 </Typography>
               </Box>
+              <Button size="small" variant="outlined" onClick={() => setBolOpen(true)}>
+                {t("transport.bolOpen")}
+              </Button>
               <IconButton aria-label={t("transport.close")} onClick={onClose} size="small">
                 <CloseIcon fontSize="small" />
               </IconButton>
@@ -143,7 +149,11 @@ export default function WaybillDetailDrawer({ waybill, onClose }: WaybillDetailD
             )}
           </>
         ) : null}
-      </Box>
-    </Drawer>
+        </Box>
+      </Drawer>
+      {waybill ? (
+        <BolDialog open={bolOpen} waybill={waybill} onClose={() => setBolOpen(false)} />
+      ) : null}
+    </>
   );
 }
