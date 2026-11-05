@@ -20,6 +20,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import CustomerContactsDialog from "../features/mdm/CustomerContactsDialog.tsx";
 import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
 import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
@@ -36,6 +37,7 @@ export default function CustomersPage() {
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [contactsTarget, setContactsTarget] = useState<Customer | null>(null);
 
   const customers = useQuery({ queryKey: ["customers"], queryFn: () => api.mdm.listCustomers() });
   const create = useMutation({
@@ -61,6 +63,17 @@ export default function CustomersPage() {
     { field: "contactName", headerName: t("mdm.contact"), width: 160 },
     { field: "contactPhone", headerName: t("mdm.phone"), width: 180 },
     { field: "email", headerName: t("auth.email"), width: 220 },
+    {
+      field: "actions",
+      headerName: t("mdm.contacts.header"),
+      width: 120,
+      sortable: false,
+      renderCell: (params) => (
+        <Button size="small" onClick={() => setContactsTarget(params.row)}>
+          {t("mdm.contacts.open")}
+        </Button>
+      ),
+    },
   ];
 
   const itemsTab = tab === "items";
@@ -122,6 +135,8 @@ export default function CustomersPage() {
           ) : (
             <DataTable rows={customers.data?.items ?? []} columns={columns} />
           )}
+
+          <CustomerContactsDialog customer={contactsTarget} onClose={() => setContactsTarget(null)} />
 
           <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
             <DialogTitle>{t("mdm.newCustomer")}</DialogTitle>
