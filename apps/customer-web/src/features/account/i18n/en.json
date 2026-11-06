@@ -43,6 +43,27 @@
     "addressLatitude": "Latitude",
     "addressLongitude": "Longitude",
     "confirmDeleteTitle": "Delete address?",
-    "confirmDeleteBody": "Delete \"{{label}}\"? This cannot be undone."
+    "confirmDeleteBody": "Delete \"{{label}}\"? This cannot be undone.",
+    "apiKeysTitle": "API keys",
+    "apiKeysHint": "Programmatic keys for the customer API.",
+    "createApiKey": "Create API key",
+    "apiKeyName": "Key name",
+    "apiKeyNameRequired": "Enter a name for the key.",
+    "apiKeyNameTooLong": "Key names must be 100 characters or fewer.",
+    "apiKeyCreatedTitle": "API key created",
+    "apiKeyCreatedWarning": "Copy this token now. It will not be shown again.",
+    "apiKeyToken": "API key token",
+    "copyToken": "Copy token",
+    "copied": "Copied",
+    "done": "Done",
+    "apiKeyCreatedAt": "Created",
+    "apiKeyLastUsed": "Last used",
+    "apiKeyNeverUsed": "Never used",
+    "apiKeyRevoked": "Revoked",
+    "revokeApiKey": "Revoke",
+    "confirmRevokeTitle": "Revoke API key?",
+    "confirmRevokeBody": "Revoke \"{{name}}\"? Requests using this key will stop working.",
+    "apiKeyEmpty": "No API keys yet.",
+    "apiKeyRevokedNotice": "API key revoked."
   }
 }

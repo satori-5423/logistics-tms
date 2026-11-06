@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import AddressBook from "../features/account/AddressBook.tsx";
+import ApiKeys from "../features/account/ApiKeys.tsx";
 import NotificationPreferences from "../features/account/NotificationPreferences.tsx";
 import { accountSummary } from "../features/account/summary.ts";
 
@@ -66,6 +67,7 @@ export default function AccountPage() {
       </Card>
 
       {bound ? <AddressBook /> : null}
+      {bound ? <ApiKeys /> : null}
       <NotificationPreferences />
     </Page>
   );
