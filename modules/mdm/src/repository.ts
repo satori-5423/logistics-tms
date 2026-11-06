@@ -941,6 +941,9 @@ export class MdmRepository {
     );
     const contact = await this.getCustomerContact(tenantId, customerId, id);
     if (!contact) throw new Error("customer contact was not persisted");
+    if (contact.isPrimary) {
+      await this.syncCustomerPrimaryContact(tenantId, customerId, contact);
+    }
     return contact;
   }
 
@@ -970,7 +973,14 @@ export class MdmRepository {
       values,
     );
     if (!rowCount) return null;
-    return this.getCustomerContact(tenantId, customerId, contactId);
+    const updated = await this.getCustomerContact(tenantId, customerId, contactId);
+    if (!updated) return null;
+    if (updated.isPrimary) {
+      await this.syncCustomerPrimaryContact(tenantId, customerId, updated);
+    } else if (existing.isPrimary) {
+      await this.syncCustomerPrimaryContact(tenantId, customerId, null);
+    }
+    return updated;
   }
 
   async deleteCustomerContact(
@@ -978,12 +988,18 @@ export class MdmRepository {
     customerId: string,
     contactId: string,
   ): Promise<boolean> {
+    const existing = await this.getCustomerContact(tenantId, customerId, contactId);
+    if (!existing) return false;
     const { rowCount } = await this.db.query(
       `delete from mdm.customer_contact
         where tenant_id = $1 and customer_id = $2 and id = $3`,
       [tenantId, customerId, contactId],
     );
-    return Boolean(rowCount);
+    if (!rowCount) return false;
+    if (existing.isPrimary) {
+      await this.syncCustomerPrimaryContact(tenantId, customerId, null);
+    }
+    return true;
   }
 
   private async clearPrimaryContact(
@@ -996,6 +1012,18 @@ export class MdmRepository {
         where tenant_id = $1 and customer_id = $2 and is_primary
           and ($3::uuid is null or id <> $3)`,
       [tenantId, customerId, exceptContactId ?? null],
+    );
+  }
+
+  private async syncCustomerPrimaryContact(
+    tenantId: string,
+    customerId: string,
+    contact: Pick<CustomerContact, "name" | "phone"> | null,
+  ): Promise<void> {
+    await this.db.query(
+      `update mdm.customer set contact_name = $3, contact_phone = $4
+        where tenant_id = $1 and id = $2`,
+      [tenantId, customerId, contact?.name ?? null, contact?.phone ?? null],
     );
   }
 
