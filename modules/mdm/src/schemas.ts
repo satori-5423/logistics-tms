@@ -283,6 +283,13 @@ export const CreateAddressInput = z
 
 export type CreateAddressInput = z.infer<typeof CreateAddressInput>;
 
+export const CreateCustomerAddressInput = CreateAddressInput.omit({
+  ownerType: true,
+  ownerId: true,
+}).strict();
+
+export type CreateCustomerAddressInput = z.infer<typeof CreateCustomerAddressInput>;
+
 export const UpdateAddressInput = z
   .object({
     label: z.string().trim().min(1).max(80).optional(),
