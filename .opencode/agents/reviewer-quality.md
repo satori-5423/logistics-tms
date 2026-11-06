@@ -35,7 +35,7 @@ Output a short list: severity, file:line, why. Do not modify files or push.
 
 ```sh
 git push -u origin HEAD
-/home/satori/.config/logistics-agents/bin/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+/var/tmp/GitHub/logistics-tms/ops/bin/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
 ```
 
 Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.

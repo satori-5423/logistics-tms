@@ -32,13 +32,13 @@ You may edit anything, but keep changes minimal and inform other module owners t
 
 ## Reading issues and pull requests
 
-Use `/home/satori/.config/logistics-agents/bin/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
+Use `/var/tmp/GitHub/logistics-tms/ops/bin/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
 
 ## Opening a pull request
 
 ```sh
 git push -u origin HEAD
-/home/satori/.config/logistics-agents/bin/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+/var/tmp/GitHub/logistics-tms/ops/bin/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
 ```
 
 Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.

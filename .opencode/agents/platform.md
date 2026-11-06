@@ -48,4 +48,4 @@ Read first: `docs/architecture.md`, `docs/workflow.md`, `docs/modules/platform.m
 
 ## Reading issues
 
-Use `/home/satori/.config/logistics-agents/bin/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"`.
+Use `/var/tmp/GitHub/logistics-tms/ops/bin/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"`.

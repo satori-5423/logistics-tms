@@ -22,10 +22,10 @@ permissions:
     resource: "*"
     effect: deny
   - action: shell
-    resource: "/home/satori/.config/logistics-agents/bin/forgejo.sh *"
+    resource: "/var/tmp/GitHub/logistics-tms/ops/bin/forgejo.sh *"
     effect: allow
   - action: shell
-    resource: "/home/satori/.config/logistics-agents/bin/forgejo-issue.sh *"
+    resource: "/var/tmp/GitHub/logistics-tms/ops/bin/forgejo-issue.sh *"
     effect: allow
   - action: question
     resource: "*"
@@ -46,7 +46,7 @@ inconsistent behaviour between languages, roles or screen sizes.
 - Use the in-app browser against the running apps:
   - internal console: `http://127.0.0.1:18080`
   - customer portal: `http://127.0.0.1:18081`
-- File issues with `/home/satori/.config/logistics-agents/bin/forgejo.sh` (search/read existing issues) and `/home/satori/.config/logistics-agents/bin/forgejo-issue.sh` (create).
+- File issues with `/var/tmp/GitHub/logistics-tms/ops/bin/forgejo.sh` (search/read existing issues) and `/var/tmp/GitHub/logistics-tms/ops/bin/forgejo-issue.sh` (create).
 - You cannot run other shell commands, read repository files, or edit anything.
 
 ## Personas and accounts
