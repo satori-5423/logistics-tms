@@ -67,7 +67,9 @@ Creation returns the plaintext token once; only the SHA-256 hash of the secret i
 `ltms_<prefix>_<secret>`; Bearer authentication first tries the JWT path and then looks the key up by prefix and
 verifies the secret. A key authenticates with its own roles and optional customer id, so a customer key is limited to
 that customer's records. Revoking a key takes effect immediately; rotate by creating a replacement and revoking the old
-key.
+key. Bound customer users can also self-manage keys at `GET/POST/DELETE /api/v1/customer/api-keys`; those endpoints
+force `roles=["customer"]` and the caller's `customer_id`, and only list or revoke keys for that customer. Unbound
+accounts receive `403`.
 
 ### In-app notifications
 
