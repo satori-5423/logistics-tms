@@ -1,6 +1,6 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, GlobalStyles, Stack, Typography, Alert } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import { tryEncodeCode128 } from "./barcode.ts";
+import { barcodeDialogZIndex, tryEncodeCode128 } from "./barcode.ts";
 import BarcodeSvg from "./BarcodeSvg.tsx";
 
 const PRINT_ID = "code128-print";
@@ -23,7 +23,15 @@ export default function BarcodeDialog({ open, onClose, title, heading, label, va
   const modules = open ? tryEncodeCode128(value) : null;
   return (
     <>
-      <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <Dialog
+        open={open}
+        onClose={onClose}
+        fullWidth
+        maxWidth="sm"
+        slotProps={{
+          root: { sx: { zIndex: (theme) => barcodeDialogZIndex(theme.zIndex) } },
+        }}
+      >
         <DialogTitle>{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
