@@ -60,9 +60,11 @@ be opened for its line details and exported as CSV through `exportStatementCsv` 
 
 ## Account and notifications
 
-The account page shows the profile and customer binding. It also lists the notification
-preferences returned by `api.notifications.preferences`; each event type has in-app and email
-switches saved with `api.notifications.updatePreference`, with per-row saving and feedback.
+The account page shows the profile and customer binding. Bound customers can manage their
+address book through `api.customer.addresses` (create, edit and delete with confirmation).
+The page also lists the notification preferences returned by `api.notifications.preferences`;
+each event type has in-app and email switches saved with `api.notifications.updatePreference`,
+with per-row saving and feedback.
 
 ## Proof of delivery
 

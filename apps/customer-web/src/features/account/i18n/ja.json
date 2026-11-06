@@ -22,6 +22,27 @@
     "noNotifiableEvents": "設定できる通知はまだありません。",
     "notificationTypes": {
       "shipment.delivered": "荷物の配達完了"
-    }
+    },
+    "addressBookTitle": "住所録",
+    "addressBookHint": "会社の配送・集荷先住所。",
+    "addAddress": "住所を追加",
+    "editAddress": "編集",
+    "deleteAddress": "削除",
+    "addressEmpty": "保存された住所はありません。",
+    "addressSaved": "住所を保存しました。",
+    "addressDeleted": "住所を削除しました。",
+    "addressRequired": "ラベル、住所1、都市、国は必須です。",
+    "addressLatitudeInvalid": "緯度は -90 から 90 の数値で入力してください。",
+    "addressLongitudeInvalid": "経度は -180 から 180 の数値で入力してください。",
+    "addressLabel": "ラベル",
+    "addressLine1": "住所1",
+    "addressLine2": "住所2",
+    "addressCity": "都市",
+    "addressPostal": "郵便番号",
+    "addressCountry": "国",
+    "addressLatitude": "緯度",
+    "addressLongitude": "経度",
+    "confirmDeleteTitle": "住所を削除しますか？",
+    "confirmDeleteBody": "「{{label}}」を削除します。元に戻せません。"
   }
 }

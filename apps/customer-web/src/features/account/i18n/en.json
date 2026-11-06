@@ -22,6 +22,27 @@
     "noNotifiableEvents": "No notifiable events are available yet.",
     "notificationTypes": {
       "shipment.delivered": "Shipment delivered"
-    }
+    },
+    "addressBookTitle": "Address book",
+    "addressBookHint": "Delivery and pickup addresses for your company.",
+    "addAddress": "Add address",
+    "editAddress": "Edit",
+    "deleteAddress": "Delete",
+    "addressEmpty": "No addresses saved yet.",
+    "addressSaved": "Address saved.",
+    "addressDeleted": "Address deleted.",
+    "addressRequired": "Label, address line 1, city and country are required.",
+    "addressLatitudeInvalid": "Latitude must be a number between -90 and 90.",
+    "addressLongitudeInvalid": "Longitude must be a number between -180 and 180.",
+    "addressLabel": "Label",
+    "addressLine1": "Address line 1",
+    "addressLine2": "Address line 2",
+    "addressCity": "City",
+    "addressPostal": "Postal code",
+    "addressCountry": "Country",
+    "addressLatitude": "Latitude",
+    "addressLongitude": "Longitude",
+    "confirmDeleteTitle": "Delete address?",
+    "confirmDeleteBody": "Delete \"{{label}}\"? This cannot be undone."
   }
 }
