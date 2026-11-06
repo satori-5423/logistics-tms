@@ -161,8 +161,15 @@ export default function ReportingPanel() {
       ) : rows.length === 0 ? (
         <EmptyState title={t("reporting.empty")} description={t("reporting.emptyHint")} />
       ) : (
-        <Card sx={{ overflow: "hidden" }}>
-          <TableContainer>
+        <Card sx={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
+          <TableContainer
+            sx={{
+              width: "100%",
+              maxWidth: "100%",
+              overflowX: "auto",
+              overflowY: "auto",
+            }}
+          >
             <Table stickyHeader size="small" sx={{ minWidth: 840 }}>
               <TableHead>
                 <TableRow>
