@@ -68,6 +68,8 @@
     "aging61to90": "61-90 日",
     "agingOver90": "90 日超",
     "agingEmpty": "未回収の請求書はありません",
-    "agingEmptyHint": "この基準日の請求書はありません。"
+    "agingEmptyHint": "この基準日の請求書はありません。",
+    "invoicePrint": "請求書",
+    "print": "印刷"
   }
 }
