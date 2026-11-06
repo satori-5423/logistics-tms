@@ -2,18 +2,16 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   Box,
-  Button,
   Card,
   CardContent,
-  FormControlLabel,
   Stack,
-  Switch,
   Typography,
 } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import PreferenceRow from "./PreferenceRow.tsx";
 import {
   isPreferenceDirty,
   preferencesToDrafts,
@@ -95,56 +93,17 @@ export default function NotificationPreferences() {
         ) : (
           <Stack spacing={1}>
             {items.map((item) => {
-              const draft = drafts[item.type];
-              const saving = savingType === item.type;
-              const dirty = isPreferenceDirty(item, draft);
+              const draft = drafts[item.type] ?? { in_app: item.in_app, email: item.email };
               return (
-                <Box
+                <PreferenceRow
                   key={item.type}
-                  sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}
-                >
-                  <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={{ xs: 0.5, sm: 1.5 }}
-                    alignItems={{ xs: "flex-start", sm: "center" }}
-                    flexWrap="wrap"
-                    useFlexGap
-                  >
-                    <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 160, fontWeight: 500 }}>
-                      {t(`account.notificationTypes.${item.type}`, { defaultValue: item.type })}
-                    </Typography>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          size="small"
-                          checked={draft?.in_app ?? item.in_app}
-                          disabled={saving}
-                          onChange={(event) => setChannel(item.type, "in_app", event.target.checked)}
-                        />
-                      }
-                      label={t("account.inApp")}
-                    />
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          size="small"
-                          checked={draft?.email ?? item.email}
-                          disabled={saving}
-                          onChange={(event) => setChannel(item.type, "email", event.target.checked)}
-                        />
-                      }
-                      label={t("account.email")}
-                    />
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => void save(item)}
-                      disabled={!dirty || saving}
-                    >
-                      {saving ? t("account.saving") : t("actions.save")}
-                    </Button>
-                  </Stack>
-                </Box>
+                  typeLabel={t(`account.notificationTypes.${item.type}`, { defaultValue: item.type })}
+                  draft={draft}
+                  saving={savingType === item.type}
+                  dirty={isPreferenceDirty(item, draft)}
+                  onToggle={(channel, value) => setChannel(item.type, channel, value)}
+                  onSave={() => void save(item)}
+                />
               );
             })}
           </Stack>
