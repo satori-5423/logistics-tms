@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allocatedQuantity,
   compareLotsForAllocation,
+  compareLotsForStrategy,
   planAllocation,
   type AllocatableLot,
 } from "./allocation-policy.ts";
@@ -61,6 +62,56 @@ describe("planAllocation", () => {
     const lots = [lot("late", "2026-06-30", 1, 10), lot("early", "2026-01-31", 2, 3)];
     planAllocation(lots, 4);
     expect(lots.map((entry) => entry.id)).toEqual(["late", "early"]);
+  });
+});
+
+describe("compareLotsForStrategy", () => {
+  const lateReceiptEarlyExpiry = lot("a", "2026-01-31", 200, 1);
+  const earlyReceiptLateExpiry = lot("b", "2027-01-31", 100, 1);
+
+  it("uses expiry first for FEFO", () => {
+    expect(compareLotsForStrategy("FEFO")(lateReceiptEarlyExpiry, earlyReceiptLateExpiry)).toBeLessThan(0);
+  });
+
+  it("uses receipt time for FIFO regardless of expiry", () => {
+    expect(compareLotsForStrategy("FIFO")(earlyReceiptLateExpiry, lateReceiptEarlyExpiry)).toBeLessThan(0);
+  });
+
+  it("puts the latest receipt first for LIFO", () => {
+    expect(compareLotsForStrategy("LIFO")(lateReceiptEarlyExpiry, earlyReceiptLateExpiry)).toBeLessThan(0);
+  });
+
+  it("breaks receipt ties by lot id for FIFO and LIFO", () => {
+    const first = lot("a", "2026-01-31", 100, 1);
+    const second = lot("b", "2027-01-31", 100, 1);
+    expect(compareLotsForStrategy("FIFO")(first, second)).toBeLessThan(0);
+    expect(compareLotsForStrategy("LIFO")(first, second)).toBeLessThan(0);
+  });
+});
+
+describe("planAllocation with a strategy", () => {
+  const lots = [
+    lot("early", "2026-12-31", 100, 3),
+    lot("near-expiry", "2026-06-30", 200, 2),
+    lot("late", "2027-06-30", 300, 5),
+  ];
+
+  it("plans in FEFO order by default", () => {
+    expect(planAllocation(lots, 4)).toEqual([
+      { lotId: "near-expiry", quantity: 2 },
+      { lotId: "early", quantity: 2 },
+    ]);
+  });
+
+  it("plans in FIFO order when configured", () => {
+    expect(planAllocation(lots, 4, "FIFO")).toEqual([
+      { lotId: "early", quantity: 3 },
+      { lotId: "near-expiry", quantity: 1 },
+    ]);
+  });
+
+  it("plans in LIFO order when configured", () => {
+    expect(planAllocation(lots, 4, "LIFO")).toEqual([{ lotId: "late", quantity: 4 }]);
   });
 });
 

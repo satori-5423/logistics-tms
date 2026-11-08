@@ -1,16 +1,22 @@
 /**
- * Lot selection policy for stock allocation.
+ * Lot selection policies for stock allocation.
  *
- * When an order line does not name a batch, stock is consumed first-expired,
- * first-out (FEFO): the lot with the earliest expiry date is used first and
- * lots without an expiry date come last. Ties are broken by the receipt time
- * (FIFO) and finally by lot id, so the order is fully deterministic.
+ * The strategy is configured per tenant, optionally overridden per warehouse, in
+ * `inbound.allocation_policy` (see `allocation-policy-settings.ts`):
  *
- * The policy is a pure function so it can be unit tested without a database.
- * The SQL in `StockService.allocate` only locks candidate lots in id order (to
- * keep lock acquisition consistent between transactions); the selection order
- * itself lives here.
+ * - FEFO (default): earliest expiry first, lots without an expiry date last.
+ * - FIFO: earliest receipt first.
+ * - LIFO: latest receipt first.
+ *
+ * Every strategy breaks ties by lot id so the order is fully deterministic. The
+ * policy is a pure function so it can be unit tested without a database. The SQL
+ * in `StockService.allocate` only locks candidate lots in id order (to keep lock
+ * acquisition consistent between transactions); the selection order lives here.
  */
+
+export const ALLOCATION_STRATEGIES = ["FEFO", "FIFO", "LIFO"] as const;
+export type AllocationStrategy = (typeof ALLOCATION_STRATEGIES)[number];
+export const DEFAULT_ALLOCATION_STRATEGY: AllocationStrategy = "FEFO";
 
 export interface AllocatableLot {
   /** Stock row id (`inbound.stock.id`). */
@@ -35,6 +41,16 @@ function compareExpiry(a: string | null, b: string | null): number {
   return a < b ? -1 : 1;
 }
 
+function compareReceipt(a: AllocatableLot, b: AllocatableLot): number {
+  if (a.receivedAt === b.receivedAt) return 0;
+  return a.receivedAt < b.receivedAt ? -1 : 1;
+}
+
+function compareId(a: AllocatableLot, b: AllocatableLot): number {
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
 /**
  * FEFO comparator: earliest expiry first (nulls last), then earliest receipt,
  * then lot id as a stable tie-breaker.
@@ -42,9 +58,21 @@ function compareExpiry(a: string | null, b: string | null): number {
 export function compareLotsForAllocation(a: AllocatableLot, b: AllocatableLot): number {
   const byExpiry = compareExpiry(a.expiryDate, b.expiryDate);
   if (byExpiry !== 0) return byExpiry;
-  if (a.receivedAt !== b.receivedAt) return a.receivedAt - b.receivedAt;
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
+  const byReceipt = compareReceipt(a, b);
+  if (byReceipt !== 0) return byReceipt;
+  return compareId(a, b);
+}
+
+/** Comparator for the configured strategy. */
+export function compareLotsForStrategy(strategy: AllocationStrategy): (a: AllocatableLot, b: AllocatableLot) => number {
+  switch (strategy) {
+    case "FEFO":
+      return compareLotsForAllocation;
+    case "FIFO":
+      return (a, b) => compareReceipt(a, b) || compareId(a, b);
+    case "LIFO":
+      return (a, b) => -compareReceipt(a, b) || compareId(a, b);
+  }
 }
 
 /**
@@ -54,10 +82,14 @@ export function compareLotsForAllocation(a: AllocatableLot, b: AllocatableLot): 
  * the plan never exceeds the requested quantity. The caller decides what to do
  * when the plan is short.
  */
-export function planAllocation(lots: readonly AllocatableLot[], requested: number): AllocationPick[] {
+export function planAllocation(
+  lots: readonly AllocatableLot[],
+  requested: number,
+  strategy: AllocationStrategy = DEFAULT_ALLOCATION_STRATEGY,
+): AllocationPick[] {
   if (!Number.isFinite(requested) || requested <= 0) return [];
 
-  const ordered = [...lots].sort(compareLotsForAllocation);
+  const ordered = [...lots].sort(compareLotsForStrategy(strategy));
   const picks: AllocationPick[] = [];
   let remaining = requested;
 

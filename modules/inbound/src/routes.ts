@@ -9,6 +9,11 @@ import {
 } from "./dock-appointments.ts";
 import { ReceiveBySkuInputSchema } from "./receive-by-sku.ts";
 import {
+  AllocationPolicyQuerySchema,
+  AllocationPolicyService,
+  PutAllocationPolicyInputSchema,
+} from "./allocation-policy-settings.ts";
+import {
   AsnService,
   CreateAsnInputSchema,
   ListAsnsQuerySchema,
@@ -18,6 +23,7 @@ import {
 export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const dockAppointments = new DockAppointmentService(ctx.db);
   const asns = new AsnService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
+  const allocationPolicies = new AllocationPolicyService(ctx.db);
 
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
@@ -83,6 +89,38 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
       });
       reply.code(201);
       return stock;
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/allocation-policy",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(AllocationPolicyQuerySchema, request.query);
+      return allocationPolicies.resolve(tenantId, query.warehouseId);
+    },
+  );
+
+  app.put(
+    "/api/v1/inbound/allocation-policy",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(PutAllocationPolicyInputSchema, request.body);
+      if (input.warehouseId) {
+        const warehouse = await ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId);
+        if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      }
+      const policy = await allocationPolicies.set(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "allocation_policy.set",
+        entity: "allocation_policy",
+        ...(policy.warehouseId ? { entityId: policy.warehouseId } : {}),
+        data: { warehouseId: policy.warehouseId, strategy: policy.strategy },
+      });
+      return policy;
     },
   );
 
