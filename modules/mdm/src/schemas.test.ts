@@ -11,6 +11,7 @@ import {
   CreateCustomerContactInput,
   CreateDriverInput,
   CreateItemPackageInput,
+  CreateServiceAreaInput,
   CreateVehicleTypeInput,
   UpdateAddressInput,
   UpdateCarrierInput,
@@ -20,9 +21,11 @@ import {
   UpdateDriverInput,
   UpdateItemInput,
   UpdateItemPackageInput,
+  UpdateServiceAreaInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   DriverListQuery,
+  ServiceAreaListQuery,
   VehicleTypeListQuery,
 } from "./schemas.ts";
 
@@ -407,5 +410,34 @@ describe("customer contact schemas", () => {
     expect(CreateCustomerContactInput.safeParse({ name: " " }).success).toBe(false);
     expect(UpdateCustomerContactInput.safeParse({}).success).toBe(false);
     expect(UpdateCustomerContactInput.safeParse({ customerId: "x" }).success).toBe(false);
+  });
+});
+
+describe("service area schemas", () => {
+  it("accepts create and partial update payloads", () => {
+    expect(
+      CreateServiceAreaInput.parse({
+        city: "Shanghai",
+        region: "Pudong",
+        radiusKm: 15.5,
+      }),
+    ).toEqual({ city: "Shanghai", region: "Pudong", radiusKm: 15.5 });
+    expect(UpdateServiceAreaInput.parse({ radiusKm: 20, active: false })).toEqual({
+      radiusKm: 20,
+      active: false,
+    });
+    expect(ServiceAreaListQuery.parse({ active: "true" })).toEqual({ active: "true" });
+  });
+
+  it("rejects invalid service area payloads", () => {
+    expect(
+      CreateServiceAreaInput.safeParse({ city: "Shanghai", region: "Pudong", radiusKm: 0 }).success,
+    ).toBe(false);
+    expect(
+      CreateServiceAreaInput.safeParse({ city: " ", region: "Pudong", radiusKm: 1 }).success,
+    ).toBe(false);
+    expect(UpdateServiceAreaInput.safeParse({}).success).toBe(false);
+    expect(UpdateServiceAreaInput.safeParse({ carrierId: "x" }).success).toBe(false);
+    expect(ServiceAreaListQuery.safeParse({ active: "all" }).success).toBe(false);
   });
 });

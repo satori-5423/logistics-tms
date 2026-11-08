@@ -34,6 +34,7 @@ import {
   CreateDriverInput,
   CreateItemInput,
   CreateItemPackageInput,
+  CreateServiceAreaInput,
   CreateVehicleTypeInput,
   CreateWarehouseInput,
   UpdateAddressInput,
@@ -44,10 +45,13 @@ import {
   UpdateDriverInput,
   UpdateItemInput,
   UpdateItemPackageInput,
+  UpdateServiceAreaInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   DriverListQuery,
   type DriverFilters,
+  ServiceAreaListQuery,
+  type ServiceAreaFilters,
   VehicleTypeListQuery,
   type VehicleTypeFilters,
 } from "./schemas.ts";
@@ -55,6 +59,7 @@ import {
 const IdParams = z.object({ id: z.string().uuid() });
 const PackageIdParams = z.object({ packageId: z.string().uuid() });
 const ContactIdParams = z.object({ contactId: z.string().uuid() });
+const AreaIdParams = z.object({ areaId: z.string().uuid() });
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -78,6 +83,14 @@ function parseContactId(params: unknown): string {
     throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
   }
   return result.data.contactId;
+}
+
+function parseAreaId(params: unknown): string {
+  const result = AreaIdParams.safeParse(params);
+  if (!result.success) {
+    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
+  }
+  return result.data.areaId;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -514,6 +527,94 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const carrier = await repository.archiveCarrier(tenantId, id);
       if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
       await recordAudit(ctx, request, "carrier.archive", "carrier", id, { active: false });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/carriers/:id/service-areas",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const carrierId = parseId(request.params);
+      await ensureCarrierExists(repository, tenantId, carrierId);
+      const query = parseQuery(ServiceAreaListQuery, request.query);
+      const filters: ServiceAreaFilters = {
+        ...(query.active === undefined ? {} : { active: query.active === "true" }),
+      };
+      const items = await repository.listServiceAreas(tenantId, carrierId, filters);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carriers/:id/service-areas",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const carrierId = parseId(request.params);
+      const input = parseBody(CreateServiceAreaInput, request.body);
+      await ensureCarrierExists(repository, tenantId, carrierId);
+      let area;
+      try {
+        area = await repository.createServiceArea(tenantId, carrierId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "service area already exists for this carrier");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "service_area.create", "service_area", area.id, {
+        carrierId,
+        city: area.city,
+        region: area.region,
+        radiusKm: area.radiusKm,
+      });
+      reply.code(201);
+      return area;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/carriers/:id/service-areas/:areaId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const carrierId = parseId(request.params);
+      const areaId = parseAreaId(request.params);
+      const input = parseBody(UpdateServiceAreaInput, request.body);
+      await ensureCarrierExists(repository, tenantId, carrierId);
+      let area;
+      try {
+        area = await repository.updateServiceArea(tenantId, carrierId, areaId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "service area already exists for this carrier");
+        }
+        throw error;
+      }
+      if (!area) throw new AppError("NOT_FOUND", "service area not found");
+      await recordAudit(ctx, request, "service_area.update", "service_area", areaId, {
+        carrierId,
+        fields: Object.keys(input),
+      });
+      return area;
+    },
+  );
+
+  app.delete(
+    "/api/v1/mdm/carriers/:id/service-areas/:areaId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const carrierId = parseId(request.params);
+      const areaId = parseAreaId(request.params);
+      await ensureCarrierExists(repository, tenantId, carrierId);
+      const deleted = await repository.deleteServiceArea(tenantId, carrierId, areaId);
+      if (!deleted) throw new AppError("NOT_FOUND", "service area not found");
+      await recordAudit(ctx, request, "service_area.delete", "service_area", areaId, {
+        carrierId,
+      });
       return { ok: true };
     },
   );

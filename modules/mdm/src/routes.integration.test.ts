@@ -101,6 +101,7 @@ describeWithDb("mdm update and archive routes", () => {
         "carrier_qualification",
         "carrier_contract",
         "carrier_rate",
+        "service_area",
         "customer",
         "warehouse",
         "carrier",
@@ -426,6 +427,33 @@ describeWithDb("mdm update and archive routes", () => {
       [customerId],
     );
     return rows[0] as { contact_name: string | null; contact_phone: string | null };
+  }
+
+  async function seedServiceArea(
+    carrierId: string,
+    overrides: {
+      city?: string;
+      region?: string;
+      radiusKm?: number;
+      active?: boolean;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.service_area
+         (id, tenant_id, carrier_id, city, region, radius_km, active)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        carrierId,
+        overrides.city ?? "Shanghai",
+        overrides.region ?? "Pudong",
+        overrides.radiusKm ?? 15,
+        overrides.active ?? true,
+      ],
+    );
+    return id;
   }
 
   it("updates a customer and records an audit entry", async () => {
@@ -2153,5 +2181,129 @@ describeWithDb("mdm update and archive routes", () => {
       },
     });
     expect(create.statusCode).toBe(403);
+  });
+
+  it("creates a service area and records an audit entry", async () => {
+    const carrierId = await seedCarrier();
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas`,
+      payload: { city: "Shanghai", region: "Pudong", radiusKm: 15.5 },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      carrierId,
+      city: "Shanghai",
+      region: "Pudong",
+      radiusKm: 15.5,
+      active: true,
+    });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "service_area.create",
+      entity: "service_area",
+      entityId: response.json().id,
+    });
+  });
+
+  it("lists, updates and deletes service areas", async () => {
+    const carrierId = await seedCarrier();
+    const areaId = await seedServiceArea(carrierId, { city: "Shanghai", region: "Pudong" });
+    const archived = await seedServiceArea(carrierId, {
+      city: "Suzhou",
+      region: "Industrial Park",
+      active: false,
+    });
+
+    const list = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas`,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toHaveLength(2);
+
+    const onlyActive = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas?active=true`,
+    });
+    expect(onlyActive.statusCode).toBe(200);
+    expect(onlyActive.json().items.map((item: { id: string }) => item.id)).toEqual([areaId]);
+    expect(onlyActive.json().items.map((item: { id: string }) => item.id)).not.toContain(archived);
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas/${areaId}`,
+      payload: { region: "Hongqiao", radiusKm: 25, active: false },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toMatchObject({
+      id: areaId,
+      region: "Hongqiao",
+      radiusKm: 25,
+      active: false,
+    });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas/${areaId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(`select count(*)::int as total from mdm.service_area where id = $1`, [
+      areaId,
+    ]);
+    expect(stored.rows[0]["total"]).toBe(0);
+    expect(auditRecords.map((record) => record.action)).toEqual([
+      "service_area.update",
+      "service_area.delete",
+    ]);
+  });
+
+  it("rejects invalid service area requests", async () => {
+    const carrierId = await seedCarrier();
+    const areaId = await seedServiceArea(carrierId);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas`,
+      payload: { city: "Shanghai", region: "Pudong", radiusKm: 10 },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const zeroRadius = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas`,
+      payload: { city: "Beijing", region: "Chaoyang", radiusKm: 0 },
+    });
+    expect(zeroRadius.statusCode).toBe(400);
+
+    const unknownCarrier = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/carriers/${randomUUID()}/service-areas`,
+    });
+    expect(unknownCarrier.statusCode).toBe(404);
+
+    const emptyPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas/${areaId}`,
+      payload: {},
+    });
+    expect(emptyPatch.statusCode).toBe(400);
+
+    const unknownArea = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas/${randomUUID()}`,
+      payload: { radiusKm: 5 },
+    });
+    expect(unknownArea.statusCode).toBe(404);
+
+    const badAreaId = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/carriers/${carrierId}/service-areas/not-a-uuid`,
+    });
+    expect(badAreaId.statusCode).toBe(400);
   });
 });

@@ -526,3 +526,50 @@ export const UpdateCustomerContactInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateCustomerContactInput = z.infer<typeof UpdateCustomerContactInput>;
+
+/* --------------------------------------------------------------- service areas */
+
+export const ServiceAreaSchema = z.object({
+  id: z.string().uuid(),
+  carrierId: z.string().uuid(),
+  city: z.string(),
+  region: z.string(),
+  radiusKm: z.number().positive(),
+  active: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type ServiceArea = z.infer<typeof ServiceAreaSchema>;
+
+export const ServiceAreaListQuery = z.object({
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export type ServiceAreaListQuery = z.infer<typeof ServiceAreaListQuery>;
+
+export interface ServiceAreaFilters {
+  active?: boolean;
+}
+
+export const CreateServiceAreaInput = z
+  .object({
+    city: z.string().trim().min(1).max(120),
+    region: z.string().trim().min(1).max(120),
+    radiusKm: z.number().positive(),
+    active: z.boolean().optional(),
+  })
+  .strict();
+
+export type CreateServiceAreaInput = z.infer<typeof CreateServiceAreaInput>;
+
+export const UpdateServiceAreaInput = z
+  .object({
+    city: z.string().trim().min(1).max(120).optional(),
+    region: z.string().trim().min(1).max(120).optional(),
+    radiusKm: z.number().positive().optional(),
+    active: z.boolean().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateServiceAreaInput = z.infer<typeof UpdateServiceAreaInput>;

@@ -10,6 +10,7 @@ import {
   mapDriver,
   mapItem,
   mapItemPackage,
+  mapServiceArea,
   mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";
@@ -268,6 +269,28 @@ describe("mdm row mapping", () => {
       phone: null,
       title: "Buyer",
       isPrimary: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps service area rows including radius", () => {
+    expect(
+      mapServiceArea({
+        id: "sa1",
+        carrier_id: "car1",
+        city: "Shanghai",
+        region: "Pudong",
+        radius_km: "15.50",
+        active: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "sa1",
+      carrierId: "car1",
+      city: "Shanghai",
+      region: "Pudong",
+      radiusKm: 15.5,
+      active: true,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });
