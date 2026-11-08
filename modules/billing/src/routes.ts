@@ -31,6 +31,7 @@ import {
 import type { BillingService } from "./billing-service.ts";
 import { AgingService } from "./aging-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
+import { CarrierReconciliationService } from "./carrier-reconciliation-service.ts";
 import { CreditNoteService } from "./credit-note-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
@@ -64,6 +65,12 @@ const PreviewInput = z.union([
 
 const AgingQuery = z.object({
   asOf: DateOnlySchema.optional(),
+});
+
+const ReconciliationQuery = z.object({
+  from: DateOnlySchema.optional(),
+  to: DateOnlySchema.optional(),
+  carrierId: IdSchema.optional(),
 });
 
 const CreditNoteInput = z.object({
@@ -182,6 +189,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const aging = new AgingService(ctx.db);
   const creditNotes = new CreditNoteService(ctx.db, ctx.ports.reference, ctx.clock);
   const surcharges = new SurchargeService(ctx.db);
+  const reconciliation = new CarrierReconciliationService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -325,6 +333,15 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const query = parseQuery(AgingQuery, request.query);
       const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
       return aging.report(tenantOf(request), asOf);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/carrier-reconciliation",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(ReconciliationQuery, request.query);
+      return reconciliation.report(tenantOf(request), query);
     },
   );
 

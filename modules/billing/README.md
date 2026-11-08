@@ -118,6 +118,16 @@ margin row or outbox event. The body is either `{ "orderId": "..." }` or a
   flat fallback with null card/rule ids and basis `FLAT`.
 - The endpoint requires `billing:write` but is read-only.
 
+## Carrier reconciliation
+
+`GET /api/v1/billing/carrier-reconciliation?from=&to=&carrierId=` is a
+read-only view of customer freight (`billing.charge`) versus carrier costs
+(`billing.carrier_cost`), grouped by waybill and currency. Rows with only one
+side are kept and flagged with `hasRevenue` / `hasCost`; `difference` is
+revenue minus cost. The response also returns per-currency totals. Date filters
+apply to the charge date and cost incurred date; `carrierId` matches either
+side. No documents are modified.
+
 ## Surcharges
 
 Surcharge rules add independent charge lines on top of the base freight. A rule
@@ -197,6 +207,7 @@ revenue is zero).
 | POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
+| GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -245,6 +256,8 @@ statement generation/locking and invoicing are staff-only.
   validation and permissions.
 - `src/surcharge-delivery.integration.test.ts`: matching by customer/route/date,
   multi-currency, expired/inactive/cross-tenant exclusion and event emission.
+- `src/carrier-reconciliation.integration.test.ts`: aggregation, missing
+  revenue/cost flags, multi-currency, date/carrier filters and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
