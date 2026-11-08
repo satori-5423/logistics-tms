@@ -55,7 +55,7 @@ describeWithDb("file service", () => {
     const saved = await service.save({
       tenantId,
       filename: "a.txt",
-      contentType: "text/plain",
+      contentType: "image/png",
       data: new Uint8Array([4]),
     });
     await expect(service.get(randomUUID(), saved.id)).resolves.toBeNull();
@@ -70,5 +70,58 @@ describeWithDb("file service", () => {
         data: new Uint8Array(9),
       }),
     ).rejects.toBeInstanceOf(AppError);
+  });
+
+  it("accepts image and PDF MIME types and rejects other content types", async () => {
+    const pdf = await service.save({
+      tenantId,
+      filename: "document.pdf",
+      contentType: "application/pdf; charset=binary",
+      data: new Uint8Array([1]),
+    });
+    expect(pdf.contentType).toBe("application/pdf");
+
+    await expect(
+      service.save({
+        tenantId,
+        filename: "run.sh",
+        contentType: "application/x-sh",
+        data: new Uint8Array([1]),
+      }),
+    ).rejects.toMatchObject({ code: "UNPROCESSABLE", status: 422 });
+  });
+
+  it("stores a file when the configured scanner exits zero", async () => {
+    const scanned = new FileService(pool, directory, 1024, "true");
+    const saved = await scanned.save({
+      tenantId,
+      filename: "scanned.png",
+      contentType: "image/png",
+      data: new Uint8Array([1, 2, 3]),
+    });
+    expect((await scanned.get(tenantId, saved.id))?.meta.filename).toBe("scanned.png");
+  });
+
+  it("rejects and removes a file when the configured scanner fails", async () => {
+    const rejected = new FileService(pool, directory, 1024, "false");
+    const tenantDirectory = join(directory, tenantId);
+    const before = (await readdir(tenantDirectory)).sort();
+
+    await expect(
+      rejected.save({
+        tenantId,
+        filename: "infected.png",
+        contentType: "image/png",
+        data: new Uint8Array([1, 2, 3]),
+      }),
+    ).rejects.toMatchObject({ code: "UNPROCESSABLE", status: 422 });
+
+    const after = (await readdir(tenantDirectory)).sort();
+    expect(after).toEqual(before);
+    const { rows } = await pool.query(
+      `select count(*)::int as count from platform.file_object where tenant_id = $1 and filename = $2`,
+      [tenantId, "infected.png"],
+    );
+    expect(Number(rows[0]?.["count"] ?? 0)).toBe(0);
   });
 });

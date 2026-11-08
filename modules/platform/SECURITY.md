@@ -220,6 +220,9 @@ Neither module is modified here; they are assigned to their owners.
   requires an operator-assisted database reset.
 - API keys have no automatic expiry. Rotation is create-new-and-revoke-old, and
   a leaked key remains valid until an admin revokes it.
+- File uploads are limited to raster image and PDF MIME types, but the type is
+  the declared multipart MIME type. `FILE_SCAN_COMMAND` provides optional
+  fail-closed scanning; without it no antivirus engine runs.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

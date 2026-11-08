@@ -37,6 +37,7 @@ export async function registerFileRoutes(app: FastifyInstance, ctx: ModuleContex
     const stored = await ctx.ports.files.get(principal.tenantId, params.id);
     if (!stored) throw new AppError("NOT_FOUND", "file not found");
     reply.header("content-type", stored.meta.contentType);
+    reply.header("x-content-type-options", "nosniff");
     reply.header(
       "content-disposition",
       `inline; filename="${stored.meta.filename.replace(/["\r\n]/g, "")}"`,

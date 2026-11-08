@@ -21,6 +21,7 @@ export const platformModule: AppModule = {
         base.db,
         base.config.uploadDir ?? "var/uploads",
         base.config.maxUploadBytes ?? 10 * 1024 * 1024,
+        process.env["FILE_SCAN_COMMAND"]?.trim() || null,
       ),
     };
   },
