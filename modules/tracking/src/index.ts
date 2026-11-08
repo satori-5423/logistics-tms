@@ -11,6 +11,7 @@ export type {
   CreatePodInput,
   EtaBasis,
   EtaForecast,
+  SlaReport,
   ExceptionActionRecord,
   GeofenceCheckResult,
   GeofenceMatch,

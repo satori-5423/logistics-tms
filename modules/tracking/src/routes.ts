@@ -62,6 +62,17 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
   );
 
   app.get(
+    "/api/v1/tracking/:waybillNo/sla",
+    { preHandler: [requirePermission("tracking:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const report = await service.getSla(tenantOf(request), params.waybillNo);
+      if (!report) throw new AppError("NOT_FOUND", "waybill not found");
+      return report;
+    },
+  );
+
+  app.get(
     "/api/v1/tracking/:waybillNo/eta",
     { preHandler: [requirePermission("tracking:read")] },
     async (request) => {
