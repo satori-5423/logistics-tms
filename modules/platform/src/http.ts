@@ -12,6 +12,12 @@ export function tenantOf(request: FastifyRequest): string {
   return principalOf(request).tenantId;
 }
 
+/** Truncated user agent for session/device display. */
+export function userAgentOf(request: FastifyRequest): string | null {
+  const value = request.headers["user-agent"];
+  return typeof value === "string" && value.trim() ? value.slice(0, 500) : null;
+}
+
 export function requireAuth(): preHandlerHookHandler {
   return async (request: FastifyRequest, _reply: FastifyReply) => {
     principalOf(request);

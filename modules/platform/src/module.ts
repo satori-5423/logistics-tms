@@ -5,6 +5,7 @@ import { registerFileRoutes } from "./file-routes.ts";
 import { createPlatformEventHandlers } from "./events.ts";
 import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
 import { registerNotificationRoutes } from "./notification-routes.ts";
+import { registerSessionRoutes } from "./session-routes.ts";
 import { AuditService, SequenceService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 
@@ -26,6 +27,7 @@ export const platformModule: AppModule = {
 
   async registerRoutes(app, ctx) {
     registerPlatformRoutes(app, ctx);
+    registerSessionRoutes(app, ctx);
     registerCustomerApiKeyRoutes(app, ctx);
     registerNotificationRoutes(app, ctx);
     await registerFileRoutes(app, ctx);
