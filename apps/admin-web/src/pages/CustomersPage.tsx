@@ -23,6 +23,7 @@ import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
 import CustomerContactsDialog from "../features/mdm/CustomerContactsDialog.tsx";
 import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
+import MdmImportMenu from "../features/mdm/MdmImportMenu.tsx";
 import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
 
@@ -94,6 +95,7 @@ export default function CustomersPage() {
       actions={
         accountsTab ? null : (
           <Stack direction="row" spacing={1}>
+            <MdmImportMenu />
             <MdmExportMenu />
             {tab === "customers" ? (
               <Button

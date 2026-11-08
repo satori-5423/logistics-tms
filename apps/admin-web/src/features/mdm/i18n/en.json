@@ -27,6 +27,32 @@
       "batchTracked": "Batch tracked",
       "expiryTracked": "Expiry tracked"
     },
+    "import": {
+      "button": "Import CSV",
+      "customers": "Customers",
+      "items": "Items",
+      "running": "Importing...",
+      "resultTitle": "Import result",
+      "summary": "{{succeeded}} imported, {{failed}} failed",
+      "failures": "First failures",
+      "rowFailure": "Line {{line}}: {{message}}",
+      "invalid": {
+        "name": "name is required",
+        "sku": "SKU is required",
+        "email": "invalid email",
+        "number": "invalid number",
+        "boolean": "invalid yes/no value"
+      },
+      "error": {
+        "empty": "The file has no data rows.",
+        "missingHeaders": "Missing columns: {{columns}}",
+        "tooManyRows": "Too many rows; the limit is {{limit}}.",
+        "tooLarge": "The file is too large; the limit is 1 MB.",
+        "parse": "The file is not valid CSV."
+      },
+      "note": "English headers, same as the export. Customers: Name, City, Contact, Phone, Email (code is generated; contact name is not imported). Items: SKU, Name, Unit, Weight (kg), Volume (m3), Batch tracked, Expiry tracked.",
+      "done": "Import finished"
+    },
     "tabs": {
       "customers": "Customers",
       "rates": "Carrier rates",
