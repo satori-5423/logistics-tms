@@ -7,7 +7,7 @@ Tracking timeline, public tracking and the delivery signal that drives order, sh
 ## Data
 
 `tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception`, `tracking.exception_action`,
-`tracking.geofence` and `tracking.geofence_event`.
+`tracking.geofence`, `tracking.geofence_event` and `tracking.delivery_attempt`.
 No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
@@ -20,6 +20,9 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo` - tenant scoped waybill plus timeline (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/eta` - ETA forecast (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/sla` - SLA breach report (`tracking:read`).
+- `GET /api/v1/tracking/:waybillNo/delivery-attempts` - last mile attempts, newest first (`tracking:read`).
+- `POST /api/v1/tracking/:waybillNo/delivery-attempts` - record an attempt, body
+  `{ outcome, attemptedAt?, reason?, note? }` (`tracking:write`).
 - `GET /api/v1/public/tracking/:waybillNo` - unauthenticated customer lookup.
 - `POST /api/v1/tracking/:waybillNo/pods` - multipart POD capture, field `file`; optional query `kind`
   (`PHOTO` default, `SIGNATURE`, `DOCUMENT`), `note`, `receivedBy`, `capturedAt` (`tracking:write`).
@@ -81,6 +84,15 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
 is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
+
+## Delivery attempts
+
+- `tracking.delivery_attempt` stores `attempted_at`, `outcome` (`DELIVERED` / `FAILED`), `reason` and `note` per
+  waybill. Unknown waybills return `404` and the timestamps/outcome are validated by the route schema.
+- A `DELIVERED` attempt reuses `appendEvent`, so POD policy, the timeline row and the `shipment.delivered` signal behave
+  exactly like a manual delivery event. The attempt row is only written after that succeeds, so a `422` from the POD
+  policy leaves no successful attempt behind.
+- `FAILED` attempts never touch the timeline and publish no domain events.
 
 ## SLA report
 
