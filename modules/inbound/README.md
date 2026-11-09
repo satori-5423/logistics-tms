@@ -58,6 +58,25 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## Stock aging
+
+`GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
+one row per `inbound.stock` lot with `itemId`, `itemName`, `warehouseId`,
+`batch`, `expiryDate`, `qtyOnHand`, `qtyAllocated`, `available`, `ageDays`,
+`bucket` and `expired`.
+
+- `ageDays` is the number of natural days in `Asia/Shanghai` between the lot's
+  `created_at` and `asOf`; negative values are clamped to zero.
+- Buckets are `0-30` (age <= 30), `31-60` (31..60), `61-90` (61..90) and `90+`
+  (strictly more than 90).
+- `expired` is true when `expiry_date` is before the `asOf` calendar day in
+  `Asia/Shanghai`. Expired lots are flagged but still counted in their age
+  bucket.
+- `summary` always contains all four buckets with the summed `qtyOnHand` and
+  `available` quantity.
+- `asOf` defaults to the current clock; omitting `warehouseId` reports the whole
+  tenant.
+
 ## Replenishment rules
 
 `inbound.replenishment_rule` holds one active or archived min/max rule per
@@ -138,6 +157,7 @@ because no other module consumes dock appointments yet.
 - `src/allocation-policy.test.ts` - FEFO/FIFO/LIFO ordering and plan splitting (no database).
 - `src/allocation-policy-settings.test.ts` - strategy and policy payload validation (no database).
 - `src/replenishment.test.ts` - replenishment rule and suggestion query validation (no database).
+- `src/stock-aging.test.ts` - aging bucket boundaries and query validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -149,6 +169,8 @@ because no other module consumes dock appointments yet.
   driving real allocations.
 - `src/receive-by-sku.integration.test.ts` - SKU resolution, accumulation,
   unknown SKU, tenant scoping and permission checks.
+- `src/stock-aging.integration.test.ts` - Shanghai natural-day ages, bucket
+  boundaries, expired flag, warehouse filtering, empty stock and permissions.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.
