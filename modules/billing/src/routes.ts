@@ -250,6 +250,63 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
     },
   );
 
+  app.post(
+    "/api/v1/rate-cards/:id/versions",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const id = parseId(request.params);
+      const card = await rates.createVersion(tenantOf(request), id);
+      if (!card) throw new AppError("NOT_FOUND", "rate card not found");
+      await recordAudit(ctx, request, "rate_card.version", "rate_card", card.id, {
+        sourceId: id,
+      });
+      reply.code(201);
+      return card;
+    },
+  );
+
+  app.post(
+    "/api/v1/rate-cards/:id/submit",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const card = await rates.submitCard(tenantOf(request), id);
+      if (!card) throw new AppError("NOT_FOUND", "rate card not found");
+      await recordAudit(ctx, request, "rate_card.submit", "rate_card", id, {
+        status: "PENDING_APPROVAL",
+      });
+      return card;
+    },
+  );
+
+  app.post(
+    "/api/v1/rate-cards/:id/approve",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const card = await rates.approveCard(tenantOf(request), id);
+      if (!card) throw new AppError("NOT_FOUND", "rate card not found");
+      await recordAudit(ctx, request, "rate_card.approve", "rate_card", id, {
+        status: "APPROVED",
+      });
+      return card;
+    },
+  );
+
+  app.post(
+    "/api/v1/rate-cards/:id/activate",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const card = await rates.activateCard(tenantOf(request), id);
+      if (!card) throw new AppError("NOT_FOUND", "rate card not found");
+      await recordAudit(ctx, request, "rate_card.activate", "rate_card", id, {
+        status: "ACTIVE",
+      });
+      return card;
+    },
+  );
+
   app.get(
     "/api/v1/rate-cards/:id/rules",
     { preHandler: [requirePermission("billing:read")] },

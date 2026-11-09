@@ -62,6 +62,22 @@ export class RateService {
     return this.repository.updateCard(tenantId, id, input);
   }
 
+  createVersion(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.repository.createVersion(tenantId, id);
+  }
+
+  submitCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.repository.submitCard(tenantId, id);
+  }
+
+  approveCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.repository.approveCard(tenantId, id);
+  }
+
+  activateCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.repository.activateCard(tenantId, id);
+  }
+
   async createRule(tenantId: string, input: CreateRateRuleInput): Promise<RateRule> {
     assertSameCurrency(input);
     await this.requireCard(tenantId, input.rateCardId);
