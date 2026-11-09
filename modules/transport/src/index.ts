@@ -31,6 +31,20 @@ export type {
   WaybillStopInput,
 } from "./waybill-stops.ts";
 export {
+  OptimizeRouteInputSchema,
+  haversineKm,
+  nearestNeighbor,
+  optimizeRoute,
+  twoOpt,
+} from "./route-optimizer.ts";
+export type {
+  OptimizeRouteInput,
+  OptimizedRoute,
+  RouteLeg,
+  RoutePoint,
+  RouteStop,
+} from "./route-optimizer.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,

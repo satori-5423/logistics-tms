@@ -113,11 +113,42 @@ Every route resolves the waybill in the caller's tenant first, so an unknown
 waybill, a malformed stop id or another tenant's stop is `NOT_FOUND`.
 `plannedAt` is an ISO-8601 timestamp with an offset and is returned in UTC.
 
+## Route optimisation
+
+`POST /api/v1/transport/routes/optimize` (`transport:read`) suggests a visiting
+order for 2 to 50 stops. It is a pure computation: haversine distances,
+nearest neighbour construction and a 2-opt improvement pass, with no dependency
+and no external map service.
+
+Request:
+
+```json
+{
+  "start": { "lat": 31.2, "lon": 121.4 },
+  "stops": [{ "id": "s1", "lat": 31.23, "lon": 121.47 }],
+  "returnToStart": true
+}
+```
+
+- `start` is optional; without it the first requested stop anchors the route and
+  stays first. With it, the route may start at any stop.
+- `stops` must contain 2..50 uniquely identified points; `lat` must be within
+  `[-90, 90]` and `lon` within `[-180, 180]`.
+- `returnToStart` adds the leg back to `start` (or, without `start`, back to the
+  anchor stop).
+
+Response: `order` (stop ids in visiting order), `legs` (one entry per leg with
+`fromId`, `toId` and `distanceKm`; `null` is the optional start point) and
+`totalDistanceKm`. Distances are rounded to 3 decimals. Equal distances are
+broken by stop id and only strictly shorter 2-opt moves are accepted, so the
+same request always returns the same route.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
+- `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)
