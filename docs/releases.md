@@ -56,3 +56,11 @@ normal development:
 The audit is a release gate for the *next* tag, not a brake on current work:
 development keeps merging while it runs. Before the next version is cut, every
 finding must be triaged and either fixed or explicitly scheduled.
+
+## Experience passes between tags
+
+Tags are not the only trigger. The architect may start a focused audit whenever
+a coherent batch of user-visible work lands, a risky flow changes, or more than
+about a week has passed since the last pass. Focused audits follow the same
+rules as the post-tag audit, but may cover only the changed flows and one or two
+personas. They also run in parallel with development.
