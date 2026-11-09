@@ -68,6 +68,13 @@
     "filterPanelColumns": "列",
     "filterPanelInputLabel": "值",
     "filterPanelInputPlaceholder": "筛选值",
+    "toolbarColumns": "列",
+    "toolbarColumnsLabel": "选择列",
+    "toolbarDensity": "密度",
+    "toolbarDensityLabel": "密度",
+    "toolbarDensityCompact": "紧凑",
+    "toolbarDensityStandard": "标准",
+    "toolbarDensityComfortable": "宽松",
     "pagination": {
       "first": "第一页",
       "last": "最后一页",

@@ -1,8 +1,23 @@
+import { useEffect, useMemo, useState } from "react";
 import { DataGrid, type GridColDef, type GridLocaleText, type GridValidRowModel } from "@mui/x-data-grid";
+import {
+  GridToolbarColumnsButton,
+  GridToolbarContainer,
+  GridToolbarDensitySelector,
+} from "@mui/x-data-grid/components";
 import { Box, Card, Skeleton, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { isInteractiveKeyboardTarget, isRowActivationKey } from "./keyboard.ts";
 import { uiKitText } from "./resources.ts";
+import {
+  applyTableLayoutPatch,
+  loadTableLayout,
+  mergeTableLayout,
+  parseTableLayout,
+  saveTableLayout,
+  type TableLayout,
+  type TableLayoutPatch,
+} from "./tableLayout.ts";
 
 export interface DataTableProps<R extends GridValidRowModel> {
   rows: R[];
@@ -14,6 +29,21 @@ export interface DataTableProps<R extends GridValidRowModel> {
   ariaLabel?: string;
   /** Number of skeleton rows shown on the first load when `rows` is empty. */
   loadingRows?: number;
+  /** Persist column visibility, order and density under this localStorage key. */
+  storageKey?: string;
+}
+
+function DataTableToolbar() {
+  return (
+    <GridToolbarContainer>
+      <GridToolbarColumnsButton />
+      <GridToolbarDensitySelector />
+    </GridToolbarContainer>
+  );
+}
+
+function sameFields(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((field, index) => field === right[index]);
 }
 
 function TableSkeleton({ columns, rows, height }: { columns: number; rows: number; height: number }) {
@@ -47,11 +77,53 @@ export default function DataTable<R extends GridValidRowModel>({
   height = 560,
   ariaLabel,
   loadingRows = 6,
+  storageKey,
 }: DataTableProps<R>) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const text = (key: string, values?: Record<string, string | number>) =>
     format(uiKitText(language, key) ?? key, values);
+
+  const fields = useMemo(() => columns.map((column) => column.field), [columns]);
+  const fieldsKey = fields.join("\u0000");
+  const [storedLayout, setStoredLayout] = useState<TableLayout | null>(() =>
+    storageKey ? loadTableLayout(storageKey, fields) : null,
+  );
+  const [layoutRevision, setLayoutRevision] = useState(0);
+
+  useEffect(() => {
+    if (!storageKey) {
+      setStoredLayout(null);
+      return;
+    }
+    setStoredLayout(loadTableLayout(storageKey, fields));
+  }, [fieldsKey, storageKey]);
+
+  useEffect(() => {
+    if (!storageKey || typeof window === "undefined") return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== storageKey) return;
+      setStoredLayout(parseTableLayout(event.newValue, fields));
+      setLayoutRevision((value) => value + 1);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [fieldsKey, storageKey]);
+
+  const layout = useMemo(() => mergeTableLayout(storedLayout, fields), [fieldsKey, storedLayout]);
+
+  function persist(next: TableLayout) {
+    if (!storageKey) return;
+    setStoredLayout(next);
+    saveTableLayout(storageKey, next);
+  }
+
+  function updateLayout(patch: TableLayoutPatch) {
+    if (!storageKey) return;
+    persist(applyTableLayoutPatch(layout, patch, fields));
+  }
+
+  const gridKey = storageKey ? `${storageKey}:${layoutRevision}` : undefined;
 
   const localeText: Partial<GridLocaleText> = {
     noRowsLabel: t("common.empty"),
@@ -85,6 +157,13 @@ export default function DataTable<R extends GridValidRowModel>({
     filterPanelColumns: text("dataGrid.filterPanelColumns"),
     filterPanelInputLabel: text("dataGrid.filterPanelInputLabel"),
     filterPanelInputPlaceholder: text("dataGrid.filterPanelInputPlaceholder"),
+    toolbarColumns: text("dataGrid.toolbarColumns"),
+    toolbarColumnsLabel: text("dataGrid.toolbarColumnsLabel"),
+    toolbarDensity: text("dataGrid.toolbarDensity"),
+    toolbarDensityLabel: text("dataGrid.toolbarDensityLabel"),
+    toolbarDensityCompact: text("dataGrid.toolbarDensityCompact"),
+    toolbarDensityStandard: text("dataGrid.toolbarDensityStandard"),
+    toolbarDensityComfortable: text("dataGrid.toolbarDensityComfortable"),
   };
 
   return (
@@ -96,10 +175,24 @@ export default function DataTable<R extends GridValidRowModel>({
         <TableSkeleton columns={columns.length} rows={loadingRows} height={height} />
       ) : (
         <DataGrid<R>
+          key={gridKey}
           rows={rows}
           columns={columns}
           loading={loading}
           aria-label={ariaLabel}
+          columnVisibilityModel={layout?.columnVisibilityModel}
+          onColumnVisibilityModelChange={(model) => updateLayout({ columnVisibilityModel: model })}
+          density={layout?.density}
+          onDensityChange={(density) => updateLayout({ density })}
+          showToolbar={Boolean(storageKey)}
+          slots={storageKey ? { toolbar: DataTableToolbar } : undefined}
+          onStateChange={(state) => {
+            if (!storageKey) return;
+            const orderedFields = state.columns?.orderedFields;
+            if (!orderedFields) return;
+            if (layout && sameFields(layout.orderedFields, orderedFields)) return;
+            updateLayout({ orderedFields });
+          }}
           disableRowSelectionOnClick
           onRowClick={(params) => onRowClick?.(params.row)}
           onCellKeyDown={(params, event) => {
@@ -109,7 +202,10 @@ export default function DataTable<R extends GridValidRowModel>({
             onRowClick(params.row);
           }}
           pageSizeOptions={[10, 20, 50]}
-          initialState={{ pagination: { paginationModel: { pageSize: 20, page: 0 } } }}
+          initialState={{
+            pagination: { paginationModel: { pageSize: 20, page: 0 } },
+            ...(layout ? { columns: { orderedFields: layout.orderedFields } } : {}),
+          }}
           localeText={localeText}
           sx={{ minWidth: 0 }}
         />

@@ -68,6 +68,13 @@
     "filterPanelColumns": "列",
     "filterPanelInputLabel": "値",
     "filterPanelInputPlaceholder": "フィルター値",
+    "toolbarColumns": "列",
+    "toolbarColumnsLabel": "列を選択",
+    "toolbarDensity": "密度",
+    "toolbarDensityLabel": "密度",
+    "toolbarDensityCompact": "コンパクト",
+    "toolbarDensityStandard": "標準",
+    "toolbarDensityComfortable": "ゆったり",
     "pagination": {
       "first": "最初のページ",
       "last": "最後のページ",

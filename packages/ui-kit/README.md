@@ -16,6 +16,19 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Table layout persistence
+
+`DataTable` accepts an optional `storageKey`. When provided, the grid shows its column manager and density selector, and
+saves `{ version, columnVisibilityModel, orderedFields, density }` to `localStorage` under that key. Existing callers
+that omit `storageKey` keep the previous behavior exactly: no toolbar, no storage reads or writes.
+
+- Layout data is versioned; corrupt JSON, old versions and invalid density fall back to the defaults.
+- Unknown columns are dropped and newly added columns are appended in their definition order.
+- Visibility and density are controlled from the saved layout; column order is applied through the grid initial state.
+- A `storage` event from another tab updates the layout with the last write winning. Language changes do not touch the
+  key, so switching language does not reset the layout.
+- `tableLayout.ts` holds the pure read/merge/serialize helpers and their tests.
+
 ## Toasts
 
 `ToastProvider` wraps an app (or a subtree) and renders a queued MUI Snackbar/Alert. `useToast` exposes
