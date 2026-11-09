@@ -205,8 +205,11 @@ Neither module is modified here; they are assigned to their owners.
 
 ## Residual risks
 
-- Auth rate limiters are process local. A multi-instance deployment needs a
-  shared store or per-instance limits deliberately accepted.
+- Auth and API rate limiters are process local fixed/sliding windows. A
+  multi-instance deployment needs a shared store or per-instance limits
+  deliberately accepted. API limiting keys on the principal, hashed
+  Authorization header, or IP and returns `429 RATE_LIMITED` with
+  `Retry-After`.
 - The limiter keys on `request.ip`; deployments behind a proxy must configure
   Fastify `trustProxy` correctly.
 - Password reset requests are not rate limited yet. They always return 202 and

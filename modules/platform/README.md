@@ -20,6 +20,14 @@ All endpoints are under `POST /api/v1/auth` unless noted.
 Login is limited per client IP and per account; registration is limited per client IP. The full route audit, guard
 matrix and residual risks are in [SECURITY.md](./SECURITY.md).
 
+### API rate limiting
+
+Every `/api/v1/` request is guarded by an in-process fixed-minute limit, default 600 requests per minute. The key is
+the authenticated principal (`tenantId + userId`/API key); unauthenticated requests use a SHA-256 hash of the
+`Authorization` header, falling back to the client IP. `RATE_LIMIT_PER_MINUTE=0` disables the guard. Exceeding it
+returns `429` with `{ "error": { "code": "RATE_LIMITED" } }` and `Retry-After`. Health checks and large downloads
+(`GET /api/v1/files/:id`, tracking POD files) are excluded.
+
 ### Refresh tokens
 
 Access tokens are 12h HS256 JWTs. Refresh tokens are opaque random values, stored only as SHA-256 hashes in
