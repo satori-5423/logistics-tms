@@ -10,6 +10,7 @@ import {
   CreateCarrierRateInput,
   CreateCustomerContactInput,
   CreateDriverInput,
+  CreateHolidayInput,
   CreateItemPackageInput,
   CreateServiceAreaInput,
   CreateVehicleTypeInput,
@@ -19,12 +20,14 @@ import {
   UpdateCustomerContactInput,
   UpdateCustomerInput,
   UpdateDriverInput,
+  UpdateHolidayInput,
   UpdateItemInput,
   UpdateItemPackageInput,
   UpdateServiceAreaInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   DriverListQuery,
+  HolidayListQuery,
   ServiceAreaListQuery,
   VehicleTypeListQuery,
 } from "./schemas.ts";
@@ -439,5 +442,33 @@ describe("service area schemas", () => {
     expect(UpdateServiceAreaInput.safeParse({}).success).toBe(false);
     expect(UpdateServiceAreaInput.safeParse({ carrierId: "x" }).success).toBe(false);
     expect(ServiceAreaListQuery.safeParse({ active: "all" }).success).toBe(false);
+  });
+});
+
+describe("holiday schemas", () => {
+  it("accepts create, partial update and filters", () => {
+    expect(
+      CreateHolidayInput.parse({ region: "CN", date: "2026-10-01", name: "National Day" }),
+    ).toEqual({ region: "CN", date: "2026-10-01", name: "National Day" });
+    expect(UpdateHolidayInput.parse({ name: "National Day Holiday" })).toEqual({
+      name: "National Day Holiday",
+    });
+    expect(HolidayListQuery.parse({ region: "CN", from: "2026-01-01", to: "2026-12-31" })).toEqual({
+      region: "CN",
+      from: "2026-01-01",
+      to: "2026-12-31",
+    });
+  });
+
+  it("rejects invalid holiday payloads", () => {
+    expect(CreateHolidayInput.safeParse({ region: " ", date: "2026-01-01", name: "X" }).success).toBe(
+      false,
+    );
+    expect(CreateHolidayInput.safeParse({ region: "CN", date: "2026-13-01", name: "X" }).success).toBe(
+      false,
+    );
+    expect(UpdateHolidayInput.safeParse({}).success).toBe(false);
+    expect(UpdateHolidayInput.safeParse({ id: "x" }).success).toBe(false);
+    expect(HolidayListQuery.safeParse({ from: "not-a-date" }).success).toBe(false);
   });
 });

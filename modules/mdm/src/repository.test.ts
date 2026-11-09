@@ -8,6 +8,7 @@ import {
   mapCustomer,
   mapCustomerContact,
   mapDriver,
+  mapHoliday,
   mapItem,
   mapItemPackage,
   mapServiceArea,
@@ -291,6 +292,24 @@ describe("mdm row mapping", () => {
       region: "Pudong",
       radiusKm: 15.5,
       active: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps holiday rows including date", () => {
+    expect(
+      mapHoliday({
+        id: "h1",
+        region: "CN",
+        date: "2026-10-01",
+        name: "National Day",
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "h1",
+      region: "CN",
+      date: "2026-10-01",
+      name: "National Day",
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

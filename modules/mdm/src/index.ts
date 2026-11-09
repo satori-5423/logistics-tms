@@ -9,6 +9,7 @@ export {
   mapCustomer,
   mapCustomerContact,
   mapDriver,
+  mapHoliday,
   mapItem,
   mapItemPackage,
   mapServiceArea,

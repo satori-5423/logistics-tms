@@ -1,9 +1,9 @@
 # Master data module (mdm)
 
 Owns customers and customer contacts, warehouses, carriers, carrier rates, carrier
-contracts, carrier qualifications, service areas, addresses, vehicle types, drivers,
-items and item packaging in schema `mdm`. Other modules store master-data ids only and
-read records through `MdmPort`; they never query `mdm.*` tables.
+contracts, carrier qualifications, service areas, holidays, addresses, vehicle types,
+drivers, items and item packaging in schema `mdm`. Other modules store master-data ids
+only and read records through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -29,6 +29,10 @@ read records through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/carriers/:id/service-areas` | `mdm:write` | Create a service area |
 | PATCH | `/api/v1/mdm/carriers/:id/service-areas/:areaId` | `mdm:write` | Update a service area |
 | DELETE | `/api/v1/mdm/carriers/:id/service-areas/:areaId` | `mdm:write` | Delete a service area |
+| GET | `/api/v1/mdm/holidays` | `mdm:read` | List holidays by region and date range |
+| POST | `/api/v1/mdm/holidays` | `mdm:write` | Create a holiday |
+| PATCH | `/api/v1/mdm/holidays/:id` | `mdm:write` | Update a holiday |
+| DELETE | `/api/v1/mdm/holidays/:id` | `mdm:write` | Delete a holiday |
 | GET | `/api/v1/mdm/carrier-rates` | `mdm:read` | List carrier rates with filters |
 | POST | `/api/v1/mdm/carrier-rates` | `mdm:write` | Create a carrier rate |
 | PATCH | `/api/v1/mdm/carrier-rates/:id` | `mdm:write` | Update a carrier rate |
@@ -175,6 +179,18 @@ region, radius or active state, and `DELETE /:areaId` removes it. Create, update
 delete write audit entries with action `service_area.create`,
 `service_area.update` and `service_area.delete`.
 
+## Holidays
+
+`mdm.holiday` stores holiday calendars by region (country code or city) and date.
+`region` + `date` is unique per tenant. Dates must be valid calendar dates and
+`region` / `name` are required.
+
+`GET /api/v1/mdm/holidays` accepts optional `region`, `from` and `to` filters, returns
+`{ items }` ordered by date ascending, and rejects `from > to`. `POST` creates a
+holiday, `PATCH /:id` updates region, date or name, and `DELETE /:id` removes it.
+Duplicate region/date returns `CONFLICT` (409). Create, update and delete write audit
+entries with action `holiday.create`, `holiday.update` and `holiday.delete`.
+
 ## Address book
 
 `mdm.address` stores addresses for customers and warehouses, including optional
@@ -258,12 +274,13 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0010_customer_contact.sql` creates `mdm.customer_contact`, its single-primary index and customer index.
 - `0011_customer_contact_backfill.sql` backfills primary contacts from legacy customer contact fields.
 - `0012_service_area.sql` creates `mdm.service_area` and its carrier/active index.
+- `0013_holiday.sql` creates `mdm.holiday`, its region/date uniqueness and date index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, customer-contact, service-area, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, and service-area CRUD.
+- `src/schemas.test.ts` covers update, customer-contact, service-area, holiday, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, holidays, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, and holiday CRUD/filtering/tenant isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

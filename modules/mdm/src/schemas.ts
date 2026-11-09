@@ -573,3 +573,50 @@ export const UpdateServiceAreaInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateServiceAreaInput = z.infer<typeof UpdateServiceAreaInput>;
+
+/* -------------------------------------------------------------------- holidays */
+
+export const HolidaySchema = z.object({
+  id: z.string().uuid(),
+  region: z.string(),
+  date: DateOnlySchema,
+  name: z.string(),
+  createdAt: TimestampSchema,
+});
+
+export type Holiday = z.infer<typeof HolidaySchema>;
+
+export const HolidayListQuery = z.object({
+  region: z.string().trim().min(1).max(80).optional(),
+  from: CalendarDateSchema.optional(),
+  to: CalendarDateSchema.optional(),
+});
+
+export type HolidayListQuery = z.infer<typeof HolidayListQuery>;
+
+export interface HolidayFilters {
+  region?: string;
+  from?: string;
+  to?: string;
+}
+
+export const CreateHolidayInput = z
+  .object({
+    region: z.string().trim().min(1).max(80),
+    date: CalendarDateSchema,
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+export type CreateHolidayInput = z.infer<typeof CreateHolidayInput>;
+
+export const UpdateHolidayInput = z
+  .object({
+    region: z.string().trim().min(1).max(80).optional(),
+    date: CalendarDateSchema.optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateHolidayInput = z.infer<typeof UpdateHolidayInput>;
