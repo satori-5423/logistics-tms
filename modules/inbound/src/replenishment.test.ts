@@ -3,6 +3,7 @@ import {
   CreateReplenishmentRuleInputSchema,
   ListReplenishmentRulesQuerySchema,
   ReplenishmentSuggestionsQuerySchema,
+  toReplenishmentRuleFilter,
   UpdateReplenishmentRuleInputSchema,
 } from "./replenishment.ts";
 
@@ -60,16 +61,27 @@ describe("UpdateReplenishmentRuleInputSchema", () => {
 });
 
 describe("ListReplenishmentRulesQuerySchema", () => {
-  it("accepts an empty filter and converts active flags", () => {
+  it("accepts an empty filter and keeps active flags as strings", () => {
     expect(ListReplenishmentRulesQuerySchema.parse({})).toEqual({});
-    expect(ListReplenishmentRulesQuerySchema.parse({ active: "true" }).active).toBe(true);
-    expect(ListReplenishmentRulesQuerySchema.parse({ active: "false" }).active).toBe(false);
+    expect(ListReplenishmentRulesQuerySchema.parse({ active: "true" }).active).toBe("true");
+    expect(ListReplenishmentRulesQuerySchema.parse({ active: "false" }).active).toBe("false");
     expect(ListReplenishmentRulesQuerySchema.parse({ warehouseId }).warehouseId).toBe(warehouseId);
   });
 
   it("rejects an invalid active flag and warehouse id", () => {
     expect(ListReplenishmentRulesQuerySchema.safeParse({ active: "yes" }).success).toBe(false);
     expect(ListReplenishmentRulesQuerySchema.safeParse({ warehouseId: "nope" }).success).toBe(false);
+  });
+});
+
+describe("toReplenishmentRuleFilter", () => {
+  it("converts the query string into an optional boolean filter", () => {
+    expect(toReplenishmentRuleFilter({})).toEqual({});
+    expect(toReplenishmentRuleFilter({ warehouseId, active: "true" })).toEqual({
+      warehouseId,
+      active: true,
+    });
+    expect(toReplenishmentRuleFilter({ active: "false" })).toEqual({ active: false });
   });
 });
 
