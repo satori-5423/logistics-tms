@@ -5,6 +5,8 @@ import {
   addressProblem,
   addressToForm,
   addressUpdateInput,
+  isRequiredAddressField,
+  missingAddressFields,
   type CustomerAddress,
 } from "./address.ts";
 
@@ -31,13 +33,36 @@ describe("addressProblem", () => {
       addressProblem({ ...EMPTY_ADDRESS_FORM, label: "Home", line1: "1 Road", city: "Osaka", country: "JP" }),
     ).toBeNull();
   });
-
   it("validates optional coordinates", () => {
     const base = { ...EMPTY_ADDRESS_FORM, label: "Home", line1: "1 Road", city: "Osaka", country: "JP" };
     expect(addressProblem({ ...base, latitude: "91" })).toBe("latitude");
     expect(addressProblem({ ...base, latitude: "abc" })).toBe("latitude");
     expect(addressProblem({ ...base, longitude: "-181" })).toBe("longitude");
     expect(addressProblem({ ...base, latitude: "31.2", longitude: "121.4" })).toBeNull();
+  });
+});
+
+describe("missingAddressFields", () => {
+  it("lists every empty required field in form order", () => {
+    expect(missingAddressFields(EMPTY_ADDRESS_FORM)).toEqual(["label", "line1", "city", "country"]);
+  });
+
+  it("ignores whitespace and keeps the remaining order", () => {
+    const form = {
+      ...EMPTY_ADDRESS_FORM,
+      label: "  ",
+      line1: "1 Road",
+      city: "Osaka",
+      country: "JP",
+    };
+    expect(missingAddressFields(form)).toEqual(["label"]);
+  });
+
+  it("identifies required field keys", () => {
+    expect(isRequiredAddressField("label")).toBe(true);
+    expect(isRequiredAddressField("country")).toBe(true);
+    expect(isRequiredAddressField("line2")).toBe(false);
+    expect(isRequiredAddressField("latitude")).toBe(false);
   });
 });
 

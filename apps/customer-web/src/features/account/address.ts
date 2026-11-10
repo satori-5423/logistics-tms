@@ -24,6 +24,18 @@ export interface AddressForm {
 
 export type AddressProblem = "required" | "latitude" | "longitude" | null;
 
+export const REQUIRED_ADDRESS_FIELDS = ["label", "line1", "city", "country"] as const;
+export type RequiredAddressField = (typeof REQUIRED_ADDRESS_FIELDS)[number];
+
+export function isRequiredAddressField(field: keyof AddressForm): field is RequiredAddressField {
+  return (REQUIRED_ADDRESS_FIELDS as readonly string[]).includes(field);
+}
+
+/** Required fields that are empty after trimming, in form order. */
+export function missingAddressFields(form: AddressForm): RequiredAddressField[] {
+  return REQUIRED_ADDRESS_FIELDS.filter((field) => !form[field].trim());
+}
+
 export const EMPTY_ADDRESS_FORM: AddressForm = {
   label: "",
   line1: "",

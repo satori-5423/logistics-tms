@@ -11,7 +11,13 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { ErrorBlock } from "../../components.tsx";
-import { addressProblem, type AddressForm } from "./address.ts";
+import {
+  addressProblem,
+  isRequiredAddressField,
+  missingAddressFields,
+  type AddressForm,
+  type RequiredAddressField,
+} from "./address.ts";
 
 export interface AddressFormDialogProps {
   title: string;
@@ -33,18 +39,25 @@ export default function AddressFormDialog({
   const { t } = useTranslation();
   const [form, setForm] = useState<AddressForm>(initial);
   const [problem, setProblem] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<RequiredAddressField, boolean>>>({});
 
   function set<K extends keyof AddressForm>(field: K, value: AddressForm[K]) {
     setForm((current) => ({ ...current, [field]: value }));
+    setProblem(null);
+    if (isRequiredAddressField(field)) {
+      setFieldErrors((current) => (current[field] ? { ...current, [field]: false } : current));
+    }
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const issue = addressProblem(form);
-    if (issue === "required") {
-      setProblem(t("account.addressRequired"));
+    const missing = missingAddressFields(form);
+    if (missing.length > 0) {
+      setProblem(null);
+      setFieldErrors(Object.fromEntries(missing.map((field) => [field, true])));
       return;
     }
+    const issue = addressProblem(form);
     if (issue === "latitude") {
       setProblem(t("account.addressLatitudeInvalid"));
       return;
@@ -54,12 +67,19 @@ export default function AddressFormDialog({
       return;
     }
     setProblem(null);
+    setFieldErrors({});
     onSubmit(form);
+  }
+
+  function fieldErrorProps(field: RequiredAddressField) {
+    return fieldErrors[field]
+      ? { error: true, helperText: t("account.addressRequiredField") }
+      : {};
   }
 
   return (
     <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         <DialogTitle>{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
@@ -70,6 +90,7 @@ export default function AddressFormDialog({
               required
               autoFocus
               fullWidth
+              {...fieldErrorProps("label")}
             />
             <TextField
               label={t("account.addressLine1")}
@@ -77,6 +98,7 @@ export default function AddressFormDialog({
               onChange={(event) => set("line1", event.target.value)}
               required
               fullWidth
+              {...fieldErrorProps("line1")}
             />
             <TextField
               label={t("account.addressLine2")}
@@ -91,6 +113,7 @@ export default function AddressFormDialog({
                 onChange={(event) => set("city", event.target.value)}
                 required
                 fullWidth
+                {...fieldErrorProps("city")}
               />
               <TextField
                 label={t("account.addressPostal")}
@@ -105,6 +128,7 @@ export default function AddressFormDialog({
               onChange={(event) => set("country", event.target.value)}
               required
               fullWidth
+              {...fieldErrorProps("country")}
             />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
