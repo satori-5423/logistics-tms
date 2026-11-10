@@ -16,6 +16,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
 | `billing.surcharge_rule` | Customer/route/date surcharge applied as its own charge line |
+| `billing.budget` | Period/currency budget used by the budget-vs-actual report |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -128,6 +129,23 @@ revenue minus cost. The response also returns per-currency totals. Date filters
 apply to the charge date and cost incurred date; `carrierId` matches either
 side. No documents are modified.
 
+## Budgets
+
+Budgets are unique per tenant, period and currency, and store integer minor
+units. CRUD is available under `/api/v1/billing/budgets` (`billing:read/write`).
+
+`GET /api/v1/billing/budget-vs-actual?from=&to=` returns one row per currency:
+
+- `budget`: budgets fully inside the requested range (all budgets when omitted);
+- `revenue`: freight charges in the range;
+- `cost`: carrier costs in the range;
+- `difference`: budget minus carrier cost;
+- `utilization`: cost divided by budget, null when there is no budget.
+
+Currencies that only have actuals (no budget) are included with budget 0.
+Actuals use the charge date and carrier-cost incurred date, matching other
+billing reports. No documents are modified.
+
 ## Rate card versions
 
 A new card is created as version 1 and `ACTIVE`. Existing cards were backfilled as
@@ -231,6 +249,11 @@ revenue is zero).
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
 | GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
+| GET | `/api/v1/billing/budgets` | `billing:read` | List budgets |
+| POST | `/api/v1/billing/budgets` | `billing:write` | Create a budget |
+| PATCH | `/api/v1/billing/budgets/:id` | `billing:write` | Update a budget |
+| DELETE | `/api/v1/billing/budgets/:id` | `billing:write` | Delete a budget |
+| GET | `/api/v1/billing/budget-vs-actual` | `billing:read` | Budget vs actual by currency |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -287,6 +310,8 @@ statement generation/locking and invoicing are staff-only.
   multi-currency, expired/inactive/cross-tenant exclusion and event emission.
 - `src/carrier-reconciliation.integration.test.ts`: aggregation, missing
   revenue/cost flags, multi-currency, date/carrier filters and permissions.
+- `src/budget.integration.test.ts`: budget CRUD, duplicate/validation handling,
+  budget-vs-actual totals, utilization, no-budget currencies and empty data.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
