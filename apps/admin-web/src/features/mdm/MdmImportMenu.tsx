@@ -16,8 +16,10 @@ import UploadIcon from "@mui/icons-material/UploadFile";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../auth.tsx";
-import { errorCodeOf, errorMessageOf } from "./errors.ts";
+import { errorCodeOf } from "./errors.ts";
 import {
+  importErrorKey,
+  importOutcome,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
   parseCsv,
@@ -44,6 +46,12 @@ interface FileProblem {
   missing?: string[];
 }
 
+interface ImportNotice {
+  key: string;
+  severity: "success" | "warning" | "error";
+  failed: number;
+}
+
 export default function MdmImportMenu() {
   const { t } = useTranslation();
   const { api } = useAuth();
@@ -55,7 +63,7 @@ export default function MdmImportMenu() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [problem, setProblem] = useState<FileProblem | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ImportNotice | null>(null);
 
   function startImport(kind: ImportKind) {
     setAnchor(null);
@@ -108,14 +116,22 @@ export default function MdmImportMenu() {
           }
           succeeded += 1;
         } catch (error) {
-          const code = errorCodeOf(error);
-          const message = errorMessageOf(error);
-          failures.push({ line: row.line, message: code ? `[${code}] ${message}` : message });
+          failures.push({ line: row.line, message: t(importErrorKey(errorCodeOf(error))) });
         }
       }
       failures.sort((left, right) => left.line - right.line);
       setResult({ succeeded, failed: failures.length, failures: failures.slice(0, 5) });
-      setNotice("mdm.import.done");
+      const outcome = importOutcome(succeeded, failures.length);
+      setNotice({
+        key:
+          outcome === "success"
+            ? "mdm.import.done"
+            : outcome === "partial"
+              ? "mdm.import.donePartial"
+              : "mdm.import.doneFailed",
+        severity: outcome === "success" ? "success" : outcome === "partial" ? "warning" : "error",
+        failed: failures.length,
+      });
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
       await queryClient.invalidateQueries({ queryKey: ["items"] });
     } finally {
@@ -197,12 +213,11 @@ export default function MdmImportMenu() {
         </DialogActions>
       </Dialog>
 
-      <Snackbar
-        open={notice !== null}
-        autoHideDuration={4000}
-        onClose={() => setNotice(null)}
-        message={notice ? t(notice) : ""}
-      />
+      <Snackbar open={notice !== null} autoHideDuration={4000} onClose={() => setNotice(null)}>
+        <Alert severity={notice?.severity ?? "info"} onClose={() => setNotice(null)}>
+          {notice ? t(notice.key, { failed: notice.failed }) : ""}
+        </Alert>
+      </Snackbar>
     </>
   );
 }

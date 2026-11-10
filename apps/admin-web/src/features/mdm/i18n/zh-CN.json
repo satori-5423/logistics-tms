@@ -36,6 +36,17 @@
       "summary": "成功 {{succeeded}} 条，失败 {{failed}} 条",
       "failures": "前几条失败",
       "rowFailure": "第 {{line}} 行：{{message}}",
+      "donePartial": "{{failed}} 行导入失败",
+      "doneFailed": "导入失败",
+      "apiError": {
+        "VALIDATION_FAILED": "该行数据未通过校验",
+        "UNAUTHORIZED": "登录已失效，请重新登录",
+        "FORBIDDEN": "没有导入主数据的权限",
+        "NOT_FOUND": "找不到关联记录",
+        "CONFLICT": "该行与现有数据冲突",
+        "UNPROCESSABLE": "该行当前状态无法保存",
+        "INTERNAL": "该行导入失败"
+      },
       "invalid": {
         "name": "缺少名称",
         "sku": "缺少 SKU",
