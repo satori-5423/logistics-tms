@@ -23,6 +23,31 @@ import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "./totp.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
 
+const AUDIT_EXPORT_V2_MAX_ROWS = 10_000;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidAuditDate(value: string): boolean {
+  if (DATE_ONLY.test(value) || /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    return Number.isFinite(new Date(value).getTime());
+  }
+  return false;
+}
+
+function auditFrom(value: string | undefined): string | null {
+  if (!value) return null;
+  return DATE_ONLY.test(value) ? `${value}T00:00:00.000Z` : new Date(value).toISOString();
+}
+
+function auditTo(value: string | undefined): { value: string; inclusive: boolean } | null {
+  if (!value) return null;
+  if (!DATE_ONLY.test(value)) {
+    return { value: new Date(value).toISOString(), inclusive: true };
+  }
+  const next = new Date(`${value}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return { value: next.toISOString(), inclusive: false };
+}
+
 const RegisterInput = z.object({
   username: z
     .string()
@@ -492,6 +517,16 @@ export function registerPlatformRoutes(
     format: z.enum(["csv", "json"]).default("csv"),
   });
 
+  const AuditDateFilter = z.string().trim().refine(isValidAuditDate, "invalid date filter");
+  const AuditExportV2Query = z.object({
+    format: z.enum(["csv", "json"]).default("csv"),
+    from: AuditDateFilter.optional(),
+    to: AuditDateFilter.optional(),
+    actor: z.string().trim().max(200).optional(),
+    action: z.string().trim().max(100).optional(),
+    limit: z.coerce.number().int().min(1).default(AUDIT_EXPORT_V2_MAX_ROWS),
+  });
+
   async function loadAuditItems(
     tenantId: string,
     filters: z.infer<typeof AuditFilters>,
@@ -531,6 +566,104 @@ export function registerPlatformRoutes(
           : String(row["created_at"]),
     }));
   }
+
+  async function loadAuditExportV2(
+    tenantId: string,
+    query: {
+      format?: "csv" | "json";
+      from?: string;
+      to?: string;
+      actor?: string;
+      action?: string;
+      limit?: number;
+    },
+  ): Promise<{ items: AuditExportItem[]; total: number }> {
+    const from = auditFrom(query.from);
+    const to = auditTo(query.to);
+    const toOperator = to?.inclusive === false ? "<" : "<=";
+    const filters = [
+      tenantId,
+      from,
+      to?.value ?? null,
+      query.actor ?? "",
+      query.action ?? "",
+    ];
+    const where = `al.tenant_id = $1
+      and ($2::timestamptz is null or al.created_at >= $2::timestamptz)
+      and ($3::timestamptz is null or al.created_at ${toOperator} $3::timestamptz)
+      and ($4 = '' or al.actor_user_id::text = $4
+        or exists (
+          select 1 from platform.app_user u
+           where u.id = al.actor_user_id and u.username = $4
+        ))
+      and ($5 = '' or position(lower($5) in lower(al.action)) > 0)`;
+
+    const { rows: countRows } = await ctx.db.query(
+      `select count(*)::int as total from platform.audit_log al where ${where}`,
+      filters,
+    );
+    const total = Number(countRows[0]?.["total"] ?? 0);
+    if (total > AUDIT_EXPORT_V2_MAX_ROWS) return { items: [], total };
+
+    const limit = query.limit ?? AUDIT_EXPORT_V2_MAX_ROWS;
+    const { rows } = await ctx.db.query(
+      `select al.id, al.actor_user_id, al.action, al.entity, al.entity_id, al.data, al.created_at
+         from platform.audit_log al
+        where ${where}
+        order by al.created_at desc, al.id desc
+        limit $6`,
+      [...filters, limit],
+    );
+    return {
+      total,
+      items: rows.map((row) => ({
+        id: String(row["id"]),
+        actorUserId: row["actor_user_id"] == null ? null : String(row["actor_user_id"]),
+        action: String(row["action"]),
+        entity: String(row["entity"]),
+        entityId: row["entity_id"] == null ? null : String(row["entity_id"]),
+        data: row["data"],
+        createdAt:
+          row["created_at"] instanceof Date
+            ? row["created_at"].toISOString()
+            : String(row["created_at"]),
+      })),
+    };
+  }
+
+  app.get(
+    "/api/v1/audit/export",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request, reply) => {
+      const principal = principalOf(request);
+      const query = parseQuery(AuditExportV2Query, request.query);
+      const limit = query.limit ?? AUDIT_EXPORT_V2_MAX_ROWS;
+      if (limit > AUDIT_EXPORT_V2_MAX_ROWS) {
+        throw new AppError(
+          "UNPROCESSABLE",
+          `audit export is limited to ${AUDIT_EXPORT_V2_MAX_ROWS} rows; narrow the filters`,
+        );
+      }
+
+      const { items, total } = await loadAuditExportV2(principal.tenantId, query);
+      if (total > AUDIT_EXPORT_V2_MAX_ROWS) {
+        throw new AppError(
+          "UNPROCESSABLE",
+          `audit export is limited to ${AUDIT_EXPORT_V2_MAX_ROWS} rows; narrow the filters`,
+        );
+      }
+
+      if ((query.format ?? "csv") === "json") {
+        reply.header("content-type", "application/json; charset=utf-8");
+        reply.header("content-disposition", 'attachment; filename="audit-export.json"');
+        return items;
+      }
+
+      reply.header("content-type", "text/csv; charset=utf-8");
+      reply.header("content-disposition", 'attachment; filename="audit-export.csv"');
+      return reply.send(auditCsv(items));
+    },
+  );
 
   app.get(
     "/api/v1/platform/audit-logs",
