@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import {
   Alert,
   Button,
@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../auth.tsx";
 import { errorCodeOf } from "./errors.ts";
+import { menuTabTarget } from "./menu.ts";
 import {
   importErrorKey,
   importOutcome,
@@ -64,6 +65,19 @@ export default function MdmImportMenu() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [problem, setProblem] = useState<FileProblem | null>(null);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
+
+  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
+    );
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    const target = menuTabTarget(event.key, event.shiftKey, current, items.length);
+    if (target === null) return;
+    event.preventDefault();
+    items[target]?.focus();
+  }
 
   function startImport(kind: ImportKind) {
     setAnchor(null);
@@ -159,7 +173,12 @@ export default function MdmImportMenu() {
       >
         {running ? t("mdm.import.running") : t("mdm.import.button")}
       </Button>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+      <Menu
+        anchorEl={anchor}
+        open={anchor !== null}
+        onClose={() => setAnchor(null)}
+        onKeyDown={handleMenuKeyDown}
+      >
         <MenuItem disabled sx={{ whiteSpace: "normal", maxWidth: 320 }}>
           {t("mdm.import.note")}
         </MenuItem>
