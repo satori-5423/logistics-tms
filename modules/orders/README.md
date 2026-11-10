@@ -77,6 +77,16 @@ Split writes an `order.split` audit entry and publishes `order.created` for the
 new order. Merge writes an `order.merge` audit entry, publishes `order.created`
 for the new order and `order.cancelled` for every source order.
 
+## Search
+
+`GET /api/v1/orders` accepts an optional `q` query parameter of up to 100
+characters. An empty string is treated as no search. Matching is
+case-insensitive and stays inside the authenticated tenant.
+
+`q` matches the order reference, or the code/name of the order's customer
+through the mdm port. It composes with the existing `status`, `customerId` and
+pagination parameters. Results keep the existing `created_at desc` ordering.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts

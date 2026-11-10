@@ -33,6 +33,7 @@ import {
 const ListOrdersQuery = PageQuerySchema.extend({
   status: z.string().trim().max(40).optional(),
   customerId: z.string().uuid().optional(),
+  q: z.string().trim().max(100).optional(),
 });
 
 const ImportOrdersBody = z.object({
@@ -185,6 +186,26 @@ async function findIdempotency(
     [tenantId, key],
   );
   return rows[0] ?? null;
+}
+
+async function customerIdsMatching(ctx: ModuleContext, tenantId: string, term: string): Promise<string[]> {
+  const { rows } = await ctx.db.query<{ customer_id: string }>(
+    `select distinct customer_id from orders.sales_order where tenant_id = $1`,
+    [tenantId],
+  );
+  if (rows.length === 0) return [];
+
+  const needle = term.toLowerCase();
+  const customers = await Promise.all(
+    rows.map((row) => ctx.ports.mdm.getCustomer(tenantId, row.customer_id)),
+  );
+  return customers
+    .filter(
+      (customer) =>
+        customer !== null &&
+        (customer.code.toLowerCase().includes(needle) || customer.name.toLowerCase().includes(needle)),
+    )
+    .map((customer) => customer!.id);
 }
 
 async function loadOrderById(ctx: ModuleContext, tenantId: string, orderId: string): Promise<Order | null> {
@@ -502,22 +523,27 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     const scope = customerScope(principal);
     const query = parseQuery(ListOrdersQuery, request.query);
     const status = query.status ?? "";
-    const like = `%${query.q ?? ""}%`;
+    const search = query.q ?? "";
+    const hasSearch = search.length > 0;
+    const like = `%${search}%`;
+    const searchCustomerIds = hasSearch ? await customerIdsMatching(ctx, principal.tenantId, search) : [];
     const customerFilter = query.customerId ?? null;
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1
           and ($2 = '' or status = $2)
           and ($3::uuid is null or customer_id = $3)
-          and ($4 = '%%' or reference ilike $4)
-          and ($5::uuid is null or customer_id = $5)
+          and (not $4::boolean or reference ilike $5 or customer_id = any($6::uuid[]))
+          and ($7::uuid is null or customer_id = $7)
         order by created_at desc
-        limit $6 offset $7`,
+        limit $8 offset $9`,
       [
         principal.tenantId,
         status,
         scope,
+        hasSearch,
         like,
+        searchCustomerIds,
         customerFilter,
         query.pageSize ?? 20,
         ((query.page ?? 1) - 1) * (query.pageSize ?? 20),
@@ -528,9 +554,9 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         where tenant_id = $1
           and ($2 = '' or status = $2)
           and ($3::uuid is null or customer_id = $3)
-          and ($4 = '%%' or reference ilike $4)
-          and ($5::uuid is null or customer_id = $5)`,
-      [principal.tenantId, status, scope, like, customerFilter],
+          and (not $4::boolean or reference ilike $5 or customer_id = any($6::uuid[]))
+          and ($7::uuid is null or customer_id = $7)`,
+      [principal.tenantId, status, scope, hasSearch, like, searchCustomerIds, customerFilter],
     );
     const items = await hydrate(rows, principal.tenantId);
     return { items, page: query.page ?? 1, pageSize: query.pageSize ?? 20, total: Number(countRows[0]?.["total"] ?? 0) };
