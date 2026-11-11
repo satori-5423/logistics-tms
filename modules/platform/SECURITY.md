@@ -28,6 +28,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | Method | Path | Guard |
 | --- | --- | --- |
 | GET | `/health` | Public |
+| GET | `/metrics` | Public Prometheus text; restrict at network/proxy layer |
 | GET | `/api/v1/public/tracking/:waybillNo` | Public, per-IP sliding window, uniform 404 |
 | POST | `/api/v1/auth/register` | Public, per-IP registration limit |
 | POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits, 5-failure 15-minute lockout, TOTP when enabled |
@@ -230,3 +231,6 @@ Neither module is modified here; they are assigned to their owners.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
+- `/metrics` is intentionally unauthenticated and outside the `/api/v1/` rate
+  limiter so Prometheus can scrape it; production deployments must restrict the
+  endpoint at the network or reverse-proxy layer.
