@@ -18,6 +18,7 @@ import {
   withTransaction,
 } from "@logistics/module-platform";
 import { CsvParseError, parseCsv } from "./csv.ts";
+import { mapRevision, recordOrderRevision, type RevisionRow } from "./revisions.ts";
 import {
   ImportFormatError,
   issuesMessage,
@@ -411,6 +412,18 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     );
   }
 
+  async function loadVisibleOrder(principal: Principal, orderId: string): Promise<OrderRow> {
+    const scope = customerScope(principal);
+    const { rows } = await db.query<OrderRow>(
+      `select * from orders.sales_order
+        where tenant_id = $1 and id = $2 and ($3::uuid is null or customer_id = $3)`,
+      [principal.tenantId, orderId, scope],
+    );
+    const order = rows[0];
+    if (!order) throw new AppError("NOT_FOUND", "order not found");
+    return order;
+  }
+
   app.post(
     "/api/v1/orders",
     { preHandler: [requirePermission("orders:write")] },
@@ -577,11 +590,45 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     return order;
   });
 
+  app.get("/api/v1/orders/:id/revisions", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const params = request.params as { id: string };
+    await loadVisibleOrder(principal, params.id);
+
+    const { rows } = await db.query<RevisionRow>(
+      `select id, order_id, revision, snapshot, actor_user_id, created_at
+         from orders.order_revision
+        where tenant_id = $1 and order_id = $2
+        order by revision desc`,
+      [principal.tenantId, params.id],
+    );
+    return { items: rows.map(mapRevision) };
+  });
+
+  app.get("/api/v1/orders/:id/revisions/:revision", { preHandler: [requireAuth()] }, async (request) => {
+    const principal = principalOf(request);
+    const params = request.params as { id: string; revision: string };
+    await loadVisibleOrder(principal, params.id);
+
+    const revision = Number(params.revision);
+    if (!Number.isInteger(revision) || revision < 1) throw new AppError("NOT_FOUND", "revision not found");
+    const { rows } = await db.query<RevisionRow>(
+      `select id, order_id, revision, snapshot, actor_user_id, created_at
+         from orders.order_revision
+        where tenant_id = $1 and order_id = $2 and revision = $3`,
+      [principal.tenantId, params.id, revision],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("NOT_FOUND", "revision not found");
+    return mapRevision(row);
+  });
+
   app.post(
     "/api/v1/orders/:id/allocate",
     { preHandler: [requirePermission("orders:write")] },
     async (request) => {
-      const tenantId = principalOf(request).tenantId;
+      const principal = principalOf(request);
+      const tenantId = principal.tenantId;
       const params = request.params as { id: string };
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
@@ -626,6 +673,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         tenantId,
         payload: EventPayloads["order.allocated"].parse({ orderId: order.id, reference: order.reference }),
       });
+      await recordOrderRevision(ctx, tenantId, order.id, principal.userId);
       const [hydrated] = await hydrate([updated.rows[0]!], tenantId);
       return hydrated;
     },
@@ -635,7 +683,8 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     "/api/v1/orders/:id/ship",
     { preHandler: [requirePermission("orders:write")] },
     async (request) => {
-      const tenantId = principalOf(request).tenantId;
+      const principal = principalOf(request);
+      const tenantId = principal.tenantId;
       const params = request.params as { id: string };
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
@@ -690,6 +739,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           waybillNo: waybill.waybillNo,
         }),
       });
+      await recordOrderRevision(ctx, tenantId, order.id, principal.userId);
       const [hydrated] = await hydrate([updatedRows[0]!], tenantId);
       return hydrated;
     },
@@ -739,6 +789,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           ...(reason === undefined ? {} : { reason }),
         }),
       });
+      await recordOrderRevision(ctx, tenantId, order.id, principal.userId);
       return { ok: true };
     },
   );
@@ -870,6 +921,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           lines: body.lines,
         },
       });
+      await recordOrderRevision(ctx, tenantId, sourceOrder.id, principal.userId);
 
       return { sourceOrder, newOrder };
     },
@@ -1023,6 +1075,9 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         entityId: order.id,
         data: { sourceOrderIds: orderIds, newReference: order.reference },
       });
+      for (const sourceOrderId of orderIds) {
+        await recordOrderRevision(ctx, tenantId, sourceOrderId, principal.userId);
+      }
 
       return { order, cancelledOrderIds: orderIds };
     },
