@@ -10,6 +10,8 @@ import {
   Tab,
   Tabs,
   TextField,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +22,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import { orderCustomerColumns } from "../features/mdm/columns.ts";
 import CustomerContactsDialog from "../features/mdm/CustomerContactsDialog.tsx";
 import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
@@ -33,6 +36,8 @@ export default function CustomersPage() {
   const { t } = useTranslation();
   const { api, principal } = useAuth();
   const queryClient = useQueryClient();
+  const theme = useTheme();
+  const compact = useMediaQuery(theme.breakpoints.down("sm"));
   const [tab, setTab] = useState<MdmTab>("customers");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -57,25 +62,26 @@ export default function CustomersPage() {
     },
   });
 
-  const columns: GridColDef<Customer>[] = [
+  const baseColumns: GridColDef<Customer>[] = [
     { field: "code", headerName: t("mdm.code"), width: 150 },
     { field: "name", headerName: t("mdm.name"), flex: 1, minWidth: 200 },
     { field: "city", headerName: t("mdm.city"), width: 140 },
     { field: "contactName", headerName: t("mdm.contact"), width: 160 },
     { field: "contactPhone", headerName: t("mdm.phone"), width: 180 },
     { field: "email", headerName: t("auth.email"), width: 220 },
-    {
-      field: "actions",
-      headerName: t("mdm.contacts.header"),
-      width: 120,
-      sortable: false,
-      renderCell: (params) => (
-        <Button size="small" onClick={() => setContactsTarget(params.row)}>
-          {t("mdm.contacts.open")}
-        </Button>
-      ),
-    },
   ];
+  const contactsColumn: GridColDef<Customer> = {
+    field: "actions",
+    headerName: t("mdm.contacts.header"),
+    width: 120,
+    sortable: false,
+    renderCell: (params) => (
+      <Button size="small" onClick={() => setContactsTarget(params.row)}>
+        {t("mdm.contacts.open")}
+      </Button>
+    ),
+  };
+  const columns = orderCustomerColumns(baseColumns, contactsColumn, compact);
 
   const itemsTab = tab === "items";
   const ratesTab = tab === "rates";
