@@ -231,10 +231,17 @@ export class ReplenishmentService {
               coalesce(s.available, 0)::int as available_qty
          from inbound.replenishment_rule r
          left join (
-           select item_id, sum(qty_on_hand - qty_allocated)::int as available
-             from inbound.stock
-            where tenant_id = $1 and warehouse_id = $2
-            group by item_id
+           select st.item_id,
+                  sum(st.qty_on_hand - st.qty_allocated - coalesce(h.held, 0))::int as available
+             from inbound.stock st
+             left join (
+               select stock_id, sum(quantity)::int as held
+                 from inbound.stock_hold
+                where tenant_id = $1 and status = 'ACTIVE'
+                group by stock_id
+             ) h on h.stock_id = st.id
+            where st.tenant_id = $1 and st.warehouse_id = $2
+            group by st.item_id
          ) s on s.item_id = r.item_id
         where r.tenant_id = $1 and r.warehouse_id = $2 and r.active = true
           and coalesce(s.available, 0) < r.min_qty

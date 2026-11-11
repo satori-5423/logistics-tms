@@ -47,6 +47,7 @@ export async function prepareInboundDatabase(pool: pg.Pool): Promise<boolean> {
 export async function deleteTenantData(pool: pg.Pool, tenantIds: string[]): Promise<void> {
   if (tenantIds.length === 0) return;
   await pool.query("delete from inbound.allocation where tenant_id = any($1::uuid[])", [tenantIds]);
+  await pool.query("delete from inbound.stock_hold where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.stock where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.allocation_policy where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.replenishment_rule where tenant_id = any($1::uuid[])", [tenantIds]);

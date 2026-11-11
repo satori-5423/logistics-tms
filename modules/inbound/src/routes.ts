@@ -23,6 +23,11 @@ import {
 } from "./replenishment.ts";
 import { StockAgingQuerySchema, StockAgingService } from "./stock-aging.ts";
 import {
+  CreateStockHoldInputSchema,
+  ListStockHoldsQuerySchema,
+  StockHoldService,
+} from "./stock-holds.ts";
+import {
   AsnService,
   CreateAsnInputSchema,
   ListAsnsQuerySchema,
@@ -37,6 +42,7 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
   const stockAging = new StockAgingService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
+  const stockHolds = new StockHoldService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
 
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
@@ -56,6 +62,56 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
         ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
         asOf,
       });
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/stock-holds",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(ListStockHoldsQuerySchema, request.query);
+      const items = await stockHolds.list(tenantId, query);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/stock/:stockId/holds",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { stockId: string };
+      const stockId = parseBody(IdSchema, params.stockId);
+      const input = parseBody(CreateStockHoldInputSchema, request.body);
+      const hold = await stockHolds.create(tenantId, stockId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "stock_hold.create",
+        entity: "stock_hold",
+        entityId: hold.id,
+        data: { stockId: hold.stockId, quantity: hold.quantity, reason: hold.reason },
+      });
+      reply.code(201);
+      return hold;
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/stock-holds/:id/release",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const hold = await stockHolds.release(tenantId, id);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "stock_hold.release",
+        entity: "stock_hold",
+        entityId: hold.id,
+      });
+      return hold;
     },
   );
 

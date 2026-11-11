@@ -21,6 +21,8 @@ interface StockRow {
   created_at: Date | string;
   qty_on_hand: number;
   qty_allocated: number;
+  /** Present only on queries that join active holds. */
+  qty_held?: number | string;
 }
 
 interface LotRow {
@@ -73,8 +75,17 @@ export class StockService implements StockPort {
       ],
     );
     const row = rows[0]!;
+    const { rows: heldRows } = await this.db.query<{ held: number | string }>(
+      `select coalesce(sum(quantity), 0)::int as held
+         from inbound.stock_hold
+        where tenant_id = $1 and stock_id = $2 and status = 'ACTIVE'`,
+      [input.tenantId, row.id],
+    );
     const names = await this.itemNames(input.tenantId, [row.item_id]);
-    return this.mapStock(row, names.get(row.item_id) ?? row.item_id);
+    return this.mapStock(
+      { ...row, qty_held: heldRows[0]?.held ?? 0 },
+      names.get(row.item_id) ?? row.item_id,
+    );
   }
 
   async checkAvailability(
@@ -85,10 +96,16 @@ export class StockService implements StockPort {
     const shortages: StockCheckResult["shortages"] = [];
     for (const line of lines) {
       const { rows } = await this.db.query<{ available: string }>(
-        `select coalesce(sum(qty_on_hand - qty_allocated), 0)::text as available
-           from inbound.stock
-          where tenant_id = $1 and warehouse_id = $2 and item_id = $3
-            and ($4 = '' or batch = $4)`,
+        `select coalesce(sum(s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0)), 0)::text as available
+           from inbound.stock s
+           left join (
+             select stock_id, sum(quantity)::int as held
+               from inbound.stock_hold
+              where tenant_id = $1 and status = 'ACTIVE'
+              group by stock_id
+           ) h on h.stock_id = s.id
+          where s.tenant_id = $1 and s.warehouse_id = $2 and s.item_id = $3
+            and ($4 = '' or s.batch = $4)`,
         [tenantId, warehouseId, line.itemId, line.batch ?? ""],
       );
       const available = Number(rows[0]?.available ?? 0);
@@ -114,13 +131,20 @@ export class StockService implements StockPort {
       const strategy = await this.resolveAllocationStrategy(client, tenantId, warehouseId);
       for (const line of lines) {
         const { rows } = await client.query<LotRow>(
-          `select id, expiry_date, created_at, (qty_on_hand - qty_allocated) as available
-             from inbound.stock
-            where tenant_id = $1 and warehouse_id = $2 and item_id = $3
-              and ($4 = '' or batch = $4)
-              and qty_on_hand - qty_allocated > 0
-            order by id
-            for update`,
+          `select s.id, s.expiry_date, s.created_at,
+                  (s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0)) as available
+             from inbound.stock s
+             left join (
+               select stock_id, sum(quantity)::int as held
+                 from inbound.stock_hold
+                where tenant_id = $1 and status = 'ACTIVE'
+                group by stock_id
+             ) h on h.stock_id = s.id
+            where s.tenant_id = $1 and s.warehouse_id = $2 and s.item_id = $3
+              and ($4 = '' or s.batch = $4)
+              and s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0) > 0
+            order by s.id
+            for update of s`,
           [tenantId, warehouseId, line.itemId, line.batch ?? ""],
         );
         const lots: AllocatableLot[] = rows.map((row) => ({
@@ -190,9 +214,14 @@ export class StockService implements StockPort {
     const planned = allocatedQuantity(picks);
     for (const pick of picks) {
       const updated = await client.query(
-        `update inbound.stock set qty_allocated = qty_allocated + $2
-          where id = $1 and qty_allocated + $2 <= qty_on_hand`,
-        [pick.lotId, pick.quantity],
+        `update inbound.stock s set qty_allocated = s.qty_allocated + $2
+          where s.id = $1
+            and s.qty_allocated + $2 <= s.qty_on_hand - coalesce((
+              select sum(h.quantity)::int
+                from inbound.stock_hold h
+               where h.tenant_id = $3 and h.stock_id = s.id and h.status = 'ACTIVE'
+            ), 0)`,
+        [pick.lotId, pick.quantity, tenantId],
       );
       if (updated.rowCount === 0) {
         throw new AppError("CONFLICT", "stock changed during allocation", { stockId: pick.lotId });
@@ -239,9 +268,16 @@ export class StockService implements StockPort {
 
   async listStock(tenantId: string, warehouseId?: string): Promise<Stock[]> {
     const { rows } = await this.db.query<StockRow>(
-      `select * from inbound.stock
-        where tenant_id = $1 and ($2::uuid is null or warehouse_id = $2)
-        order by created_at desc limit 500`,
+      `select s.*, coalesce(h.held, 0)::int as qty_held
+         from inbound.stock s
+         left join (
+           select stock_id, sum(quantity)::int as held
+             from inbound.stock_hold
+            where tenant_id = $1 and status = 'ACTIVE'
+            group by stock_id
+         ) h on h.stock_id = s.id
+        where s.tenant_id = $1 and ($2::uuid is null or s.warehouse_id = $2)
+        order by s.created_at desc limit 500`,
       [tenantId, warehouseId ?? null],
     );
     const names = await this.itemNames(
@@ -252,6 +288,7 @@ export class StockService implements StockPort {
   }
 
   private mapStock(row: StockRow, itemName: string): Stock {
+    const held = Number(row.qty_held ?? 0);
     return {
       id: row.id,
       warehouseId: row.warehouse_id,
@@ -261,7 +298,7 @@ export class StockService implements StockPort {
       expiryDate: dateOnly(row.expiry_date),
       qtyOnHand: row.qty_on_hand,
       qtyAllocated: row.qty_allocated,
-      qtyAvailable: row.qty_on_hand - row.qty_allocated,
+      qtyAvailable: row.qty_on_hand - row.qty_allocated - held,
     };
   }
 }
