@@ -33,6 +33,7 @@ import {
   CreateCustomerInput,
   CreateDriverInput,
   CreateHolidayInput,
+  CreateItemAttachmentInput,
   CreateItemInput,
   CreateItemPackageInput,
   CreateServiceAreaInput,
@@ -64,6 +65,7 @@ const IdParams = z.object({ id: z.string().uuid() });
 const PackageIdParams = z.object({ packageId: z.string().uuid() });
 const ContactIdParams = z.object({ contactId: z.string().uuid() });
 const AreaIdParams = z.object({ areaId: z.string().uuid() });
+const AttachmentIdParams = z.object({ attachmentId: z.string().uuid() });
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -95,6 +97,14 @@ function parseAreaId(params: unknown): string {
     throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
   }
   return result.data.areaId;
+}
+
+function parseAttachmentId(params: unknown): string {
+  const result = AttachmentIdParams.safeParse(params);
+  if (!result.success) {
+    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
+  }
+  return result.data.attachmentId;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -1321,6 +1331,64 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const deleted = await repository.deleteHoliday(tenantId, id);
       if (!deleted) throw new AppError("NOT_FOUND", "holiday not found");
       await recordAudit(ctx, request, "holiday.delete", "holiday", id, {});
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/items/:id/attachments",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      await ensureItemExists(repository, tenantId, itemId);
+      const items = await repository.listItemAttachments(tenantId, itemId);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/items/:id/attachments",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      const input = parseBody(CreateItemAttachmentInput, request.body);
+      await ensureItemExists(repository, tenantId, itemId);
+      const file = await ctx.ports.files.get(tenantId, input.fileId);
+      if (!file) throw new AppError("NOT_FOUND", "file not found");
+      let attachment;
+      try {
+        attachment = await repository.createItemAttachment(tenantId, itemId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "file is already attached to this item");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "item_attachment.create", "item_attachment", attachment.id, {
+        itemId,
+        fileId: attachment.fileId,
+        kind: attachment.kind,
+      });
+      reply.code(201);
+      return attachment;
+    },
+  );
+
+  app.delete(
+    "/api/v1/mdm/items/:id/attachments/:attachmentId",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const itemId = parseId(request.params);
+      const attachmentId = parseAttachmentId(request.params);
+      await ensureItemExists(repository, tenantId, itemId);
+      const deleted = await repository.deleteItemAttachment(tenantId, itemId, attachmentId);
+      if (!deleted) throw new AppError("NOT_FOUND", "item attachment not found");
+      await recordAudit(ctx, request, "item_attachment.delete", "item_attachment", attachmentId, {
+        itemId,
+      });
       return { ok: true };
     },
   );

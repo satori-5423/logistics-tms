@@ -2,8 +2,9 @@
 
 Owns customers and customer contacts, warehouses, carriers, carrier rates, carrier
 contracts, carrier qualifications, service areas, holidays, addresses, vehicle types,
-drivers, items and item packaging in schema `mdm`. Other modules store master-data ids
-only and read records through `MdmPort`; they never query `mdm.*` tables.
+drivers, items, item packaging and item attachments in schema `mdm`. Other modules
+store master-data ids only and read records through `MdmPort`; they never query
+`mdm.*` tables.
 
 ## HTTP API
 
@@ -63,6 +64,9 @@ only and read records through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/items/:id/packages` | `mdm:write` | Create an item package |
 | PATCH | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` | Update an item package |
 | DELETE | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` | Delete an item package |
+| GET | `/api/v1/mdm/items/:id/attachments` | `mdm:read` | List item attachments |
+| POST | `/api/v1/mdm/items/:id/attachments` | `mdm:write` | Attach an uploaded file to an item |
+| DELETE | `/api/v1/mdm/items/:id/attachments/:attachmentId` | `mdm:write` | Remove an item attachment |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -260,6 +264,19 @@ second default returns `CONFLICT`; callers must clear the existing default first
 Create, update and delete write audit entries with action `item_package.create`,
 `item_package.update` and `item_package.delete`.
 
+## Item attachments
+
+`mdm.item_attachment` links uploaded files to items. Files are uploaded through the
+existing `POST /api/v1/files` endpoint; this module only stores the returned `fileId`
+and does not duplicate file storage. `kind` is `IMAGE`, `SPEC` or `OTHER` and defaults
+to `OTHER`. The same file can only be attached to an item once.
+
+`GET /api/v1/mdm/items/:id/attachments` returns `{ items }`. `POST` requires `fileId`
+and optional `kind`; the item must exist and the file must belong to the current
+tenant (checked through the `FilePort`). `DELETE /:attachmentId` removes the link but
+does not delete the underlying file. Create and delete write audit entries with action
+`item_attachment.create` and `item_attachment.delete`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
@@ -275,12 +292,13 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0011_customer_contact_backfill.sql` backfills primary contacts from legacy customer contact fields.
 - `0012_service_area.sql` creates `mdm.service_area` and its carrier/active index.
 - `0013_holiday.sql` creates `mdm.holiday`, its region/date uniqueness and date index.
+- `0014_item_attachment.sql` creates `mdm.item_attachment`, its item/file uniqueness and item index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, customer-contact, service-area, holiday, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, holidays, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, and holiday CRUD/filtering/tenant isolation.
+- `src/schemas.test.ts` covers update, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, and item attachment add/list/delete/tenant checks.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

@@ -10,6 +10,7 @@ import {
   mapDriver,
   mapHoliday,
   mapItem,
+  mapItemAttachment,
   mapItemPackage,
   mapServiceArea,
   mapVehicleType,
@@ -310,6 +311,24 @@ describe("mdm row mapping", () => {
       region: "CN",
       date: "2026-10-01",
       name: "National Day",
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps item attachment rows", () => {
+    expect(
+      mapItemAttachment({
+        id: "att1",
+        item_id: "i1",
+        file_id: "f1",
+        kind: "IMAGE",
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "att1",
+      itemId: "i1",
+      fileId: "f1",
+      kind: "IMAGE",
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });
