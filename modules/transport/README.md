@@ -143,12 +143,34 @@ Response: `order` (stop ids in visiting order), `legs` (one entry per leg with
 broken by stop id and only strictly shorter 2-opt moves are accepted, so the
 same request always returns the same route.
 
+## Load plan feasibility
+
+`POST /api/v1/transport/load-plans/evaluate` (`transport:read`) checks whether a
+set of items fits a vehicle. It is pure arithmetic: nothing is persisted and no
+map or external service is involved.
+
+Request: `capacity` with at least one of `maxWeightKg`, `maxVolumeM3`,
+`maxPieces`, and `items` (1..500 unique ids) with `weightKg`, `volumeM3` and
+`pieces`. All numbers must be non-negative and `pieces`/`maxPieces` integers.
+
+Response:
+
+- `totals` - summed weight (kg), volume (m3) and pieces, rounded to 4 decimals
+  (pieces stay integers).
+- `utilization` - `total / limit` per dimension rounded to 4 decimals, or `null`
+  when that limit is absent or zero.
+- `feasible` - true when every limited dimension is at or below its limit; a
+  total exactly equal to the limit is accepted.
+- `exceeded` - the dimensions over capacity in the fixed order
+  `weightKg`, `volumeM3`, `pieces`.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
+- `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)

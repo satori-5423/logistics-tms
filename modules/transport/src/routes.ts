@@ -13,6 +13,7 @@ import {
   WaybillStopService,
 } from "./waybill-stops.ts";
 import { OptimizeRouteInputSchema, optimizeRoute } from "./route-optimizer.ts";
+import { EvaluateLoadPlanInputSchema, evaluateLoadPlan } from "./load-plan.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -189,6 +190,15 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
     async (request) => {
       const input = parseBody(OptimizeRouteInputSchema, request.body);
       return optimizeRoute(input);
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/load-plans/evaluate",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const input = parseBody(EvaluateLoadPlanInputSchema, request.body);
+      return evaluateLoadPlan(input);
     },
   );
 }

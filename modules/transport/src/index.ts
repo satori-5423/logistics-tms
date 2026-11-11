@@ -45,6 +45,18 @@ export type {
   RouteStop,
 } from "./route-optimizer.ts";
 export {
+  EvaluateLoadPlanInputSchema,
+  LOAD_DIMENSIONS,
+  evaluateLoadPlan,
+} from "./load-plan.ts";
+export type {
+  EvaluateLoadPlanInput,
+  LoadCapacity,
+  LoadDimension,
+  LoadItem,
+  LoadPlanEvaluation,
+} from "./load-plan.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,
