@@ -34,6 +34,7 @@ import { BudgetService } from "./budget-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
 import { CarrierReconciliationService } from "./carrier-reconciliation-service.ts";
 import { CreditNoteService } from "./credit-note-service.ts";
+import { DisputeService } from "./dispute-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
@@ -87,6 +88,24 @@ const BudgetUpdate = BudgetInput.partial();
 const BudgetVarianceQuery = z.object({
   from: DateOnlySchema.optional(),
   to: DateOnlySchema.optional(),
+});
+
+const DisputeStatusSchema = z.enum(["OPEN", "UNDER_REVIEW", "ACCEPTED", "REJECTED"]);
+
+const DisputeListQuery = z.object({
+  status: DisputeStatusSchema.optional(),
+  invoiceId: IdSchema.optional(),
+});
+
+const DisputeInput = z.object({
+  invoiceId: IdSchema,
+  chargeId: IdSchema.nullable().optional(),
+  reason: z.string().trim().min(1).max(2000),
+});
+
+const DisputeUpdate = z.object({
+  status: DisputeStatusSchema.optional(),
+  resolutionNote: z.string().trim().max(2000).nullable().optional(),
 });
 
 const CreditNoteInput = z.object({
@@ -207,6 +226,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const surcharges = new SurchargeService(ctx.db);
   const reconciliation = new CarrierReconciliationService(ctx.db);
   const budgets = new BudgetService(ctx.db);
+  const disputes = new DisputeService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -480,6 +500,50 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       if (!deleted) throw new AppError("NOT_FOUND", "budget not found");
       await recordAudit(ctx, request, "budget.delete", "budget", id, {});
       return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/disputes",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(DisputeListQuery, request.query);
+      const items = await disputes.list(tenantOf(request), query);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/billing/disputes",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(DisputeInput, request.body);
+      const dispute = await disputes.create(tenantOf(request), input);
+      await recordAudit(ctx, request, "dispute.create", "dispute", dispute.id, {
+        invoiceId: dispute.invoiceId,
+        chargeId: dispute.chargeId,
+      });
+      reply.code(201);
+      return dispute;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/disputes/:id",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const input = parseBody(DisputeUpdate, request.body);
+      if (Object.keys(input).length === 0) {
+        throw new AppError("VALIDATION_FAILED", "no fields to update");
+      }
+      const dispute = await disputes.update(tenantOf(request), id, input);
+      if (!dispute) throw new AppError("NOT_FOUND", "dispute not found");
+      await recordAudit(ctx, request, "dispute.update", "dispute", id, {
+        fields: Object.keys(input),
+        status: dispute.status,
+      });
+      return dispute;
     },
   );
 
