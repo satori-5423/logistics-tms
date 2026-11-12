@@ -97,6 +97,30 @@ availability negative, i.e. when it would leave `qty_allocated + active holds`
 uncovered. Rejection only marks the adjustment `REJECTED`; stock is unchanged.
 The deciding user is stored in `decidedBy` and all writes emit an audit record.
 
+## Returns
+
+`inbound.return_receipt` and `inbound.return_line` record customer returns. The
+routes are:
+
+- `GET /api/v1/inbound/returns?status=&warehouseId=` (`warehouse:read`)
+- `POST /api/v1/inbound/returns` (`warehouse:write`) - body
+  `{ returnNo, warehouseId, customerId?, originalOrderNo?, lines: [{ itemId, quantity, batch?, expiryDate? }] }`
+- `GET /api/v1/inbound/returns/:id` (`warehouse:read`)
+- `POST /api/v1/inbound/returns/:id/dispose` (`warehouse:write`) - body
+  `{ lines: [{ lineId, disposition }] }`
+
+A receipt starts in `RECEIVED`; `returnNo` is unique per tenant. The warehouse,
+customer and every item are validated through `MdmPort`. Disposing requires
+exactly one disposition (`GOOD`, `SCRAP` or `REPAIR`) for every line and only
+works while the receipt is `RECEIVED`; it then moves to `DISPOSED`. `GOOD` lines
+are written back to stock through `StockPort.receiveStock` with their batch and
+expiry, while `SCRAP` and `REPAIR` only record the disposition. All queries are
+tenant scoped and creation/disposal write an audit record.
+
+Stock writes use the same transaction client as the receipt and line updates
+(shared `receiveStockIn` helper), so a failed disposal rolls back both the
+`GOOD` restocks and the `DISPOSED` status.
+
 ## Stock aging
 
 `GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
@@ -200,6 +224,7 @@ because no other module consumes dock appointments yet.
 - `src/stock-aging.test.ts` - aging bucket boundaries and query validation (no database).
 - `src/stock-holds.test.ts` - hold payload and query validation (no database).
 - `src/stock-adjustments.test.ts` - adjustment payload and query validation (no database).
+- `src/returns.test.ts` - return receipt and disposition validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -218,6 +243,9 @@ because no other module consumes dock appointments yet.
   isolation.
 - `src/stock-adjustments.integration.test.ts` - create/approve/reject, negative
   availability blocking, repeat decisions, tenant isolation and permissions.
+- `src/returns.integration.test.ts` - return creation, GOOD restock, SCRAP/REPAIR
+  behaviour, full disposition coverage, repeat disposal, tenant isolation and
+  permissions.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.

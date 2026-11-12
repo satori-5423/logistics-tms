@@ -41,51 +41,74 @@ function epochMillis(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
 }
 
+export type ReceiveStockInput = Parameters<StockPort["receiveStock"]>[0];
+
+function mapStockRow(row: StockRow, itemName: string): Stock {
+  const held = Number(row.qty_held ?? 0);
+  return {
+    id: row.id,
+    warehouseId: row.warehouse_id,
+    itemId: row.item_id,
+    itemName,
+    batch: row.batch === "" ? null : row.batch,
+    expiryDate: dateOnly(row.expiry_date),
+    qtyOnHand: row.qty_on_hand,
+    qtyAllocated: row.qty_allocated,
+    qtyAvailable: row.qty_on_hand - row.qty_allocated - held,
+  };
+}
+
+/**
+ * Write received stock using `db`. When `db` is a transaction client the write
+ * commits/rolls back with the caller (used by ASN returns/disposition), while
+ * `StockService.receiveStock` passes the shared pool.
+ */
+export async function receiveStockIn(
+  db: Db,
+  itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+  input: ReceiveStockInput,
+): Promise<Stock> {
+  const batch = input.batch ?? "";
+  const { rows } = await db.query<StockRow>(
+    `insert into inbound.stock
+       (id, tenant_id, warehouse_id, item_id, batch, expiry_date, qty_on_hand)
+     values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (tenant_id, warehouse_id, item_id, batch)
+     do update set qty_on_hand = inbound.stock.qty_on_hand + excluded.qty_on_hand,
+                   expiry_date = coalesce(excluded.expiry_date, inbound.stock.expiry_date)
+     returning *`,
+    [
+      randomUUID(),
+      input.tenantId,
+      input.warehouseId,
+      input.itemId,
+      batch,
+      input.expiryDate ?? null,
+      input.quantity,
+    ],
+  );
+  const row = rows[0]!;
+  const { rows: heldRows } = await db.query<{ held: number | string }>(
+    `select coalesce(sum(quantity), 0)::int as held
+       from inbound.stock_hold
+      where tenant_id = $1 and stock_id = $2 and status = 'ACTIVE'`,
+    [input.tenantId, row.id],
+  );
+  const names = await itemNames(input.tenantId, [row.item_id]);
+  return mapStockRow(
+    { ...row, qty_held: heldRows[0]?.held ?? 0 },
+    names.get(row.item_id) ?? row.item_id,
+  );
+}
+
 export class StockService implements StockPort {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
   ) {}
 
-  async receiveStock(input: {
-    tenantId: string;
-    warehouseId: string;
-    itemId: string;
-    quantity: number;
-    batch?: string;
-    expiryDate?: string;
-  }): Promise<Stock> {
-    const batch = input.batch ?? "";
-    const { rows } = await this.db.query<StockRow>(
-      `insert into inbound.stock
-         (id, tenant_id, warehouse_id, item_id, batch, expiry_date, qty_on_hand)
-       values ($1, $2, $3, $4, $5, $6, $7)
-       on conflict (tenant_id, warehouse_id, item_id, batch)
-       do update set qty_on_hand = inbound.stock.qty_on_hand + excluded.qty_on_hand,
-                     expiry_date = coalesce(excluded.expiry_date, inbound.stock.expiry_date)
-       returning *`,
-      [
-        randomUUID(),
-        input.tenantId,
-        input.warehouseId,
-        input.itemId,
-        batch,
-        input.expiryDate ?? null,
-        input.quantity,
-      ],
-    );
-    const row = rows[0]!;
-    const { rows: heldRows } = await this.db.query<{ held: number | string }>(
-      `select coalesce(sum(quantity), 0)::int as held
-         from inbound.stock_hold
-        where tenant_id = $1 and stock_id = $2 and status = 'ACTIVE'`,
-      [input.tenantId, row.id],
-    );
-    const names = await this.itemNames(input.tenantId, [row.item_id]);
-    return this.mapStock(
-      { ...row, qty_held: heldRows[0]?.held ?? 0 },
-      names.get(row.item_id) ?? row.item_id,
-    );
+  async receiveStock(input: ReceiveStockInput): Promise<Stock> {
+    return receiveStockIn(this.db, this.itemNames, input);
   }
 
   async checkAvailability(
@@ -284,21 +307,7 @@ export class StockService implements StockPort {
       tenantId,
       [...new Set(rows.map((r) => r.item_id))],
     );
-    return rows.map((row) => this.mapStock(row, names.get(row.item_id) ?? row.item_id));
+    return rows.map((row) => mapStockRow(row, names.get(row.item_id) ?? row.item_id));
   }
 
-  private mapStock(row: StockRow, itemName: string): Stock {
-    const held = Number(row.qty_held ?? 0);
-    return {
-      id: row.id,
-      warehouseId: row.warehouse_id,
-      itemId: row.item_id,
-      itemName,
-      batch: row.batch === "" ? null : row.batch,
-      expiryDate: dateOnly(row.expiry_date),
-      qtyOnHand: row.qty_on_hand,
-      qtyAllocated: row.qty_allocated,
-      qtyAvailable: row.qty_on_hand - row.qty_allocated - held,
-    };
-  }
 }
