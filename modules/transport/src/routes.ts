@@ -18,6 +18,7 @@ import {
   CreatePickupProofInputSchema,
   PickupProofService,
 } from "./pickup-proof.ts";
+import { CreateCustomsDocumentInputSchema, CustomsDocumentService } from "./customs-documents.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -40,6 +41,7 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
   const deliveryWindows = new DeliveryWindowService(ctx.db);
   const stops = new WaybillStopService(ctx.db);
   const pickup = new PickupProofService(ctx.db, ctx.ports.files, ctx.ports.audit);
+  const customsDocuments = new CustomsDocumentService(ctx.db, ctx.ports.files);
 
   /** Wraps a route param lookup into a 404 when the id is not a uuid. */
   function stopIdOrNotFound(raw: string): string {
@@ -244,6 +246,46 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
       const proof = await pickup.getProof(tenantId, params.waybillNo);
       if (!proof) throw new AppError("NOT_FOUND", "pickup proof not found");
       return proof;
+    },
+  );
+
+  app.get(
+    "/api/v1/transport/waybills/:waybillNo/customs-documents",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      return { items: await customsDocuments.list(tenantId, params.waybillNo) };
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/waybills/:waybillNo/customs-documents",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateCustomsDocumentInputSchema, request.body);
+      await requireWaybill(tenantId, params.waybillNo);
+      const document = await customsDocuments.create(tenantId, params.waybillNo, input);
+      reply.code(201);
+      return document;
+    },
+  );
+
+  app.delete(
+    "/api/v1/transport/waybills/:waybillNo/customs-documents/:id",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string; id: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      if (!IdSchema.safeParse(params.id).success) throw new AppError("NOT_FOUND", "customs document not found");
+      const removed = await customsDocuments.remove(tenantId, params.waybillNo, params.id);
+      if (!removed) throw new AppError("NOT_FOUND", "customs document not found");
+      reply.code(204);
+      return null;
     },
   );
 }

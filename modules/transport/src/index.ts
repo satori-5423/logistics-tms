@@ -66,6 +66,17 @@ export {
 } from "./pickup-proof.ts";
 export type { CreatePickupProofInput, IssuedPickupCode, PickupProof } from "./pickup-proof.ts";
 export {
+  CUSTOMS_DOCUMENT_KINDS,
+  CreateCustomsDocumentInputSchema,
+  CustomsDocumentService,
+  mapCustomsDocument,
+} from "./customs-documents.ts";
+export type {
+  CreateCustomsDocumentInput,
+  CustomsDocument,
+  CustomsDocumentKind,
+} from "./customs-documents.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,

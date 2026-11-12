@@ -190,6 +190,29 @@ Code creation and proof recording are written to the audit trail as
 trimming and must be six digits; the receiver is trimmed and capped at 120
 characters.
 
+## Customs documents
+
+Export paperwork is attached to a waybill as a link to an existing file:
+`transport.customs_document` stores `kind` (`EXPORT_DECLARATION`,
+`PACKING_LIST`, `CERTIFICATE`, `OTHER`), `file_id`, an optional `reference_no`
+and `created_at`, with one row per waybill and file.
+
+Upload the binary through `POST /api/v1/files` first, then attach it:
+
+- `GET /api/v1/transport/waybills/:waybillNo/customs-documents`
+  (`transport:read`) lists the documents, newest first.
+- `POST /api/v1/transport/waybills/:waybillNo/customs-documents`
+  (`transport:write`) takes `{ fileId, kind, referenceNo? }` and returns `201`.
+  The file is resolved through `FilePort.get` with the caller's tenant, so an
+  unknown file or a file from another tenant is `NOT_FOUND`; attaching the same
+  file twice to one waybill is `CONFLICT`.
+- `DELETE /api/v1/transport/waybills/:waybillNo/customs-documents/:id`
+  (`transport:write`) removes the link (the uploaded file is not deleted) and
+  returns `204`.
+
+Every route resolves the waybill in the caller's tenant first, so an unknown
+waybill, a malformed document id or another tenant's document is `NOT_FOUND`.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
@@ -198,6 +221,7 @@ characters.
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)
 - `GET|POST /api/v1/transport/waybills/:waybillNo/pickup-proof`, `POST .../pickup-code`
+- `GET|POST /api/v1/transport/waybills/:waybillNo/customs-documents`, `DELETE .../:id`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)
