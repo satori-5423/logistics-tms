@@ -10,6 +10,20 @@ export {
   type UpdateBudgetInput,
 } from "./budget-service.ts";
 export { ChargePreviewService } from "./charge-preview-service.ts";
+export {
+  allocateCost,
+  type AllocationLineInput,
+  type AllocationLineResult,
+  type AllocationResult,
+  type CostAllocationBasis,
+} from "./cost-allocation.ts";
+export {
+  CostAllocationService,
+  type CostAllocationPreview,
+  type CostAllocationPreviewInput,
+  type CostAllocationRule,
+  type CreateCostAllocationRuleInput,
+} from "./cost-allocation-service.ts";
 export { CreditNoteService, type CreditNote, type CreateCreditNoteInput } from "./credit-note-service.ts";
 export {
   DisputeService,

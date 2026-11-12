@@ -18,6 +18,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.surcharge_rule` | Customer/route/date surcharge applied as its own charge line |
 | `billing.budget` | Period/currency budget used by the budget-vs-actual report |
 | `billing.dispute` | Customer dispute against an invoice and optional charge line |
+| `billing.cost_allocation_rule` | Named basis (weight/volume/pieces) used to split shared costs |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -171,6 +172,27 @@ can be set or changed without a status change.
 All endpoints require billing permissions and write `dispute.create` /
 `dispute.update` audit entries. No invoice or charge document is modified.
 
+## Cost allocation
+
+Cost allocation rules name a basis (`WEIGHT`, `VOLUME` or `PIECE`) for splitting
+a shared cost across shipment lines. Rule names are unique per tenant;
+archiving keeps the rule row and only clears `active`.
+
+- `GET /api/v1/billing/cost-allocation-rules` lists rules, newest first.
+- `POST /api/v1/billing/cost-allocation-rules` creates one from `{ name, basis }`.
+- `PATCH /api/v1/billing/cost-allocation-rules/:id/archive` deactivates one.
+
+`POST /api/v1/billing/cost-allocation/preview` is a pure calculation and writes
+no documents. It takes `{ ruleId, totalAmount, currency, rows }` where each row
+is `{ id, weightKg, volumeM3, pieces }`. The active rule selects the metric;
+each row gets `floor(totalAmount * metric / totalMetric)` and the remaining
+units go to the largest fractional remainders (input order breaks ties), so the
+row amounts always sum to `totalAmount`. The response echoes the rule, basis,
+currency, total weight and the number of remainder units distributed.
+
+A missing or archived rule, or rows whose selected metric sums to zero, returns
+`422`. Negative values and duplicate row ids are rejected with `400`.
+
 ## Rate card versions
 
 A new card is created as version 1 and `ACTIVE`. Existing cards were backfilled as
@@ -282,6 +304,10 @@ revenue is zero).
 | GET | `/api/v1/billing/disputes` | `billing:read` | List disputes |
 | POST | `/api/v1/billing/disputes` | `billing:write` | Create a dispute |
 | PATCH | `/api/v1/billing/disputes/:id` | `billing:write` | Advance status or add a resolution note |
+| GET | `/api/v1/billing/cost-allocation-rules` | `billing:read` | List cost allocation rules |
+| POST | `/api/v1/billing/cost-allocation-rules` | `billing:write` | Create a cost allocation rule |
+| PATCH | `/api/v1/billing/cost-allocation-rules/:id/archive` | `billing:write` | Deactivate a cost allocation rule |
+| POST | `/api/v1/billing/cost-allocation/preview` | `billing:read` | Preview a cost allocation |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -342,6 +368,10 @@ statement generation/locking and invoicing are staff-only.
   budget-vs-actual totals, utilization, no-budget currencies and empty data.
 - `src/dispute.integration.test.ts`: dispute creation, tenant isolation, status
   transitions, filters and permissions.
+- `src/cost-allocation.test.ts`: all three bases, remainder distribution, zero
+  metrics, zero total and invalid inputs.
+- `src/cost-allocation.integration.test.ts`: rule CRUD, duplicate names,
+  preview totals, 422 for missing/archived rules and zero weights, permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
