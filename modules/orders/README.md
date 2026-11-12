@@ -126,6 +126,24 @@ instantiating write audit entries with action `order_template.*`. If order
 creation fails, `next_run_on` is not advanced. Inactive templates cannot be
 instantiated.
 
+## Attachments
+
+Orders can link files uploaded through the existing `POST /api/v1/files`
+endpoint. This module stores only the returned `fileId`; file bytes remain in
+the platform file service.
+
+- `GET /api/v1/orders/:id/attachments` returns `{ items }`.
+- `POST /api/v1/orders/:id/attachments` takes `{ fileId, kind? }`. `kind` is
+  `CONTRACT`, `PACKING_LIST` or `OTHER` (default `OTHER`). The order and file
+  must both belong to the caller's tenant, and the same file can be attached to
+  an order only once.
+- `DELETE /api/v1/orders/:id/attachments/:attachmentId` removes the link but
+  does not delete the underlying file.
+
+All three routes use `orders:read` / `orders:write`. Create and delete write
+`order_attachment.create` / `order_attachment.delete` audit entries. Download
+the file through `GET /api/v1/files/:id`.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts
