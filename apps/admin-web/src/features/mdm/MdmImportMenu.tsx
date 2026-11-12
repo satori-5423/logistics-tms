@@ -66,16 +66,21 @@ export default function MdmImportMenu() {
   const [problem, setProblem] = useState<FileProblem | null>(null);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
 
-  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function handleItemKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Tab") return;
+    const list = event.currentTarget.closest('[role="menu"]');
+    if (!list) return;
     const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
+      list.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
     );
     if (items.length === 0) return;
-    const current = items.indexOf(document.activeElement as HTMLElement);
-    const target = menuTabTarget(event.key, event.shiftKey, current, items.length);
+    const active = list.ownerDocument.activeElement as HTMLElement | null;
+    const target = menuTabTarget(event.key, event.shiftKey, items.indexOf(active as HTMLElement), items.length);
     if (target === null) return;
+    // MUI's Menu closes on Tab (handleListKeyDown); stop the event here so Tab
+    // cycles inside the menu instead, keeping Tab+Enter usable.
     event.preventDefault();
+    event.stopPropagation();
     items[target]?.focus();
   }
 
@@ -176,17 +181,16 @@ export default function MdmImportMenu() {
       >
         {running ? t("mdm.import.running") : t("mdm.import.button")}
       </Button>
-      <Menu
-        anchorEl={anchor}
-        open={anchor !== null}
-        onClose={() => setAnchor(null)}
-        onKeyDown={handleMenuKeyDown}
-      >
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
         <MenuItem disabled sx={{ whiteSpace: "normal", maxWidth: 320 }}>
           {t("mdm.import.note")}
         </MenuItem>
-        <MenuItem onClick={() => startImport("customers")}>{t("mdm.import.customers")}</MenuItem>
-        <MenuItem onClick={() => startImport("items")}>{t("mdm.import.items")}</MenuItem>
+        <MenuItem onKeyDown={handleItemKeyDown} onClick={() => startImport("customers")}>
+          {t("mdm.import.customers")}
+        </MenuItem>
+        <MenuItem onKeyDown={handleItemKeyDown} onClick={() => startImport("items")}>
+          {t("mdm.import.items")}
+        </MenuItem>
       </Menu>
       <input
         ref={inputRef}
