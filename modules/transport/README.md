@@ -164,6 +164,32 @@ Response:
 - `exceeded` - the dimensions over capacity in the fixed order
   `weightKg`, `volumeM3`, `pieces`.
 
+## Pickup credential
+
+A waybill can be collected with a one-time six digit code and an optional photo
+of the handover. Codes live in `transport.pickup_code` and the recorded proof in
+`transport.pickup_proof` (one proof per waybill).
+
+- `POST /api/v1/transport/waybills/:waybillNo/pickup-code` (`transport:write`)
+  issues a code valid for `PICKUP_CODE_TTL_MINUTES` (30) and returns
+  `{ code, expiresAt }` with `201`. Issuing a new code invalidates the previous
+  unused one, so only the newest code can be used.
+- `POST /api/v1/transport/waybills/:waybillNo/pickup-proof`
+  (`transport:write`) takes `{ code, photoFileId?, receivedBy? }`, checks the
+  code is the active one, not expired and matches, then records the proof and
+  consumes the code in the same transaction. A wrong code returns
+  `UNPROCESSABLE` without consuming it, an expired or missing code returns
+  `UNPROCESSABLE`, and a second proof for the waybill returns `CONFLICT`.
+  `photoFileId` is resolved through `FilePort.get` with the caller's tenant, so a
+  file from another tenant is `NOT_FOUND`.
+- `GET /api/v1/transport/waybills/:waybillNo/pickup-proof` (`transport:read`)
+  returns the proof or `NOT_FOUND`.
+
+Code creation and proof recording are written to the audit trail as
+`pickup_code.create` and `pickup_proof.record`. Codes are compared after
+trimming and must be six digits; the receiver is trimmed and capped at 120
+characters.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
@@ -171,6 +197,7 @@ Response:
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)
+- `GET|POST /api/v1/transport/waybills/:waybillNo/pickup-proof`, `POST .../pickup-code`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)
 - `PUT /api/v1/transport/carrier-policy` (`transport:write`)
 - `GET /api/v1/carriers/:id/scorecard` (`transport:read`)

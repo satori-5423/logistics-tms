@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext, Waybill } from "@logistics/contracts";
 import { AppError, IdSchema } from "@logistics/contracts";
-import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import { CarrierScorecardQuerySchema, CarrierScorecardService } from "./carrier-scorecard.ts";
 import type { CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
 import { CarrierPolicyInputSchema } from "./carrier-selection.ts";
@@ -14,6 +14,10 @@ import {
 } from "./waybill-stops.ts";
 import { OptimizeRouteInputSchema, optimizeRoute } from "./route-optimizer.ts";
 import { EvaluateLoadPlanInputSchema, evaluateLoadPlan } from "./load-plan.ts";
+import {
+  CreatePickupProofInputSchema,
+  PickupProofService,
+} from "./pickup-proof.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -35,6 +39,7 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
   const scorecards = new CarrierScorecardService(ctx.db, ctx.ports.tracking, ctx.ports.mdm);
   const deliveryWindows = new DeliveryWindowService(ctx.db);
   const stops = new WaybillStopService(ctx.db);
+  const pickup = new PickupProofService(ctx.db, ctx.ports.files, ctx.ports.audit);
 
   /** Wraps a route param lookup into a 404 when the id is not a uuid. */
   function stopIdOrNotFound(raw: string): string {
@@ -199,6 +204,46 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
     async (request) => {
       const input = parseBody(EvaluateLoadPlanInputSchema, request.body);
       return evaluateLoadPlan(input);
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/waybills/:waybillNo/pickup-code",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      const issued = await pickup.issueCode(tenantId, params.waybillNo, principalOf(request).userId);
+      reply.code(201);
+      return issued;
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/waybills/:waybillNo/pickup-proof",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request, reply) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreatePickupProofInputSchema, request.body);
+      await requireWaybill(tenantId, params.waybillNo);
+      const proof = await pickup.recordProof(tenantId, params.waybillNo, input, principalOf(request).userId);
+      reply.code(201);
+      return proof;
+    },
+  );
+
+  app.get(
+    "/api/v1/transport/waybills/:waybillNo/pickup-proof",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      const proof = await pickup.getProof(tenantId, params.waybillNo);
+      if (!proof) throw new AppError("NOT_FOUND", "pickup proof not found");
+      return proof;
     },
   );
 }

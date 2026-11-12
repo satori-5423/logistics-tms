@@ -57,6 +57,15 @@ export type {
   LoadPlanEvaluation,
 } from "./load-plan.ts";
 export {
+  CreatePickupProofInputSchema,
+  PICKUP_CODE_TTL_MINUTES,
+  PickupProofService,
+  generatePickupCode,
+  mapPickupProof,
+  pickupCodeExpiry,
+} from "./pickup-proof.ts";
+export type { CreatePickupProofInput, IssuedPickupCode, PickupProof } from "./pickup-proof.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,
