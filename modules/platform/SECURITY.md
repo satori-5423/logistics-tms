@@ -50,6 +50,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/notifications/read-all` | `auth`, current user only |
 | GET | `/api/v1/notifications/preferences` | `auth`, current user only |
 | PUT | `/api/v1/notifications/preferences/:type` | `auth`, current user only |
+| GET | `/api/v1/feature-flags` | `auth`, effective values for caller tenant |
 | GET | `/api/v1/customer/api-keys` | `auth`, bound customer only |
 | POST | `/api/v1/customer/api-keys` | `auth`, bound customer only, roles forced to customer |
 | DELETE | `/api/v1/customer/api-keys/:id` | `auth`, bound customer only, own keys only |
@@ -71,6 +72,8 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
 | GET | `/api/v1/audit/export` | `platform:admin`, caller tenant only, max 10000 rows |
+| PUT | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
+| DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
 
 ### Files
 

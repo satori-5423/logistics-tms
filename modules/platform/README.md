@@ -115,11 +115,19 @@ preference is false. Preferences are per user, not per tenant.
 high-cardinality ids, `http_request_duration_seconds` histogram buckets, `outbox_pending` gauge, and
 `process_uptime_seconds`. Restrict access at the network/proxy layer in production.
 
+### Feature flags
+
+`GET /api/v1/feature-flags` returns effective values for the caller's tenant: a tenant override wins over the global
+value, and a key with neither resolves to `false`. `PUT /api/v1/feature-flags/:key` (`platform:admin`) upserts a global
+flag when `tenantId` is omitted or a tenant override when supplied; the body is `{ enabled, description?, tenantId? }`.
+`DELETE /api/v1/feature-flags/:key` (`platform:admin`) removes a tenant override when `?tenantId=` is supplied,
+otherwise the global row. Mutations write `feature_flag.set` / `feature_flag.delete` audit entries.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
 `platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.notification_preference`,
-`platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
+`platform.feature_flag`, `platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
 
