@@ -241,7 +241,7 @@ export default function MdmImportMenu() {
 
       <Snackbar open={notice !== null} autoHideDuration={4000} onClose={() => setNotice(null)}>
         <Alert severity={notice?.severity ?? "info"} onClose={() => setNotice(null)}>
-          {notice ? t(notice.key, { failed: notice.failed }) : ""}
+          {notice ? t(notice.key, { count: notice.failed }) : ""}
         </Alert>
       </Snackbar>
     </>

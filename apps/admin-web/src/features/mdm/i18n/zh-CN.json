@@ -36,7 +36,8 @@
       "summary": "成功 {{succeeded}} 条，失败 {{failed}} 条",
       "failures": "前几条失败",
       "rowFailure": "第 {{line}} 行：{{message}}",
-      "donePartial": "{{failed}} 行导入失败",
+      "donePartial_one": "{{count}} 行导入失败",
+      "donePartial_other": "{{count}} 行导入失败",
       "doneFailed": "导入失败",
       "apiError": {
         "VALIDATION_FAILED": "该行数据未通过校验",

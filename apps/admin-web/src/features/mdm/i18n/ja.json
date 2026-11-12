@@ -36,7 +36,8 @@
       "summary": "成功 {{succeeded}} 件、失敗 {{failed}} 件",
       "failures": "最初の失敗",
       "rowFailure": "{{line}} 行目：{{message}}",
-      "donePartial": "{{failed}} 行のインポートに失敗しました",
+      "donePartial_one": "{{count}} 行のインポートに失敗しました",
+      "donePartial_other": "{{count}} 行のインポートに失敗しました",
       "doneFailed": "インポートに失敗しました",
       "apiError": {
         "VALIDATION_FAILED": "行のデータが検証に失敗しました",
