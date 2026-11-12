@@ -78,6 +78,25 @@ locked while a hold is created, so concurrent holds and allocations cannot
 over-freeze or allocate frozen quantity. Releasing a hold is idempotent and
 restores availability. All queries are tenant scoped.
 
+## Stock adjustments
+
+`inbound.stock_adjustment` records manual corrections with a request and a
+decision. The routes are:
+
+- `GET /api/v1/inbound/stock-adjustments?status=&warehouseId=` (`warehouse:read`)
+- `POST /api/v1/inbound/stock-adjustments` (`warehouse:write`) - body
+  `{ stockId, delta, reason }`, creates a `PENDING` adjustment with the caller
+  as `requestedBy`
+- `POST /api/v1/inbound/stock-adjustments/:id/approve` (`warehouse:write`)
+- `POST /api/v1/inbound/stock-adjustments/:id/reject` (`warehouse:write`)
+
+Only `PENDING` adjustments can be decided; a second decision returns `409`.
+Approval applies `delta` to `qty_on_hand` and marks the adjustment `APPROVED` in
+the same transaction. A negative delta is rejected with `422` when it would make
+availability negative, i.e. when it would leave `qty_allocated + active holds`
+uncovered. Rejection only marks the adjustment `REJECTED`; stock is unchanged.
+The deciding user is stored in `decidedBy` and all writes emit an audit record.
+
 ## Stock aging
 
 `GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
@@ -180,6 +199,7 @@ because no other module consumes dock appointments yet.
 - `src/replenishment.test.ts` - replenishment rule and suggestion query validation (no database).
 - `src/stock-aging.test.ts` - aging bucket boundaries and query validation (no database).
 - `src/stock-holds.test.ts` - hold payload and query validation (no database).
+- `src/stock-adjustments.test.ts` - adjustment payload and query validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -196,6 +216,8 @@ because no other module consumes dock appointments yet.
 - `src/stock-holds.integration.test.ts` - freezing, over-hold rejection,
   concurrent holds, allocation/aging/suggestion availability, release and tenant
   isolation.
+- `src/stock-adjustments.integration.test.ts` - create/approve/reject, negative
+  availability blocking, repeat decisions, tenant isolation and permissions.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.
