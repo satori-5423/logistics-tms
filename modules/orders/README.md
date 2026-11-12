@@ -104,6 +104,28 @@ The snapshot is the order DTO shape without customer/warehouse display names:
 `id`, `reference`, `customerId`, `warehouseId`, `status`, `requestedDate`,
 `remark`, `waybillNo`, `lineCount`, `lines`, `createdAt` and `updatedAt`.
 
+## Order templates
+
+Order templates store a reusable `CreateOrderInput` payload, a cadence and the
+next run date. The background scheduler is intentionally out of scope.
+
+- `GET /api/v1/order-templates` lists tenant templates.
+- `POST /api/v1/order-templates` creates one. The payload is validated with the
+  same `CreateOrderInputSchema` as `POST /api/v1/orders`.
+- `PATCH /api/v1/order-templates/:id` updates name, cadence, next run date,
+  payload or active flag.
+- `DELETE /api/v1/order-templates/:id` removes a template.
+- `GET /api/v1/order-templates/due?asOf=YYYY-MM-DD` returns active templates
+  with `next_run_on <= asOf`; `asOf` defaults to today.
+- `POST /api/v1/order-templates/:id/instantiate` creates an order through the
+  existing order creation path and advances `next_run_on` by one cadence
+  (`DAILY`, `WEEKLY` or `MONTHLY`, clamping month ends).
+
+Template names are unique per tenant. Creating, updating, deleting and
+instantiating write audit entries with action `order_template.*`. If order
+creation fails, `next_run_on` is not advanced. Inactive templates cannot be
+instantiated.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts
