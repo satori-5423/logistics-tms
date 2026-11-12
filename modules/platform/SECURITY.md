@@ -74,6 +74,8 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/audit/export` | `platform:admin`, caller tenant only, max 10000 rows |
 | PUT | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
 | DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
+| GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
+| PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 
 ### Files
 
@@ -215,6 +217,10 @@ Neither module is modified here; they are assigned to their owners.
   deliberately accepted. API limiting keys on the principal, hashed
   Authorization header, or IP and returns `429 RATE_LIMITED` with
   `Retry-After`.
+- Tenant request quotas are cached in-process for 30 seconds and invalidated by
+  quota updates on the same instance; other instances may briefly use the old
+  value. Storage quota checks are read-then-write, so concurrent uploads can
+  overshoot a cap by at most the in-flight file sizes.
 - The limiter keys on `request.ip`; deployments behind a proxy must configure
   Fastify `trustProxy` correctly.
 - Password reset requests are not rate limited yet. They always return 202 and

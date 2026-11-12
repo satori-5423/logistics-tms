@@ -24,8 +24,9 @@ matrix and residual risks are in [SECURITY.md](./SECURITY.md).
 
 Every `/api/v1/` request is guarded by an in-process fixed-minute limit, default 600 requests per minute. The key is
 the authenticated principal (`tenantId + userId`/API key); unauthenticated requests use a SHA-256 hash of the
-`Authorization` header, falling back to the client IP. `RATE_LIMIT_PER_MINUTE=0` disables the guard. Exceeding it
-returns `429` with `{ "error": { "code": "RATE_LIMITED" } }` and `Retry-After`. Health checks and large downloads
+`Authorization` header, falling back to the client IP. A configured tenant `maxRequestsPerMinute` takes priority over
+`RATE_LIMIT_PER_MINUTE`; `RATE_LIMIT_PER_MINUTE=0` disables the fallback. Exceeding the limit returns `429` with
+`{ "error": { "code": "RATE_LIMITED" } }` and `Retry-After`. Health checks and large downloads
 (`GET /api/v1/files/:id`, tracking POD files) are excluded.
 
 ### Refresh tokens
@@ -123,11 +124,21 @@ flag when `tenantId` is omitted or a tenant override when supplied; the body is 
 `DELETE /api/v1/feature-flags/:key` (`platform:admin`) removes a tenant override when `?tenantId=` is supplied,
 otherwise the global row. Mutations write `feature_flag.set` / `feature_flag.delete` audit entries.
 
+### Tenant quotas
+
+`platform:admin` accounts manage per-tenant caps with `GET/PUT /api/v1/platform/tenant-quota` (optional `tenantId`,
+defaulting to the caller's tenant). The body accepts `maxStorageBytes` and `maxRequestsPerMinute`; null or a missing row
+means unlimited. File uploads check the tenant's current `platform.file_object.size_bytes` total and return
+`413 QUOTA_EXCEEDED` when the new file would exceed the storage cap. The API request limiter prefers the tenant's
+`maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches the resolved limit for 30 seconds; quota updates
+invalidate that cache.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
 `platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.notification_preference`,
-`platform.feature_flag`, `platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
+`platform.feature_flag`, `platform.tenant_quota`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
+`platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
 

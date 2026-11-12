@@ -1,14 +1,31 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Db } from "@logistics/contracts";
 
 export const DEFAULT_API_RATE_LIMIT_PER_MINUTE = 600;
 const WINDOW_MS = 60_000;
 const DEFAULT_MAX_KEYS = 10_000;
+const DEFAULT_TENANT_LIMIT_CACHE_MS = 30_000;
+
+interface CachedTenantLimit {
+  limit: number;
+  expiresAt: number;
+}
+
+const tenantLimitCache = new Map<string, CachedTenantLimit>();
+
+/** Drop cached tenant request limits after a quota change. */
+export function invalidateTenantQuotaCache(tenantId?: string): void {
+  if (tenantId === undefined) tenantLimitCache.clear();
+  else tenantLimitCache.delete(tenantId);
+}
 
 export interface ApiRateLimitOptions {
   limitPerMinute?: number;
   now?: () => number;
   maxKeys?: number;
+  db?: Db;
+  tenantLimitCacheMs?: number;
 }
 
 export function apiRateLimitPerMinuteFromEnv(
@@ -49,12 +66,37 @@ export function registerApiRateLimitHook(
   app: FastifyInstance,
   options: ApiRateLimitOptions = {},
 ): void {
-  const limit = options.limitPerMinute ?? apiRateLimitPerMinuteFromEnv();
-  if (limit <= 0) return;
-
+  const defaultLimit = options.limitPerMinute ?? apiRateLimitPerMinuteFromEnv();
   const maxKeys = options.maxKeys ?? DEFAULT_MAX_KEYS;
   const now = options.now ?? (() => Date.now());
+  const cacheMs = options.tenantLimitCacheMs ?? DEFAULT_TENANT_LIMIT_CACHE_MS;
   const buckets = new Map<string, { minute: number; count: number }>();
+
+  async function limitFor(request: FastifyRequest): Promise<number> {
+    const tenantId = request.principal?.tenantId;
+    if (!options.db || !tenantId) return defaultLimit;
+
+    const current = now();
+    const cached = tenantLimitCache.get(tenantId);
+    if (cached && cached.expiresAt > current) return cached.limit;
+
+    let limit = defaultLimit;
+    try {
+      const { rows } = await options.db.query<{ max_requests_per_minute: number | string | null }>(
+        `select max_requests_per_minute from platform.tenant_quota where tenant_id = $1`,
+        [tenantId],
+      );
+      const raw = rows[0]?.["max_requests_per_minute"];
+      if (raw != null) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed >= 0) limit = parsed;
+      }
+    } catch {
+      limit = defaultLimit;
+    }
+    tenantLimitCache.set(tenantId, { limit, expiresAt: current + cacheMs });
+    return limit;
+  }
 
   function evict(minute: number): void {
     if (buckets.size <= maxKeys) return;
@@ -69,6 +111,9 @@ export function registerApiRateLimitHook(
 
   app.addHook("onRequest", async (request, reply) => {
     if (!shouldRateLimit(request)) return;
+
+    const limit = await limitFor(request);
+    if (limit <= 0) return;
 
     const current = now();
     const minute = Math.floor(current / WINDOW_MS);
