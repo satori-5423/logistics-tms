@@ -16,6 +16,20 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Timezone selector
+
+`TimezoneSelect` is a controlled MUI Autocomplete for IANA time zones. It reads `Intl.supportedValuesOf("timeZone")`,
+always includes `UTC`, and falls back to a small common-zone list when the runtime does not expose the API.
+
+```tsx
+<TimezoneSelect value={timeZone} onChange={setTimeZone} />
+```
+
+Props: `value`, `onChange`, optional `label`, `placeholder`, `ariaLabel`, `disabled`, `fullWidth` and `size`. Default
+label/placeholder/no-options copy comes from the `timeZone.*` keys in the ui-kit bundle. Clearing the Autocomplete does
+not call `onChange`; consumers keep the last valid zone until they select another. The component is not wired into a
+page yet.
+
 ## Error views and boundary
 
 - `ErrorBoundary` catches render errors, calls `onError(error, info)` and renders `ServerErrorView` by default. A custom

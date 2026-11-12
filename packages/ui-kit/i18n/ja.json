@@ -96,5 +96,10 @@
     "serverErrorDescription": "ページを表示できませんでした。再試行するかダッシュボードに戻ってください。",
     "retry": "再試行",
     "backToDashboard": "ダッシュボードに戻る"
+  },
+  "timeZone": {
+    "label": "タイムゾーン",
+    "placeholder": "タイムゾーンを検索",
+    "noOptions": "一致するタイムゾーンがありません"
   }
 }

@@ -96,5 +96,10 @@
     "serverErrorDescription": "The page could not be displayed. Try again or return to the dashboard.",
     "retry": "Try again",
     "backToDashboard": "Back to dashboard"
+  },
+  "timeZone": {
+    "label": "Time zone",
+    "placeholder": "Search time zones",
+    "noOptions": "No matching time zones"
   }
 }
