@@ -133,6 +133,31 @@ Stock writes use the same transaction client as the receipt and line updates
 (shared `receiveStockIn` helper), so a failed disposal rolls back both the
 `GOOD` restocks and the `DISPOSED` status.
 
+## Kits (assembly and disassembly)
+
+`inbound.kit` defines one kit per tenant and kit item; `inbound.kit_component`
+lists the component item and its quantity (`> 0`). The routes are:
+
+- `GET /api/v1/inbound/kits` (`warehouse:read`)
+- `POST /api/v1/inbound/kits` (`warehouse:write`) - body
+  `{ kitItemId, components: [{ itemId, quantity }] }`
+- `PATCH /api/v1/inbound/kits/:id` (`warehouse:write`) - replaces the component
+  list
+- `POST /api/v1/inbound/kits/:id/assemble` (`warehouse:write`) - body
+  `{ warehouseId, quantity }`
+- `POST /api/v1/inbound/kits/:id/disassemble` (`warehouse:write`) - same body
+
+Assembly runs in one transaction: the kit row is locked, every component is
+consumed across lots following the configured allocation strategy while
+respecting allocations and active holds, then the kit item is received into
+stock. Disassembly consumes the kit item and receives each component back. If
+any component (or the kit item) is short, the whole operation returns `422` and
+no stock changes. Repeated assemble/disassemble calls are ordinary operations,
+not idempotent retries.
+
+Components are returned to the empty-batch lot during disassembly because the
+original component batches cannot be reconstructed.
+
 ## Stock aging
 
 `GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
@@ -237,6 +262,7 @@ because no other module consumes dock appointments yet.
 - `src/stock-holds.test.ts` - hold payload and query validation (no database).
 - `src/stock-adjustments.test.ts` - adjustment payload and query validation (no database).
 - `src/returns.test.ts` - return receipt and disposition validation (no database).
+- `src/kits.test.ts` - kit definition and operation validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -260,6 +286,8 @@ because no other module consumes dock appointments yet.
 - `src/returns.integration.test.ts` - return creation, GOOD restock, SCRAP/REPAIR
   behaviour, full disposition coverage, repeat disposal, tenant isolation and
   permissions.
+- `src/kits.integration.test.ts` - kit CRUD, assembly/disassembly stock effects,
+  atomic shortage rollback, tenant isolation and permissions.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.

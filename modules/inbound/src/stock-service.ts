@@ -176,6 +176,22 @@ export async function releaseExpiredAllocations(
   return withTransaction(db, (client) => releaseAllocationsIn(client, tenantId, { expired: true }));
 }
 
+/** Warehouse override first, then the tenant default, then FEFO. */
+export async function resolveAllocationStrategyIn(
+  client: Db,
+  tenantId: string,
+  warehouseId: string,
+): Promise<AllocationStrategy> {
+  const { rows } = await client.query<{ strategy: AllocationStrategy }>(
+    `select strategy from inbound.allocation_policy
+      where tenant_id = $1 and (warehouse_id = $2 or warehouse_id is null)
+      order by warehouse_id nulls last
+      limit 1`,
+    [tenantId, warehouseId],
+  );
+  return rows[0]?.strategy ?? DEFAULT_ALLOCATION_STRATEGY;
+}
+
 export class StockService implements StockPort {
   constructor(
     private readonly db: Db,
@@ -226,7 +242,7 @@ export class StockService implements StockPort {
   async allocate(tenantId: string, orderId: string, warehouseId: string, lines: StockLineInput[]): Promise<void> {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
-      const strategy = await this.resolveAllocationStrategy(client, tenantId, warehouseId);
+      const strategy = await resolveAllocationStrategyIn(client, tenantId, warehouseId);
       for (const line of lines) {
         const { rows } = await client.query<LotRow>(
           `select s.id, s.expiry_date, s.created_at,
@@ -283,22 +299,6 @@ export class StockService implements StockPort {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
     });
-  }
-
-  /** Warehouse override first, then the tenant default, then FEFO. */
-  private async resolveAllocationStrategy(
-    client: Db,
-    tenantId: string,
-    warehouseId: string,
-  ): Promise<AllocationStrategy> {
-    const { rows } = await client.query<{ strategy: AllocationStrategy }>(
-      `select strategy from inbound.allocation_policy
-        where tenant_id = $1 and (warehouse_id = $2 or warehouse_id is null)
-        order by warehouse_id nulls last
-        limit 1`,
-      [tenantId, warehouseId],
-    );
-    return rows[0]?.strategy ?? DEFAULT_ALLOCATION_STRATEGY;
   }
 
   private async applyPicks(
