@@ -12,9 +12,15 @@ export type { CarrierScorecard, CarrierScorecardQuery, ContractSummary, TransitS
 export {
   CreateDeliveryWindowInputSchema,
   DeliveryWindowService,
+  LateDeliveryWindowsQuerySchema,
   mapDeliveryWindow,
 } from "./delivery-window.ts";
-export type { CreateDeliveryWindowInput, DeliveryWindow } from "./delivery-window.ts";
+export type {
+  CreateDeliveryWindowInput,
+  DeliveryWindow,
+  LateDeliveryWindow,
+  LateDeliveryWindowsQuery,
+} from "./delivery-window.ts";
 export {
   CreateWaybillStopsInputSchema,
   STOP_STATUSES,

@@ -29,6 +29,32 @@ export const CreateDeliveryWindowInputSchema = z
   });
 export type CreateDeliveryWindowInput = z.infer<typeof CreateDeliveryWindowInputSchema>;
 
+const optionalTimestamp = z
+  .union([TimestampSchema, z.literal("")])
+  .optional()
+  .transform((value) => (value === "" ? undefined : value));
+
+/** Query parameters of the late window report. */
+export const LateDeliveryWindowsQuerySchema = z.object({ asOf: optionalTimestamp });
+export type LateDeliveryWindowsQuery = z.infer<typeof LateDeliveryWindowsQuerySchema>;
+
+export interface LateDeliveryWindow {
+  waybillNo: string;
+  windowStart: string;
+  windowEnd: string;
+  status: string;
+  /** Whole minutes past `windowEnd` at `asOf`, rounded up. */
+  minutesLate: number;
+}
+
+interface LateDeliveryWindowRow {
+  waybill_no: string;
+  starts_at: Date | string;
+  ends_at: Date | string;
+  status: string;
+  minutes_late: number;
+}
+
 interface DeliveryWindowRow {
   id: string;
   waybill_no: string;
@@ -84,5 +110,36 @@ export class DeliveryWindowService {
       [tenantId, waybillNo, id],
     );
     return Boolean(rowCount);
+  }
+
+  /**
+   * Windows whose end has passed at `asOf` while the waybill is still open.
+   * DELIVERED and CANCELLED waybills are not late, and `asOf` exactly at the
+   * window end is still on time. Minutes are rounded up so a window that ended
+   * seconds ago already reports one minute.
+   */
+  async late(tenantId: string, asOf: string): Promise<LateDeliveryWindow[]> {
+    const { rows } = await this.db.query<LateDeliveryWindowRow>(
+      `select w.waybill_no,
+              w.starts_at,
+              w.ends_at,
+              b.status,
+              ceil(extract(epoch from ($2::timestamptz - w.ends_at)) / 60)::int as minutes_late
+         from transport.delivery_window w
+         join transport.waybill b
+           on b.tenant_id = w.tenant_id and b.waybill_no = w.waybill_no
+        where w.tenant_id = $1
+          and w.ends_at < $2::timestamptz
+          and b.status not in ('DELIVERED', 'CANCELLED')
+        order by minutes_late desc, w.waybill_no asc, w.starts_at asc`,
+      [tenantId, asOf],
+    );
+    return rows.map((row) => ({
+      waybillNo: row.waybill_no,
+      windowStart: iso(row.starts_at),
+      windowEnd: iso(row.ends_at),
+      status: row.status,
+      minutesLate: Number(row.minutes_late),
+    }));
   }
 }

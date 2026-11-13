@@ -88,6 +88,22 @@ waybill, a malformed window id or a window owned by another tenant is `NOT_FOUND
 instead of leaking data. The `starts_at < ends_at` rule is enforced by both the
 request schema and a database check constraint.
 
+### Late windows
+
+`GET /api/v1/transport/delivery-windows/late?asOf=` (`transport:read`) reports
+windows that have already closed while the waybill is still open. It is a read
+only report: no notification is sent and no status changes.
+
+- `asOf` is an optional ISO-8601 timestamp with an offset, defaulting to now.
+- A window is late when `ends_at < asOf` and the waybill status is neither
+  `DELIVERED` nor `CANCELLED`. `CANCELLED` is not part of the current
+  `WaybillStatus` enum yet but is excluded defensively for callers that store it.
+- Items contain `waybillNo`, `windowStart`, `windowEnd`, `status` and
+  `minutesLate` (whole minutes rounded up, so a window that ended a second ago
+  reports `1`). A window ending exactly at `asOf` is still on time.
+- Items are ordered by `minutesLate` descending, then waybill number and window
+  start, and windows whose waybill is missing are ignored.
+
 ## Multi-stop delivery
 
 `transport.waybill_stop` holds the ordered stops of a multi-stop waybill. Each
@@ -217,6 +233,7 @@ waybill, a malformed document id or another tenant's document is `NOT_FOUND`.
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
+- `GET /api/v1/transport/delivery-windows/late` (`transport:read`)
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)

@@ -6,6 +6,7 @@ import { CarrierScorecardQuerySchema, CarrierScorecardService } from "./carrier-
 import type { CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
 import { CarrierPolicyInputSchema } from "./carrier-selection.ts";
 import { CreateDeliveryWindowInputSchema, DeliveryWindowService } from "./delivery-window.ts";
+import { LateDeliveryWindowsQuerySchema } from "./delivery-window.ts";
 import type { WaybillService } from "./waybill-service.ts";
 import {
   CreateWaybillStopsInputSchema,
@@ -96,6 +97,16 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
         from: query.from ?? null,
         to: query.to ?? null,
       });
+    },
+  );
+
+  app.get(
+    "/api/v1/transport/delivery-windows/late",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const query = parseQuery(LateDeliveryWindowsQuerySchema, request.query);
+      const asOf = query.asOf ?? new Date().toISOString();
+      return { asOf, items: await deliveryWindows.late(tenantOf(request), asOf) };
     },
   );
 

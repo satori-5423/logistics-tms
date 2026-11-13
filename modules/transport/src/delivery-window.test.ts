@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CreateDeliveryWindowInputSchema } from "./delivery-window.ts";
+import {
+  CreateDeliveryWindowInputSchema,
+  LateDeliveryWindowsQuerySchema,
+} from "./delivery-window.ts";
 
 describe("CreateDeliveryWindowInputSchema", () => {
   it("accepts a window with an optional note", () => {
@@ -50,5 +53,19 @@ describe("CreateDeliveryWindowInputSchema", () => {
         note: "x".repeat(501),
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("LateDeliveryWindowsQuerySchema", () => {
+  it("accepts an optional asOf timestamp", () => {
+    expect(LateDeliveryWindowsQuerySchema.parse({})).toEqual({ asOf: undefined });
+    expect(LateDeliveryWindowsQuerySchema.parse({ asOf: "2026-12-11T12:00:00+08:00" })).toEqual({
+      asOf: "2026-12-11T12:00:00+08:00",
+    });
+    expect(LateDeliveryWindowsQuerySchema.parse({ asOf: "" })).toEqual({ asOf: undefined });
+  });
+
+  it("rejects timestamps without an offset", () => {
+    expect(LateDeliveryWindowsQuerySchema.safeParse({ asOf: "2026-12-11T12:00:00" }).success).toBe(false);
   });
 });
