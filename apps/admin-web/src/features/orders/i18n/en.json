@@ -22,6 +22,15 @@
     "detailTitle": "Order",
     "tracking": "Tracking",
     "noTracking": "No waybill yet",
+    "timeline": {
+      "title": "Timeline",
+      "created": "Order created",
+      "revision": "Revision {{revision}}",
+      "lines": "Lines: {{count}}",
+      "waybill": "Waybill: {{waybill}}",
+      "noWaybill": "none",
+      "empty": "No timeline entries yet."
+    },
     "waybill": "Waybill",
     "barcode": "Barcode",
     "waybillBarcodeTitle": "Waybill barcode",

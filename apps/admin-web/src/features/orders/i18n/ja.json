@@ -22,6 +22,15 @@
     "detailTitle": "受注",
     "tracking": "追跡",
     "noTracking": "送り状はまだありません",
+    "timeline": {
+      "title": "タイムライン",
+      "created": "受注作成",
+      "revision": "リビジョン {{revision}}",
+      "lines": "明細：{{count}}",
+      "waybill": "送り状番号：{{waybill}}",
+      "noWaybill": "なし",
+      "empty": "タイムラインの記録がありません。"
+    },
     "waybill": "送り状番号",
     "barcode": "バーコード",
     "waybillBarcodeTitle": "送り状バーコード",

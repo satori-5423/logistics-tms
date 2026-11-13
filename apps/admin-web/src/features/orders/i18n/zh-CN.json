@@ -22,6 +22,15 @@
     "detailTitle": "订单",
     "tracking": "物流轨迹",
     "noTracking": "尚未生成运单",
+    "timeline": {
+      "title": "时间线",
+      "created": "订单创建",
+      "revision": "修订 {{revision}}",
+      "lines": "明细：{{count}}",
+      "waybill": "运单号：{{waybill}}",
+      "noWaybill": "无",
+      "empty": "暂无时间线记录。"
+    },
     "waybill": "运单号",
     "barcode": "条码",
     "waybillBarcodeTitle": "运单条码",

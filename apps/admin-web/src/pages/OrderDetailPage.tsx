@@ -10,6 +10,7 @@ import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
+import OrderTimeline from "../features/orders/OrderTimeline.tsx";
 import { isForbidden, type OrderAction } from "../features/orders/lib.ts";
 
 const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
@@ -29,6 +30,10 @@ export default function OrderDetailPage() {
   const [barcodeOpen, setBarcodeOpen] = useState(false);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
+  const timeline = useQuery({
+    queryKey: ["orders", orderId, "timeline"],
+    queryFn: () => api.orders.timeline(orderId),
+  });
   const tracking = useQuery({
     queryKey: ["tracking", order.data?.waybillNo],
     queryFn: () => api.tracking.get(order.data!.waybillNo!),
@@ -151,6 +156,12 @@ export default function OrderDetailPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      <OrderTimeline
+        entries={timeline.data?.items ?? []}
+        loading={timeline.isLoading}
+        error={timeline.error}
+      />
 
       <Card>
         <CardContent>
