@@ -6,6 +6,7 @@ import { createPlatformEventHandlers } from "./events.ts";
 import { registerApiRateLimitHook } from "./api-rate-limit.ts";
 import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
 import { registerFeatureFlagRoutes } from "./feature-flag-routes.ts";
+import { registerHealthRoutes } from "./health-routes.ts";
 import { registerMetrics } from "./metrics.ts";
 import { registerNotificationRoutes } from "./notification-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
@@ -34,6 +35,7 @@ export const platformModule: AppModule = {
     registerMetrics(app, ctx.db);
     registerApiRateLimitHook(app, { db: ctx.db });
     registerPlatformRoutes(app, ctx);
+    registerHealthRoutes(app, ctx);
     registerTenantQuotaRoutes(app, ctx);
     registerSessionRoutes(app, ctx);
     registerCustomerApiKeyRoutes(app, ctx);

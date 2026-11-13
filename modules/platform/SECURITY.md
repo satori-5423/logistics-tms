@@ -76,6 +76,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
 | GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 | PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
+| GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
 
 ### Files
 
@@ -221,6 +222,9 @@ Neither module is modified here; they are assigned to their owners.
   quota updates on the same instance; other instances may briefly use the old
   value. Storage quota checks are read-then-write, so concurrent uploads can
   overshoot a cap by at most the in-flight file sizes.
+- The health endpoint treats any unprocessed outbox row as degraded. Busy
+  deployments may later prefer an age/count threshold instead of reporting on
+  every transient pending event.
 - The limiter keys on `request.ip`; deployments behind a proxy must configure
   Fastify `trustProxy` correctly.
 - Password reset requests are not rate limited yet. They always return 202 and

@@ -133,6 +133,13 @@ means unlimited. File uploads check the tenant's current `platform.file_object.s
 `maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches the resolved limit for 30 seconds; quota updates
 invalidate that cache.
 
+### System health
+
+`GET /api/v1/platform/health` (`platform:admin`) reports database latency, unprocessed outbox count and oldest age,
+file storage bytes/count, and process uptime. Any pending outbox event marks the report `degraded`; a failed outbox or
+storage query also degrades it while returning `200`. A failed `select 1` returns `503` with `status: "unhealthy"`.
+Each report includes an `issues` array naming failed or degraded components.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
