@@ -43,6 +43,22 @@ docs/               架构、ADR、模块规格
 scripts/            迁移、种子数据、边界/三语/ASCII 检查
 ```
 
+## Docker 演示
+
+最快看到演示账号和种子数据的方式：
+
+```sh
+docker compose up --build
+```
+
+- 管理端：http://localhost:18080
+- 客户门户：http://localhost:18081
+- API：http://localhost:18082
+- `docker compose down -v` 会删除数据库和上传文件卷
+
+`migrate` 服务会执行全部 `modules/*/db/migrations/*.sql`，然后加载
+[`db/demo.sql`](db/demo.sql) 中的演示数据；`npm run db:seed` 使用同一份数据。
+
 ## 快速开始
 
 ```sh
@@ -67,7 +83,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 | `staff` | `Staff#2026` | 运营 |
 | `warehouse` | `Warehouse#2026` | 仓库 |
 | `finance` | `Finance#2026` | 财务 |
-| `customer1` | `Customer#2026` | 客户（已绑定 Aurora Retail） |
+| `customer` | `Customer#2026` | 客户（已绑定 Aurora Retail） |
 
 客户门户支持自助注册。新账号为 `pending` 状态，在工作人员把它绑定到客户档案之前看不到任何业务数据。
 

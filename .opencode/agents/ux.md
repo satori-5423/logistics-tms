@@ -57,7 +57,7 @@ inconsistent behaviour between languages, roles or screen sizes.
 | Operations staff | `staff` | `Staff#2026` |
 | Warehouse operator | `warehouse` | `Warehouse#2026` |
 | Finance | `finance` | `Finance#2026` |
-| Existing customer | `customer1` | `Customer#2026` |
+| Existing customer | `customer` | `Customer#2026` |
 | New customer | self register in the portal | your choice |
 
 Use the language switcher (English / Simplified Chinese / Japanese) and both a wide and a narrow window. Check the three languages

@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     app.log.info({ module: module.name }, "module routes registered");
   }
 
-  await app.listen({ port: config.apiPort, host: "127.0.0.1" });
+  await app.listen({ port: config.apiPort, host: process.env["API_HOST"] ?? "127.0.0.1" });
   app.log.info({ port: config.apiPort, modules: modules.map((m) => m.name) }, "api listening");
 
   const shutdown = async (signal: string): Promise<void> => {

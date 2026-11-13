@@ -7,7 +7,7 @@ setup("sign in as admin", async ({ page }) => {
 });
 
 setup("sign in as customer", async ({ page }) => {
-  await loginAs(page, CUSTOMER_URL, "customer1", "Customer#2026");
+  await loginAs(page, CUSTOMER_URL, "customer", "Customer#2026");
   await page.context().storageState({ path: "e2e/.auth/customer.json" });
 });
 

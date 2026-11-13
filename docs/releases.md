@@ -43,7 +43,7 @@ normal development:
 
 - account: `logistics-agent-ux`;
 - scope: the running admin console and customer portal at the tagged commit;
-- personas: admin, staff, warehouse, finance, `customer1`, self-registered
+- personas: admin, staff, warehouse, finance, `customer`, self-registered
   customer;
 - languages: English, Simplified Chinese, Japanese;
 - viewports: wide and narrow;

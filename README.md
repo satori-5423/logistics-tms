@@ -44,6 +44,23 @@ docs/               architecture, ADRs, module specs
 scripts/            migrations, seed, boundary/i18n/ascii checks
 ```
 
+## Docker demo
+
+The fastest way to see the demo accounts and the seeded walking skeleton:
+
+```sh
+docker compose up --build
+```
+
+- admin console: http://localhost:18080
+- customer portal: http://localhost:18081
+- API: http://localhost:18082
+- `docker compose down -v` removes the database and uploads volumes
+
+The `migrate` service applies all `modules/*/db/migrations/*.sql` files and then
+loads the demo dataset from [`db/demo.sql`](db/demo.sql). The same dataset is
+used by `npm run db:seed`.
+
 ## Quick start
 
 ```sh
@@ -68,7 +85,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 | `staff` | `Staff#2026` | staff |
 | `warehouse` | `Warehouse#2026` | warehouse |
 | `finance` | `Finance#2026` | finance |
-| `customer1` | `Customer#2026` | customer (bound to Aurora Retail) |
+| `customer` | `Customer#2026` | customer (bound to Aurora Retail) |
 
 The customer portal also allows self registration. A new account starts in `pending` state and cannot see business
 data until staff binds it to a customer record.

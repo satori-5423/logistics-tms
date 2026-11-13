@@ -1,0 +1,10 @@
+node_modules
+.git
+.direnv
+.worktrees
+test-results
+var
+*.log
+.env
+.env.*
+!.env.example

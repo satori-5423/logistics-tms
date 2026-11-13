@@ -44,6 +44,22 @@ docs/               アーキテクチャ、ADR、モジュール仕様
 scripts/            マイグレーション、シード、境界/多言語/ASCII 検査
 ```
 
+## Docker デモ
+
+デモアカウントとシードデータを最短で確認する方法:
+
+```sh
+docker compose up --build
+```
+
+- 管理画面: http://localhost:18080
+- 顧客ポータル: http://localhost:18081
+- API: http://localhost:18082
+- `docker compose down -v` でデータベースとアップロード用ボリュームを削除
+
+`migrate` サービスがすべての `modules/*/db/migrations/*.sql` を適用し、
+[`db/demo.sql`](db/demo.sql) のデモデータを投入します。`npm run db:seed` も同じデータを使います。
+
 ## クイックスタート
 
 ```sh
@@ -68,7 +84,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 | `staff` | `Staff#2026` | オペレーション |
 | `warehouse` | `Warehouse#2026` | 倉庫 |
 | `finance` | `Finance#2026` | 経理 |
-| `customer1` | `Customer#2026` | 顧客（Aurora Retail に紐付け） |
+| `customer` | `Customer#2026` | 顧客（Aurora Retail に紐付け） |
 
 顧客ポータルはセルフ登録に対応しています。新規アカウントは `pending` 状態で、スタッフが顧客情報に紐付けるまで
 業務データは表示されません。
