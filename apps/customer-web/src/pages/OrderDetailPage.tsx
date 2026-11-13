@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
+import { Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -6,6 +6,7 @@ import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import PodList from "../features/tracking/PodList.tsx";
+import TrackingTimeline from "../features/tracking/TrackingTimeline.tsx";
 
 export default function OrderDetailPage() {
   const { t, i18n } = useTranslation();
@@ -15,9 +16,10 @@ export default function OrderDetailPage() {
 
   const order = useQuery({ queryKey: ["my-orders", orderId], queryFn: () => api.orders.get(orderId) });
   const tracking = useQuery({
-    queryKey: ["tracking", order.data?.waybillNo],
-    queryFn: () => api.tracking.get(order.data!.waybillNo!),
+    queryKey: ["public-tracking", order.data?.waybillNo],
+    queryFn: () => api.tracking.publicGet(order.data!.waybillNo!),
     enabled: Boolean(order.data?.waybillNo),
+    retry: false,
   });
 
   if (order.isLoading) return <LoadingBlock />;
@@ -84,34 +86,12 @@ export default function OrderDetailPage() {
             <Typography variant="body2" color="text.secondary">
               {t("orders.noTracking")}
             </Typography>
-          ) : tracking.isLoading ? (
-            <LoadingBlock height={120} />
           ) : (
-            <Stack spacing={1.5}>
-              {(tracking.data?.events ?? []).map((event) => (
-                <Stack key={event.id} direction="row" spacing={1.5} alignItems="flex-start">
-                  <Box
-                    sx={{
-                      mt: 0.6,
-                      width: 10,
-                      height: 10,
-                      borderRadius: "50%",
-                      flexShrink: 0,
-                      bgcolor: event.status === "DELIVERED" ? "success.main" : "primary.main",
-                    }}
-                  />
-                  <Box>
-                    <Typography variant="body2">
-                      {t(`status.${event.status}`, { defaultValue: event.status })}
-                      {event.location ? ` - ${event.location}` : ""}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {new Date(event.occurredAt).toLocaleString(i18n.language)}
-                    </Typography>
-                  </Box>
-                </Stack>
-              ))}
-            </Stack>
+            <TrackingTimeline
+              events={tracking.data?.events}
+              loading={tracking.isLoading}
+              error={tracking.isError ? tracking.error : null}
+            />
           )}
         </CardContent>
       </Card>
