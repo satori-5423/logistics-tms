@@ -63,6 +63,16 @@ export interface OrderTimelineEntry {
   waybillNo: string | null;
 }
 
+/** Platform dependency health snapshot. */
+export interface PlatformHealth {
+  status: "ok" | "degraded" | "unhealthy";
+  database: { ok: boolean; latencyMs: number };
+  outbox: { pending: number | null; oldestAgeSeconds: number | null };
+  storage: { usedBytes: number | null; fileCount: number | null };
+  uptimeSeconds: number;
+  issues: string[];
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -228,6 +238,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         request<{ type: string; in_app: boolean; email: boolean }>("PUT", `/api/v1/notifications/preferences/${encodeURIComponent(type)}`, input),
     },
     platform: {
+      health: () => get<PlatformHealth>("/api/v1/platform/health"),
       listUsers: (query: { status?: string; q?: string } = {}) => {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
