@@ -8,6 +8,7 @@ import type {
   Item,
   Warehouse,
 } from "@logistics/contracts";
+import type { DuplicateCustomer } from "./duplicates.ts";
 import type {
   Address,
   AddressFilters,
@@ -375,6 +376,23 @@ export class MdmRepository {
       [tenantId, id],
     );
     return rows[0] ? mapCustomer(rows[0]) : null;
+  }
+
+  async listCustomersForDuplicateScan(tenantId: string): Promise<DuplicateCustomer[]> {
+    const { rows } = await this.db.query(
+      `select id, code, name, email, contact_phone
+         from mdm.customer
+        where tenant_id = $1
+        order by created_at asc`,
+      [tenantId],
+    );
+    return rows.map((row) => ({
+      id: String(row["id"]),
+      code: String(row["code"]),
+      name: String(row["name"]),
+      email: row["email"] == null ? null : String(row["email"]),
+      phone: row["contact_phone"] == null ? null : String(row["contact_phone"]),
+    }));
   }
 
   async getCustomerCreditLimit(

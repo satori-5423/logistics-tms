@@ -143,19 +143,22 @@ describeWithDb("mdm update and archive routes", () => {
       tenant?: string;
       code?: string;
       name?: string;
+      email?: string | null;
       contactName?: string | null;
       contactPhone?: string | null;
     } = {},
   ): Promise<string> {
     const id = randomUUID();
     await pool.query(
-      `insert into mdm.customer (id, tenant_id, code, name, contact_name, contact_phone, city)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
+      `insert into mdm.customer
+         (id, tenant_id, code, name, email, contact_name, contact_phone, city)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         id,
         overrides.tenant ?? tenantId,
         overrides.code ?? `CUS-${id.slice(0, 8)}`,
         overrides.name ?? "Customer",
+        overrides.email === undefined ? null : overrides.email,
         overrides.contactName === undefined ? null : overrides.contactName,
         overrides.contactPhone === undefined ? null : overrides.contactPhone,
         "Shanghai",
@@ -2725,5 +2728,79 @@ describeWithDb("mdm update and archive routes", () => {
       payload: { creditLimit: 123 },
     });
     expect(patch.statusCode).toBe(404);
+  });
+
+  it("detects duplicate customers by normalized name, email and phone", async () => {
+    const first = await seedCustomer({
+      name: "Acme Ltd",
+      email: "sales@acme.com",
+      contactPhone: "+86-21-5555-0101",
+    });
+    const second = await seedCustomer({
+      name: " acme ltd ",
+      email: "SALES@ACME.COM",
+      contactPhone: "862155550101",
+    });
+    await seedCustomer({ name: "Beta", email: null, contactPhone: null });
+    const fourth = await seedCustomer({ name: "Acme Ltd", email: "other@acme.com" });
+    const otherTenant = await seedCustomer({
+      tenant: otherTenantId,
+      name: "Acme Ltd",
+      email: "sales@acme.com",
+      contactPhone: "+86-21-5555-0101",
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/customers/duplicates",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().items).toHaveLength(3);
+
+    const nameGroup = response.json().items.find(
+      (group: { matchType: string }) => group.matchType === "name",
+    );
+    const emailGroup = response.json().items.find(
+      (group: { matchType: string }) => group.matchType === "email",
+    );
+    const phoneGroup = response.json().items.find(
+      (group: { matchType: string }) => group.matchType === "phone",
+    );
+    expect(nameGroup).toMatchObject({ key: "acme ltd" });
+    expect(nameGroup.customers.map((customer: { id: string }) => customer.id)).toEqual([
+      first,
+      second,
+      fourth,
+    ]);
+    expect(emailGroup).toMatchObject({ key: "sales@acme.com" });
+    expect(emailGroup.customers.map((customer: { id: string }) => customer.id)).toEqual([
+      first,
+      second,
+    ]);
+    expect(phoneGroup).toMatchObject({ key: "862155550101" });
+    expect(phoneGroup.customers.map((customer: { id: string }) => customer.id)).toEqual([
+      first,
+      second,
+    ]);
+
+    const allIds = response
+      .json()
+      .items.flatMap((group: { customers: Array<{ id: string }> }) =>
+        group.customers.map((customer) => customer.id),
+      );
+    expect(allIds).not.toContain(otherTenant);
+  });
+
+  it("ignores empty values when detecting duplicate customers", async () => {
+    await seedCustomer({ name: "Alpha", email: "", contactPhone: "" });
+    await seedCustomer({ name: "Beta", email: null, contactPhone: null });
+    await seedCustomer({ name: "Gamma" });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/customers/duplicates",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().items).toEqual([]);
   });
 });

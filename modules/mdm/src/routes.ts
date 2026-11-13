@@ -13,6 +13,7 @@ import {
   tenantOf,
   withTransaction,
 } from "@logistics/module-platform";
+import { detectCustomerDuplicates } from "./duplicates.ts";
 import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 import {
   AddressListQuery,
@@ -243,6 +244,16 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
         pageSize,
         total: Number(countRows[0]?.["total"] ?? 0),
       };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/customers/duplicates",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customers = await repository.listCustomersForDuplicateScan(tenantId);
+      return { items: detectCustomerDuplicates(customers) };
     },
   );
 

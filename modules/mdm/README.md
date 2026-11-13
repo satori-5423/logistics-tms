@@ -14,6 +14,7 @@ never query `mdm.*` tables.
 | POST | `/api/v1/mdm/customers` | `mdm:write` | Create a customer |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` | Update customer fields |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` | Archive a customer |
+| GET | `/api/v1/mdm/customers/duplicates` | `mdm:read` | Detect duplicate customers by name/email/phone |
 | GET | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:read` | Read a customer's credit limit |
 | PATCH | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:write` | Set or clear a customer's credit limit |
 | GET | `/api/v1/mdm/customers/:id/contacts` | `mdm:read` | List customer contacts |
@@ -84,6 +85,21 @@ never query `mdm.*` tables.
   returns `CONFLICT` (409).
 - Successful updates write an audit entry through `ctx.ports.audit` with action
   `<entity>.update` and the changed field names.
+
+## Duplicate customer detection
+
+`GET /api/v1/mdm/customers/duplicates` is a read-only helper for finding potential
+duplicates in the current tenant. It groups customers by normalized name, email and
+phone:
+
+- name / email: trim and lowercase
+- phone: keep digits only
+- empty normalized values do not participate in matching
+
+The response is `{ items: [{ key, matchType, customers }] }`; each group contains at
+least two customers with `{ id, code, name, email, phone }`. `matchType` is `name`,
+`email` or `phone`, and the endpoint returns at most 100 groups. This endpoint does not
+merge records or change customer data.
 
 ## Customer credit limits
 
@@ -313,7 +329,8 @@ does not delete the underlying file. Create and delete write audit entries with 
 
 - `src/schemas.test.ts` covers update, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, and customer credit-limit set/clear/validation/isolation.
+- `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation, and duplicate-customer detection/tenant isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.
