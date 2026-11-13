@@ -10,6 +10,7 @@ import type {
   InvoiceDetail,
   Item,
   Order,
+  OrderStatus,
   Page,
   Pod,
   PublicTracking,
@@ -49,6 +50,17 @@ export interface Principal {
   roles: string[];
   permissions: string[];
   customerId?: string;
+}
+
+/** One entry in an order's audit timeline. */
+export interface OrderTimelineEntry {
+  type: "CREATED" | "REVISION";
+  revision: number | null;
+  createdAt: string;
+  actorUserId: string | null;
+  status: OrderStatus;
+  lineCount: number;
+  waybillNo: string | null;
 }
 
 export interface CarrierRate {
@@ -335,6 +347,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       allocate: (id: string) => post<Order>(`/api/v1/orders/${id}/allocate`),
       ship: (id: string) => post<Order>(`/api/v1/orders/${id}/ship`),
       cancel: (id: string) => post<{ ok: boolean }>(`/api/v1/orders/${id}/cancel`),
+      timeline: (id: string) =>
+        get<{ items: OrderTimelineEntry[] }>(`/api/v1/orders/${encodeURIComponent(id)}/timeline`),
     },
     stock: {
       list: (warehouseId?: string) =>
