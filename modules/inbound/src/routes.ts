@@ -22,6 +22,7 @@ import {
   UpdateReplenishmentRuleInputSchema,
 } from "./replenishment.ts";
 import { StockAgingQuerySchema, StockAgingService } from "./stock-aging.ts";
+import { releaseExpiredAllocations } from "./stock-service.ts";
 import {
   CreateStockHoldInputSchema,
   ListStockHoldsQuerySchema,
@@ -79,6 +80,22 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
         ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
         asOf,
       });
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/allocations/release-expired",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const released = await releaseExpiredAllocations(ctx.db, tenantId);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "allocation.release_expired",
+        entity: "allocation",
+        data: released,
+      });
+      return released;
     },
   );
 

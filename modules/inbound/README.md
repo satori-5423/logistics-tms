@@ -60,6 +60,18 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## Allocation expiry
+
+`inbound.allocation` rows carry `expires_at`. New allocations receive
+`now() + ALLOCATION_TTL_MINUTES` (default `30`, override with the
+`ALLOCATION_TTL_MINUTES` environment variable). There is no background worker.
+
+`POST /api/v1/inbound/allocations/release-expired` (`warehouse:write`) releases
+every allocation of the tenant whose `expires_at <= now()`. It locks the rows,
+decrements the matching `qty_allocated`, deletes the allocations and returns
+`{ lines, quantity }` in one transaction. Calling it again returns
+`{ lines: 0, quantity: 0 }`, so an external scheduler can call it repeatedly.
+
 ## Stock holds
 
 `inbound.stock_hold` freezes part of a lot's available quantity (quality
@@ -231,6 +243,8 @@ because no other module consumes dock appointments yet.
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
   release restoring availability, and two concurrent allocations competing for
   the same stock.
+- `src/allocation-expiry.integration.test.ts` - default TTL, releasing expired
+  allocations, leaving live ones, idempotency and tenant isolation.
 - `src/allocation-policy-settings.integration.test.ts` - policy read/write,
   warehouse overrides, tenant isolation, permissions and the three strategies
   driving real allocations.

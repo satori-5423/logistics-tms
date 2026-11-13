@@ -32,13 +32,24 @@ interface LotRow {
   available: number | string;
 }
 
-interface AllocationRow {
-  stock_id: string;
-  quantity: number | string;
-}
-
 function epochMillis(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
+const DEFAULT_ALLOCATION_TTL_MINUTES = 30;
+
+/** Allocation TTL in minutes, overridable with ALLOCATION_TTL_MINUTES. */
+export function allocationTtlMinutes(): number {
+  const raw = Number(process.env["ALLOCATION_TTL_MINUTES"] ?? DEFAULT_ALLOCATION_TTL_MINUTES);
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_ALLOCATION_TTL_MINUTES;
+  return Math.floor(raw);
+}
+
+export interface AllocationReleaseSummary {
+  /** Number of allocation rows released. */
+  lines: number;
+  /** Total quantity released back to availability. */
+  quantity: number;
 }
 
 export type ReceiveStockInput = Parameters<StockPort["receiveStock"]>[0];
@@ -99,6 +110,70 @@ export async function receiveStockIn(
     { ...row, qty_held: heldRows[0]?.held ?? 0 },
     names.get(row.item_id) ?? row.item_id,
   );
+}
+
+interface AllocationRowForRelease {
+  id: string;
+  stock_id: string;
+  quantity: number | string;
+}
+
+/**
+ * Release allocations selected by order or expiry. Rows are locked and visited
+ * in stock id order so concurrent release/allocate transactions take stock
+ * locks consistently. The same helper backs `release(order)` and the expired
+ * allocation endpoint.
+ */
+async function releaseAllocationsIn(
+  db: Db,
+  tenantId: string,
+  filter: { orderId?: string; expired?: boolean },
+): Promise<AllocationReleaseSummary> {
+  const params: unknown[] = [tenantId];
+  const conditions = ["tenant_id = $1"];
+  if (filter.orderId) {
+    params.push(filter.orderId);
+    conditions.push(`order_id = $${params.length}`);
+  }
+  if (filter.expired) conditions.push("expires_at <= now()");
+
+  const { rows } = await db.query<AllocationRowForRelease>(
+    `select id, stock_id, quantity
+       from inbound.allocation
+      where ${conditions.join(" and ")}
+      order by stock_id asc, id asc
+      for update`,
+    params,
+  );
+
+  const byStock = new Map<string, number>();
+  let quantity = 0;
+  for (const row of rows) {
+    const rowQuantity = Number(row.quantity);
+    quantity += rowQuantity;
+    byStock.set(row.stock_id, (byStock.get(row.stock_id) ?? 0) + rowQuantity);
+  }
+  for (const [stockId, released] of byStock) {
+    await db.query(
+      `update inbound.stock set qty_allocated = greatest(0, qty_allocated - $2) where id = $1`,
+      [stockId, released],
+    );
+  }
+  if (rows.length > 0) {
+    await db.query(
+      `delete from inbound.allocation where ${conditions.join(" and ")}`,
+      params,
+    );
+  }
+  return { lines: rows.length, quantity };
+}
+
+/** Release every allocation whose expires_at is in the past. Idempotent. */
+export async function releaseExpiredAllocations(
+  db: Db,
+  tenantId: string,
+): Promise<AllocationReleaseSummary> {
+  return withTransaction(db, (client) => releaseAllocationsIn(client, tenantId, { expired: true }));
 }
 
 export class StockService implements StockPort {
@@ -250,9 +325,10 @@ export class StockService implements StockPort {
         throw new AppError("CONFLICT", "stock changed during allocation", { stockId: pick.lotId });
       }
       await client.query(
-        `insert into inbound.allocation (id, tenant_id, order_id, stock_id, quantity)
-         values ($1, $2, $3, $4, $5)`,
-        [randomUUID(), tenantId, orderId, pick.lotId, pick.quantity],
+        `insert into inbound.allocation
+           (id, tenant_id, order_id, stock_id, quantity, expires_at)
+         values ($1, $2, $3, $4, $5, now() + make_interval(mins => $6))`,
+        [randomUUID(), tenantId, orderId, pick.lotId, pick.quantity, allocationTtlMinutes()],
       );
     }
     if (planned < requested) {
@@ -263,30 +339,8 @@ export class StockService implements StockPort {
     }
   }
 
-  /**
-   * Release every allocation of an order. Rows are visited in stock id order so
-   * concurrent release/allocate transactions take stock locks in the same
-   * order.
-   */
   private async releaseIn(client: Db, tenantId: string, orderId: string): Promise<void> {
-    const { rows } = await client.query<AllocationRow>(
-      `select stock_id, sum(quantity)::int as quantity
-         from inbound.allocation
-        where tenant_id = $1 and order_id = $2
-        group by stock_id
-        order by stock_id`,
-      [tenantId, orderId],
-    );
-    for (const row of rows) {
-      await client.query(
-        `update inbound.stock set qty_allocated = greatest(0, qty_allocated - $2) where id = $1`,
-        [row.stock_id, Number(row.quantity)],
-      );
-    }
-    await client.query(`delete from inbound.allocation where tenant_id = $1 and order_id = $2`, [
-      tenantId,
-      orderId,
-    ]);
+    await releaseAllocationsIn(client, tenantId, { orderId });
   }
 
   async listStock(tenantId: string, warehouseId?: string): Promise<Stock[]> {
