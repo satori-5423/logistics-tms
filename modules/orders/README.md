@@ -104,6 +104,18 @@ The snapshot is the order DTO shape without customer/warehouse display names:
 `id`, `reference`, `customerId`, `warehouseId`, `status`, `requestedDate`,
 `remark`, `waybillNo`, `lineCount`, `lines`, `createdAt` and `updatedAt`.
 
+`GET /api/v1/orders/:id/timeline` returns the order history in chronological
+order using the same access rules as `GET /api/v1/orders/:id` (including
+customer scoping):
+
+- the first item is always the creation node:
+  `{ type: "CREATED", revision: null, createdAt, actorUserId: null, status: "CREATED", lineCount, waybillNo: null }`;
+- each revision follows as
+  `{ type: "REVISION", revision, createdAt, actorUserId, status, lineCount, waybillNo }`.
+
+An order without revisions still returns the creation node. Unknown or
+other-tenant orders return `404 NOT_FOUND`.
+
 ## Order templates
 
 Order templates store a reusable `CreateOrderInput` payload, a cadence and the

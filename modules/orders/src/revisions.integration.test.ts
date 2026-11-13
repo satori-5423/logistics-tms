@@ -36,6 +36,22 @@ describeWithDb("order revisions", () => {
     roles: ["staff"],
     permissions: ["orders:read", "orders:write"],
   };
+  const customerViewer: Principal = {
+    userId: randomUUID(),
+    tenantId: tenantA,
+    username: "customer",
+    roles: ["customer"],
+    permissions: [],
+    customerId,
+  };
+  const otherCustomerViewer: Principal = {
+    userId: randomUUID(),
+    tenantId: tenantA,
+    username: "other-customer",
+    roles: ["customer"],
+    permissions: [],
+    customerId: randomUUID(),
+  };
 
   let pool: Pool;
   let app: FastifyInstance | undefined;
@@ -250,6 +266,81 @@ describeWithDb("order revisions", () => {
 
     const one = await server.inject({ method: "GET", url: `/api/v1/orders/${orderId}/revisions/1` });
     expect(one.statusCode).toBe(404);
+  });
+
+  it("returns a creation node for an order without revisions", async () => {
+    const server = await buildApp(staffA);
+    const { orderId } = await insertOrder(tenantA, "CREATED", [
+      { itemId: itemA, itemName: "Widget", quantity: 1 },
+    ]);
+
+    const response = await server.inject({ method: "GET", url: `/api/v1/orders/${orderId}/timeline` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      items: [
+        {
+          type: "CREATED",
+          revision: null,
+          createdAt: expect.any(String),
+          actorUserId: null,
+          status: "CREATED",
+          lineCount: 1,
+          waybillNo: null,
+        },
+      ],
+    });
+  });
+
+  it("returns timeline nodes in chronological order", async () => {
+    const server = await buildApp(staffA);
+    const { orderId } = await insertOrder(tenantA, "CREATED", [
+      { itemId: itemA, itemName: "Widget", quantity: 2 },
+    ]);
+    await server.inject({ method: "POST", url: `/api/v1/orders/${orderId}/allocate` });
+    await server.inject({ method: "POST", url: `/api/v1/orders/${orderId}/cancel`, payload: {} });
+
+    const response = await server.inject({ method: "GET", url: `/api/v1/orders/${orderId}/timeline` });
+    expect(response.statusCode).toBe(200);
+    const items = (response.json() as {
+      items: Array<{
+        type: string;
+        revision: number | null;
+        actorUserId: string | null;
+        status: string;
+        lineCount: number;
+        waybillNo: string | null;
+      }>;
+    }).items;
+    expect(items.map((item) => item.type)).toEqual(["CREATED", "REVISION", "REVISION"]);
+    expect(items.map((item) => item.revision)).toEqual([null, 1, 2]);
+    expect(items.map((item) => item.status)).toEqual(["CREATED", "ALLOCATED", "CANCELLED"]);
+    expect(items.map((item) => item.actorUserId)).toEqual([null, staffA.userId, staffA.userId]);
+    expect(items.map((item) => item.lineCount)).toEqual([1, 1, 1]);
+    expect(items.map((item) => item.waybillNo)).toEqual([null, null, null]);
+  });
+
+  it("honors customer scope on the timeline", async () => {
+    const { orderId } = await insertOrder(tenantA, "CREATED", [
+      { itemId: itemA, itemName: "Widget", quantity: 1 },
+    ]);
+    const server = await buildApp(customerViewer);
+    const allowed = await server.inject({ method: "GET", url: `/api/v1/orders/${orderId}/timeline` });
+    expect(allowed.statusCode).toBe(200);
+    await server.close();
+    app = undefined;
+
+    const otherServer = await buildApp(otherCustomerViewer);
+    const denied = await otherServer.inject({ method: "GET", url: `/api/v1/orders/${orderId}/timeline` });
+    expect(denied.statusCode).toBe(404);
+  });
+
+  it("keeps the timeline tenant scoped", async () => {
+    const { orderId } = await insertOrder(tenantA, "CREATED", [
+      { itemId: itemA, itemName: "Widget", quantity: 1 },
+    ]);
+    const server = await buildApp(staffB);
+    const response = await server.inject({ method: "GET", url: `/api/v1/orders/${orderId}/timeline` });
+    expect(response.statusCode).toBe(404);
   });
 
   it("writes a revision when delivery marks an order delivered", async () => {
