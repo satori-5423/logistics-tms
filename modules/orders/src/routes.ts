@@ -58,6 +58,8 @@ const ImportOrdersQuery = z.object({
   dryRun: z.enum(["true", "false"]).optional(),
 });
 
+const CustomerCreateOrderBody = CreateOrderInputSchema.omit({ customerId: true });
+
 const CancelOrderBody = z.object({
   reason: z.string().max(500).optional(),
 });
@@ -271,6 +273,17 @@ function customerScope(principal: Principal): string | null {
   if (principal.customerId) return principal.customerId;
   if (principal.permissions.includes("orders:read")) return null;
   throw new AppError("FORBIDDEN", "missing permission: orders:read");
+}
+
+function requireCustomerPrincipal(request: FastifyRequest): { principal: Principal; customerId: string } {
+  const principal = principalOf(request);
+  if (!principal.roles.includes("customer")) {
+    throw new AppError("FORBIDDEN", "customer role required");
+  }
+  if (!principal.customerId) {
+    throw new AppError("FORBIDDEN", "customer account is not bound to a customer record yet");
+  }
+  return { principal, customerId: principal.customerId };
 }
 
 function idempotencyKeyOf(request: FastifyRequest): string | null {
@@ -900,6 +913,60 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
       `select * from orders.sales_order
         where tenant_id = $1 and id = $2 and ($3::uuid is null or customer_id = $3)`,
       [principal.tenantId, params.id, scope],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("NOT_FOUND", "order not found");
+    const [order] = await hydrate([row], principal.tenantId);
+    return order;
+  });
+
+  app.post("/api/v1/customer/orders", { preHandler: [requireAuth()] }, async (request, reply) => {
+    const { principal, customerId } = requireCustomerPrincipal(request);
+    const body = parseBody(CustomerCreateOrderBody, request.body);
+    const order = await createOrder(ctx, principal.tenantId, { ...body, customerId });
+    reply.code(201);
+    return order;
+  });
+
+  app.get("/api/v1/customer/orders", { preHandler: [requireAuth()] }, async (request) => {
+    const { principal, customerId } = requireCustomerPrincipal(request);
+    const query = parseQuery(ListOrdersQuery, request.query);
+    const status = query.status ?? "";
+    const search = query.q ?? "";
+    const hasSearch = search.length > 0;
+    const like = `%${search}%`;
+    const searchCustomerIds = hasSearch ? await customerIdsMatching(ctx, principal.tenantId, search) : [];
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const { rows } = await db.query<OrderRow>(
+      `select * from orders.sales_order
+        where tenant_id = $1
+          and customer_id = $2
+          and ($3 = '' or status = $3)
+          and (not $4::boolean or reference ilike $5 or customer_id = any($6::uuid[]))
+        order by created_at desc
+        limit $7 offset $8`,
+      [principal.tenantId, customerId, status, hasSearch, like, searchCustomerIds, pageSize, (page - 1) * pageSize],
+    );
+    const { rows: countRows } = await db.query(
+      `select count(*)::int as total from orders.sales_order
+        where tenant_id = $1
+          and customer_id = $2
+          and ($3 = '' or status = $3)
+          and (not $4::boolean or reference ilike $5 or customer_id = any($6::uuid[]))`,
+      [principal.tenantId, customerId, status, hasSearch, like, searchCustomerIds],
+    );
+    const items = await hydrate(rows, principal.tenantId);
+    return { items, page, pageSize, total: Number(countRows[0]?.["total"] ?? 0) };
+  });
+
+  app.get("/api/v1/customer/orders/:id", { preHandler: [requireAuth()] }, async (request) => {
+    const { principal, customerId } = requireCustomerPrincipal(request);
+    const params = request.params as { id: string };
+    const { rows } = await db.query<OrderRow>(
+      `select * from orders.sales_order
+        where tenant_id = $1 and id = $2 and customer_id = $3`,
+      [principal.tenantId, params.id, customerId],
     );
     const row = rows[0];
     if (!row) throw new AppError("NOT_FOUND", "order not found");

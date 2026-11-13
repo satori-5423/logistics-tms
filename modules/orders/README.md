@@ -87,6 +87,22 @@ case-insensitive and stays inside the authenticated tenant.
 through the mdm port. It composes with the existing `status`, `customerId` and
 pagination parameters. Results keep the existing `created_at desc` ordering.
 
+## Customer self-service
+
+Customer portal accounts (`roles` containing `customer` and a bound
+`customerId`) can create and read their own orders:
+
+- `POST /api/v1/customer/orders` accepts the same order fields as
+  `POST /api/v1/orders` except `customerId`; the server always forces the
+  caller's customer, and any client-supplied `customerId` is ignored.
+- `GET /api/v1/customer/orders` lists only the caller's orders with the same
+  pagination, status and search parameters as the staff order list.
+- `GET /api/v1/customer/orders/:id` returns one of the caller's orders and
+  returns `404` for another customer's order.
+
+Drafts use the existing `CREATED` status; there is no separate approval flow.
+Unbound customer accounts and non-customer roles receive `403 FORBIDDEN`.
+
 ## Revisions
 
 Every successful order status or line change writes a row to
