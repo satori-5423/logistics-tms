@@ -66,6 +66,21 @@ export {
 export { StatementService, type StatementFilter } from "./statement-service.ts";
 export { invoiceCsv, statementCsv } from "./statement-csv.ts";
 export {
+  TaxService,
+  type CreateTaxRateInput,
+  type TaxPreview,
+  type TaxPreviewInput,
+  type TaxRate,
+  type UpdateTaxRateInput,
+} from "./tax-service.ts";
+export {
+  computeTax,
+  selectTaxRate,
+  type TaxBreakdown,
+  type TaxRateLike,
+  type TaxSelector,
+} from "./tax.ts";
+export {
   CarrierCostService,
   MarginService,
   type CarrierCostFilter,

@@ -43,6 +43,7 @@ import { RateService } from "./rate-service.ts";
 import { invoiceCsv, csvLanguage, statementCsv } from "./statement-csv.ts";
 import { StatementService } from "./statement-service.ts";
 import { SurchargeService } from "./surcharge-service.ts";
+import { TaxService } from "./tax-service.ts";
 
 const IdParams = z.object({ id: IdSchema });
 
@@ -149,6 +150,29 @@ const DunningPolicyUpdate = DunningPolicyInput.partial().extend({
 });
 
 const DunningDueQuery = z.object({
+  asOf: DateOnlySchema.optional(),
+});
+
+const TaxRateInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  country: z.string().trim().max(60).nullable().optional(),
+  region: z.string().trim().max(120).nullable().optional(),
+  rateBp: z.number().int().min(0).max(10000),
+  inclusive: z.boolean(),
+  effectiveFrom: DateOnlySchema,
+  effectiveTo: DateOnlySchema.nullable().optional(),
+});
+
+const TaxRateUpdate = TaxRateInput.partial().extend({
+  active: z.boolean().optional(),
+});
+
+const TaxPreviewInput = z.object({
+  amount: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  taxRateId: IdSchema.optional(),
+  country: z.string().trim().min(1).max(60).optional(),
+  region: z.string().trim().min(1).max(120).optional(),
   asOf: DateOnlySchema.optional(),
 });
 
@@ -273,6 +297,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const disputes = new DisputeService(ctx.db);
   const costAllocation = new CostAllocationService(ctx.db);
   const dunning = new DunningService(ctx.db);
+  const taxes = new TaxService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -700,6 +725,71 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const query = parseQuery(DunningDueQuery, request.query);
       const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
       return dunning.due(tenantOf(request), asOf);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/tax-rates",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const items = await taxes.listRates(tenantOf(request));
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/billing/tax-rates",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(TaxRateInput, request.body);
+      const rate = await taxes.createRate(tenantOf(request), input);
+      await recordAudit(ctx, request, "tax_rate.create", "tax_rate", rate.id, {
+        name: rate.name,
+        rateBp: rate.rateBp,
+        inclusive: rate.inclusive,
+      });
+      reply.code(201);
+      return rate;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/tax-rates/:id",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const input = parseBody(TaxRateUpdate, request.body);
+      if (Object.keys(input).length === 0) {
+        throw new AppError("VALIDATION_FAILED", "no fields to update");
+      }
+      const rate = await taxes.updateRate(tenantOf(request), id, input);
+      if (!rate) throw new AppError("NOT_FOUND", "tax rate not found");
+      await recordAudit(ctx, request, "tax_rate.update", "tax_rate", id, {
+        fields: Object.keys(input),
+      });
+      return rate;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/tax-rates/:id/archive",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const rate = await taxes.archiveRate(tenantOf(request), id);
+      if (!rate) throw new AppError("NOT_FOUND", "tax rate not found");
+      await recordAudit(ctx, request, "tax_rate.archive", "tax_rate", id, {});
+      return rate;
+    },
+  );
+
+  app.post(
+    "/api/v1/billing/tax/preview",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const input = parseBody(TaxPreviewInput, request.body);
+      const asOf = input.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
+      return taxes.preview(tenantOf(request), { ...input, asOf });
     },
   );
 

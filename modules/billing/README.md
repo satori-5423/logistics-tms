@@ -20,6 +20,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.dispute` | Customer dispute against an invoice and optional charge line |
 | `billing.cost_allocation_rule` | Named basis (weight/volume/pieces) used to split shared costs |
 | `billing.dunning_policy` | Overdue-age threshold and suggested collection action |
+| `billing.tax_rate` | Tenant tax rate with country/region scope and effective window |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -263,6 +264,35 @@ invoice) up to `asOf`, inclusive:
 The response also reports `netDays: 30` and amounts in minor currency units.
 Future-dated documents are excluded; `asOf` defaults to the current date.
 
+## Tax rates
+
+Tax rates are tenant-scoped, named uniquely, and hold a rate in basis points
+(`rateBp`, 1300 = 13%, range 0..10000) plus an inclusive flag and an effective
+window. Country and region are optional and stored uppercase; null means global.
+
+- `GET /api/v1/billing/tax-rates` lists rates.
+- `POST /api/v1/billing/tax-rates` creates `{ name, country?, region?, rateBp,
+  inclusive, effectiveFrom, effectiveTo? }`; duplicate names return `409`.
+- `PATCH /api/v1/billing/tax-rates/:id` edits any field plus `active`.
+- `PATCH /api/v1/billing/tax-rates/:id/archive` deactivates one.
+
+`POST /api/v1/billing/tax/preview` is a pure calculation and does not touch
+invoices. It takes `{ amount, currency, taxRateId?, country?, region?, asOf? }`
+and returns `{ taxRateId, currency, rateBp, inclusive, amount, taxAmount,
+netAmount, grossAmount }`. Amounts are integer minor units.
+
+Selection: an explicit `taxRateId` wins. Otherwise only active rates whose
+effective window contains `asOf` are considered, a rate region/country must
+match the selector (null is a global fallback), and the most specific match
+wins (country+region, then country, then global). Newer effective dates, then
+newer records, break ties. No match returns `422`.
+
+Calculation uses `rateBp` and half-up commercial rounding to a whole minor
+unit. For an exclusive amount (`amount` is net) `taxAmount = round(amount *
+rateBp / 10000)`. For an inclusive amount (`amount` is gross) `netAmount =
+round(amount * 10000 / (10000 + rateBp))` and `taxAmount = amount - netAmount`,
+so `netAmount + taxAmount == grossAmount` exactly.
+
 ## Dunning
 
 Dunning policies map an overdue age to a suggested collection action
@@ -336,6 +366,11 @@ revenue is zero).
 | PATCH | `/api/v1/billing/dunning-policies/:id` | `billing:write` | Update a dunning policy |
 | PATCH | `/api/v1/billing/dunning-policies/:id/archive` | `billing:write` | Deactivate a dunning policy |
 | GET | `/api/v1/billing/dunning/due` | `billing:read` | Overdue invoices and suggested actions |
+| GET | `/api/v1/billing/tax-rates` | `billing:read` | List tax rates |
+| POST | `/api/v1/billing/tax-rates` | `billing:write` | Create a tax rate |
+| PATCH | `/api/v1/billing/tax-rates/:id` | `billing:write` | Update a tax rate |
+| PATCH | `/api/v1/billing/tax-rates/:id/archive` | `billing:write` | Deactivate a tax rate |
+| POST | `/api/v1/billing/tax/preview` | `billing:read` | Preview tax for an amount |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -402,6 +437,10 @@ statement generation/locking and invoicing are staff-only.
   preview totals, 422 for missing/archived rules and zero weights, permissions.
 - `src/dunning.integration.test.ts`: policy CRUD, duplicate names, largest
   applicable policy, invoices without a policy, tenant isolation and permissions.
+- `src/tax.test.ts`: exclusive/inclusive tax, half-up rounding, zero values,
+  invalid input and rate selection by specificity/window.
+- `src/tax.integration.test.ts`: tax-rate CRUD, duplicate names, preview
+  selection, inclusive/exclusive totals, 422 no match, isolation and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
