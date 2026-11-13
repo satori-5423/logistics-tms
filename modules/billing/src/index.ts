@@ -34,6 +34,15 @@ export {
   type UpdateDisputeInput,
 } from "./dispute-service.ts";
 export {
+  DunningService,
+  type CreateDunningPolicyInput,
+  type DunningAction,
+  type DunningDueReport,
+  type DunningDueRow,
+  type DunningPolicy,
+  type UpdateDunningPolicyInput,
+} from "./dunning-service.ts";
+export {
   CarrierReconciliationService,
   type CarrierReconciliationQuery,
   type CarrierReconciliationReport,

@@ -36,6 +36,7 @@ import { CarrierReconciliationService } from "./carrier-reconciliation-service.t
 import { CostAllocationService } from "./cost-allocation-service.ts";
 import { CreditNoteService } from "./credit-note-service.ts";
 import { DisputeService } from "./dispute-service.ts";
+import { DunningService } from "./dunning-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
@@ -133,6 +134,22 @@ const CostAllocationPreviewInput = z.object({
       (rows) => new Set(rows.map((row) => row.id)).size === rows.length,
       "row ids must be unique",
     ),
+});
+
+const DunningActionSchema = z.enum(["NOTE", "EMAIL", "CALL"]);
+
+const DunningPolicyInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  daysOverdue: z.number().int().nonnegative(),
+  action: DunningActionSchema,
+});
+
+const DunningPolicyUpdate = DunningPolicyInput.partial().extend({
+  active: z.boolean().optional(),
+});
+
+const DunningDueQuery = z.object({
+  asOf: DateOnlySchema.optional(),
 });
 
 const CreditNoteInput = z.object({
@@ -255,6 +272,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const budgets = new BudgetService(ctx.db);
   const disputes = new DisputeService(ctx.db);
   const costAllocation = new CostAllocationService(ctx.db);
+  const dunning = new DunningService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -617,6 +635,71 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
     async (request) => {
       const input = parseBody(CostAllocationPreviewInput, request.body);
       return costAllocation.preview(tenantOf(request), input);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/dunning-policies",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const items = await dunning.listPolicies(tenantOf(request));
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/billing/dunning-policies",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(DunningPolicyInput, request.body);
+      const policy = await dunning.createPolicy(tenantOf(request), input);
+      await recordAudit(ctx, request, "dunning_policy.create", "dunning_policy", policy.id, {
+        name: policy.name,
+        daysOverdue: policy.daysOverdue,
+        action: policy.action,
+      });
+      reply.code(201);
+      return policy;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/dunning-policies/:id",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const input = parseBody(DunningPolicyUpdate, request.body);
+      if (Object.keys(input).length === 0) {
+        throw new AppError("VALIDATION_FAILED", "no fields to update");
+      }
+      const policy = await dunning.updatePolicy(tenantOf(request), id, input);
+      if (!policy) throw new AppError("NOT_FOUND", "dunning policy not found");
+      await recordAudit(ctx, request, "dunning_policy.update", "dunning_policy", id, {
+        fields: Object.keys(input),
+      });
+      return policy;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/dunning-policies/:id/archive",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const policy = await dunning.archivePolicy(tenantOf(request), id);
+      if (!policy) throw new AppError("NOT_FOUND", "dunning policy not found");
+      await recordAudit(ctx, request, "dunning_policy.archive", "dunning_policy", id, {});
+      return policy;
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/dunning/due",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(DunningDueQuery, request.query);
+      const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
+      return dunning.due(tenantOf(request), asOf);
     },
   );
 

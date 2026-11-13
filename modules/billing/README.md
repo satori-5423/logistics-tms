@@ -19,6 +19,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.budget` | Period/currency budget used by the budget-vs-actual report |
 | `billing.dispute` | Customer dispute against an invoice and optional charge line |
 | `billing.cost_allocation_rule` | Named basis (weight/volume/pieces) used to split shared costs |
+| `billing.dunning_policy` | Overdue-age threshold and suggested collection action |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -262,6 +263,28 @@ invoice) up to `asOf`, inclusive:
 The response also reports `netDays: 30` and amounts in minor currency units.
 Future-dated documents are excluded; `asOf` defaults to the current date.
 
+## Dunning
+
+Dunning policies map an overdue age to a suggested collection action
+(`NOTE`, `EMAIL` or `CALL`). Names are unique per tenant and
+`daysOverdue` is a non-negative integer. Archiving keeps the row and only
+clears `active`.
+
+- `GET /api/v1/billing/dunning-policies` lists policies by `daysOverdue`.
+- `POST /api/v1/billing/dunning-policies` creates `{ name, daysOverdue, action }`.
+- `PATCH /api/v1/billing/dunning-policies/:id` edits any of those fields plus
+  `active`.
+- `PATCH /api/v1/billing/dunning-policies/:id/archive` deactivates a policy.
+
+`GET /api/v1/billing/dunning/due?asOf=YYYY-MM-DD` returns overdue unpaid
+invoices without changing them or sending anything. Until a payment ledger
+exists every issued invoice is treated as unpaid, and `overdueDays` is counted
+from issuance. Each row includes the largest active policy whose `daysOverdue`
+threshold is reached, plus `suggestedAction`; invoices before any threshold
+(or with no active policy) are still listed with `policy: null` and
+`suggestedAction: null`. Future-dated and same-day invoices are excluded, and
+`asOf` defaults to the current date.
+
 ## Carrier costs and margin
 
 The delivery handler also snapshots `origin_city`, `destination_city`,
@@ -308,6 +331,11 @@ revenue is zero).
 | POST | `/api/v1/billing/cost-allocation-rules` | `billing:write` | Create a cost allocation rule |
 | PATCH | `/api/v1/billing/cost-allocation-rules/:id/archive` | `billing:write` | Deactivate a cost allocation rule |
 | POST | `/api/v1/billing/cost-allocation/preview` | `billing:read` | Preview a cost allocation |
+| GET | `/api/v1/billing/dunning-policies` | `billing:read` | List dunning policies |
+| POST | `/api/v1/billing/dunning-policies` | `billing:write` | Create a dunning policy |
+| PATCH | `/api/v1/billing/dunning-policies/:id` | `billing:write` | Update a dunning policy |
+| PATCH | `/api/v1/billing/dunning-policies/:id/archive` | `billing:write` | Deactivate a dunning policy |
+| GET | `/api/v1/billing/dunning/due` | `billing:read` | Overdue invoices and suggested actions |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -372,6 +400,8 @@ statement generation/locking and invoicing are staff-only.
   metrics, zero total and invalid inputs.
 - `src/cost-allocation.integration.test.ts`: rule CRUD, duplicate names,
   preview totals, 422 for missing/archived rules and zero weights, permissions.
+- `src/dunning.integration.test.ts`: policy CRUD, duplicate names, largest
+  applicable policy, invoices without a policy, tenant isolation and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
