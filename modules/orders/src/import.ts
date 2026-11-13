@@ -13,7 +13,14 @@ export const MAX_IMPORT_BODY_BYTES = MAX_IMPORT_CSV_BYTES * 3 + 64 * 1024;
 
 export const REQUIRED_COLUMNS = ["customerId", "warehouseId", "itemId", "quantity"] as const;
 
-const COLUMN_NAMES = [...REQUIRED_COLUMNS, "batch", "expiryDate", "requestedDate", "remark"] as const;
+const COLUMN_NAMES = [
+  ...REQUIRED_COLUMNS,
+  "reference",
+  "batch",
+  "expiryDate",
+  "requestedDate",
+  "remark",
+] as const;
 type ColumnName = (typeof COLUMN_NAMES)[number];
 
 const CANONICAL_COLUMN = new Map<string, ColumnName>(COLUMN_NAMES.map((name) => [name.toLowerCase(), name]));
@@ -83,8 +90,22 @@ function cell(record: CsvRecord, columns: Map<ColumnName, number>, name: ColumnN
   return (record.values[index] ?? "").trim();
 }
 
+export interface ImportValidationRow {
+  line: number;
+  status: "VALID" | "INVALID";
+  errors: string[];
+  reference?: string;
+}
+
+export interface ImportValidationReport {
+  total: number;
+  valid: number;
+  invalid: number;
+  rows: ImportValidationRow[];
+}
+
 export type RowInputResult =
-  | { ok: true; input: CreateOrderInput }
+  | { ok: true; input: CreateOrderInput; reference?: string }
   | { ok: false; issues: ImportIssue[] };
 
 /**
@@ -96,10 +117,15 @@ export function toCreateOrderInput(record: CsvRecord, columns: Map<ColumnName, n
   const warehouseId = cell(record, columns, "warehouseId");
   const itemId = cell(record, columns, "itemId");
   const quantityText = cell(record, columns, "quantity");
+  const reference = cell(record, columns, "reference");
   const batch = cell(record, columns, "batch");
   const expiryDate = cell(record, columns, "expiryDate");
   const requestedDate = cell(record, columns, "requestedDate");
   const remark = cell(record, columns, "remark");
+
+  if (reference.length > 100) {
+    return { ok: false, issues: [{ path: "reference", message: "Too long" }] };
+  }
 
   const line: Record<string, unknown> = {};
   if (itemId) line["itemId"] = itemId;
@@ -123,7 +149,7 @@ export function toCreateOrderInput(record: CsvRecord, columns: Map<ColumnName, n
       })),
     };
   }
-  return { ok: true, input: parsed.data };
+  return reference ? { ok: true, input: parsed.data, reference } : { ok: true, input: parsed.data };
 }
 
 export function issuesMessage(issues: ImportIssue[]): string {

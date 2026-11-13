@@ -167,9 +167,10 @@ Required columns (names are case-insensitive):
 | `itemId` | Existing item UUID |
 | `quantity` | Positive integer |
 
-Optional columns: `batch`, `expiryDate` (YYYY-MM-DD), `requestedDate`
-(YYYY-MM-DD) and `remark`. Unknown columns are ignored, duplicate known columns
-are rejected.
+Optional columns: `reference`, `batch`, `expiryDate` (YYYY-MM-DD),
+`requestedDate` (YYYY-MM-DD) and `remark`. An explicit `reference` must be
+unique within the CSV and within the tenant; otherwise the row is invalid.
+Unknown columns are ignored, duplicate known columns are rejected.
 
 Rows are validated independently. Every row is turned into the existing
 `CreateOrderInput` schema and then goes through the same mdm checks and order
@@ -201,6 +202,29 @@ The response is `200` even when some rows fail:
 `row` is the physical line number in the CSV, so it matches the spreadsheet.
 Quoted fields, escaped quotes, commas and newlines inside quoted fields, CRLF
 and a UTF-8 BOM are supported without an extra CSV dependency.
+
+### Validation report
+
+`POST /api/v1/orders/import?dryRun=true` or
+`POST /api/v1/orders/import/validate` runs the same parsing, schema, mdm and
+duplicate-reference checks without writing orders, events or audits. It returns:
+
+```json
+{
+  "total": 3,
+  "valid": 2,
+  "invalid": 1,
+  "rows": [
+    { "line": 2, "status": "VALID", "errors": [], "reference": "NEW-1" },
+    { "line": 3, "status": "INVALID", "errors": ["lines.0.quantity: Required"] },
+    { "line": 4, "status": "VALID", "errors": [], "reference": "NEW-2" }
+  ]
+}
+```
+
+`line` is the physical CSV line. Error strings are stable English messages;
+schema rows include the field path. Real imports use the same validation pass
+before inserting rows.
 
 Request-level problems return `400 VALIDATION_FAILED`: oversized CSV, too many
 rows, missing or duplicate header columns, malformed quoting, or an empty file.
