@@ -459,6 +459,19 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         revoke: (id: string) =>
           request<{ ok: boolean }>("DELETE", `/api/v1/customer/api-keys/${encodeURIComponent(id)}`),
       },
+      orders: {
+        list: (query: { status?: string; q?: string; page?: number; pageSize?: number } = {}) => {
+          const params = new URLSearchParams();
+          for (const [key, value] of Object.entries(query)) {
+            if (value !== undefined) params.set(key, String(value));
+          }
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<Page<Order>>(`/api/v1/customer/orders${suffix}`);
+        },
+        get: (id: string) => get<Order>(`/api/v1/customer/orders/${encodeURIComponent(id)}`),
+        create: (input: Omit<CreateOrderInput, "customerId">) =>
+          post<Order>("/api/v1/customer/orders", input),
+      },
     },
     billing: {
       listStatements: (query: { status?: string; customerId?: string } = {}) =>
