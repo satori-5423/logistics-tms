@@ -1,10 +1,10 @@
 # Master data module (mdm)
 
-Owns customers and customer contacts, warehouses, carriers, carrier rates, carrier
-contracts, carrier qualifications, service areas, holidays, addresses, vehicle types,
-drivers, items, item packaging and item attachments in schema `mdm`. Other modules
-store master-data ids only and read records through `MdmPort`; they never query
-`mdm.*` tables.
+Owns customers, customer contacts and credit limits, warehouses, carriers, carrier
+rates, carrier contracts, carrier qualifications, service areas, holidays, addresses,
+vehicle types, drivers, items, item packaging and item attachments in schema `mdm`.
+Other modules store master-data ids only and read records through `MdmPort`; they
+never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -14,6 +14,8 @@ store master-data ids only and read records through `MdmPort`; they never query
 | POST | `/api/v1/mdm/customers` | `mdm:write` | Create a customer |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` | Update customer fields |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` | Archive a customer |
+| GET | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:read` | Read a customer's credit limit |
+| PATCH | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:write` | Set or clear a customer's credit limit |
 | GET | `/api/v1/mdm/customers/:id/contacts` | `mdm:read` | List customer contacts |
 | POST | `/api/v1/mdm/customers/:id/contacts` | `mdm:write` | Create a customer contact |
 | PATCH | `/api/v1/mdm/customers/:id/contacts/:contactId` | `mdm:write` | Update a customer contact |
@@ -82,6 +84,18 @@ store master-data ids only and read records through `MdmPort`; they never query
   returns `CONFLICT` (409).
 - Successful updates write an audit entry through `ctx.ports.audit` with action
   `<entity>.update` and the changed field names.
+
+## Customer credit limits
+
+Customers can have an optional credit limit in minor units plus a three-letter
+uppercase currency. Existing customers default to `CNY` with no limit. The limit must
+be a non-negative integer or `null`; clearing is done by sending `creditLimit: null`.
+
+`GET /api/v1/mdm/customers/:id/credit-limit` returns `{ creditLimit, currency }`.
+`PATCH` accepts `{ creditLimit, currency? }`; when `currency` is omitted the stored
+currency is kept. Updates write an audit entry with action
+`customer.credit_limit.update`. Credit checks during order placement are handled
+separately in the orders module.
 
 ## Customer contacts
 
@@ -293,12 +307,13 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0012_service_area.sql` creates `mdm.service_area` and its carrier/active index.
 - `0013_holiday.sql` creates `mdm.holiday`, its region/date uniqueness and date index.
 - `0014_item_attachment.sql` creates `mdm.item_attachment`, its item/file uniqueness and item index.
+- `0015_customer_credit_limit.sql` adds customer credit limit/currency columns and constraints.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, and item attachment add/list/delete/tenant checks.
+- `src/schemas.test.ts` covers update, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, and customer credit-limit set/clear/validation/isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

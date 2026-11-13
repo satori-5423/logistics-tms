@@ -43,6 +43,7 @@ import {
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerContactInput,
+  UpdateCustomerCreditLimitInput,
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateHolidayInput,
@@ -303,6 +304,35 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       if (!customer) throw new AppError("NOT_FOUND", "customer not found");
       await recordAudit(ctx, request, "customer.archive", "customer", id, { active: false });
       return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/customers/:id/credit-limit",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      const creditLimit = await repository.getCustomerCreditLimit(tenantId, customerId);
+      if (!creditLimit) throw new AppError("NOT_FOUND", "customer not found");
+      return creditLimit;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/customers/:id/credit-limit",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = parseId(request.params);
+      const input = parseBody(UpdateCustomerCreditLimitInput, request.body);
+      const creditLimit = await repository.updateCustomerCreditLimit(tenantId, customerId, input);
+      if (!creditLimit) throw new AppError("NOT_FOUND", "customer not found");
+      await recordAudit(ctx, request, "customer.credit_limit.update", "customer", customerId, {
+        creditLimit: creditLimit.creditLimit,
+        currency: creditLimit.currency,
+      });
+      return creditLimit;
     },
   );
 

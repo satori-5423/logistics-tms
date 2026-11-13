@@ -644,3 +644,31 @@ export const CreateItemAttachmentInput = z
   .strict();
 
 export type CreateItemAttachmentInput = z.infer<typeof CreateItemAttachmentInput>;
+
+/* ------------------------------------------------------- customer credit limit */
+
+export const CustomerCreditLimitSchema = z.object({
+  creditLimit: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER)
+    .nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+
+export type CustomerCreditLimit = z.infer<typeof CustomerCreditLimitSchema>;
+
+export const UpdateCustomerCreditLimitInput = z
+  .object({
+    creditLimit: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER)
+      .nullable(),
+    currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  })
+  .strict();
+
+export type UpdateCustomerCreditLimitInput = z.infer<typeof UpdateCustomerCreditLimitInput>;

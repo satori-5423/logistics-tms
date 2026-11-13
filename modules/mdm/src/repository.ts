@@ -18,6 +18,7 @@ import type {
   CreateItemAttachmentInput,
   CreateItemPackageInput,
   CustomerContact,
+  CustomerCreditLimit,
   Driver,
   DriverFilters,
   Holiday,
@@ -42,6 +43,7 @@ import type {
   UpdateHolidayInput,
   UpdateCarrierRateInput,
   UpdateCustomerContactInput,
+  UpdateCustomerCreditLimitInput,
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateItemPackageInput,
@@ -357,6 +359,13 @@ export function mapItemAttachment(row: Record<string, unknown>): ItemAttachment 
   };
 }
 
+export function mapCustomerCreditLimit(row: Record<string, unknown>): CustomerCreditLimit {
+  return {
+    creditLimit: row["credit_limit"] == null ? null : Number(row["credit_limit"]),
+    currency: String(row["credit_currency"]),
+  };
+}
+
 export class MdmRepository {
   constructor(private readonly db: Db) {}
 
@@ -366,6 +375,34 @@ export class MdmRepository {
       [tenantId, id],
     );
     return rows[0] ? mapCustomer(rows[0]) : null;
+  }
+
+  async getCustomerCreditLimit(
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerCreditLimit | null> {
+    const { rows } = await this.db.query(
+      `select credit_limit, credit_currency from mdm.customer
+        where tenant_id = $1 and id = $2`,
+      [tenantId, customerId],
+    );
+    return rows[0] ? mapCustomerCreditLimit(rows[0]) : null;
+  }
+
+  async updateCustomerCreditLimit(
+    tenantId: string,
+    customerId: string,
+    input: UpdateCustomerCreditLimitInput,
+  ): Promise<CustomerCreditLimit | null> {
+    const { rows } = await this.db.query(
+      `update mdm.customer
+          set credit_limit = $3,
+              credit_currency = coalesce($4, credit_currency)
+        where tenant_id = $1 and id = $2
+        returning credit_limit, credit_currency`,
+      [tenantId, customerId, input.creditLimit, input.currency ?? null],
+    );
+    return rows[0] ? mapCustomerCreditLimit(rows[0]) : null;
   }
 
   async getWarehouse(tenantId: string, id: string): Promise<Warehouse | null> {

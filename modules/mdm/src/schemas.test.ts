@@ -19,6 +19,7 @@ import {
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerContactInput,
+  UpdateCustomerCreditLimitInput,
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateHolidayInput,
@@ -489,5 +490,36 @@ describe("item attachment schemas", () => {
     expect(CreateItemAttachmentInput.safeParse({ fileId: "not-a-uuid" }).success).toBe(false);
     expect(CreateItemAttachmentInput.safeParse({ fileId, kind: "VIDEO" }).success).toBe(false);
     expect(CreateItemAttachmentInput.safeParse({ fileId, itemId: fileId }).success).toBe(false);
+  });
+});
+
+describe("customer credit limit schemas", () => {
+  it("accepts setting, clearing and currency updates", () => {
+    expect(UpdateCustomerCreditLimitInput.parse({ creditLimit: 500000, currency: "USD" })).toEqual({
+      creditLimit: 500000,
+      currency: "USD",
+    });
+    expect(UpdateCustomerCreditLimitInput.parse({ creditLimit: null })).toEqual({
+      creditLimit: null,
+    });
+    expect(UpdateCustomerCreditLimitInput.parse({ creditLimit: 0, currency: "CNY" })).toEqual({
+      creditLimit: 0,
+      currency: "CNY",
+    });
+  });
+
+  it("rejects invalid credit limit payloads", () => {
+    expect(UpdateCustomerCreditLimitInput.safeParse({ creditLimit: -1 }).success).toBe(false);
+    expect(UpdateCustomerCreditLimitInput.safeParse({ creditLimit: 1.5 }).success).toBe(false);
+    expect(
+      UpdateCustomerCreditLimitInput.safeParse({ creditLimit: 100, currency: "usd" }).success,
+    ).toBe(false);
+    expect(
+      UpdateCustomerCreditLimitInput.safeParse({ creditLimit: 100, currency: "US" }).success,
+    ).toBe(false);
+    expect(UpdateCustomerCreditLimitInput.safeParse({}).success).toBe(false);
+    expect(
+      UpdateCustomerCreditLimitInput.safeParse({ creditLimit: 100, active: true }).success,
+    ).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ export {
   mapCarrierRate,
   mapCustomer,
   mapCustomerContact,
+  mapCustomerCreditLimit,
   mapDriver,
   mapHoliday,
   mapItem,

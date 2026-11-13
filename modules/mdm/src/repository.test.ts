@@ -7,6 +7,7 @@ import {
   mapCarrierRate,
   mapCustomer,
   mapCustomerContact,
+  mapCustomerCreditLimit,
   mapDriver,
   mapHoliday,
   mapItem,
@@ -330,6 +331,16 @@ describe("mdm row mapping", () => {
       fileId: "f1",
       kind: "IMAGE",
       createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps customer credit limits from bigint strings", () => {
+    expect(
+      mapCustomerCreditLimit({ credit_limit: "500000", credit_currency: "USD" }),
+    ).toEqual({ creditLimit: 500000, currency: "USD" });
+    expect(mapCustomerCreditLimit({ credit_limit: null, credit_currency: "CNY" })).toEqual({
+      creditLimit: null,
+      currency: "CNY",
     });
   });
 

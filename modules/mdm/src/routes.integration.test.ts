@@ -140,6 +140,7 @@ describeWithDb("mdm update and archive routes", () => {
 
   async function seedCustomer(
     overrides: {
+      tenant?: string;
       code?: string;
       name?: string;
       contactName?: string | null;
@@ -152,7 +153,7 @@ describeWithDb("mdm update and archive routes", () => {
        values ($1, $2, $3, $4, $5, $6, $7)`,
       [
         id,
-        tenantId,
+        overrides.tenant ?? tenantId,
         overrides.code ?? `CUS-${id.slice(0, 8)}`,
         overrides.name ?? "Customer",
         overrides.contactName === undefined ? null : overrides.contactName,
@@ -2621,5 +2622,108 @@ describeWithDb("mdm update and archive routes", () => {
     });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({ kind: "OTHER" });
+  });
+
+  it("reads, sets and clears a customer credit limit", async () => {
+    const customerId = await seedCustomer();
+
+    const initial = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+    });
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json()).toEqual({ creditLimit: null, currency: "CNY" });
+
+    const set = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: { creditLimit: 500000, currency: "USD" },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(set.json()).toEqual({ creditLimit: 500000, currency: "USD" });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "customer.credit_limit.update",
+      entity: "customer",
+      entityId: customerId,
+    });
+
+    const fetched = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+    });
+    expect(fetched.json()).toEqual({ creditLimit: 500000, currency: "USD" });
+
+    const cleared = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: { creditLimit: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toEqual({ creditLimit: null, currency: "USD" });
+  });
+
+  it("rejects invalid credit limit requests", async () => {
+    const customerId = await seedCustomer();
+
+    const negative = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: { creditLimit: -1 },
+    });
+    expect(negative.statusCode).toBe(400);
+
+    const fractional = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: { creditLimit: 1.5 },
+    });
+    expect(fractional.statusCode).toBe(400);
+
+    const badCurrency = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: { creditLimit: 100, currency: "usd" },
+    });
+    expect(badCurrency.statusCode).toBe(400);
+
+    const missingLimit = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/credit-limit`,
+      payload: {},
+    });
+    expect(missingLimit.statusCode).toBe(400);
+
+    const unknown = randomUUID();
+    const unknownGet = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${unknown}/credit-limit`,
+    });
+    expect(unknownGet.statusCode).toBe(404);
+
+    const unknownPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${unknown}/credit-limit`,
+      payload: { creditLimit: 100 },
+    });
+    expect(unknownPatch.statusCode).toBe(404);
+  });
+
+  it("isolates customer credit limits by tenant", async () => {
+    const otherCustomer = await seedCustomer({ tenant: otherTenantId });
+
+    const get = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${otherCustomer}/credit-limit`,
+    });
+    expect(get.statusCode).toBe(404);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${otherCustomer}/credit-limit`,
+      payload: { creditLimit: 123 },
+    });
+    expect(patch.statusCode).toBe(404);
   });
 });
