@@ -70,6 +70,29 @@
     },
     "systemActor": "System",
     "exportCsv": "Export CSV",
-    "exportJson": "Export JSON"
+    "exportJson": "Export JSON",
+    "healthTitle": "System health",
+    "healthStatus": {
+      "ok": "Healthy",
+      "degraded": "Degraded",
+      "unhealthy": "Unhealthy"
+    },
+    "healthLatency": "Database latency",
+    "healthPending": "Outbox pending",
+    "healthOldest": "Oldest outbox item",
+    "healthStorage": "Storage used",
+    "healthFiles": "Files",
+    "healthUptime": "Uptime",
+    "healthIssues": "Issues",
+    "healthIssue": {
+      "database": "Database",
+      "outbox": "Outbox",
+      "storage": "Storage"
+    },
+    "healthMs": "{{value}} ms",
+    "healthSeconds": "{{value}} s",
+    "healthBytes": "{{value}} {{unit}}",
+    "healthDuration": "{{days}}d {{hours}}h {{minutes}}m",
+    "healthUnavailable": "Unavailable"
   }
 }

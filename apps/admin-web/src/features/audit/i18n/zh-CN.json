@@ -70,6 +70,29 @@
     },
     "systemActor": "系统",
     "exportCsv": "导出 CSV",
-    "exportJson": "导出 JSON"
+    "exportJson": "导出 JSON",
+    "healthTitle": "系统健康",
+    "healthStatus": {
+      "ok": "正常",
+      "degraded": "降级",
+      "unhealthy": "异常"
+    },
+    "healthLatency": "数据库延迟",
+    "healthPending": "待处理发件箱",
+    "healthOldest": "最老发件项",
+    "healthStorage": "存储用量",
+    "healthFiles": "文件数",
+    "healthUptime": "运行时长",
+    "healthIssues": "异常项",
+    "healthIssue": {
+      "database": "数据库",
+      "outbox": "发件箱",
+      "storage": "存储"
+    },
+    "healthMs": "{{value}} 毫秒",
+    "healthSeconds": "{{value}} 秒",
+    "healthBytes": "{{value}} {{unit}}",
+    "healthDuration": "{{days}}天 {{hours}}小时 {{minutes}}分",
+    "healthUnavailable": "不可用"
   }
 }

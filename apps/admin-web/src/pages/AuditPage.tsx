@@ -1,8 +1,9 @@
-import { Alert } from "@mui/material";
+import { Alert, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import AuditLogsPanel from "../features/audit/AuditLogsPanel.tsx";
+import SystemHealthCard from "../features/audit/SystemHealthCard.tsx";
 
 export default function AuditPage() {
   const { t } = useTranslation();
@@ -18,7 +19,10 @@ export default function AuditPage() {
 
   return (
     <Page title={t("audit.title")} subtitle={t("audit.subtitle")}>
-      <AuditLogsPanel />
+      <Stack spacing={2}>
+        <SystemHealthCard />
+        <AuditLogsPanel />
+      </Stack>
     </Page>
   );
 }

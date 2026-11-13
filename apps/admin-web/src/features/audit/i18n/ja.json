@@ -70,6 +70,29 @@
     },
     "systemActor": "システム",
     "exportCsv": "CSV 出力",
-    "exportJson": "JSON 出力"
+    "exportJson": "JSON 出力",
+    "healthTitle": "システムヘルス",
+    "healthStatus": {
+      "ok": "正常",
+      "degraded": "低下",
+      "unhealthy": "異常"
+    },
+    "healthLatency": "データベース遅延",
+    "healthPending": "未処理アウトボックス",
+    "healthOldest": "最古のアウトボックス項目",
+    "healthStorage": "ストレージ使用量",
+    "healthFiles": "ファイル数",
+    "healthUptime": "稼働時間",
+    "healthIssues": "問題",
+    "healthIssue": {
+      "database": "データベース",
+      "outbox": "アウトボックス",
+      "storage": "ストレージ"
+    },
+    "healthMs": "{{value}} ミリ秒",
+    "healthSeconds": "{{value}} 秒",
+    "healthBytes": "{{value}} {{unit}}",
+    "healthDuration": "{{days}}日 {{hours}}時間 {{minutes}}分",
+    "healthUnavailable": "利用不可"
   }
 }
