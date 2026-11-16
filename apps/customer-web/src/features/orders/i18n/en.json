@@ -11,6 +11,20 @@
     "detailTitle": "Order",
     "tracking": "Tracking",
     "noTracking": "No waybill yet",
-    "quantity": "Quantity"
+    "quantity": "Quantity",
+    "form": {
+      "title": "New order",
+      "createOrder": "New order",
+      "catalogEmpty": "Ordering is not available yet: no warehouses or items are configured.",
+      "item": "Item",
+      "removeLine": "Remove line",
+      "requestedDate": "Requested date",
+      "remark": "Remark",
+      "requiredWarehouse": "Select a warehouse.",
+      "requiredItem": "Select an item.",
+      "requiredQuantity": "Enter a positive whole number.",
+      "invalidDate": "Enter a valid date.",
+      "remarkTooLong": "Remark must be 2000 characters or fewer."
+    }
   }
 }

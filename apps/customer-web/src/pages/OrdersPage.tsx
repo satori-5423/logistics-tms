@@ -1,5 +1,6 @@
-import { Alert, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Alert, Button, Typography } from "@mui/material";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type { GridColDef } from "@mui/x-data-grid";
@@ -7,11 +8,14 @@ import type { Order } from "@logistics/contracts";
 import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import CreateOrderDialog from "../features/orders/CreateOrderDialog.tsx";
 
 export default function OrdersPage() {
   const { t, i18n } = useTranslation();
   const { api, principal } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [creating, setCreating] = useState(false);
 
   const orders = useQuery({
     queryKey: ["my-orders"],
@@ -50,7 +54,15 @@ export default function OrdersPage() {
   ];
 
   return (
-    <Page title={t("orders.title")} subtitle={t("orders.customerSubtitle")}>
+    <Page
+      title={t("orders.title")}
+      subtitle={t("orders.customerSubtitle")}
+      actions={
+        <Button variant="contained" onClick={() => setCreating(true)}>
+          {t("orders.form.createOrder")}
+        </Button>
+      }
+    >
       {orders.isError ? <ErrorBlock error={orders.error} /> : null}
       {orders.isLoading ? (
         <LoadingBlock />
@@ -61,6 +73,17 @@ export default function OrdersPage() {
           onRowClick={(row) => void navigate({ to: "/orders/$orderId", params: { orderId: row.id } })}
         />
       )}
+
+      {creating ? (
+        <CreateOrderDialog
+          onClose={() => setCreating(false)}
+          onCreated={(order) => {
+            setCreating(false);
+            void queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+            void navigate({ to: "/orders/$orderId", params: { orderId: order.id } });
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

@@ -1,0 +1,226 @@
+import { useState, type FormEvent } from "react";
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { Order } from "@logistics/contracts";
+import { useAuth } from "../../auth.tsx";
+import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import {
+  EMPTY_ORDER_DRAFT,
+  orderCreateInput,
+  orderDraftIssues,
+  orderDraftValid,
+  type OrderDraft,
+  type OrderDraftIssues,
+} from "./order-form.ts";
+
+export interface CreateOrderDialogProps {
+  onClose: () => void;
+  onCreated: (order: Order) => void;
+}
+
+export default function CreateOrderDialog({ onClose, onCreated }: CreateOrderDialogProps) {
+  const { t } = useTranslation();
+  const { api } = useAuth();
+  const [form, setForm] = useState<OrderDraft>(EMPTY_ORDER_DRAFT);
+  const [issues, setIssues] = useState<OrderDraftIssues | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const catalog = useQuery({
+    queryKey: ["customer-catalog"],
+    queryFn: () => api.customer.catalog(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  function clearIssue(update: (current: OrderDraftIssues) => OrderDraftIssues) {
+    setIssues((current) => (current ? update(current) : current));
+  }
+
+  function setField<Key extends "warehouseId" | "requestedDate" | "remark">(
+    field: Key,
+    value: OrderDraft[Key],
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (field === "warehouseId") clearIssue((current) => ({ ...current, warehouse: false }));
+    if (field === "requestedDate") clearIssue((current) => ({ ...current, date: false }));
+    if (field === "remark") clearIssue((current) => ({ ...current, remark: false }));
+  }
+
+  function setLine(index: number, patch: Partial<{ itemId: string; quantity: string }>) {
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.map((line, position) => (position === index ? { ...line, ...patch } : line)),
+    }));
+    clearIssue((current) => ({
+      ...current,
+      items: { ...current.items, [index]: false },
+      quantities: { ...current.quantities, [index]: false },
+    }));
+  }
+
+  function addLine() {
+    setForm((current) => ({
+      ...current,
+      lines: [...current.lines, { itemId: "", quantity: "1" }],
+    }));
+  }
+
+  function removeLine(index: number) {
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.filter((_line, position) => position !== index),
+    }));
+    setIssues(null);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const next = orderDraftIssues(form);
+    setIssues(next);
+    if (!orderDraftValid(next)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const order = await api.customer.orders.create(orderCreateInput(form));
+      onCreated(order);
+    } catch (value) {
+      setError(value);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const warehouses = catalog.data?.warehouses ?? [];
+  const items = catalog.data?.items ?? [];
+  const catalogEmpty = warehouses.length === 0 || items.length === 0;
+
+  return (
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="md" fullWidth>
+      <form onSubmit={submit} noValidate>
+        <DialogTitle>{t("orders.form.title")}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {catalog.isLoading ? (
+              <LoadingBlock height={140} />
+            ) : catalog.isError ? (
+              <ErrorBlock error={catalog.error} />
+            ) : catalogEmpty ? (
+              <Alert severity="warning">{t("orders.form.catalogEmpty")}</Alert>
+            ) : (
+              <>
+                <TextField
+                  select
+                  label={t("orders.warehouse")}
+                  value={form.warehouseId}
+                  onChange={(event) => setField("warehouseId", event.target.value)}
+                  error={Boolean(issues?.warehouse)}
+                  helperText={issues?.warehouse ? t("orders.form.requiredWarehouse") : undefined}
+                  fullWidth
+                >
+                  {warehouses.map((warehouse) => (
+                    <MenuItem key={warehouse.id} value={warehouse.id}>
+                      {warehouse.code} - {warehouse.name} ({warehouse.city})
+                    </MenuItem>
+                  ))}
+                </TextField>
+
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2">{t("orders.lines")}</Typography>
+                  {form.lines.map((line, index) => (
+                    <Stack key={index} direction={{ xs: "column", sm: "row" }} spacing={1}>
+                      <TextField
+                        select
+                        label={t("orders.form.item")}
+                        value={line.itemId}
+                        onChange={(event) => setLine(index, { itemId: event.target.value })}
+                        error={Boolean(issues?.items[index])}
+                        helperText={issues?.items[index] ? t("orders.form.requiredItem") : undefined}
+                        fullWidth
+                      >
+                        {items.map((item) => (
+                          <MenuItem key={item.id} value={item.id}>
+                            {item.sku} - {item.name}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                      <TextField
+                        label={t("orders.quantity")}
+                        value={line.quantity}
+                        onChange={(event) => setLine(index, { quantity: event.target.value })}
+                        error={Boolean(issues?.quantities[index])}
+                        helperText={
+                          issues?.quantities[index] ? t("orders.form.requiredQuantity") : undefined
+                        }
+                        slotProps={{ htmlInput: { inputMode: "numeric" } }}
+                        sx={{ width: { xs: "100%", sm: 150 } }}
+                      />
+                      <IconButton
+                        aria-label={t("orders.form.removeLine")}
+                        onClick={() => removeLine(index)}
+                        disabled={form.lines.length === 1}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </Stack>
+                  ))}
+                  <Button startIcon={<AddIcon />} onClick={addLine} sx={{ alignSelf: "flex-start" }}>
+                    {t("actions.addLine")}
+                  </Button>
+                </Stack>
+
+                <TextField
+                  type="date"
+                  label={t("orders.form.requestedDate")}
+                  value={form.requestedDate}
+                  onChange={(event) => setField("requestedDate", event.target.value)}
+                  error={Boolean(issues?.date)}
+                  helperText={issues?.date ? t("orders.form.invalidDate") : undefined}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  fullWidth
+                />
+                <TextField
+                  label={t("orders.form.remark")}
+                  value={form.remark}
+                  onChange={(event) => setField("remark", event.target.value)}
+                  error={Boolean(issues?.remark)}
+                  helperText={issues?.remark ? t("orders.form.remarkTooLong") : undefined}
+                  multiline
+                  minRows={2}
+                  fullWidth
+                />
+              </>
+            )}
+            {error ? <ErrorBlock error={error} /> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose} disabled={saving}>
+            {t("actions.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={saving || catalog.isLoading || catalog.isError || catalogEmpty}
+          >
+            {t("actions.create")}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}

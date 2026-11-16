@@ -29,7 +29,7 @@ user-visible string must come from `t()`.
 | --- | --- |
 | `/login`, `/register` | sign-in and customer registration |
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
-| `/orders`, `/orders/$orderId` | customer orders, tracking timeline and POD downloads |
+| `/orders`, `/orders/$orderId` | customer orders, self-service order creation, tracking timeline and POD downloads |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |

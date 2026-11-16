@@ -11,6 +11,20 @@
     "detailTitle": "ご注文",
     "tracking": "追跡",
     "noTracking": "送り状はまだありません",
-    "quantity": "数量"
+    "quantity": "数量",
+    "form": {
+      "title": "新規注文",
+      "createOrder": "新規注文",
+      "catalogEmpty": "利用可能な倉庫または商品がないため、注文できません。",
+      "item": "商品",
+      "removeLine": "行を削除",
+      "requestedDate": "希望日",
+      "remark": "備考",
+      "requiredWarehouse": "倉庫を選択してください。",
+      "requiredItem": "商品を選択してください。",
+      "requiredQuantity": "正の整数を入力してください。",
+      "invalidDate": "有効な日付を入力してください。",
+      "remarkTooLong": "備考は 2000 文字以内で入力してください。"
+    }
   }
 }
