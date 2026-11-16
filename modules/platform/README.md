@@ -133,6 +133,27 @@ means unlimited. File uploads check the tenant's current `platform.file_object.s
 `maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches the resolved limit for 30 seconds; quota updates
 invalidate that cache.
 
+### Webhooks
+
+`platform:admin` accounts manage tenant-scoped webhook subscriptions with `GET/POST /api/v1/platform/webhooks`,
+`PATCH/DELETE /api/v1/platform/webhooks/:id` and `GET /api/v1/platform/webhooks/:id/deliveries`. A subscription has an
+absolute `http`/`https` `url`, at least one `events` entry from the domain event catalogue, and an `active` flag. The
+`secret` is generated when omitted and is returned only in the create response; list, update and delivery responses
+never include it. The delivery log endpoint returns the most recent 100 rows per subscription.
+
+`POST /api/v1/platform/webhooks/dispatch-due` is called by the external scheduler. It is tenant scoped, so the
+scheduler calls it once per tenant. Each call queues events produced since the subscription was created that match its
+`events` and have no delivery row yet, then attempts due deliveries in batches of 20. A delivery is an HTTP `POST` with
+a JSON event envelope (`id`, `name`, `version`, `tenantId`, `occurredAt`, optional `correlationId`, `payload`),
+`Content-Type: application/json`, `X-Webhook-Event: <name>` and `X-Webhook-Signature: sha256=<hex>`, where the
+signature is an HMAC-SHA256 of the exact request body using the subscription secret. Requests time out after 5 seconds
+and do not follow redirects; any `2xx` response marks the delivery `delivered`.
+
+Failed attempts are retried with exponential backoff: one minute after the first failure, doubling each time and capped
+at one hour, up to eight attempts. After that the delivery becomes `failed`. Deactivating or deleting the subscription
+stops future attempts. A receiver can recompute the HMAC to authenticate the payload and should treat duplicate event
+ids as idempotent.
+
 ### System health
 
 `GET /api/v1/platform/health` (`platform:admin`) reports database latency, unprocessed outbox count and oldest age,
@@ -144,8 +165,8 @@ Each report includes an `issues` array naming failed or degraded components.
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
 `platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.notification_preference`,
-`platform.feature_flag`, `platform.tenant_quota`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
-`platform.file_object`.
+`platform.feature_flag`, `platform.tenant_quota`, `platform.webhook_subscription`, `platform.webhook_delivery`,
+`platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
 

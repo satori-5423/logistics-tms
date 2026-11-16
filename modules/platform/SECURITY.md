@@ -77,6 +77,12 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 | PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
+| GET | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only |
+| POST | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only, http(s) url only |
+| PATCH | `/api/v1/platform/webhooks/:id` | `platform:admin`, caller tenant only |
+| DELETE | `/api/v1/platform/webhooks/:id` | `platform:admin`, caller tenant only |
+| GET | `/api/v1/platform/webhooks/:id/deliveries` | `platform:admin`, caller tenant only, secret omitted |
+| POST | `/api/v1/platform/webhooks/dispatch-due` | `platform:admin`, caller tenant only, outbound HTTP POST |
 
 ### Files
 
@@ -246,6 +252,14 @@ Neither module is modified here; they are assigned to their owners.
 - Signed file URLs are stateless HMAC tokens valid until expiry (5 minutes by
   default). There is no per-token revocation endpoint; deleting the file or
   rotating `JWT_SECRET` invalidates outstanding links.
+- Webhook subscription secrets are stored in plaintext because the dispatcher
+  must recompute HMAC signatures, and they are not returned by read endpoints.
+  The URL is admin supplied; only `http`/`https` is accepted and redirects are
+  not followed, but the dispatcher can still reach private network addresses, so
+  webhook administration must stay limited to trusted tenant admins. Delivery
+  retries continue for up to eight attempts unless the subscription is
+  deactivated or deleted. The dispatch endpoint is tenant scoped and must be
+  called once per tenant by the external scheduler.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
