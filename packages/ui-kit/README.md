@@ -16,6 +16,18 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Print layouts
+
+- `PrintInvoiceLayout` renders an A4 invoice: title/subtitle, metadata grid, line table, total and footer. It accepts
+  preformatted values and a barcode-free A4 print stylesheet; it does not fetch or format data.
+- `PrintLabelLayout` renders a 100x150mm shipping label: waybill heading, barcode/QR slot, receiver and sender blocks,
+  optional metadata and footer.
+- Both components take `id` (useful for tests) and `printStyles` (default true). The print stylesheet hides everything
+  except the layout, sets `@page` to A4 or `100mm 150mm`, and forces black-on-white. Mount only one print layout at a
+  time because `@page` is global.
+- All labels and values come from props; no business copy is hard-coded. `printLayouts.test.tsx` covers static invoice
+  and label output, including empty invoice lines.
+
 ## Timezone selector
 
 `TimezoneSelect` is a controlled MUI Autocomplete for IANA time zones. It reads `Intl.supportedValuesOf("timeZone")`,
