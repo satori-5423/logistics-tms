@@ -64,6 +64,20 @@ export {
   type RateCardWithRules,
 } from "./pricing.ts";
 export { StatementService, type StatementFilter } from "./statement-service.ts";
+export {
+  StatementScheduleService,
+  type CreateStatementScheduleInput,
+  type ScheduleRunReport,
+  type ScheduleRunResult,
+  type ScheduleSkip,
+  type StatementSchedule,
+  type UpdateStatementScheduleInput,
+} from "./statement-schedule-service.ts";
+export {
+  cadenceWindow,
+  type CadenceWindow,
+  type StatementCadence,
+} from "./statement-schedule.ts";
 export { invoiceCsv, statementCsv } from "./statement-csv.ts";
 export {
   TaxService,

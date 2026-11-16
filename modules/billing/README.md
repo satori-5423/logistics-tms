@@ -12,6 +12,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.rate_rule` | A price line inside a rate card |
 | `billing.statement` | One period statement per customer and currency |
 | `billing.statement_line` | Charge snapshots included in a statement |
+| `billing.statement_schedule` | Weekly/monthly cadence and next run date for draft statements |
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
@@ -107,6 +108,35 @@ Charges already included in a locked statement are excluded from new drafts.
 - CSV amounts use ISO 4217 minor units (for example JPY has 0 decimals and KWD
   has 3). Cells beginning with `=`, `+`, `-` or `@` are prefixed with an
   apostrophe so spreadsheet applications treat them as text, not formulas.
+
+## Statement schedules
+
+Schedules describe when draft statements should be generated. A schedule has a
+`customerId` (null means all customers), a `cadence` (`WEEKLY` or `MONTHLY`),
+and the next run date. Customer and cadence are unique per tenant, including the
+all-customers scope.
+
+- `GET /api/v1/billing/statement-schedules` lists schedules.
+- `POST /api/v1/billing/statement-schedules` creates `{ customerId?, cadence,
+  nextRunOn, active? }`; an unknown customer returns `404` and a duplicate scope
+  returns `409`.
+- `PATCH /api/v1/billing/statement-schedules/:id` edits any field.
+- `PATCH /api/v1/billing/statement-schedules/:id/archive` deactivates one.
+
+`POST /api/v1/billing/statement-schedules/generate-due?asOf=YYYY-MM-DD` is meant
+for an external scheduler; no worker or timer is included. For every active
+schedule with `nextRunOn <= asOf` it generates `DRAFT` statements using the
+existing statement logic, then advances the schedule by one cadence. One period
+is processed per schedule per call, so repeated calls catch up on missed runs.
+`asOf` defaults to the current date.
+
+The run on `nextRunOn` covers the block immediately before it: the previous 7
+days for `WEEKLY`, or the previous calendar month for `MONTHLY`. Drafts are
+created per customer and currency; customers with no unlocked charges in the
+period are skipped with reason `no charges for period` and the schedule still
+advances. The response reports `generated`, `skipped`, and per-schedule windows,
+new run dates and skip reasons. Locked statements are reported as skips instead
+of aborting the whole run. Nothing is sent and no invoice is issued.
 
 ## Charge preview
 
@@ -389,6 +419,11 @@ revenue is zero).
 | GET | `/api/v1/statements/:id` | `billing:read`, or the owning customer | Statement detail with lines |
 | POST | `/api/v1/statements/:id/lock` | `billing:write` | Lock a statement |
 | GET | `/api/v1/statements/:id/export` | `billing:read`, or the owning customer | Statement CSV |
+| GET | `/api/v1/billing/statement-schedules` | `billing:read` | List statement schedules |
+| POST | `/api/v1/billing/statement-schedules` | `billing:write` | Create a statement schedule |
+| PATCH | `/api/v1/billing/statement-schedules/:id` | `billing:write` | Update a statement schedule |
+| PATCH | `/api/v1/billing/statement-schedules/:id/archive` | `billing:write` | Deactivate a statement schedule |
+| POST | `/api/v1/billing/statement-schedules/generate-due` | `billing:write` | Generate drafts for due schedules |
 | POST | `/api/v1/invoices` | `billing:write` | Issue an invoice from a locked statement |
 | GET | `/api/v1/invoices` | `billing:read`, or a bound customer | List invoices |
 | GET | `/api/v1/invoices/:id` | `billing:read`, or the owning customer | Invoice detail with lines |
@@ -449,6 +484,11 @@ statement generation/locking and invoicing are staff-only.
   locking, overlapping-charge conflict, invoicing and CSV data.
 - `src/statement-routes.integration.test.ts`: HTTP generation/lock/invoice,
   customer scoping, permissions, validation and exports.
+- `src/statement-schedule.test.ts`: weekly/monthly windows, year rollover and
+  month-end clamping.
+- `src/statement-schedule.integration.test.ts`: schedule CRUD, duplicate scope,
+  due filtering, draft generation, empty-customer skips, cadence advancement,
+  inactive/future schedules and tenant isolation.
 - `src/margin-service.integration.test.ts`: read-model rebuild, cost attribution,
   currency/period filters, margin math and charge replay idempotency.
 - `src/margin-routes.integration.test.ts`: cost entry, margin report, filters,
