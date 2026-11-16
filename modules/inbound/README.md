@@ -158,6 +158,26 @@ not idempotent retries.
 Components are returned to the empty-batch lot during disassembly because the
 original component batches cannot be reconstructed.
 
+## Batch traceability
+
+`inbound.batch_movement` records a signed movement for every operation that
+changes a batch quantity: generic receiving, ASN receipt, stock adjustment,
+return `GOOD` restock, kit assembly/disassembly consumption or production, and
+allocation commit (shipping, negative quantity with the order reference).
+`GET /api/v1/inbound/traceability/:batch` (`warehouse:read`) returns, for the
+caller's tenant:
+
+- `stock`: the batch's stock rows across warehouses with `qtyOnHand`,
+  `qtyAllocated`, `qtyHeld` (active holds) and `qtyAvailable`.
+- `movements`: ledger entries in chronological order with kind, item, warehouse,
+  signed quantity, reference type/id and timestamp.
+
+An unknown batch for the tenant is `404`. The endpoint is read-only and does not
+read other modules' tables. Movements recorded before this ledger existed are not
+backfilled; current stock rows are still returned. Kit outputs use the
+empty-batch lot, so kit consumption movements appear under the consumed
+component batch.
+
 ## Stock aging
 
 `GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
@@ -263,6 +283,7 @@ because no other module consumes dock appointments yet.
 - `src/stock-adjustments.test.ts` - adjustment payload and query validation (no database).
 - `src/returns.test.ts` - return receipt and disposition validation (no database).
 - `src/kits.test.ts` - kit definition and operation validation (no database).
+- `src/batch-traceability.test.ts` - batch path validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -288,6 +309,9 @@ because no other module consumes dock appointments yet.
   permissions.
 - `src/kits.integration.test.ts` - kit CRUD, assembly/disassembly stock effects,
   atomic shortage rollback, tenant isolation and permissions.
+- `src/batch-traceability.integration.test.ts` - stock rows across warehouses and
+  movements from receiving, ASN, adjustments, returns and kits, with tenant and
+  permission checks.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.

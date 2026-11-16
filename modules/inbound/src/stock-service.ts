@@ -11,6 +11,7 @@ import {
   type AllocationStrategy,
 } from "./allocation-policy.ts";
 import { dateOnly } from "./dates.ts";
+import { recordBatchMovement, type BatchMovementKind } from "./batch-movements.ts";
 
 interface StockRow {
   id: string;
@@ -54,6 +55,12 @@ export interface AllocationReleaseSummary {
 
 export type ReceiveStockInput = Parameters<StockPort["receiveStock"]>[0];
 
+export interface ReceiveStockMovement {
+  kind: BatchMovementKind;
+  referenceType?: string;
+  referenceId?: string;
+}
+
 function mapStockRow(row: StockRow, itemName: string): Stock {
   const held = Number(row.qty_held ?? 0);
   return {
@@ -78,6 +85,7 @@ export async function receiveStockIn(
   db: Db,
   itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
   input: ReceiveStockInput,
+  movement?: ReceiveStockMovement,
 ): Promise<Stock> {
   const batch = input.batch ?? "";
   const { rows } = await db.query<StockRow>(
@@ -99,6 +107,16 @@ export async function receiveStockIn(
     ],
   );
   const row = rows[0]!;
+  await recordBatchMovement(db, {
+    tenantId: input.tenantId,
+    batch,
+    itemId: input.itemId,
+    warehouseId: input.warehouseId,
+    quantity: input.quantity,
+    kind: movement?.kind ?? "RECEIVE",
+    ...(movement?.referenceType ? { referenceType: movement.referenceType } : {}),
+    ...(movement?.referenceId ? { referenceId: movement.referenceId } : {}),
+  });
   const { rows: heldRows } = await db.query<{ held: number | string }>(
     `select coalesce(sum(quantity), 0)::int as held
        from inbound.stock_hold
@@ -199,7 +217,7 @@ export class StockService implements StockPort {
   ) {}
 
   async receiveStock(input: ReceiveStockInput): Promise<Stock> {
-    return receiveStockIn(this.db, this.itemNames, input);
+    return withTransaction(this.db, (client) => receiveStockIn(client, this.itemNames, input));
   }
 
   async checkAvailability(
@@ -275,18 +293,40 @@ export class StockService implements StockPort {
 
   async commit(tenantId: string, orderId: string): Promise<void> {
     await withTransaction(this.db, async (client) => {
-      const { rows } = await client.query<{ stock_id: string; quantity: number }>(
-        `select stock_id, quantity from inbound.allocation where tenant_id = $1 and order_id = $2`,
+      const { rows } = await client.query<{
+        stock_id: string;
+        quantity: number;
+        batch: string;
+        item_id: string;
+        warehouse_id: string;
+      }>(
+        `select a.stock_id, a.quantity, s.batch, s.item_id, s.warehouse_id
+           from inbound.allocation a
+           join inbound.stock s on s.id = a.stock_id and s.tenant_id = a.tenant_id
+          where a.tenant_id = $1 and a.order_id = $2
+          order by a.stock_id asc, a.id asc
+          for update of a`,
         [tenantId, orderId],
       );
       for (const row of rows) {
+        const quantity = Number(row.quantity);
         await client.query(
           `update inbound.stock
               set qty_on_hand = qty_on_hand - $2,
                   qty_allocated = qty_allocated - $2
             where id = $1`,
-          [row.stock_id, row.quantity],
+          [row.stock_id, quantity],
         );
+        await recordBatchMovement(client, {
+          tenantId,
+          batch: row.batch,
+          itemId: row.item_id,
+          warehouseId: row.warehouse_id,
+          quantity: -quantity,
+          kind: "ALLOCATION_COMMIT",
+          referenceType: "order",
+          referenceId: orderId,
+        });
       }
       await client.query(`delete from inbound.allocation where tenant_id = $1 and order_id = $2`, [
         tenantId,

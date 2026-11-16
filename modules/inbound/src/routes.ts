@@ -23,6 +23,7 @@ import {
 } from "./replenishment.ts";
 import { StockAgingQuerySchema, StockAgingService } from "./stock-aging.ts";
 import { releaseExpiredAllocations } from "./stock-service.ts";
+import { BatchTraceParamSchema, BatchTraceService } from "./batch-traceability.ts";
 import {
   CreateStockHoldInputSchema,
   ListStockHoldsQuerySchema,
@@ -61,6 +62,9 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   );
   const stockAging = new StockAgingService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
   const stockHolds = new StockHoldService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
+  const batchTrace = new BatchTraceService(ctx.db, (tenantId, ids) =>
+    ctx.ports.mdm.itemNames(tenantId, ids),
+  );
   const stockAdjustments = new StockAdjustmentService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
@@ -103,6 +107,18 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
         data: released,
       });
       return released;
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/traceability/:batch",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = parseBody(BatchTraceParamSchema, request.params);
+      const trace = await batchTrace.trace(tenantId, params.batch);
+      if (!trace) throw new AppError("NOT_FOUND", "batch not found");
+      return trace;
     },
   );
 
@@ -634,9 +650,7 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
       const params = request.params as { id: string };
       const id = parseBody(IdSchema, params.id);
       const input = parseBody(ReceiveAsnInputSchema, request.body);
-      const asn = await asns.receive(tenantId, id, input, (receiveInput) =>
-        ctx.ports.stock.receiveStock(receiveInput),
-      );
+      const asn = await asns.receive(tenantId, id, input);
       await ctx.ports.audit.record({
         tenantId,
         action: "asn.receive",

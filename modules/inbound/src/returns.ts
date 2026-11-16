@@ -265,14 +265,19 @@ export class ReturnReceiptService {
       for (const line of lines) {
         const decision = decisions.get(line.id)!;
         if (decision.disposition === "GOOD") {
-          await receiveStockIn(client, this.itemNames, {
-            tenantId,
-            warehouseId: receipt.warehouse_id,
-            itemId: line.item_id,
-            quantity: line.quantity,
-            ...(line.batch ? { batch: line.batch } : {}),
-            ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
-          });
+          await receiveStockIn(
+            client,
+            this.itemNames,
+            {
+              tenantId,
+              warehouseId: receipt.warehouse_id,
+              itemId: line.item_id,
+              quantity: line.quantity,
+              ...(line.batch ? { batch: line.batch } : {}),
+              ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
+            },
+            { kind: "RETURN_GOOD", referenceType: "return_receipt", referenceId: id },
+          );
         }
         await client.query(
           `update inbound.return_line set disposition = $3 where tenant_id = $1 and id = $2`,

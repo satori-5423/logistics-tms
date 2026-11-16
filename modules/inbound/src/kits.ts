@@ -11,6 +11,7 @@ import {
 } from "./allocation-policy.ts";
 import { dateOnly, toIso } from "./dates.ts";
 import { receiveStockIn, resolveAllocationStrategyIn } from "./stock-service.ts";
+import { recordBatchMovement } from "./batch-movements.ts";
 
 /**
  * Kit definitions and assembly/disassembly. Assembling consumes component
@@ -76,9 +77,15 @@ interface KitComponentRow {
 
 interface ConsumeLotRow {
   id: string;
+  batch: string;
   expiry_date: Date | string | null;
   created_at: Date | string;
   available: number | string;
+}
+
+interface ConsumeMovement {
+  kind: "KIT_ASSEMBLE_CONSUME" | "KIT_DISASSEMBLE_CONSUME";
+  referenceId: string;
 }
 
 function assertUniqueComponents(components: KitComponentInput[]): void {
@@ -122,9 +129,10 @@ async function consumeStockIn(
   itemId: string,
   quantity: number,
   strategy: AllocationStrategy,
+  movement: ConsumeMovement,
 ): Promise<void> {
   const { rows } = await client.query<ConsumeLotRow>(
-    `select s.id, s.expiry_date, s.created_at,
+    `select s.id, s.batch, s.expiry_date, s.created_at,
             (s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0)) as available
        from inbound.stock s
        left join (
@@ -139,6 +147,7 @@ async function consumeStockIn(
       for update of s`,
     [tenantId, warehouseId, itemId],
   );
+  const batchByLot = new Map(rows.map((row) => [row.id, row.batch]));
   const lots: AllocatableLot[] = rows.map((row) => ({
     id: row.id,
     receivedAt: row.created_at instanceof Date ? row.created_at.getTime() : Date.parse(row.created_at),
@@ -167,6 +176,16 @@ async function consumeStockIn(
     if (updated.rowCount === 0) {
       throw new AppError("CONFLICT", "stock changed during kit operation", { stockId: pick.lotId });
     }
+    await recordBatchMovement(client, {
+      tenantId,
+      batch: batchByLot.get(pick.lotId) ?? "",
+      itemId,
+      warehouseId,
+      quantity: -pick.quantity,
+      kind: movement.kind,
+      referenceType: "kit",
+      referenceId: movement.referenceId,
+    });
   }
 }
 
@@ -280,14 +299,20 @@ export class KitService {
           component.item_id,
           component.quantity * input.quantity,
           strategy,
+          { kind: "KIT_ASSEMBLE_CONSUME", referenceId: id },
         );
       }
-      await receiveStockIn(client, this.itemNames, {
-        tenantId,
-        warehouseId: input.warehouseId,
-        itemId: kit.kit_item_id,
-        quantity: input.quantity,
-      });
+      await receiveStockIn(
+        client,
+        this.itemNames,
+        {
+          tenantId,
+          warehouseId: input.warehouseId,
+          itemId: kit.kit_item_id,
+          quantity: input.quantity,
+        },
+        { kind: "KIT_ASSEMBLE_PRODUCE", referenceType: "kit", referenceId: id },
+      );
     });
 
     const kit = await this.get(tenantId, id);
@@ -308,14 +333,20 @@ export class KitService {
         kit.kit_item_id,
         input.quantity,
         strategy,
+        { kind: "KIT_DISASSEMBLE_CONSUME", referenceId: id },
       );
       for (const component of components) {
-        await receiveStockIn(client, this.itemNames, {
-          tenantId,
-          warehouseId: input.warehouseId,
-          itemId: component.item_id,
-          quantity: component.quantity * input.quantity,
-        });
+        await receiveStockIn(
+          client,
+          this.itemNames,
+          {
+            tenantId,
+            warehouseId: input.warehouseId,
+            itemId: component.item_id,
+            quantity: component.quantity * input.quantity,
+          },
+          { kind: "KIT_DISASSEMBLE_PRODUCE", referenceType: "kit", referenceId: id },
+        );
       }
     });
 

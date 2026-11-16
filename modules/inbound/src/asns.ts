@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Db, StockPort } from "@logistics/contracts";
+import type { Db } from "@logistics/contracts";
 import { AppError, DateOnlySchema } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { dateOnly, toIso } from "./dates.ts";
+import { receiveStockIn } from "./stock-service.ts";
 
 /**
  * ASN (advance ship notice) and arrival scheduling. ASNs are module-local:
@@ -106,8 +107,6 @@ interface AsnLineRow {
   batch: string;
   expiry_date: Date | string | null;
 }
-
-type ReceiveStock = StockPort["receiveStock"];
 
 function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === "23505";
@@ -224,15 +223,9 @@ export class AsnService {
   /**
    * Receive one or more ASN lines. The ASN and its lines are locked while the
    * quantities are validated, so concurrent receipts cannot over-receive a
-   * line. Stock is written through the provided `StockPort.receiveStock`
-   * callback, which owns its own connection.
+   * line. Stock is written in the same transaction through `receiveStockIn`.
    */
-  async receive(
-    tenantId: string,
-    id: string,
-    input: ReceiveAsnInput,
-    receiveStock: ReceiveStock,
-  ): Promise<Asn> {
+  async receive(tenantId: string, id: string, input: ReceiveAsnInput): Promise<Asn> {
     await withTransaction(this.db, async (client) => {
       const { rows } = await client.query<AsnRow>(
         `select * from inbound.asn where tenant_id = $1 and id = $2 for update`,
@@ -262,14 +255,19 @@ export class AsnService {
 
       for (const request of input.lines) {
         const line = byId.get(request.lineId)!;
-        await receiveStock({
-          tenantId,
-          warehouseId: asn.warehouse_id,
-          itemId: line.item_id,
-          quantity: request.quantity,
-          ...(line.batch ? { batch: line.batch } : {}),
-          ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
-        });
+        await receiveStockIn(
+          client,
+          this.itemNames,
+          {
+            tenantId,
+            warehouseId: asn.warehouse_id,
+            itemId: line.item_id,
+            quantity: request.quantity,
+            ...(line.batch ? { batch: line.batch } : {}),
+            ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
+          },
+          { kind: "ASN_RECEIVE", referenceType: "asn", referenceId: id },
+        );
         await client.query(
           `update inbound.asn_line set received_quantity = received_quantity + $3
             where tenant_id = $1 and id = $2`,

@@ -4,6 +4,7 @@ import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { toIso } from "./dates.ts";
+import { recordBatchMovement } from "./batch-movements.ts";
 
 /**
  * Manual stock adjustments. A warehouse user requests a delta with a reason; a
@@ -152,8 +153,14 @@ export class StockAdjustmentService {
         throw new AppError("CONFLICT", "stock adjustment is already decided");
       }
 
-      const { rows } = await client.query<{ qty_on_hand: number; qty_allocated: number }>(
-        `select qty_on_hand, qty_allocated
+      const { rows } = await client.query<{
+        qty_on_hand: number;
+        qty_allocated: number;
+        batch: string;
+        item_id: string;
+        warehouse_id: string;
+      }>(
+        `select qty_on_hand, qty_allocated, batch, item_id, warehouse_id
            from inbound.stock
           where tenant_id = $1 and id = $2
           for update`,
@@ -178,6 +185,16 @@ export class StockAdjustmentService {
           where tenant_id = $1 and id = $2`,
         [tenantId, adjustment.stock_id, adjustment.delta],
       );
+      await recordBatchMovement(client, {
+        tenantId,
+        batch: stock.batch,
+        itemId: stock.item_id,
+        warehouseId: stock.warehouse_id,
+        quantity: adjustment.delta,
+        kind: "ADJUSTMENT",
+        referenceType: "stock_adjustment",
+        referenceId: id,
+      });
       await client.query(
         `update inbound.stock_adjustment
             set status = 'APPROVED', decided_by = $3, decided_at = now()
