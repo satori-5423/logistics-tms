@@ -1332,6 +1332,44 @@ export class MdmRepository {
     );
   }
 
+  async listCustomerCatalogWarehouses(
+    tenantId: string,
+  ): Promise<Array<{ id: string; code: string; name: string; city: string }>> {
+    const { rows } = await this.db.query(
+      `select id, code, name, city
+         from mdm.warehouse
+        where tenant_id = $1 and active = true
+        order by name asc, code asc
+        limit 500`,
+      [tenantId],
+    );
+    return rows.map((row) => ({
+      id: String(row["id"]),
+      code: String(row["code"]),
+      name: String(row["name"]),
+      city: String(row["city"]),
+    }));
+  }
+
+  async listCustomerCatalogItems(
+    tenantId: string,
+  ): Promise<Array<{ id: string; sku: string; name: string; unit: string }>> {
+    const { rows } = await this.db.query(
+      `select id, sku, name, unit
+         from mdm.item
+        where tenant_id = $1 and active = true
+        order by name asc, sku asc
+        limit 500`,
+      [tenantId],
+    );
+    return rows.map((row) => ({
+      id: String(row["id"]),
+      sku: String(row["sku"]),
+      name: String(row["name"]),
+      unit: String(row["unit"]),
+    }));
+  }
+
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {
     const { rows } = await this.db.query(
       `select * from mdm.carrier where tenant_id = $1 and active = true order by created_at asc limit 1`,

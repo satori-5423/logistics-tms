@@ -1058,6 +1058,24 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
   );
 
   app.get(
+    "/api/v1/customer/catalog",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      if (!principal.roles.includes("customer")) {
+        throw new AppError("FORBIDDEN", "customer role required");
+      }
+      const tenantId = tenantOf(request);
+      requireCustomer(request);
+      const [warehouses, items] = await Promise.all([
+        repository.listCustomerCatalogWarehouses(tenantId),
+        repository.listCustomerCatalogItems(tenantId),
+      ]);
+      return { warehouses, items };
+    },
+  );
+
+  app.get(
     "/api/v1/mdm/vehicle-types",
     { preHandler: [requirePermission("mdm:read")] },
     async (request) => {

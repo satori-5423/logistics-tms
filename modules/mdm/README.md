@@ -55,6 +55,7 @@ never query `mdm.*` tables.
 | POST | `/api/v1/customer/addresses` | customer auth | Create an address for the logged-in customer |
 | PATCH | `/api/v1/customer/addresses/:id` | customer auth | Update the logged-in customer's address |
 | DELETE | `/api/v1/customer/addresses/:id` | customer auth | Delete the logged-in customer's address |
+| GET | `/api/v1/customer/catalog` | customer role | Read active warehouses/items for self-service ordering |
 | GET | `/api/v1/mdm/vehicle-types` | `mdm:read` | List vehicle types with active filter |
 | POST | `/api/v1/mdm/vehicle-types` | `mdm:write` | Create a vehicle type |
 | PATCH | `/api/v1/mdm/vehicle-types/:id` | `mdm:write` | Update a vehicle type |
@@ -256,6 +257,17 @@ the same address fields except `ownerType` / `ownerId`; those fields are rejecte
 sent. Create, update and delete still write the `address.create`, `address.update` and
 `address.delete` audit entries.
 
+## Customer catalog
+
+`GET /api/v1/customer/catalog` is a read-only catalog for authenticated customer
+accounts used by self-service ordering. The principal must have the `customer` role
+and be bound to a customer, otherwise the API returns `FORBIDDEN` (403).
+
+The response contains active warehouses as `{ id, code, name, city }` and active items
+as `{ id, sku, name, unit }`, scoped to the principal's tenant. Internal fields such as
+costs, stock and suppliers are not exposed. Results are unpaginated and capped at 500
+rows per list for the demo-scale data set.
+
 ## Vehicle types
 
 `mdm.vehicle_type` is the vehicle dictionary used by load planning. `code` is unique
@@ -330,7 +342,7 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `src/schemas.test.ts` covers update, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation, and duplicate-customer detection/tenant isolation.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation, and duplicate-customer detection/tenant isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

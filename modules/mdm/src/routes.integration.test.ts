@@ -45,9 +45,15 @@ describeWithDb("mdm update and archive routes", () => {
     app = Fastify();
     app.decorateRequest("principal", null);
     app.addHook("onRequest", async (request) => {
-      const header = request.headers["x-test-customer-id"];
-      request.principal =
-        typeof header === "string" ? { ...principal, customerId: header } : principal;
+      const customerHeader = request.headers["x-test-customer-id"];
+      const rolesHeader = request.headers["x-test-roles"];
+      request.principal = {
+        ...principal,
+        ...(typeof customerHeader === "string" ? { customerId: customerHeader } : {}),
+        ...(typeof rolesHeader === "string"
+          ? { roles: rolesHeader.split(",") as Principal["roles"] }
+          : {}),
+      };
     });
     app.setErrorHandler((rawError, _request, reply) => {
       const error = rawError as Error & { statusCode?: number };
@@ -167,12 +173,12 @@ describeWithDb("mdm update and archive routes", () => {
     return id;
   }
 
-  async function seedWarehouse(): Promise<string> {
+  async function seedWarehouse(forTenant: string = tenantId): Promise<string> {
     const id = randomUUID();
     await pool.query(
       `insert into mdm.warehouse (id, tenant_id, code, name, city, address)
        values ($1, $2, $3, $4, $5, $6)`,
-      [id, tenantId, `WH-${id.slice(0, 8)}`, "Main", "Shanghai", "1 Road"],
+      [id, forTenant, `WH-${id.slice(0, 8)}`, "Main", "Shanghai", "1 Road"],
     );
     return id;
   }
@@ -187,12 +193,12 @@ describeWithDb("mdm update and archive routes", () => {
     return id;
   }
 
-  async function seedItem(): Promise<string> {
+  async function seedItem(forTenant: string = tenantId): Promise<string> {
     const id = randomUUID();
     await pool.query(
       `insert into mdm.item (id, tenant_id, sku, name, unit, weight_kg, volume_m3)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, tenantId, `SKU-${id.slice(0, 8)}`, "Box", "PCS", 1, 0.1],
+      [id, forTenant, `SKU-${id.slice(0, 8)}`, "Box", "PCS", 1, 0.1],
     );
     return id;
   }
@@ -2802,5 +2808,67 @@ describeWithDb("mdm update and archive routes", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json().items).toEqual([]);
+  });
+
+  it("exposes an active customer catalog within the tenant", async () => {
+    const customerId = await seedCustomer();
+    const activeWarehouse = await seedWarehouse();
+    const inactiveWarehouse = await seedWarehouse();
+    const activeItem = await seedItem();
+    const inactiveItem = await seedItem();
+    await seedWarehouse(otherTenantId);
+    await seedItem(otherTenantId);
+    await pool.query(`update mdm.warehouse set active = false where id = $1`, [inactiveWarehouse]);
+    await pool.query(`update mdm.item set active = false where id = $1`, [inactiveItem]);
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/catalog",
+      headers: {
+        "x-test-roles": "customer",
+        "x-test-customer-id": customerId,
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().warehouses).toHaveLength(1);
+    expect(response.json().warehouses[0]).toMatchObject({
+      id: activeWarehouse,
+      name: "Main",
+      city: "Shanghai",
+    });
+    expect(Object.keys(response.json().warehouses[0]).sort()).toEqual([
+      "city",
+      "code",
+      "id",
+      "name",
+    ]);
+    expect(response.json().items).toHaveLength(1);
+    expect(response.json().items[0]).toMatchObject({ id: activeItem, name: "Box", unit: "PCS" });
+    expect(Object.keys(response.json().items[0]).sort()).toEqual(["id", "name", "sku", "unit"]);
+  });
+
+  it("rejects non-customer roles and unbound customers from the catalog", async () => {
+    const customerId = await seedCustomer();
+
+    const admin = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/catalog",
+      headers: { "x-test-customer-id": customerId },
+    });
+    expect(admin.statusCode).toBe(403);
+
+    const staff = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/catalog",
+      headers: { "x-test-roles": "staff", "x-test-customer-id": customerId },
+    });
+    expect(staff.statusCode).toBe(403);
+
+    const unbound = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/catalog",
+      headers: { "x-test-roles": "customer" },
+    });
+    expect(unbound.statusCode).toBe(403);
   });
 });
