@@ -79,6 +79,7 @@ export {
   type StatementCadence,
 } from "./statement-schedule.ts";
 export { invoiceCsv, statementCsv } from "./statement-csv.ts";
+export { invoicePdf, latin1Text } from "./invoice-pdf.ts";
 export {
   TaxService,
   type CreateTaxRateInput,

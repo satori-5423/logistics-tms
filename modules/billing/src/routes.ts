@@ -41,6 +41,7 @@ import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
 import { invoiceCsv, csvLanguage, statementCsv } from "./statement-csv.ts";
+import { invoicePdf } from "./invoice-pdf.ts";
 import { StatementService } from "./statement-service.ts";
 import { StatementScheduleService } from "./statement-schedule-service.ts";
 import { SurchargeService } from "./surcharge-service.ts";
@@ -1054,6 +1055,24 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
         statementNo,
       });
       return sendCsv(reply, `${invoice.invoiceNo}.csv`, csv);
+    },
+  );
+
+  app.get(
+    "/api/v1/invoices/:id/pdf",
+    { preHandler: [requireAuth()] },
+    async (request, reply) => {
+      const principal = principalOf(request);
+      const id = parseId(request.params);
+      const invoice = await statements.getInvoice(principal.tenantId, id);
+      if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
+      assertVisible(principal, invoice.customerId, "invoice");
+
+      const names = await ctx.ports.mdm.customerNames(principal.tenantId, [invoice.customerId]);
+      const pdf = await invoicePdf(invoice, names.get(invoice.customerId) ?? "");
+      reply.header("Content-Type", "application/pdf");
+      reply.header("Content-Disposition", `attachment; filename="${invoice.invoiceNo}.pdf"`);
+      return reply.send(Buffer.from(pdf));
     },
   );
 

@@ -109,6 +109,23 @@ Charges already included in a locked statement are excluded from new drafts.
   has 3). Cells beginning with `=`, `+`, `-` or `@` are prefixed with an
   apostrophe so spreadsheet applications treat them as text, not formulas.
 
+## Invoice PDF
+
+`GET /api/v1/invoices/:id/pdf` streams an A4 PDF for an issued invoice using
+the same visibility rules as invoice detail: staff need `billing:read`, and a
+customer account may only download its own invoices. Unknown invoices, other
+tenants and other customers return `404`.
+
+The PDF includes the invoice and statement numbers, customer name, period,
+status, issue time, statement lines (waybill, description, amount) and the
+invoice total. Long line lists paginate with a repeated table header. The
+response uses `Content-Type: application/pdf` and
+`Content-Disposition: attachment; filename="<invoiceNo>.pdf"`.
+
+Rendering uses the standard Helvetica font, which only covers Latin-1. Any
+non-Latin-1 character (for example Chinese or Japanese) is replaced with `?` in
+the PDF. CSV exports remain fully Unicode.
+
 ## Statement schedules
 
 Schedules describe when draft statements should be generated. A schedule has a
@@ -428,6 +445,7 @@ revenue is zero).
 | GET | `/api/v1/invoices` | `billing:read`, or a bound customer | List invoices |
 | GET | `/api/v1/invoices/:id` | `billing:read`, or the owning customer | Invoice detail with lines |
 | GET | `/api/v1/invoices/:id/export` | `billing:read`, or the owning customer | Invoice CSV |
+| GET | `/api/v1/invoices/:id/pdf` | `billing:read`, or the owning customer | Invoice PDF |
 | POST | `/api/v1/invoices/:id/credit-notes` | `billing:write` | Issue a credit note |
 | GET | `/api/v1/invoices/:id/credit-notes` | `billing:read` | List credit notes |
 | POST | `/api/v1/carrier-costs` | `billing:write` | Record a carrier cost line |
@@ -480,6 +498,10 @@ statement generation/locking and invoicing are staff-only.
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
 - `src/statement-csv.test.ts`: CSV headers, amount formatting and escaping.
+- `src/invoice-pdf.test.ts`: PDF validity, metadata, pagination and Latin-1
+  replacement.
+- `src/invoice-pdf.integration.test.ts`: PDF headers, owning-customer scope,
+  staff permission, tenant isolation and unknown invoices.
 - `src/statement-service.integration.test.ts`: generation, draft refresh,
   locking, overlapping-charge conflict, invoicing and CSV data.
 - `src/statement-routes.integration.test.ts`: HTTP generation/lock/invoice,
