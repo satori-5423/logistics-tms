@@ -4,25 +4,29 @@ Owner: `logistics-agent-outbound`
 
 ## Purpose
 
-Shipment records created when an allocated order is dispatched, plus delivery state derived from events.
+Shipment records created from allocated orders, pick/pack confirmation, dispatch and
+handover, plus delivery state derived from events.
 
 ## Data
 
-outbound.shipment
+`outbound.shipment`, `outbound.shipment_line`.
 
 No cross-schema foreign keys. Other modules store ids only.
 
 ## Contracts
 
-Provides `OutboundPort`: create, dispatch, deliver, list.
+Provides `OutboundPort`: create, dispatch, deliver, list, lines, pick/pack and handover.
 
 ## Events
 
-Consumes shipment.delivered to mark shipments delivered.
+Consumes `shipment.delivered` to mark shipments delivered.
 
 ## HTTP API
 
-GET /shipments, POST /shipments/:id/dispatch
+- `GET /api/v1/shipments`, `GET /api/v1/shipments/:id`
+- `POST /api/v1/shipments/:id/dispatch`, `/pick`, `/pack`, `/handover`
+- `GET/PUT /api/v1/shipments/:id/lines`
+- `GET /api/v1/shipments/:id/handover.csv`
 
 ## Non-goals
 
@@ -30,4 +34,4 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Shipment lines, wave planning, pick/pack confirmation, packing lists, returns.
+Wave planning, packing optimization, cross-docking, returns integration, mobile scan flow.

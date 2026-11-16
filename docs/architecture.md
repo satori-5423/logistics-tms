@@ -10,6 +10,9 @@ achieved with hard module boundaries, a thin shared contract layer, and automate
 A modular monolith: one deployable API and one worker, composed at startup from modules under `modules/`. This keeps
 local development, integration and CI cheap while still giving every module an explicit, enforceable boundary.
 
+Current modules: `platform`, `mdm`, `orders`, `inbound`, `outbound`, `transport`, `tracking`, `billing` and
+`reporting`.
+
 ```
                     +-------------------+
                     |     contracts     |  DTOs, events, ports, permissions
@@ -86,13 +89,19 @@ Handlers must be idempotent: an event may be delivered more than once.
 Current flow:
 
 ```
-order.created -> (consumers: none yet)
-order.allocated -> ...
-order.shipped -> ...
-shipment.delivered -> orders marks order DELIVERED
-                    -> outbound marks shipment DELIVERED
-                    -> billing creates a freight charge
+order.created    -> reporting records the order fact
+order.allocated  -> reporting updates the fact
+order.shipped    -> reporting updates the fact
+shipment.delivered -> orders marks the order DELIVERED
+                    -> outbound marks the shipment DELIVERED
+                    -> billing creates freight/surcharge charges
+                    -> platform creates customer notifications
+                    -> reporting records delivery
 ```
+
+Periodic work is deliberately not hidden in the API process. Modules expose due/release
+endpoints (allocation expiry, dunning due list, statement schedules, late delivery
+windows); an external scheduler calls them. `apps/worker` only drains the outbox.
 
 ## 7. Multi-tenancy
 
@@ -120,12 +129,27 @@ table. Locale catalogs live next to their feature (`features/<name>/i18n/{en,zh-
 `packages/i18n` validates parity in CI.
 
 The internal console and the customer portal are separate apps with separate ownership, so UI work never funnels
-through a single agent.
+through a single agent. Production-style demos serve both as static builds behind nginx (`Dockerfile.web`); local
+development uses the Vite dev servers.
 
 ## 10. API conventions
 
 - Base path `/api/v1`, JSON only, bearer tokens.
 - Errors: `{ "error": { "code", "message", "details" } }`, codes from `ApiErrorCodeSchema`.
 - Pagination: `{ items, page, pageSize, total }`.
-- Public endpoints are limited to `GET /api/v1/public/tracking/:waybillNo`.
-- Health: `GET /health`.
+- Public endpoints: `GET /api/v1/public/tracking/:waybillNo` and short-lived
+  `GET /api/v1/files/signed/:token` links.
+- Operational endpoints: `GET /health` (liveness), `GET /api/v1/platform/health`
+  (database/outbox/storage), `GET /metrics` (Prometheus text).
+
+## 11. Local and demo operations
+
+- `flake.nix` is the canonical developer toolchain.
+- `docker compose up --build` runs Postgres, migrations, `db/demo.sql`, API,
+  worker and both web apps.
+- Migrations are plain SQL per module. Demo data is plain SQL in `db/demo.sql`
+  and is also what `npm run db:seed` executes.
+- CI runs the same `npm run check` gate, a boundary check and a migration/seed
+  smoke test. The Forgejo runner is kept at capacity 1 because the workflow uses
+  one shared Postgres service name; per-job databases would be required before
+  raising it.

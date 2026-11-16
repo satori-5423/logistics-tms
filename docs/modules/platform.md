@@ -1,20 +1,26 @@
-# Module: Platform (kernel)
+# Module: Platform
 
 Owner: `logistics-architect`
 
 ## Purpose
 
-Tenancy, authentication, roles and permissions, audit trail, document sequences, transactional outbox and file metadata. This is the only module other modules may import.
+Tenancy, authentication, roles and permissions, audit trail, document sequences,
+transactional outbox, file metadata, API keys, notifications, feature flags and tenant
+quotas. This is the only module other modules may import.
 
 ## Data
 
-platform.tenant, platform.app_user, platform.user_role, platform.outbox, platform.audit_log, platform.sequence, platform.file_object
+`platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_session`,
+`platform.totp_secret`, `platform.api_key`, `platform.outbox`, `platform.audit_log`,
+`platform.sequence`, `platform.file_object`, `platform.notification`,
+`platform.notification_preference`, `platform.feature_flag`, `platform.tenant_quota`.
 
 No cross-schema foreign keys. Other modules store ids only.
 
 ## Contracts
 
-Provides `reference` (sequence numbers) and `audit` (audit trail).
+Provides `reference` (sequence numbers), `audit`, `files` and notification event handlers.
+Consumes `shipment.delivered` to fan out customer notifications.
 
 ## Events
 
@@ -22,15 +28,21 @@ Publishes nothing itself; owns the outbox table used by every producer.
 
 ## HTTP API
 
-POST /auth/register, POST /auth/login, GET /auth/me, GET /platform/users, POST /platform/users/:id/bind-customer, POST /platform/users/:id/roles
+- Auth: register/login/logout/refresh/me, password reset, TOTP setup/confirm/disable,
+  current-user sessions (`/api/v1/auth/sessions`)
+- Users/tenants: `/api/v1/platform/users`, bind-customer, roles, current tenant
+- API keys: `/api/v1/platform/api-keys` and customer self-service
+  `/api/v1/customer/api-keys`
+- Notifications: `/api/v1/notifications`, preferences, mark-read
+- Audit: `/api/v1/platform/audit-logs`, `/api/v1/audit/export`
+- Files: `/api/v1/files` (upload), `/:id` (download), `/:id/signed-url`,
+  `/api/v1/files/signed/:token` (short-lived public link)
+- Operations: `/api/v1/platform/health`, `/api/v1/platform/tenant-quota`,
+  `/api/v1/feature-flags`, `/metrics`
 
-### Files
-
-- `POST /api/v1/files` (multipart field `file`, optional `ownerEntity`/`ownerId` query) stores a file for the caller's tenant and returns a `FileObject`. Requires `files:write`.
-- `GET /api/v1/files/:id` streams the file back to callers with `files:read`; customer accounts have no file permissions and must go through a tracking POD route once object-level ACL lands.
-- Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed by generated id so user filenames never touch the path.
-- Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
-- Object-level ACL (POD visible to the owning customer only) is still open; track it in issue #48. Do not expose these URLs publicly yet.
+File storage is local (`UPLOAD_DIR`, default `var/uploads`), one directory per tenant;
+file ids are generated so user filenames never touch the path. Uploads enforce a MIME
+allowlist, size limit, optional `FILE_SCAN_COMMAND` and tenant storage quota.
 
 ## Non-goals
 
@@ -38,4 +50,5 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Password reset, refresh tokens, fine-grained permission management, file upload/download, audit viewer.
+Webhook subscriptions with retry, OIDC/SSO, S3-compatible object storage, retention and
+tenant export/delete, Prometheus/OpenTelemetry dashboards.

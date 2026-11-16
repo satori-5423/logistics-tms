@@ -4,11 +4,15 @@ Owner: `logistics-agent-orders`
 
 ## Purpose
 
-Sales order intake and lifecycle. Owns the order state machine and snapshots line item names so it never reads mdm tables at read time.
+Sales order intake and lifecycle. Owns the order state machine and snapshots line item
+names so it never reads mdm tables at read time.
 
 ## Data
 
-orders.sales_order, orders.sales_order_line
+- `orders.sales_order`, `orders.sales_order_line`
+- `orders.order_revision` - immutable snapshots written after state-changing operations
+- `orders.order_template` - recurring order definitions
+- `orders.order_attachment` - references to platform files
 
 No cross-schema foreign keys. Other modules store ids only.
 
@@ -18,11 +22,18 @@ Consumes `mdm`, `stock`, `outbound`, `transport`.
 
 ## Events
 
-Publishes order.created, order.allocated, order.shipped, order.cancelled. Consumes shipment.delivered to mark orders delivered.
+Publishes `order.created`, `order.allocated`, `order.shipped`, `order.cancelled`.
+Consumes `shipment.delivered` to mark the order delivered.
 
 ## HTTP API
 
-POST /orders, GET /orders, GET /orders/:id, POST /orders/:id/allocate, /ship, /cancel
+- Orders: list/get/create, `allocate`, `ship`, `cancel`, `split`, `merge`
+- Import: `POST /api/v1/orders/import`, `/import/validate` (dry-run report)
+- History: `GET /api/v1/orders/:id/revisions`, `GET /api/v1/orders/:id/timeline`
+- Templates: `/api/v1/order-templates`, `/due`, `/:id/instantiate`
+- Attachments: `GET/POST /api/v1/orders/:id/attachments`, `DELETE .../:attachmentId`
+- Customer self-service: `GET/POST /api/v1/customer/orders`, `GET /api/v1/customer/orders/:id`
+  (role `customer`, forced to the caller's `customerId`)
 
 ## Non-goals
 
@@ -30,4 +41,5 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Partial fulfilment, order amendment, cancellation policy, Excel/API intake, idempotency keys.
+Partial fulfilment, credit-limit enforcement at order creation, amendment/approval flow,
+allocation priority rules.
