@@ -73,6 +73,12 @@ export interface PlatformHealth {
   issues: string[];
 }
 
+/** Read-only catalog available to a bound customer. */
+export interface CustomerCatalog {
+  warehouses: Array<{ id: string; code: string; name: string; city: string }>;
+  items: Array<{ id: string; sku: string; name: string; unit: string }>;
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -448,6 +454,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       list: () => get<{ items: Charge[] }>("/api/v1/charges"),
     },
     customer: {
+      catalog: () => get<CustomerCatalog>("/api/v1/customer/catalog"),
       addresses: {
         list: () =>
           get<{ items: Array<{ id: string; label: string; line1: string; line2: string | null; city: string; postalCode: string | null; country: string | null; latitude: number | null; longitude: number | null; createdAt: string }> }>(
