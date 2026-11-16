@@ -45,6 +45,7 @@ export function shouldRateLimit(request: FastifyRequest): boolean {
   // should not consume an interactive/API client's request budget.
   if (request.method === "GET") {
     if (/^\/api\/v1\/files\/[^/]+$/.test(path)) return false;
+    if (/^\/api\/v1\/files\/signed\/[^/]+$/.test(path)) return false;
     if (/^\/api\/v1\/tracking\/[^/]+\/pods\/[^/]+$/.test(path)) return false;
   }
   return true;

@@ -84,6 +84,8 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | --- | --- | --- |
 | POST | `/api/v1/files` | `files:write`, tenant scoped |
 | GET | `/api/v1/files/:id` | `files:read`, tenant scoped |
+| POST | `/api/v1/files/:id/signed-url` | `files:read`, tenant scoped, 5-minute HMAC URL |
+| GET | `/api/v1/files/signed/:token` | Public, HMAC + expiry + tenant/file binding |
 
 ### Orders
 
@@ -241,6 +243,9 @@ Neither module is modified here; they are assigned to their owners.
 - File uploads are limited to raster image and PDF MIME types, but the type is
   the declared multipart MIME type. `FILE_SCAN_COMMAND` provides optional
   fail-closed scanning; without it no antivirus engine runs.
+- Signed file URLs are stateless HMAC tokens valid until expiry (5 minutes by
+  default). There is no per-token revocation endpoint; deleting the file or
+  rotating `JWT_SECRET` invalidates outstanding links.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

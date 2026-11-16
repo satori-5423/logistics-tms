@@ -26,8 +26,8 @@ Every `/api/v1/` request is guarded by an in-process fixed-minute limit, default
 the authenticated principal (`tenantId + userId`/API key); unauthenticated requests use a SHA-256 hash of the
 `Authorization` header, falling back to the client IP. A configured tenant `maxRequestsPerMinute` takes priority over
 `RATE_LIMIT_PER_MINUTE`; `RATE_LIMIT_PER_MINUTE=0` disables the fallback. Exceeding the limit returns `429` with
-`{ "error": { "code": "RATE_LIMITED" } }` and `Retry-After`. Health checks and large downloads
-(`GET /api/v1/files/:id`, tracking POD files) are excluded.
+`{ "error": { "code": "RATE_LIMITED" } }` and `Retry-After`. Health checks and large downloads (`GET /api/v1/files/:id`, signed file downloads, tracking POD files)
+are excluded.
 
 ### Refresh tokens
 
@@ -165,12 +165,17 @@ notifications.
   by generated id so user filenames never touch the path.
 - Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB). Allowed content types are JPEG, PNG, WebP, GIF and PDF; other
   declared MIME types return `422 UNPROCESSABLE`.
+- Signed downloads: `POST /api/v1/files/:id/signed-url` (`files:read`) returns a relative
+  `/api/v1/files/signed/<token>` URL valid for 5 minutes. The token is an HMAC over tenant id, file id and expiry using
+  `JWT_SECRET`; `GET /api/v1/files/signed/:token` is public and returns the file only when the signature, tenant and
+  file still match. Invalid/tampered tokens return 404 and expired tokens 410. There is no per-token revocation yet;
+  deleting the underlying file removes access.
 - Optional scanning: when `FILE_SCAN_COMMAND` is set, the service runs that trusted command with the uploaded file path
   as a positional argument. A non-zero exit or timeout deletes the file and returns `422`. Without the variable,
   scanning is skipped.
 - Generic downloads set `X-Content-Type-Options: nosniff`.
 - POD images must be read through the tracking POD routes, which enforce customer ownership. The generic file route is
-  for staff with `files:read` and is not a public download surface.
+  for staff with `files:read` and is not a public download surface except through a signed URL.
 
 ## Non-goals
 
