@@ -93,6 +93,9 @@
     "healthSeconds": "{{value}} 秒",
     "healthBytes": "{{value}} {{unit}}",
     "healthDuration": "{{days}}日 {{hours}}時間 {{minutes}}分",
-    "healthUnavailable": "利用不可"
+    "healthUnavailable": "利用不可",
+    "healthError": "システムヘルスを取得できません",
+    "healthErrorHint": "ヘルスチェックに失敗しました。監査テーブルは引き続き利用できます。",
+    "healthErrorStatus": "ヘルスチェック失敗（{{status}}）"
   }
 }

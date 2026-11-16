@@ -93,6 +93,9 @@
     "healthSeconds": "{{value}} 秒",
     "healthBytes": "{{value}} {{unit}}",
     "healthDuration": "{{days}}天 {{hours}}小时 {{minutes}}分",
-    "healthUnavailable": "不可用"
+    "healthUnavailable": "不可用",
+    "healthError": "系统健康状态不可用",
+    "healthErrorHint": "健康检查失败，审计表格仍可正常使用。",
+    "healthErrorStatus": "健康检查失败（{{status}}）"
   }
 }

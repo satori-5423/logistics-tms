@@ -93,6 +93,9 @@
     "healthSeconds": "{{value}} s",
     "healthBytes": "{{value}} {{unit}}",
     "healthDuration": "{{days}}d {{hours}}h {{minutes}}m",
-    "healthUnavailable": "Unavailable"
+    "healthUnavailable": "Unavailable",
+    "healthError": "System health is unavailable",
+    "healthErrorHint": "The health check failed. The audit table is still available.",
+    "healthErrorStatus": "Health check failed ({{status}})"
   }
 }

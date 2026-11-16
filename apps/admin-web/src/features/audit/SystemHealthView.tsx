@@ -1,8 +1,60 @@
-import { Alert, Card, Chip, Stack, Typography } from "@mui/material";
+import type { ReactNode } from "react";
+import { Alert, Card, Chip, Skeleton, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { PlatformHealth } from "@logistics/api-client";
 import { formatNumber } from "@logistics/i18n";
 import { durationParts, splitBytes } from "./health.ts";
+
+export function HealthCard({
+  children,
+  tone,
+}: {
+  children: ReactNode;
+  tone?: "success" | "warning" | "error";
+}) {
+  return (
+    <Card
+      sx={{
+        p: 2,
+        minWidth: 0,
+        maxWidth: "100%",
+        borderLeft: 4,
+        borderColor: tone ? `${tone}.main` : "divider",
+      }}
+    >
+      {children}
+    </Card>
+  );
+}
+
+export function SystemHealthLoading() {
+  const { t } = useTranslation();
+  return (
+    <HealthCard>
+      <Typography variant="subtitle2">{t("audit.healthTitle")}</Typography>
+      <Stack direction="row" spacing={2} sx={{ mt: 1.5 }}>
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} variant="rounded" width={90} height={36} />
+        ))}
+      </Stack>
+    </HealthCard>
+  );
+}
+
+export function SystemHealthError({ status }: { status: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <HealthCard tone="error">
+      <Typography variant="subtitle2">{t("audit.healthTitle")}</Typography>
+      <Alert severity="error" sx={{ mt: 1.5 }}>
+        <Typography variant="body2">{t("audit.healthError")}</Typography>
+        <Typography variant="caption">
+          {status ? t("audit.healthErrorStatus", { status }) : t("audit.healthErrorHint")}
+        </Typography>
+      </Alert>
+    </HealthCard>
+  );
+}
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
@@ -56,15 +108,7 @@ export default function SystemHealthView({ health }: { health: PlatformHealth })
       : formatNumber(health.storage.fileCount, { locale: i18n.language });
 
   return (
-    <Card
-      sx={{
-        p: 2,
-        minWidth: 0,
-        maxWidth: "100%",
-        borderLeft: 4,
-        borderColor: `${statusColor}.main`,
-      }}
-    >
+    <HealthCard tone={statusColor}>
       <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
         <Typography variant="subtitle2">{t("audit.healthTitle")}</Typography>
         <Chip
@@ -103,6 +147,6 @@ export default function SystemHealthView({ health }: { health: PlatformHealth })
           </Stack>
         </Alert>
       ) : null}
-    </Card>
+    </HealthCard>
   );
 }

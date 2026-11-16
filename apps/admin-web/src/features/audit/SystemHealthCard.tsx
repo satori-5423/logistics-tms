@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { ApiError } from "@logistics/api-client";
 import { useAuth } from "../../auth.tsx";
-import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import SystemHealthView from "./SystemHealthView.tsx";
+
+import SystemHealthView, { SystemHealthError, SystemHealthLoading } from "./SystemHealthView.tsx";
 
 export default function SystemHealthCard() {
   const { api } = useAuth();
@@ -11,7 +12,13 @@ export default function SystemHealthCard() {
     refetchInterval: 60_000,
   });
 
-  if (health.isLoading) return <LoadingBlock height={100} />;
-  if (health.isError) return <ErrorBlock error={health.error} />;
-  return health.data ? <SystemHealthView health={health.data} /> : null;
+  if (health.isLoading) return <SystemHealthLoading />;
+  if (health.isError) {
+    return (
+      <SystemHealthError
+        status={health.error instanceof ApiError ? health.error.status : null}
+      />
+    );
+  }
+  return health.data ? <SystemHealthView health={health.data} /> : <SystemHealthLoading />;
 }

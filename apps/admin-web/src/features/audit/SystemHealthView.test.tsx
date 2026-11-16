@@ -13,7 +13,7 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-import SystemHealthView from "./SystemHealthView.tsx";
+import SystemHealthView, { SystemHealthError, SystemHealthLoading } from "./SystemHealthView.tsx";
 
 const health: PlatformHealth = {
   status: "degraded",
@@ -54,5 +54,27 @@ describe("SystemHealthView", () => {
     );
     expect(html).toContain("audit.healthStatus.unhealthy");
     expect(html).toContain("audit.healthUnavailable");
+  });
+});
+
+describe("SystemHealthLoading", () => {
+  it("keeps the card shell and renders placeholders", () => {
+    const html = renderToStaticMarkup(
+      createElement(ThemeProvider, { theme }, createElement(SystemHealthLoading)),
+    );
+    expect(html).toContain("audit.healthTitle");
+    expect(html).toContain("MuiSkeleton");
+  });
+});
+
+describe("SystemHealthError", () => {
+  it("renders a localized error inside the card", () => {
+    const html = renderToStaticMarkup(
+      createElement(ThemeProvider, { theme }, createElement(SystemHealthError, { status: 503 })),
+    );
+    expect(html).toContain("audit.healthTitle");
+    expect(html).toContain("audit.healthError");
+    expect(html).toContain("audit.healthErrorStatus");
+    expect(html).toContain('role="alert"');
   });
 });
