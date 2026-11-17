@@ -15,6 +15,8 @@ import type {
   Pod,
   PublicTracking,
   ReportingGroupBy,
+  ReportingOperations,
+  ReportingOperationsGroupBy,
   ReportingSummary,
   Statement,
   StatementDetail,
@@ -233,6 +235,11 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         const params = new URLSearchParams({ from: query.from, to: query.to });
         if (query.groupBy) params.set("groupBy", query.groupBy);
         return get<ReportingSummary>(`/api/v1/reporting/summary?${params.toString()}`);
+      },
+      operations: (query: { from: string; to: string; groupBy?: ReportingOperationsGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return get<ReportingOperations>(`/api/v1/reporting/operations?${params.toString()}`);
       },
     },
     notifications: {

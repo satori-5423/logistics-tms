@@ -1,5 +1,11 @@
-import type { Db, ReportingSummaryQuery, ReportingSummaryRow } from "@logistics/contracts";
-import { groupExpression, rangeBounds } from "./report-query.ts";
+import type {
+  Db,
+  ReportingOperationsQuery,
+  ReportingOperationsRow,
+  ReportingSummaryQuery,
+  ReportingSummaryRow,
+} from "@logistics/contracts";
+import { groupExpression, operationsGroupExpression, rangeBounds } from "./report-query.ts";
 
 interface SummaryDbRow {
   key: string;
@@ -8,6 +14,22 @@ interface SummaryDbRow {
   cancelled_count: string | number;
   revenue_amount: string | number;
   currency: string;
+}
+
+interface OperationsDbRow {
+  key: string;
+  order_count: string | number;
+  shipped_count: string | number;
+  delivered_count: string | number;
+  cancelled_count: string | number;
+  avg_ship_hours: string | number | null;
+  avg_delivery_hours: string | number | null;
+}
+
+function roundHours(value: string | number | null): number | null {
+  if (value === null) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : null;
 }
 
 /**
@@ -45,6 +67,47 @@ export class ReportService {
       cancelledCount: Number(row.cancelled_count),
       revenueAmount: Number(row.revenue_amount),
       currency: String(row.currency).trim(),
+    }));
+  }
+
+  /**
+   * Operational throughput by warehouse/customer/day: orders, shipped and
+   * delivered counts plus average hours from creation to ship and delivery.
+   * Reads only reporting.order_fact.
+   */
+  async operations(
+    tenantId: string,
+    query: ReportingOperationsQuery,
+  ): Promise<ReportingOperationsRow[]> {
+    const { start, end } = rangeBounds(query.from, query.to);
+    const group = operationsGroupExpression(query.groupBy);
+    const { rows } = await this.db.query<OperationsDbRow>(
+      `select ${group} as key,
+              count(*) as order_count,
+              count(*) filter (where o.shipped_at is not null) as shipped_count,
+              count(*) filter (where o.delivered_at is not null) as delivered_count,
+              count(*) filter (where o.cancelled_at is not null) as cancelled_count,
+              avg(extract(epoch from (o.shipped_at - o.created_at)) / 3600.0)
+                filter (where o.shipped_at is not null) as avg_ship_hours,
+              avg(extract(epoch from (o.delivered_at - o.created_at)) / 3600.0)
+                filter (where o.delivered_at is not null) as avg_delivery_hours
+         from reporting.order_fact o
+        where o.tenant_id = $1
+          and o.created_at >= $2::timestamptz
+          and o.created_at < $3::timestamptz
+        group by 1
+        order by 1`,
+      [tenantId, start, end],
+    );
+    return rows.map((row) => ({
+      key: String(row.key),
+      label: String(row.key),
+      orderCount: Number(row.order_count),
+      shippedCount: Number(row.shipped_count),
+      deliveredCount: Number(row.delivered_count),
+      cancelledCount: Number(row.cancelled_count),
+      avgShipHours: roundHours(row.avg_ship_hours),
+      avgDeliveryHours: roundHours(row.avg_delivery_hours),
     }));
   }
 }

@@ -26,26 +26,28 @@ describeWithDb("ReportService", () => {
       id: string,
       customer: string,
       created: string,
+      shipped: string | null,
       delivered: string | null,
       route: [string, string] | null,
     ) => ({
       id,
       customer,
       created,
+      shipped,
       delivered,
       route,
     });
     const orders = [
-      order("11111111-1111-4111-8111-111111111111", customerId, "2026-12-01T02:00:00Z", "2026-12-02T03:00:00Z", ["Shanghai", "Osaka"]),
-      order("22222222-2222-4222-8222-222222222222", customerId, "2026-12-01T05:00:00Z", null, ["Shanghai", "Osaka"]),
-      order("33333333-3333-4333-8333-333333333333", otherCustomerId, "2026-12-02T05:00:00Z", "2026-12-02T09:00:00Z", ["Ningbo", "Tokyo"]),
+      order("11111111-1111-4111-8111-111111111111", customerId, "2026-12-01T02:00:00Z", "2026-12-01T12:00:00Z", "2026-12-02T03:00:00Z", ["Shanghai", "Osaka"]),
+      order("22222222-2222-4222-8222-222222222222", customerId, "2026-12-01T05:00:00Z", "2026-12-02T05:00:00Z", null, ["Shanghai", "Osaka"]),
+      order("33333333-3333-4333-8333-333333333333", otherCustomerId, "2026-12-02T05:00:00Z", "2026-12-02T07:00:00Z", "2026-12-02T09:00:00Z", ["Ningbo", "Tokyo"]),
     ];
     for (const entry of orders) {
       await pool.query(
         `insert into reporting.order_fact
            (tenant_id, order_id, customer_id, reference, warehouse_id, created_at,
-            delivered_at, origin_city, destination_city)
-         values ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8, $9)`,
+            shipped_at, delivered_at, origin_city, destination_city)
+         values ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8::timestamptz, $9, $10)`,
         [
           tenantId,
           entry.id,
@@ -53,6 +55,7 @@ describeWithDb("ReportService", () => {
           `ORD-${entry.id.slice(0, 4)}`,
           randomUUID(),
           entry.created,
+          entry.shipped,
           entry.delivered,
           entry.route?.[0] ?? null,
           entry.route?.[1] ?? null,
@@ -114,5 +117,28 @@ describeWithDb("ReportService", () => {
     });
     expect(rows.find((row) => row.key === customerId)).toBeUndefined();
     expect(rows.find((row) => row.key === otherCustomerId)?.orderCount).toBe(1);
+  });
+
+  it("reports operational counts and average hours by customer", async () => {
+    const rows = await service.operations(tenantId, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      groupBy: "customer",
+    });
+    expect(rows.find((row) => row.key === customerId)).toMatchObject({
+      orderCount: 2,
+      shippedCount: 2,
+      deliveredCount: 1,
+      cancelledCount: 0,
+      avgShipHours: 17,
+      avgDeliveryHours: 25,
+    });
+    expect(rows.find((row) => row.key === otherCustomerId)).toMatchObject({
+      orderCount: 1,
+      shippedCount: 1,
+      deliveredCount: 1,
+      avgShipHours: 2,
+      avgDeliveryHours: 4,
+    });
   });
 });

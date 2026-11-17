@@ -614,3 +614,33 @@ export const ReportingSummarySchema = z.object({
   rows: z.array(ReportingSummaryRowSchema),
 });
 export type ReportingSummary = z.infer<typeof ReportingSummarySchema>;
+
+export const ReportingOperationsGroupBySchema = z.enum(["warehouse", "customer", "day"]);
+export type ReportingOperationsGroupBy = z.infer<typeof ReportingOperationsGroupBySchema>;
+
+export const ReportingOperationsQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  groupBy: ReportingOperationsGroupBySchema.default("warehouse"),
+});
+export type ReportingOperationsQuery = z.infer<typeof ReportingOperationsQuerySchema>;
+
+export const ReportingOperationsRowSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  orderCount: z.number().int().nonnegative(),
+  shippedCount: z.number().int().nonnegative(),
+  deliveredCount: z.number().int().nonnegative(),
+  cancelledCount: z.number().int().nonnegative(),
+  avgShipHours: z.number().nullable(),
+  avgDeliveryHours: z.number().nullable(),
+});
+export type ReportingOperationsRow = z.infer<typeof ReportingOperationsRowSchema>;
+
+export const ReportingOperationsSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  groupBy: ReportingOperationsGroupBySchema,
+  rows: z.array(ReportingOperationsRowSchema),
+});
+export type ReportingOperations = z.infer<typeof ReportingOperationsSchema>;

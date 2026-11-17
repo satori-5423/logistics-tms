@@ -1,4 +1,4 @@
-import type { ReportingGroupBy } from "@logistics/contracts";
+import type { ReportingGroupBy, ReportingOperationsGroupBy } from "@logistics/contracts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REPORT_TZ_OFFSET = "+08:00";
@@ -27,6 +27,18 @@ export function groupExpression(groupBy: ReportingGroupBy): string {
       return "o.customer_id::text";
     case "route":
       return "coalesce(o.origin_city, '?') || ' -> ' || coalesce(o.destination_city, '?')";
+    case "day":
+      return "to_char(o.created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD')";
+  }
+}
+
+/** SQL grouping expression for the operational report. */
+export function operationsGroupExpression(groupBy: ReportingOperationsGroupBy): string {
+  switch (groupBy) {
+    case "warehouse":
+      return "o.warehouse_id::text";
+    case "customer":
+      return "o.customer_id::text";
     case "day":
       return "to_char(o.created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD')";
   }
