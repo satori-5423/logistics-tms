@@ -9,6 +9,7 @@ import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/transport/errors.ts";
 import BolDialog from "../features/transport/BolDialog.tsx";
+import WaybillAlertsPanel from "../features/transport/WaybillAlertsPanel.tsx";
 import WaybillBoard from "../features/transport/WaybillBoard.tsx";
 import WaybillDetailDrawer from "../features/transport/WaybillDetailDrawer.tsx";
 
@@ -17,7 +18,7 @@ export default function WaybillsPage() {
   const { api } = useAuth();
   const [selectedWaybillNo, setSelectedWaybillNo] = useState<string | null>(null);
   const [bolWaybill, setBolWaybill] = useState<Waybill | null>(null);
-  const [view, setView] = useState<"table" | "board">("table");
+  const [view, setView] = useState<"table" | "board" | "alerts">("table");
   const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
   const forbidden = isForbidden(waybills.error);
   const selected =
@@ -66,11 +67,12 @@ export default function WaybillsPage() {
             exclusive
             value={view}
             onChange={(_event, next) => {
-              if (next === "table" || next === "board") setView(next);
+              if (next === "table" || next === "board" || next === "alerts") setView(next);
             }}
           >
             <ToggleButton value="table">{t("transport.tableView")}</ToggleButton>
             <ToggleButton value="board">{t("transport.boardView")}</ToggleButton>
+            <ToggleButton value="alerts">{t("transport.alertsView")}</ToggleButton>
           </ToggleButtonGroup>
         )
       }
@@ -81,6 +83,8 @@ export default function WaybillsPage() {
         <ErrorBlock error={waybills.error} />
       ) : waybills.isLoading ? (
         <LoadingBlock />
+      ) : view === "alerts" ? (
+        <WaybillAlertsPanel onOpen={(waybillNo) => setSelectedWaybillNo(waybillNo)} />
       ) : view === "table" ? (
         <DataTable
           rows={waybills.data?.items ?? []}

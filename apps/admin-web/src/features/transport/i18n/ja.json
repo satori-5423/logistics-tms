@@ -91,6 +91,23 @@
     "bolSignatureDate": "日付",
     "bolIssuedAt": "発行日時",
     "bolPrint": "印刷",
-    "notAvailable": "なし"
+    "notAvailable": "なし",
+    "alertsView": "アラート",
+    "alertsStaleHours": "滞留しきい値（時間）",
+    "alertsDwellHours": "滞在しきい値（時間）",
+    "alertsSearch": "検索",
+    "alertsReset": "リセット",
+    "alertsEmpty": "アクティブな追跡アラートはありません",
+    "alertsEmptyHint": "しきい値を調整するか、後でもう一度お試しください。",
+    "alertKindLabel": "種類",
+    "alertKind": {
+      "STALE": "滞留",
+      "DWELL": "滞在"
+    },
+    "alertLastStatus": "最終ステータス",
+    "alertLastLocation": "最終地点",
+    "alertSince": "開始日時",
+    "alertHours": "継続時間",
+    "alertHoursValue": "{{value}} 時間"
   }
 }

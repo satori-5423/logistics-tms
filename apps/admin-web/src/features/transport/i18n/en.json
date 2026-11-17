@@ -91,6 +91,23 @@
     "bolSignatureDate": "Date",
     "bolIssuedAt": "Issued at",
     "bolPrint": "Print",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "alertsView": "Alerts",
+    "alertsStaleHours": "Stale threshold (h)",
+    "alertsDwellHours": "Dwell threshold (h)",
+    "alertsSearch": "Search",
+    "alertsReset": "Reset",
+    "alertsEmpty": "No active tracking alerts",
+    "alertsEmptyHint": "Adjust the thresholds or check again later.",
+    "alertKindLabel": "Kind",
+    "alertKind": {
+      "STALE": "Stale",
+      "DWELL": "Dwell"
+    },
+    "alertLastStatus": "Last status",
+    "alertLastLocation": "Last location",
+    "alertSince": "Since",
+    "alertHours": "Duration",
+    "alertHoursValue": "{{value}} h"
   }
 }

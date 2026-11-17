@@ -91,6 +91,23 @@
     "bolSignatureDate": "日期",
     "bolIssuedAt": "开具时间",
     "bolPrint": "打印",
-    "notAvailable": "暂无"
+    "notAvailable": "暂无",
+    "alertsView": "异常告警",
+    "alertsStaleHours": "停留告警阈值（小时）",
+    "alertsDwellHours": "驻留告警阈值（小时）",
+    "alertsSearch": "查询",
+    "alertsReset": "重置",
+    "alertsEmpty": "暂无轨迹告警",
+    "alertsEmptyHint": "请调整阈值或稍后重试。",
+    "alertKindLabel": "类型",
+    "alertKind": {
+      "STALE": "停留",
+      "DWELL": "驻留"
+    },
+    "alertLastStatus": "最后状态",
+    "alertLastLocation": "最后地点",
+    "alertSince": "起始时间",
+    "alertHours": "持续时长",
+    "alertHoursValue": "{{value}} 小时"
   }
 }
