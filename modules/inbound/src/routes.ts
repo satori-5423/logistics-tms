@@ -62,8 +62,11 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   );
   const stockAging = new StockAgingService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
   const stockHolds = new StockHoldService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
-  const batchTrace = new BatchTraceService(ctx.db, (tenantId, ids) =>
-    ctx.ports.mdm.itemNames(tenantId, ids),
+  const batchTrace = new BatchTraceService(
+    ctx.db,
+    (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids),
+    ctx.ports.outbound,
+    ctx.ports.tracking,
   );
   const stockAdjustments = new StockAdjustmentService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Db } from "@logistics/contracts";
+import type { Db, OutboundPort, ShipmentStatus, TrackingEvent, TrackingPort } from "@logistics/contracts";
 import { toIso } from "./dates.ts";
 import type { BatchMovementKind } from "./batch-movements.ts";
 
@@ -38,10 +38,20 @@ export interface BatchTraceMovement {
   occurredAt: string;
 }
 
+export interface BatchTraceShipment {
+  orderId: string;
+  shipmentId: string | null;
+  waybillNo: string | null;
+  status: ShipmentStatus | null;
+  events: TrackingEvent[];
+  reason: string | null;
+}
+
 export interface BatchTrace {
   batch: string;
   stock: BatchTraceStockLine[];
   movements: BatchTraceMovement[];
+  shipments: BatchTraceShipment[];
 }
 
 interface TraceStockRow {
@@ -65,10 +75,26 @@ interface TraceMovementRow {
   occurred_at: Date | string;
 }
 
+export const SHIPMENT_NOT_FOUND_REASON = "shipment not found";
+export const WAYBILL_NOT_ASSIGNED_REASON = "waybill not assigned";
+
+/** Tracking events are returned newest-first by the port; keep 200 latest, oldest-first. */
+export function normalizeTrackingEvents(events: TrackingEvent[]): TrackingEvent[] {
+  return [...events]
+    .sort((a, b) => {
+      const byTime = Date.parse(a.occurredAt) - Date.parse(b.occurredAt);
+      if (byTime !== 0) return byTime;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    })
+    .slice(-200);
+}
+
 export class BatchTraceService {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+    private readonly outbound: OutboundPort,
+    private readonly tracking: TrackingPort,
   ) {}
 
   async trace(tenantId: string, batch: string): Promise<BatchTrace | null> {
@@ -134,6 +160,75 @@ export class BatchTraceService {
       occurredAt: toIso(row.occurred_at),
     }));
 
-    return { batch, stock, movements };
+    const shipments = await this.shipmentsFor(tenantId, movements);
+    return { batch, stock, movements, shipments };
+  }
+
+  private async shipmentsFor(
+    tenantId: string,
+    movements: BatchTraceMovement[],
+  ): Promise<BatchTraceShipment[]> {
+    const orderIds = [
+      ...new Set(
+        movements
+          .filter(
+            (movement) =>
+              movement.kind === "ALLOCATION_COMMIT" &&
+              movement.referenceType === "order" &&
+              movement.referenceId !== null,
+          )
+          .map((movement) => movement.referenceId!),
+      ),
+    ];
+    if (orderIds.length === 0) return [];
+
+    const shipments = await this.outbound.list(tenantId);
+    const wanted = new Set(orderIds);
+    const byOrder = new Map<string, typeof shipments>();
+    for (const shipment of shipments) {
+      if (!wanted.has(shipment.orderId)) continue;
+      const group = byOrder.get(shipment.orderId) ?? [];
+      group.push(shipment);
+      byOrder.set(shipment.orderId, group);
+    }
+
+    const result: BatchTraceShipment[] = [];
+    for (const orderId of orderIds) {
+      const matches = byOrder.get(orderId) ?? [];
+      if (matches.length === 0) {
+        result.push({
+          orderId,
+          shipmentId: null,
+          waybillNo: null,
+          status: null,
+          events: [],
+          reason: SHIPMENT_NOT_FOUND_REASON,
+        });
+        continue;
+      }
+      for (const shipment of matches) {
+        if (!shipment.waybillNo) {
+          result.push({
+            orderId,
+            shipmentId: shipment.id,
+            waybillNo: null,
+            status: shipment.status,
+            events: [],
+            reason: WAYBILL_NOT_ASSIGNED_REASON,
+          });
+          continue;
+        }
+        const events = await this.tracking.listEvents(tenantId, shipment.waybillNo);
+        result.push({
+          orderId,
+          shipmentId: shipment.id,
+          waybillNo: shipment.waybillNo,
+          status: shipment.status,
+          events: normalizeTrackingEvents(events),
+          reason: null,
+        });
+      }
+    }
+    return result;
   }
 }

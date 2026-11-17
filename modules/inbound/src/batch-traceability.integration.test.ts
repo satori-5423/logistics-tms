@@ -5,8 +5,10 @@ import type {
   AppConfig,
   ModuleContext,
   Permission,
+  OutboundPort,
   Ports,
   Principal,
+  TrackingPort,
 } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { registerInboundRoutes } from "./routes.ts";
@@ -69,8 +71,14 @@ function itemNames(fixtures: Fixture[], tenantId: string, ids: string[]): Map<st
   return names;
 }
 
-function createContext(fixtures: Fixture[]): ModuleContext {
+function createContext(
+  fixtures: Fixture[],
+  overrides: { outbound?: OutboundPort; tracking?: TrackingPort } = {},
+): ModuleContext {
   const stock = new StockService(pool, async (tenantId, ids) => itemNames(fixtures, tenantId, ids));
+  const outbound = overrides.outbound ?? ({ list: async () => [] } as unknown as OutboundPort);
+  const tracking =
+    overrides.tracking ?? ({ listEvents: async () => [] } as unknown as TrackingPort);
   const mdm = {
     getWarehouse: async (tenantId: string, warehouseId: string) =>
       fixtures.some(
@@ -113,7 +121,7 @@ function createContext(fixtures: Fixture[]): ModuleContext {
     events: { publish: async () => undefined },
     clock: { now: () => new Date("2026-12-12T04:00:00.000Z") },
     config,
-    ports: { stock, mdm, audit } as unknown as Ports,
+    ports: { stock, mdm, audit, outbound, tracking } as unknown as Ports,
   };
 }
 
@@ -125,6 +133,7 @@ async function buildApp(
   fixtures: Fixture[],
   tenantId: string,
   permissions: Permission[] = ["warehouse:read", "warehouse:write"],
+  overrides: { outbound?: OutboundPort; tracking?: TrackingPort } = {},
 ) {
   const app = Fastify({ logger: false });
   app.decorateRequest("principal", null);
@@ -145,7 +154,7 @@ async function buildApp(
       error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message },
     });
   });
-  registerInboundRoutes(app, createContext(fixtures));
+  registerInboundRoutes(app, createContext(fixtures, overrides));
   await app.ready();
   return app;
 }
@@ -344,6 +353,130 @@ describe.skipIf(!databaseReady)("batch traceability", () => {
 
       const times = movements.map((movement) => Date.parse(movement.occurredAt));
       expect(times).toEqual([...times].sort((a, b) => a - b));
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("links allocation commits to shipments and tracking events", async () => {
+    const fixture = newFixture();
+    const shippedOrder = randomUUID();
+    const noWaybillOrder = randomUUID();
+    const noShipmentOrder = randomUUID();
+    const shippedShipmentId = randomUUID();
+    const noWaybillShipmentId = randomUUID();
+    const events = [
+      {
+        id: randomUUID(),
+        waybillNo: "WB-1",
+        status: "DELIVERED",
+        location: "Shanghai",
+        note: null,
+        occurredAt: "2026-12-12T06:00:00.000Z",
+      },
+      {
+        id: randomUUID(),
+        waybillNo: "WB-1",
+        status: "PICKED",
+        location: "Shanghai",
+        note: null,
+        occurredAt: "2026-12-12T04:00:00.000Z",
+      },
+      {
+        id: randomUUID(),
+        waybillNo: "WB-1",
+        status: "IN_TRANSIT",
+        location: "Suzhou",
+        note: null,
+        occurredAt: "2026-12-12T05:00:00.000Z",
+      },
+    ];
+    const outbound = {
+      list: async (tenantId: string) =>
+        tenantId === fixture.tenantId
+          ? [
+              {
+                id: shippedShipmentId,
+                orderId: shippedOrder,
+                warehouseId: fixture.warehouseId,
+                status: "DISPATCHED",
+                waybillNo: "WB-1",
+                createdAt: "2026-12-12T04:00:00.000Z",
+              },
+              {
+                id: noWaybillShipmentId,
+                orderId: noWaybillOrder,
+                warehouseId: fixture.warehouseId,
+                status: "CREATED",
+                waybillNo: null,
+                createdAt: "2026-12-12T04:00:00.000Z",
+              },
+            ]
+          : [],
+    } as unknown as OutboundPort;
+    const tracking = {
+      listEvents: async (tenantId: string, waybillNo: string) =>
+        tenantId === fixture.tenantId && waybillNo === "WB-1" ? events : [],
+    } as unknown as TrackingPort;
+
+    const app = await buildApp([fixture], fixture.tenantId, undefined, { outbound, tracking });
+    const stock = new StockService(pool, async () => new Map());
+    try {
+      expect(
+        (await app.inject({
+          method: "POST",
+          url: "/api/v1/stock/receive",
+          payload: { warehouseId: fixture.warehouseId, itemId: fixture.raw.id, quantity: 10, batch: "SHIP-1" },
+        })).statusCode,
+      ).toBe(201);
+      for (const orderId of [shippedOrder, noWaybillOrder, noShipmentOrder]) {
+        await stock.allocate(fixture.tenantId, orderId, fixture.warehouseId, [
+          { itemId: fixture.raw.id, quantity: 1, batch: "SHIP-1" },
+        ]);
+        await stock.commit(fixture.tenantId, orderId);
+      }
+
+      const response = await trace(app, "SHIP-1");
+      expect(response.statusCode).toBe(200);
+      const shipments = response.json().shipments as Array<{
+        orderId: string;
+        shipmentId: string | null;
+        waybillNo: string | null;
+        status: string | null;
+        events: Array<{ status: string; occurredAt: string }>;
+        reason: string | null;
+      }>;
+      expect(shipments).toHaveLength(3);
+
+      const shipped = shipments.find((shipment) => shipment.orderId === shippedOrder);
+      expect(shipped).toMatchObject({
+        shipmentId: shippedShipmentId,
+        waybillNo: "WB-1",
+        status: "DISPATCHED",
+        reason: null,
+      });
+      expect(shipped!.events.map((event) => event.status)).toEqual([
+        "PICKED",
+        "IN_TRANSIT",
+        "DELIVERED",
+      ]);
+      const times = shipped!.events.map((event) => Date.parse(event.occurredAt));
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+
+      expect(shipments.find((shipment) => shipment.orderId === noWaybillOrder)).toMatchObject({
+        shipmentId: noWaybillShipmentId,
+        waybillNo: null,
+        status: "CREATED",
+        events: [],
+        reason: "waybill not assigned",
+      });
+      expect(shipments.find((shipment) => shipment.orderId === noShipmentOrder)).toMatchObject({
+        shipmentId: null,
+        waybillNo: null,
+        status: null,
+        events: [],
+        reason: "shipment not found",
+      });
     } finally {
       await app.close();
     }
