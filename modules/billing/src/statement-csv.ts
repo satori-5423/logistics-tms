@@ -46,6 +46,8 @@ const INVOICE_COLUMNS = [
   "status",
   "total",
   "currency",
+  "taxAmount",
+  "taxRateName",
   "waybill",
   "description",
   "chargeAmount",
@@ -157,6 +159,8 @@ export function invoiceCsv(invoice: InvoiceDetail, options: CsvOptions = {}): st
   const catalogValue = catalog(options.language);
   const customer = options.customerName ?? "";
   const statementNo = options.statementNo ?? "";
+  const tax = invoice.taxAmount ?? { amount: 0, currency: invoice.totalAmount.currency };
+  const taxRateName = invoice.taxRateName ?? "";
   const lines = invoice.lines.map((line) =>
     row([
       invoice.invoiceNo,
@@ -167,6 +171,8 @@ export function invoiceCsv(invoice: InvoiceDetail, options: CsvOptions = {}): st
       statusLabel(catalogValue, invoice.status),
       amount(invoice.totalAmount),
       invoice.totalAmount.currency,
+      amount(tax),
+      taxRateName,
       line.waybillNo,
       line.description,
       amount(line.amount),
@@ -185,6 +191,8 @@ export function invoiceCsv(invoice: InvoiceDetail, options: CsvOptions = {}): st
         statusLabel(catalogValue, invoice.status),
         amount(invoice.totalAmount),
         invoice.totalAmount.currency,
+        amount(tax),
+        taxRateName,
         "",
         "",
         "",

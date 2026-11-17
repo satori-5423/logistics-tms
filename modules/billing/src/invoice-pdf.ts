@@ -107,6 +107,14 @@ export async function invoicePdf(
     ["Period", `${invoice.periodStart} to ${invoice.periodEnd}`],
     ["Status", invoice.status],
     ["Issued At", invoice.issuedAt.replace("T", " ").slice(0, 19) + " UTC"],
+    [
+      "Tax",
+      money(
+        invoice.taxAmount?.amount ?? 0,
+        invoice.taxAmount?.currency ?? invoice.totalAmount.currency,
+      ),
+    ],
+    ["Tax Rate", invoice.taxRateName ?? "-"],
   ];
   for (const [label, value] of fields) {
     draw(label, left, context.y, 10, bold);

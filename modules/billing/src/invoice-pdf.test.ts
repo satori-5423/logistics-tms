@@ -31,6 +31,9 @@ function invoice(lines: StatementLine[] = [line(1)]): InvoiceDetail {
       amount: lines.reduce((sum, item) => sum + item.amount.amount, 0),
       currency: "CNY",
     },
+    taxAmount: { amount: 130, currency: "CNY" },
+    taxRateId: "tax-1",
+    taxRateName: "VAT 13%",
     issuedAt: "2026-12-01T10:00:00.000Z",
     lines,
   };

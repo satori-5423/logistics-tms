@@ -21,6 +21,7 @@ import {
 import { withTransaction } from "@logistics/module-platform";
 import { addRevenue } from "./margin-ledger.ts";
 import { invoiceCsv, statementCsv } from "./statement-csv.ts";
+import { computeTax } from "./tax.ts";
 
 export interface ResolvedChargeCustomer {
   customerId: string;
@@ -77,6 +78,9 @@ interface InvoiceRow {
   status: string;
   currency: string;
   total_amount: number;
+  tax_amount: number;
+  tax_rate_id: string | null;
+  tax_rate_name: string | null;
   issued_at: Date | string;
 }
 
@@ -119,7 +123,8 @@ const STATEMENT_LINE_COLUMNS = `
 const INVOICE_COLUMNS = `
   id, statement_id, statement_no, invoice_no, customer_id,
   period_start::text as period_start, period_end::text as period_end,
-  status, currency, total_amount, issued_at
+  status, currency, total_amount, tax_amount::int as tax_amount,
+  tax_rate_id, tax_rate_name, issued_at
 `;
 
 function iso(value: Date | string): string {
@@ -173,6 +178,9 @@ function mapInvoice(row: InvoiceRow): Invoice {
     periodEnd: row.period_end,
     status: parsed.data,
     totalAmount: { amount: row.total_amount, currency: row.currency },
+    taxAmount: { amount: row.tax_amount, currency: row.currency },
+    taxRateId: row.tax_rate_id,
+    taxRateName: row.tax_rate_name,
     issuedAt: iso(row.issued_at),
   };
 }
@@ -391,13 +399,39 @@ export class StatementService {
       );
       if (existing.rows[0]) return mapInvoice(existing.rows[0]);
 
+      const taxResult = await db.query<{
+        id: string;
+        name: string;
+        rate_bp: number;
+        inclusive: boolean;
+      }>(
+        `select id, name, rate_bp, inclusive
+           from billing.tax_rate
+          where tenant_id = $1
+            and active
+            and country is null
+            and region is null
+            and effective_from <= $2::date
+            and (effective_to is null or effective_to >= $2::date)
+          order by effective_from desc, created_at desc, id
+          limit 1`,
+        [tenantId, statement.period_end],
+      );
+      const taxRate = taxResult.rows[0] ?? null;
+      const breakdown = taxRate
+        ? computeTax(statement.total_amount, taxRate.rate_bp, taxRate.inclusive)
+        : null;
+      const totalAmount = breakdown ? breakdown.grossAmount : statement.total_amount;
+      const taxAmount = breakdown ? breakdown.taxAmount : 0;
+
       const sequence = await this.reference.next(tenantId, "invoice");
       const invoiceNo = formatReference("INV", this.clock.now().getUTCFullYear(), sequence);
       const created = await db.query<InvoiceRow>(
         `insert into billing.invoice
            (id, tenant_id, statement_id, statement_no, invoice_no, customer_id,
-            period_start, period_end, status, currency, total_amount)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, 'ISSUED', $9, $10)
+            period_start, period_end, status, currency, total_amount, tax_amount,
+            tax_rate_id, tax_rate_name)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'ISSUED', $9, $10, $11, $12, $13)
          returning ${INVOICE_COLUMNS}`,
         [
           randomUUID(),
@@ -409,7 +443,10 @@ export class StatementService {
           statement.period_start,
           statement.period_end,
           statement.currency,
-          statement.total_amount,
+          totalAmount,
+          taxAmount,
+          taxRate?.id ?? null,
+          taxRate?.name ?? null,
         ],
       );
       return mapInvoice(created.rows[0]!);

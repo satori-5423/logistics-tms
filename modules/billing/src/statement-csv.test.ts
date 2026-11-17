@@ -41,6 +41,9 @@ const INVOICE: InvoiceDetail = {
   periodEnd: "2026-12-31",
   status: "ISSUED",
   totalAmount: money(1250),
+  taxAmount: money(163),
+  taxRateId: "tax-1",
+  taxRateName: "VAT 13%",
   issuedAt: "2026-12-09T10:00:00.000Z",
   lines: [LINE],
 };
@@ -154,9 +157,10 @@ describe("invoiceCsv", () => {
       statementNo: "ST-2026-000001",
     });
     const rows = csv.trimEnd().split("\r\n");
-    expect(rows[0]).toBe("发票编号,对账单编号,客户,期间开始,期间结束,状态,合计,币种,运单号,费用说明,费用金额,费用币种,费用日期");
+    expect(rows[0]).toBe("发票编号,对账单编号,客户,期间开始,期间结束,状态,合计,币种,税额,税率,运单号,费用说明,费用金额,费用币种,费用日期");
     expect(rows[1]).toContain("INV-2026-000001,ST-2026-000001,北方食品");
     expect(rows[1]).toContain("已开具");
+    expect(rows[1]).toContain("1.63,VAT 13%");
     expect(rows[1]).toContain('"Freight, ""priority"""');
   });
 });

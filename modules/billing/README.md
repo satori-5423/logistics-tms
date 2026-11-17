@@ -99,6 +99,11 @@ Charges already included in a locked statement are excluded from new drafts.
   that is already locked in another statement.
 - `POST /api/v1/invoices` requires a locked statement. It issues one immutable
   invoice per statement (`INV-<year>-<sequence>`) and is idempotent on retry.
+- Issuing an invoice snapshots tax from the tenant's active global tax rate
+  effective on the statement `periodEnd`: inclusive rates keep the gross total
+  and store `total - net` as tax; exclusive rates add tax to the total. With no
+  applicable global rate, tax is zero. The rate id and name are snapshotted, so
+  later rate edits never rewrite issued invoices.
 - Each statement has a billing-local business number
   (`ST-<year>-<sequence>`); an invoice snapshots the statement number it was
   issued from.
@@ -117,9 +122,9 @@ customer account may only download its own invoices. Unknown invoices, other
 tenants and other customers return `404`.
 
 The PDF includes the invoice and statement numbers, customer name, period,
-status, issue time, statement lines (waybill, description, amount) and the
-invoice total. Long line lists paginate with a repeated table header. The
-response uses `Content-Type: application/pdf` and
+status, issue time, tax amount and rate name, statement lines (waybill,
+description, amount) and the invoice total. Long line lists paginate with a
+repeated table header. The response uses `Content-Type: application/pdf` and
 `Content-Disposition: attachment; filename="<invoiceNo>.pdf"`.
 
 Rendering uses the standard Helvetica font, which only covers Latin-1. Any
@@ -340,6 +345,11 @@ rateBp / 10000)`. For an inclusive amount (`amount` is gross) `netAmount =
 round(amount * 10000 / (10000 + rateBp))` and `taxAmount = amount - netAmount`,
 so `netAmount + taxAmount == grossAmount` exactly.
 
+Invoice issuance only uses active global rates (`country` and `region` null)
+effective on the statement `periodEnd`; if several match, the latest
+`effectiveFrom` wins. The applied `taxAmount`, `taxRateId` and `taxRateName` are
+snapshotted on the invoice. Country/region rates remain preview-only for now.
+
 ## Dunning
 
 Dunning policies map an overdue age to a suggested collection action
@@ -502,6 +512,9 @@ statement generation/locking and invoicing are staff-only.
   replacement.
 - `src/invoice-pdf.integration.test.ts`: PDF headers, owning-customer scope,
   staff permission, tenant isolation and unknown invoices.
+- `src/invoice-tax.integration.test.ts`: inclusive/exclusive tax persistence,
+  half-up rounding, global-rate selection, no-rate fallback and idempotent
+  re-issuing.
 - `src/statement-service.integration.test.ts`: generation, draft refresh,
   locking, overlapping-charge conflict, invoicing and CSV data.
 - `src/statement-routes.integration.test.ts`: HTTP generation/lock/invoice,

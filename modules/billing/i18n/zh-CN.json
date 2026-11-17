@@ -8,6 +8,8 @@
     "status": "状态",
     "total": "合计",
     "currency": "币种",
+    "taxAmount": "税额",
+    "taxRateName": "税率",
     "waybill": "运单号",
     "description": "费用说明",
     "chargeAmount": "费用金额",

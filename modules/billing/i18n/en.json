@@ -8,6 +8,8 @@
     "status": "Status",
     "total": "Total",
     "currency": "Currency",
+    "taxAmount": "Tax amount",
+    "taxRateName": "Tax rate",
     "waybill": "Waybill",
     "description": "Description",
     "chargeAmount": "Charge amount",

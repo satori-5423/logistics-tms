@@ -8,6 +8,8 @@
     "status": "ステータス",
     "total": "合計",
     "currency": "通貨",
+    "taxAmount": "税額",
+    "taxRateName": "税率",
     "waybill": "送り状番号",
     "description": "内容",
     "chargeAmount": "費用金額",
