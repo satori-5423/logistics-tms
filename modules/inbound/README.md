@@ -158,12 +158,40 @@ not idempotent retries.
 Components are returned to the empty-batch lot during disassembly because the
 original component batches cannot be reconstructed.
 
+## Cycle counts
+
+`inbound.cycle_count` and `inbound.cycle_count_line` implement warehouse cycle
+counting. Creating a count snapshots every matching stock row in the warehouse
+(`itemIds` optional) into `DRAFT` with `expected_qty = qty_on_hand`. The routes
+are:
+
+- `GET /api/v1/inbound/cycle-counts?warehouseId=&status=` (`warehouse:read`)
+- `POST /api/v1/inbound/cycle-counts` (`warehouse:write`) - body
+  `{ warehouseId, itemIds? }`
+- `GET /api/v1/inbound/cycle-counts/:id` (`warehouse:read`)
+- `PATCH /api/v1/inbound/cycle-counts/:id/lines/:lineId` (`warehouse:write`) -
+  body `{ countedQuantity }`
+- `POST /api/v1/inbound/cycle-counts/:id/submit` (`warehouse:write`)
+- `POST /api/v1/inbound/cycle-counts/:id/approve` (`warehouse:write`)
+- `POST /api/v1/inbound/cycle-counts/:id/cancel` (`warehouse:write`)
+
+The first counted line moves `DRAFT -> COUNTING`; `submit` requires every line to
+be counted and moves `COUNTING -> REVIEW`. `approve` sets `qty_on_hand` to the
+counted quantity as an absolute target in one transaction and moves
+`REVIEW -> COMPLETED`; the counted quantity must cover allocations and active
+holds or the request returns `422`. The line's `difference` remains
+`counted - expected` for reporting, while the `CYCLE_COUNT` batch movement
+records `counted - current qty_on_hand`, so receipts or allocations after the
+snapshot are not applied twice. `cancel` works before completion and is idempotent;
+repeating submit/approve or editing after cancel returns `409`.
+
 ## Batch traceability
 
 `inbound.batch_movement` records a signed movement for every operation that
 changes a batch quantity: generic receiving, ASN receipt, stock adjustment,
 return `GOOD` restock, kit assembly/disassembly consumption or production, and
-allocation commit (shipping, negative quantity with the order reference).
+allocation commit (shipping, negative quantity with the order reference), and
+cycle count approvals (signed difference).
 `GET /api/v1/inbound/traceability/:batch` (`warehouse:read`) returns, for the
 caller's tenant:
 
@@ -288,6 +316,7 @@ because no other module consumes dock appointments yet.
 - `src/stock-adjustments.test.ts` - adjustment payload and query validation (no database).
 - `src/returns.test.ts` - return receipt and disposition validation (no database).
 - `src/kits.test.ts` - kit definition and operation validation (no database).
+- `src/cycle-counts.test.ts` - cycle count payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
@@ -314,6 +343,9 @@ because no other module consumes dock appointments yet.
   permissions.
 - `src/kits.integration.test.ts` - kit CRUD, assembly/disassembly stock effects,
   atomic shortage rollback, tenant isolation and permissions.
+- `src/cycle-counts.integration.test.ts` - snapshot creation, counting, submit,
+  approve differences, availability blocking, cancel, repeat operations, tenant
+  isolation and permissions.
 - `src/batch-traceability.integration.test.ts` - stock rows across warehouses,
   movements from receiving, ASN, adjustments, returns, kits and allocation
   commit, plus shipment/tracking links, tenant and permission checks.
