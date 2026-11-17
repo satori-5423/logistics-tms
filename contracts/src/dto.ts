@@ -549,6 +549,10 @@ export const InvoiceSchema = z.object({
   periodEnd: DateOnlySchema,
   status: InvoiceStatusSchema,
   totalAmount: MoneySchema,
+  /** Tax included in totalAmount; absent/zero when no rate applied. */
+  taxAmount: MoneySchema.optional(),
+  taxRateId: IdSchema.nullable().optional(),
+  taxRateName: z.string().nullable().optional(),
   issuedAt: TimestampSchema,
 });
 export type Invoice = z.infer<typeof InvoiceSchema>;
