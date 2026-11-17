@@ -3,6 +3,8 @@ import type { Clock, Db, EventBus, TrackingEvent, TrackingPort, TransportPort } 
 import { AppError, EventPayloads } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import type {
+  AlertKind,
+  AlertQuery,
   CheckGeofencesInput,
   ClaimStatus,
   CreateDeliveryAttemptInput,
@@ -37,6 +39,14 @@ interface PodRow {
   captured_at: Date | string | null;
   uploaded_by: string | null;
   created_at: Date | string;
+}
+
+interface TrailingRunRow {
+  waybill_no: string;
+  status: string;
+  location: string | null;
+  run_start: Date | string;
+  run_end: Date | string;
 }
 
 interface DeliveryAttemptRow {
@@ -133,6 +143,17 @@ export function mapPod(row: PodRow): PodRecord {
     uploadedBy: row.uploaded_by,
     createdAt: iso(row.created_at),
   };
+}
+
+export interface TrackingAlert {
+  waybillNo: string;
+  kind: AlertKind;
+  lastStatus: string;
+  lastLocation: string | null;
+  /** Start of the stale window or of the dwell run, ISO timestamp. */
+  since: string;
+  /** Hours elapsed since `since`, rounded to two decimals. */
+  hours: number;
 }
 
 export interface DeliveryAttemptRecord {
@@ -468,6 +489,84 @@ export class TrackingService implements TrackingPort {
       breached,
       hoursLate: breached ? roundHours(effective - deadline) : 0,
     };
+  }
+
+  /* ------------------------------------------------------------------ alerts */
+
+  /**
+   * Stale and dwell alerts. The query reduces every waybill to its trailing
+   * run of identical (status, location) events, so one row per waybill is
+   * enough to evaluate both rules. Delivered waybills never alert.
+   */
+  async listAlerts(tenantId: string, query: AlertQuery): Promise<TrackingAlert[]> {
+    const asOf = query.asOf ? new Date(query.asOf) : this.clock.now();
+    const asOfMs = asOf.getTime();
+
+    const { rows } = await this.db.query<TrailingRunRow>(
+      `with ordered as (
+         select waybill_no, status, location, occurred_at, created_at,
+                lag(status) over w as prev_status,
+                lag(location) over w as prev_location
+           from tracking.event
+          where tenant_id = $1
+         window w as (partition by waybill_no order by occurred_at, created_at)
+       ), runs as (
+         select waybill_no, status, location, occurred_at,
+                sum(
+                  case
+                    when prev_status is distinct from status
+                      or prev_location is distinct from location
+                    then 1 else 0
+                  end
+                ) over w as run_id
+           from ordered
+         window w as (partition by waybill_no order by occurred_at, created_at)
+       ), bounds as (
+         select waybill_no, status, location, run_id,
+                min(occurred_at) as run_start,
+                max(occurred_at) as run_end
+           from runs
+          group by waybill_no, status, location, run_id
+       )
+       select distinct on (waybill_no) waybill_no, status, location, run_start, run_end
+         from bounds
+        order by waybill_no, run_end desc`,
+      [tenantId],
+    );
+
+    const alerts: TrackingAlert[] = [];
+    for (const row of rows) {
+      if (row.status === "DELIVERED") continue;
+      const lastStatus = row.status;
+      const lastLocation = row.location;
+      const runStartMs = new Date(iso(row.run_start)).getTime();
+      const runEndMs = new Date(iso(row.run_end)).getTime();
+      const staleHours = (asOfMs - runEndMs) / 3_600_000;
+      const dwellHours = (asOfMs - runStartMs) / 3_600_000;
+
+      if (staleHours > query.staleHours) {
+        alerts.push({
+          waybillNo: row.waybill_no,
+          kind: "STALE",
+          lastStatus,
+          lastLocation,
+          since: iso(row.run_end),
+          hours: Math.round(staleHours * 100) / 100,
+        });
+      }
+      if (dwellHours > query.dwellHours) {
+        alerts.push({
+          waybillNo: row.waybill_no,
+          kind: "DWELL",
+          lastStatus,
+          lastLocation,
+          since: iso(row.run_start),
+          hours: Math.round(dwellHours * 100) / 100,
+        });
+      }
+    }
+
+    return alerts.sort((a, b) => b.hours - a.hours || a.waybillNo.localeCompare(b.waybillNo));
   }
 
   /* ------------------------------------------------------ delivery attempts */

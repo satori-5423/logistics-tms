@@ -20,6 +20,8 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo` - tenant scoped waybill plus timeline (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/eta` - ETA forecast (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/sla` - SLA breach report (`tracking:read`).
+- `GET /api/v1/tracking/alerts` - stale and dwell alerts, parameters `staleHours`, `dwellHours`, `asOf`
+  (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/delivery-attempts` - last mile attempts, newest first (`tracking:read`).
 - `POST /api/v1/tracking/:waybillNo/delivery-attempts` - record an attempt, body
   `{ outcome, attemptedAt?, reason?, note? }` (`tracking:write`).
@@ -84,6 +86,20 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
 is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
+
+## Stale and dwell alerts
+
+`GET /api/v1/tracking/alerts` is read only and evaluates the trailing run of identical `(status, location)` events per
+waybill:
+
+- `STALE` when the latest event is older than `staleHours` (default 24) and the waybill is not delivered; `since` is
+  the latest event time.
+- `DWELL` when that trailing run started more than `dwellHours` ago (default 12); `since` is the run start.
+- Delivered waybills never alert. Strict `>` comparisons mean exactly `staleHours` / `dwellHours` is not yet an alert.
+- Each alert is `{ waybillNo, kind, lastStatus, lastLocation, since, hours }`; `hours` is the elapsed time at `asOf`
+  (ISO timestamp, defaults to the current clock) rounded to two decimals, and results are sorted by `hours` descending.
+- `staleHours` and `dwellHours` are validated to 1..720; everything stays tenant scoped.
+- Route deviation detection is intentionally out of scope; it will be a separate change.
 
 ## Delivery attempts
 

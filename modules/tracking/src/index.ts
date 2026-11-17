@@ -14,6 +14,7 @@ export type {
   EtaBasis,
   EtaForecast,
   SlaReport,
+  TrackingAlert,
   ExceptionActionRecord,
   GeofenceCheckResult,
   GeofenceMatch,

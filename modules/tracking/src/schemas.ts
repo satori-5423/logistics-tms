@@ -100,3 +100,15 @@ export const CreateDeliveryAttemptInputSchema = z
   })
   .strict();
 export type CreateDeliveryAttemptInput = z.infer<typeof CreateDeliveryAttemptInputSchema>;
+
+/* ------------------------------------------------------------------ alerts */
+
+export const AlertQuerySchema = z.object({
+  staleHours: z.coerce.number().min(1).max(720).default(24),
+  dwellHours: z.coerce.number().min(1).max(720).default(12),
+  asOf: TimestampSchema.optional(),
+});
+export type AlertQuery = z.infer<typeof AlertQuerySchema>;
+
+export const AlertKindSchema = z.enum(["STALE", "DWELL"]);
+export type AlertKind = z.infer<typeof AlertKindSchema>;
