@@ -1,8 +1,11 @@
-import { formatMoney } from "@logistics/i18n";
+import { formatMoney, formatNumber } from "@logistics/i18n";
 import { ApiError } from "@logistics/api-client";
 
 export const REPORTING_GROUP_BYS = ["customer", "route", "day"] as const;
 export type ReportingGroupByValue = (typeof REPORTING_GROUP_BYS)[number];
+
+export const REPORTING_OPERATIONS_GROUP_BYS = ["warehouse", "customer", "day"] as const;
+export type ReportingOperationsGroupByValue = (typeof REPORTING_OPERATIONS_GROUP_BYS)[number];
 
 export type ReportingRangeError = "fromInvalid" | "toInvalid" | "rangeInvalid";
 
@@ -46,6 +49,11 @@ export function validateReportingRange(from: string, to: string): ReportingRange
 
 export function formatRevenue(amount: number, currency: string, locale = "en"): string {
   return formatMoney({ amount, currency }, { locale });
+}
+
+export function formatHours(hours: number | null, locale: string): string | null {
+  if (hours === null) return null;
+  return formatNumber(hours, { locale, maximumFractionDigits: 1 });
 }
 
 /** Route rows for orders without both cities are rendered as a stable label. */

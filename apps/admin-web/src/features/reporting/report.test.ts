@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@logistics/api-client";
 import {
   defaultReportingPeriod,
+  formatHours,
   formatRevenue,
   isDateOnly,
   isForbidden,
@@ -79,5 +80,12 @@ describe("isUnroutedRouteLabel", () => {
     expect(isUnroutedRouteLabel("  ? -> ? ")).toBe(true);
     expect(isUnroutedRouteLabel("Shanghai -> Tokyo")).toBe(false);
     expect(isUnroutedRouteLabel("? -> Tokyo")).toBe(false);
+  });
+});
+
+describe("formatHours", () => {
+  it("formats nullable hours with one decimal", () => {
+    expect(formatHours(12.34, "en")).toBe("12.3");
+    expect(formatHours(null, "en")).toBeNull();
   });
 });

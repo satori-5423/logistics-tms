@@ -24,6 +24,15 @@
       "toInvalid": "Enter a valid end date.",
       "rangeInvalid": "The end date must not be before the start date."
     },
-    "unrouted": "Not shipped"
+    "unrouted": "Not shipped",
+    "tabs": {
+      "summary": "Summary",
+      "operations": "Operations"
+    },
+    "groupWarehouse": "Warehouse",
+    "shippedCount": "Shipped",
+    "avgShipHours": "Avg. ship time",
+    "avgDeliveryHours": "Avg. delivery time",
+    "hours": "{{value}} h"
   }
 }

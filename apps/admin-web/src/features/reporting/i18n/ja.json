@@ -24,6 +24,15 @@
       "toInvalid": "有効な終了日を入力してください。",
       "rangeInvalid": "終了日は開始日より前にできません。"
     },
-    "unrouted": "未出荷"
+    "unrouted": "未出荷",
+    "tabs": {
+      "summary": "サマリー",
+      "operations": "運用"
+    },
+    "groupWarehouse": "倉庫",
+    "shippedCount": "出荷済み",
+    "avgShipHours": "平均出荷時間",
+    "avgDeliveryHours": "平均配達時間",
+    "hours": "{{value}} 時間"
   }
 }
