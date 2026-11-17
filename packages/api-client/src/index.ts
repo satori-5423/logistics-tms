@@ -81,6 +81,42 @@ export interface CustomerCatalog {
   items: Array<{ id: string; sku: string; name: string; unit: string }>;
 }
 
+export type CycleCountStatus = "DRAFT" | "COUNTING" | "REVIEW" | "COMPLETED" | "CANCELLED";
+
+export interface CycleCountSummary {
+  id: string;
+  warehouseId: string;
+  status: CycleCountStatus;
+  lineCount: number;
+  countedLines: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface CycleCountLine {
+  id: string;
+  stockId: string;
+  itemId: string;
+  itemName: string;
+  batch: string | null;
+  expectedQty: number;
+  countedQty: number | null;
+  difference: number | null;
+}
+
+export interface CycleCount extends CycleCountSummary {
+  lines: CycleCountLine[];
+}
+
+export interface TrackingAlert {
+  waybillNo: string;
+  kind: "STALE" | "DWELL";
+  lastStatus: string;
+  lastLocation: string | null;
+  since: string;
+  hours: number;
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -385,6 +421,31 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         expiryDate?: string;
       }) => post<Stock>("/api/v1/stock/receive", input),
     },
+    cycleCounts: {
+      list: (query: { warehouseId?: string; status?: CycleCountStatus } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, value);
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: CycleCountSummary[] }>(`/api/v1/inbound/cycle-counts${suffix}`);
+      },
+      get: (id: string) => get<CycleCount>(`/api/v1/inbound/cycle-counts/${encodeURIComponent(id)}`),
+      create: (input: { warehouseId: string; itemIds?: string[] }) =>
+        post<CycleCount>("/api/v1/inbound/cycle-counts", input),
+      updateLine: (id: string, lineId: string, input: { countedQuantity: number }) =>
+        request<CycleCount>(
+          "PATCH",
+          `/api/v1/inbound/cycle-counts/${encodeURIComponent(id)}/lines/${encodeURIComponent(lineId)}`,
+          input,
+        ),
+      submit: (id: string) =>
+        post<CycleCount>(`/api/v1/inbound/cycle-counts/${encodeURIComponent(id)}/submit`),
+      approve: (id: string) =>
+        post<CycleCount>(`/api/v1/inbound/cycle-counts/${encodeURIComponent(id)}/approve`),
+      cancel: (id: string) =>
+        post<CycleCount>(`/api/v1/inbound/cycle-counts/${encodeURIComponent(id)}/cancel`),
+    },
     shipments: {
       list: () => get<{ items: Shipment[] }>("/api/v1/shipments"),
     },
@@ -397,6 +458,14 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         get<{ waybill: Waybill; events: TrackingEvent[] }>(`/api/v1/tracking/${waybillNo}`),
       addEvent: (input: CreateTrackingEventInput) => post<TrackingEvent>("/api/v1/tracking/events", input),
       publicGet: (waybillNo: string) => get<PublicTracking>(`/api/v1/public/tracking/${waybillNo}`),
+      alerts: (query: { staleHours?: number; dwellHours?: number; asOf?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, String(value));
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: TrackingAlert[] }>(`/api/v1/tracking/alerts${suffix}`);
+      },
       scorecard: (carrierId: string, query: { from?: string; to?: string } = {}) => {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
