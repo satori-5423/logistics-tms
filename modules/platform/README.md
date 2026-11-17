@@ -146,8 +146,12 @@ scheduler calls it once per tenant. Each call queues events produced since the s
 `events` and have no delivery row yet, then attempts due deliveries in batches of 20. A delivery is an HTTP `POST` with
 a JSON event envelope (`id`, `name`, `version`, `tenantId`, `occurredAt`, optional `correlationId`, `payload`),
 `Content-Type: application/json`, `X-Webhook-Event: <name>` and `X-Webhook-Signature: sha256=<hex>`, where the
-signature is an HMAC-SHA256 of the exact request body using the subscription secret. Requests time out after 5 seconds
-and do not follow redirects; any `2xx` response marks the delivery `delivered`.
+signature is an HMAC-SHA256 of the exact request body using the subscription secret. Before each attempt the
+dispatcher resolves the target host and rejects loopback, private, shared, link-local, multicast, reserved,
+unspecified and IPv4-compatible/mapped/NAT64/6to4 addresses for both IPv4 and IPv6. Literal IP URLs are checked
+directly. The HTTP transport repeats the check in its connection-time `lookup` hook and rejects a socket whose remote
+address is blocked, so a DNS answer that changes between resolution and connection is refused. Requests time out after
+5 seconds, do not follow redirects, and any `2xx` response marks the delivery `delivered`.
 
 Failed attempts are retried with exponential backoff: one minute after the first failure, doubling each time and capped
 at one hour, up to eight attempts. After that the delivery becomes `failed`. Deactivating or deleting the subscription

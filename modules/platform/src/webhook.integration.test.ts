@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingHttpHeaders,
+  type Server,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +14,8 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { registerWebhookRoutes } from "./webhook-routes.ts";
+import { registerWebhookRoutes, type WebhookDispatchOptions } from "./webhook-routes.ts";
+import type { WebhookTransport, WebhookTransportInput } from "./webhook-transport.ts";
 import { WEBHOOK_EVENT_HEADER, WEBHOOK_SIGNATURE_HEADER, webhookSignature } from "./webhook.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
 
@@ -45,6 +51,9 @@ describeWithDb("tenant webhooks", () => {
   let app: FastifyInstance;
   let receiver: Server;
   let receiverUrl: string;
+  let receiverPort: number;
+  let dispatchOptions: WebhookDispatchOptions;
+  let localTransport: WebhookTransport;
   let adminA: UserRow;
   let staffA: UserRow;
   let adminB: UserRow;
@@ -95,7 +104,31 @@ describeWithDb("tenant webhooks", () => {
     });
     await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
     const address = receiver.address() as AddressInfo;
-    receiverUrl = `http://127.0.0.1:${address.port}/hook`;
+    receiverPort = address.port;
+    receiverUrl = "http://hooks.example.test/hook";
+    localTransport = (input) =>
+      new Promise((resolve) => {
+        const request = httpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: receiverPort,
+            path: `${input.url.pathname}${input.url.search}`,
+            method: "POST",
+            headers: input.headers,
+          },
+          (response) => {
+            response.resume();
+            const status = response.statusCode ?? 0;
+            resolve(
+              status >= 200 && status < 300
+                ? { ok: true, status }
+                : { ok: false, status, error: `HTTP ${status}` },
+            );
+          },
+        );
+        request.on("error", (error) => resolve({ ok: false, error: error.message }));
+        request.end(input.body);
+      });
 
     app = Fastify({ logger: false });
     app.decorateRequest("principal", null);
@@ -123,13 +156,21 @@ describeWithDb("tenant webhooks", () => {
         audit: { record: async () => undefined },
       } as unknown as Ports,
     } as unknown as ModuleContext;
-    registerWebhookRoutes(app, ctx);
+    registerWebhookRoutes(app, ctx, {
+      resolve: (hostname) =>
+        dispatchOptions.resolve
+          ? dispatchOptions.resolve(hostname)
+          : Promise.resolve([{ address: "93.184.216.34", family: 4 }]),
+      transport: (input) =>
+        dispatchOptions.transport ? dispatchOptions.transport(input) : localTransport(input),
+    });
     await app.ready();
   });
 
   beforeEach(() => {
     received = [];
     nextStatus = 200;
+    dispatchOptions = {};
   });
 
   afterEach(async () => {
@@ -573,5 +614,129 @@ describeWithDb("tenant webhooks", () => {
     });
     const itemsA = (deliveriesA.json() as { items: Array<{ eventId: string }> }).items;
     expect(itemsA.map((item) => item.eventId)).toEqual([eventA]);
+  });
+
+  it("rejects loopback, private, link-local, multicast and IPv6 literal targets", async () => {
+    const urls = [
+      "http://127.0.0.1:18082/hook",
+      "http://10.0.0.1/hook",
+      "http://172.16.0.1/hook",
+      "http://192.168.1.1/hook",
+      "http://169.254.169.254/latest/meta-data",
+      "http://224.0.0.1/hook",
+      "http://[::1]/hook",
+      "http://[fd00::1]/hook",
+    ];
+    for (const url of urls) {
+      await createSubscription(adminAToken, { url, events: ["order.created"] });
+    }
+
+    let transportCalls = 0;
+    dispatchOptions = {
+      transport: async () => {
+        transportCalls += 1;
+        return { ok: true };
+      },
+    };
+    await insertEvent(tenantA, "order.created", {
+      orderId: randomUUID(),
+      reference: "SO-SSRF",
+      customerId: randomUUID(),
+      warehouseId: randomUUID(),
+      lineCount: 1,
+    });
+
+    const report = await dispatch(adminAToken);
+    expect(report).toMatchObject({
+      created: urls.length,
+      attempted: urls.length,
+      delivered: 0,
+      failed: urls.length,
+    });
+    expect(transportCalls).toBe(0);
+    expect(received).toHaveLength(0);
+
+    const { rows } = await pool.query<{ url: string; status: string; last_error: string }>(
+      `select s.url, d.status, d.last_error
+         from platform.webhook_delivery d
+         join platform.webhook_subscription s on s.id = d.subscription_id
+        order by s.url`,
+    );
+    expect(rows).toHaveLength(urls.length);
+    for (const row of rows) {
+      expect(row.status).toBe("pending");
+      expect(row.last_error).toMatch(/blocked webhook address/);
+    }
+  });
+
+  it("rejects hostnames that resolve to private addresses", async () => {
+    let transportCalls = 0;
+    dispatchOptions = {
+      resolve: async () => [{ address: "10.0.0.7", family: 4 }],
+      transport: async () => {
+        transportCalls += 1;
+        return { ok: true };
+      },
+    };
+    const subscription = await createSubscription(adminAToken, {
+      url: "http://internal.example.test/hook",
+      events: ["order.created"],
+    });
+    await insertEvent(tenantA, "order.created", {
+      orderId: randomUUID(),
+      reference: "SO-INTERNAL",
+      customerId: randomUUID(),
+      warehouseId: randomUUID(),
+      lineCount: 1,
+    });
+
+    const report = await dispatch(adminAToken);
+    expect(report).toMatchObject({ created: 1, attempted: 1, delivered: 0, failed: 1 });
+    expect(transportCalls).toBe(0);
+    expect(received).toHaveLength(0);
+
+    const { rows } = await pool.query<{ last_error: string }>(
+      `select last_error from platform.webhook_delivery where subscription_id = $1`,
+      [subscription.id],
+    );
+    expect(rows[0]!.last_error).toMatch(/blocked webhook address: 10\.0\.0\.7/);
+  });
+
+  it("delivers to a public hostname resolved by the configured resolver", async () => {
+    const sent: WebhookTransportInput[] = [];
+    dispatchOptions = {
+      resolve: async () => [{ address: "93.184.216.34", family: 4 }],
+      transport: async (input) => {
+        sent.push(input);
+        return { ok: true, status: 204 };
+      },
+    };
+    const subscription = await createSubscription(adminAToken, {
+      url: "https://hooks.example.test/hook",
+      events: ["order.shipped"],
+    });
+    const eventId = await insertEvent(tenantA, "order.shipped", {
+      orderId: randomUUID(),
+      reference: "SO-PUBLIC",
+      shipmentId: randomUUID(),
+      waybillNo: "WB-PUBLIC",
+    });
+
+    const report = await dispatch(adminAToken);
+    expect(report).toMatchObject({ created: 1, attempted: 1, delivered: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    const request = sent[0]!;
+    expect(request.url.toString()).toBe("https://hooks.example.test/hook");
+    expect(request.headers[WEBHOOK_SIGNATURE_HEADER]).toBe(
+      webhookSignature(RECEIVER_SECRET, request.body),
+    );
+    expect(JSON.parse(request.body)).toMatchObject({ id: eventId, tenantId: tenantA });
+
+    const { rows } = await pool.query<{ status: string; delivered_at: Date | null }>(
+      `select status, delivered_at from platform.webhook_delivery where subscription_id = $1`,
+      [subscription.id],
+    );
+    expect(rows[0]!.status).toBe("delivered");
+    expect(rows[0]!.delivered_at).not.toBeNull();
   });
 });

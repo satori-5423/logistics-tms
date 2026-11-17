@@ -15,6 +15,12 @@ import {
   webhookBackoffSeconds,
   webhookSignature,
 } from "./webhook.ts";
+import {
+  assertPublicWebhookTarget,
+  systemWebhookResolver,
+  type WebhookResolver,
+} from "./webhook-target.ts";
+import { createWebhookTransport, type WebhookTransport } from "./webhook-transport.ts";
 
 const WebhookParams = z.object({ id: z.string().uuid() });
 
@@ -92,6 +98,11 @@ export interface WebhookDispatchReport {
   delivered: number;
   failed: number;
   exhausted: number;
+}
+
+export interface WebhookDispatchOptions {
+  resolve?: WebhookResolver;
+  transport?: WebhookTransport;
 }
 
 function iso(value: Date | string): string {
@@ -197,32 +208,25 @@ async function claimDueDeliveries(
   return rows;
 }
 
-async function postWebhook(
-  url: string,
-  secret: string,
-  eventName: string,
-  body: string,
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      redirect: "manual",
-      headers: {
-        "content-type": "application/json",
-        "user-agent": "logistics-tms-webhook/1.0",
-        [WEBHOOK_SIGNATURE_HEADER]: webhookSignature(secret, body),
-        [WEBHOOK_EVENT_HEADER]: eventName,
-      },
-      body,
-      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-    });
-    await response.arrayBuffer().catch(() => new ArrayBuffer(0));
-    if (response.ok) return { ok: true };
-    return { ok: false, error: `HTTP ${response.status}` };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: message.slice(0, 1000) };
-  }
+async function recordDeliveryFailure(
+  ctx: ModuleContext,
+  deliveryId: string,
+  attempts: number,
+  message: string,
+  report: WebhookDispatchReport,
+): Promise<void> {
+  const isExhausted = attempts >= WEBHOOK_MAX_ATTEMPTS;
+  const error = message.slice(0, 2000);
+  await ctx.db.query(
+    `update platform.webhook_delivery
+        set status = $2,
+            last_error = $3,
+            next_attempt_at = now() + make_interval(secs => $4)
+      where id = $1`,
+    [deliveryId, isExhausted ? "failed" : "pending", error, webhookBackoffSeconds(attempts)],
+  );
+  report.failed += 1;
+  if (isExhausted) report.exhausted += 1;
 }
 
 /**
@@ -233,7 +237,10 @@ async function postWebhook(
 export async function dispatchDueWebhooks(
   ctx: ModuleContext,
   tenantId: string,
+  options: WebhookDispatchOptions = {},
 ): Promise<WebhookDispatchReport> {
+  const resolve = options.resolve ?? systemWebhookResolver;
+  const transport = options.transport ?? createWebhookTransport({ resolve });
   const created = await createPendingDeliveries(ctx, tenantId);
   const claimed = await claimDueDeliveries(ctx, tenantId);
   const report: WebhookDispatchReport = {
@@ -267,15 +274,13 @@ export async function dispatchDueWebhooks(
     const subscription = subscriptionById.get(String(delivery.subscription_id));
     const event = eventById.get(String(delivery.event_id));
     if (!subscription || !event) {
-      const isExhausted = delivery.attempts >= WEBHOOK_MAX_ATTEMPTS;
-      await ctx.db.query(
-        `update platform.webhook_delivery
-            set status = $2, last_error = $3, next_attempt_at = now() + interval '5 minutes'
-          where id = $1`,
-        [delivery.id, isExhausted ? "failed" : "pending", "webhook subscription or event missing"],
+      await recordDeliveryFailure(
+        ctx,
+        delivery.id,
+        delivery.attempts,
+        "webhook subscription or event missing",
+        report,
       );
-      report.failed += 1;
-      if (isExhausted) report.exhausted += 1;
       continue;
     }
 
@@ -289,12 +294,41 @@ export async function dispatchDueWebhooks(
       payload: delivery.payload,
     });
 
-    const result = await postWebhook(
-      String(subscription.url),
-      String(subscription.secret),
-      String(delivery.event_name),
+    let url: URL | null = null;
+    try {
+      url = new URL(String(subscription.url));
+    } catch {
+      url = null;
+    }
+    if (!url) {
+      await recordDeliveryFailure(
+        ctx,
+        delivery.id,
+        delivery.attempts,
+        "invalid webhook url",
+        report,
+      );
+      continue;
+    }
+    try {
+      await assertPublicWebhookTarget(url, resolve);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await recordDeliveryFailure(ctx, delivery.id, delivery.attempts, message, report);
+      continue;
+    }
+
+    const result = await transport({
+      url,
       body,
-    );
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "logistics-tms-webhook/1.0",
+        [WEBHOOK_SIGNATURE_HEADER]: webhookSignature(String(subscription.secret), body),
+        [WEBHOOK_EVENT_HEADER]: String(delivery.event_name),
+      },
+      timeoutMs: WEBHOOK_TIMEOUT_MS,
+    });
 
     if (result.ok) {
       await ctx.db.query(
@@ -307,30 +341,24 @@ export async function dispatchDueWebhooks(
       continue;
     }
 
-    const isExhausted = delivery.attempts >= WEBHOOK_MAX_ATTEMPTS;
-    const error = (result.error ?? "delivery failed").slice(0, 2000);
-    await ctx.db.query(
-      `update platform.webhook_delivery
-          set status = $2,
-              last_error = $3,
-              next_attempt_at = now() + make_interval(secs => $4)
-        where id = $1`,
-      [
-        delivery.id,
-        isExhausted ? "failed" : "pending",
-        error,
-        webhookBackoffSeconds(delivery.attempts),
-      ],
+    await recordDeliveryFailure(
+      ctx,
+      delivery.id,
+      delivery.attempts,
+      result.error ?? "delivery failed",
+      report,
     );
-    report.failed += 1;
-    if (isExhausted) report.exhausted += 1;
   }
 
   return report;
 }
 
 /** Tenant webhook subscriptions, delivery log and external dispatch endpoint. */
-export function registerWebhookRoutes(app: FastifyInstance, ctx: ModuleContext): void {
+export function registerWebhookRoutes(
+  app: FastifyInstance,
+  ctx: ModuleContext,
+  options: WebhookDispatchOptions = {},
+): void {
   app.get(
     "/api/v1/platform/webhooks",
     { preHandler: [requirePermission("platform:admin")] },
@@ -389,7 +417,7 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: ModuleContext):
     { preHandler: [requirePermission("platform:admin")] },
     async (request) => {
       const principal = principalOf(request);
-      return dispatchDueWebhooks(ctx, principal.tenantId);
+      return dispatchDueWebhooks(ctx, principal.tenantId, options);
     },
   );
 
