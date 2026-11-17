@@ -94,6 +94,19 @@ key. Bound customer users can also self-manage keys at `GET/POST/DELETE /api/v1/
 force `roles=["customer"]` and the caller's `customer_id`, and only list or revoke keys for that customer. Unbound
 accounts receive `403`.
 
+### Customer team users
+
+Customer accounts can be grouped into a team under one customer. A team member whose
+`platform.app_user.customer_admin` flag is true, who has the `customer` role and is bound to an active customer, can
+manage the team with `GET/POST /api/v1/customer/users` and `PATCH/DELETE /api/v1/customer/users/:id`. Listing is
+scoped to the caller's tenant and customer. Creation accepts `{ username, email, password, displayName?,
+customerAdmin? }`, hashes the password with the same scrypt helper as login, assigns the `customer` role, and stores
+`customer_status = 'active'`. PATCH toggles `customerAdmin` and `active`; DELETE sets `active = false` instead of
+removing the row. Duplicate usernames or emails return `409`. Deleting (deactivating) the current user through DELETE and
+any change that would leave no active customer admin return `409`. Customer API keys cannot manage team users because
+they are not backed by a `platform.app_user` row. Mutations write `customer_user.create`, `customer_user.update` and
+`customer_user.deactivate` audit entries.
+
 ### In-app notifications
 
 `GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH

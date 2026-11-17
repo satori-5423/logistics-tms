@@ -54,6 +54,10 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/customer/api-keys` | `auth`, bound customer only |
 | POST | `/api/v1/customer/api-keys` | `auth`, bound customer only, roles forced to customer |
 | DELETE | `/api/v1/customer/api-keys/:id` | `auth`, bound customer only, own keys only |
+| GET | `/api/v1/customer/users` | `auth`, bound customer admin, caller customer only |
+| POST | `/api/v1/customer/users` | `auth`, bound customer admin, caller customer only |
+| PATCH | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
+| DELETE | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |
@@ -265,6 +269,15 @@ Neither module is modified here; they are assigned to their owners.
   retries continue for up to eight attempts unless the subscription is
   deactivated or deleted. The dispatch endpoint is tenant scoped and must be
   called once per tenant by the external scheduler.
+- Customer team administration is limited to an explicitly flagged
+  `customer_admin` user and all target lookups include the caller's tenant and
+  customer, so a customer admin cannot read or change another customer's team.
+  Deactivation takes effect on the next request because authentication reloads
+  the user row and rejects inactive accounts, but it does not wipe existing
+  refresh-token rows. Customer admins set initial passwords directly; there is
+  no email invitation, email verification or MFA requirement yet, and the last
+  active admin guard prevents accidentally locking a customer out of team
+  management.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
