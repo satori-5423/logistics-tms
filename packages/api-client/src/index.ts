@@ -277,6 +277,20 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         if (query.groupBy) params.set("groupBy", query.groupBy);
         return get<ReportingOperations>(`/api/v1/reporting/operations?${params.toString()}`);
       },
+      exportSummaryCsv: (query: { from: string; to: string; groupBy?: ReportingGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return requestText("GET", `/api/v1/reporting/summary/export?${params.toString()}`);
+      },
+      exportOperationsCsv: (query: {
+        from: string;
+        to: string;
+        groupBy?: ReportingOperationsGroupBy;
+      }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return requestText("GET", `/api/v1/reporting/operations/export?${params.toString()}`);
+      },
     },
     notifications: {
       list: () => get<{ items: Array<{ id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string }> }>("/api/v1/notifications"),
