@@ -10,6 +10,38 @@
     "expiry": "效期",
     "qtyOnHand": "在库",
     "qtyAllocated": "已占用",
-    "qtyAvailable": "可用"
+    "qtyAvailable": "可用",
+    "cycleCounts": {
+      "title": "循环盘点",
+      "new": "新建盘点",
+      "createTitle": "新建循环盘点",
+      "create": "创建",
+      "detailTitle": "循环盘点",
+      "open": "打开",
+      "empty": "暂无盘点记录。",
+      "items": "货物（可选）",
+      "itemsHint": "留空表示盘点该仓库全部库存。",
+      "progress": "已盘 {{counted}} / {{total}}",
+      "expected": "账面",
+      "counted": "实盘",
+      "difference": "差异",
+      "save": "保存",
+      "submit": "提交复核",
+      "approve": "批准",
+      "cancel": "取消盘点",
+      "noLines": "暂无盘点行。",
+      "created": "盘点已创建",
+      "updated": "实盘数量已保存",
+      "submitted": "已提交复核",
+      "approved": "盘点已批准",
+      "cancelled": "盘点已取消",
+      "status": {
+        "DRAFT": "草稿",
+        "COUNTING": "盘点中",
+        "REVIEW": "待复核",
+        "COMPLETED": "已完成",
+        "CANCELLED": "已取消"
+      }
+    }
   }
 }

@@ -9,6 +9,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
+import CycleCountsPanel from "../features/warehouse/CycleCountsPanel.tsx";
 
 export default function StockPage() {
   const { t } = useTranslation();
@@ -73,6 +74,8 @@ export default function StockPage() {
       ) : (
         <DataTable rows={stock.data?.items ?? []} columns={columns} />
       )}
+
+      <CycleCountsPanel />
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>{t("warehouse.receive")}</DialogTitle>

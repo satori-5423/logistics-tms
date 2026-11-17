@@ -10,6 +10,38 @@
     "expiry": "有効期限",
     "qtyOnHand": "在庫数",
     "qtyAllocated": "引当済み",
-    "qtyAvailable": "引当可能"
+    "qtyAvailable": "引当可能",
+    "cycleCounts": {
+      "title": "循環棚卸",
+      "new": "棚卸を作成",
+      "createTitle": "循環棚卸の作成",
+      "create": "作成",
+      "detailTitle": "循環棚卸",
+      "open": "開く",
+      "empty": "棚卸はまだありません。",
+      "items": "商品（任意）",
+      "itemsHint": "空の場合は倉庫の全在庫を対象にします。",
+      "progress": "棚卸済み {{counted}} / {{total}}",
+      "expected": "帳簿数",
+      "counted": "実棚数",
+      "difference": "差異",
+      "save": "保存",
+      "submit": "レビューに提出",
+      "approve": "承認",
+      "cancel": "棚卸を取消",
+      "noLines": "明細がありません。",
+      "created": "棚卸を作成しました",
+      "updated": "実棚数を保存しました",
+      "submitted": "レビューに提出しました",
+      "approved": "棚卸を承認しました",
+      "cancelled": "棚卸を取消しました",
+      "status": {
+        "DRAFT": "下書き",
+        "COUNTING": "棚卸中",
+        "REVIEW": "レビュー待ち",
+        "COMPLETED": "完了",
+        "CANCELLED": "取消済み"
+      }
+    }
   }
 }

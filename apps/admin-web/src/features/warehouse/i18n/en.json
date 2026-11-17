@@ -10,6 +10,38 @@
     "expiry": "Expiry",
     "qtyOnHand": "On hand",
     "qtyAllocated": "Allocated",
-    "qtyAvailable": "Available"
+    "qtyAvailable": "Available",
+    "cycleCounts": {
+      "title": "Cycle counts",
+      "new": "New count",
+      "createTitle": "New cycle count",
+      "create": "Create",
+      "detailTitle": "Cycle count",
+      "open": "Open",
+      "empty": "No cycle counts yet.",
+      "items": "Items (optional)",
+      "itemsHint": "Leave empty to count all stock in the warehouse.",
+      "progress": "{{counted}} / {{total}} counted",
+      "expected": "Expected",
+      "counted": "Counted",
+      "difference": "Difference",
+      "save": "Save",
+      "submit": "Submit for review",
+      "approve": "Approve",
+      "cancel": "Cancel count",
+      "noLines": "No lines in this count.",
+      "created": "Cycle count created",
+      "updated": "Counted quantity saved",
+      "submitted": "Cycle count submitted for review",
+      "approved": "Cycle count approved",
+      "cancelled": "Cycle count cancelled",
+      "status": {
+        "DRAFT": "Draft",
+        "COUNTING": "Counting",
+        "REVIEW": "Review",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled"
+      }
+    }
   }
 }
