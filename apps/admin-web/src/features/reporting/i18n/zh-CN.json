@@ -33,6 +33,8 @@
     "shippedCount": "已发货",
     "avgShipHours": "平均发货时长",
     "avgDeliveryHours": "平均送达时长",
-    "hours": "{{value}} 小时"
+    "hours": "{{value}} 小时",
+    "exportCsv": "导出 CSV",
+    "exportFailed": "CSV 导出失败，请重试。"
   }
 }

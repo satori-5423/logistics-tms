@@ -33,6 +33,8 @@
     "shippedCount": "Shipped",
     "avgShipHours": "Avg. ship time",
     "avgDeliveryHours": "Avg. delivery time",
-    "hours": "{{value}} h"
+    "hours": "{{value}} h",
+    "exportCsv": "Export CSV",
+    "exportFailed": "CSV export failed. Please try again."
   }
 }

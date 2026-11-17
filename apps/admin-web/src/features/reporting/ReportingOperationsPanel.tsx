@@ -8,11 +8,13 @@ import {
   Stack,
   TextField,
 } from "@mui/material";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import DownloadIcon from "@mui/icons-material/Download";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import { downloadCsv, reportingCsvFilename } from "./download.ts";
 import OperationsTable from "./OperationsTable.tsx";
 import {
   defaultReportingPeriod,
@@ -44,6 +46,12 @@ export default function ReportingOperationsPanel() {
   });
 
   const rows = operations.data?.rows ?? [];
+
+  const exportCsv = useMutation({
+    mutationFn: () => api.reporting.exportOperationsCsv({ ...filters, groupBy }),
+    onSuccess: (csv) =>
+      downloadCsv(reportingCsvFilename("operations", filters.from, filters.to), csv),
+  });
 
   function apply(): void {
     const error = validateReportingRange(draft.from, draft.to);
@@ -130,10 +138,22 @@ export default function ReportingOperationsPanel() {
               {t("reporting.search")}
             </Button>
             <Button onClick={reset}>{t("reporting.reset")}</Button>
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<DownloadIcon />}
+              disabled={exportCsv.isPending}
+              onClick={() => exportCsv.mutate()}
+            >
+              {t("reporting.exportCsv")}
+            </Button>
           </Stack>
         </Stack>
       </Card>
 
+      {exportCsv.isError ? (
+        <Alert severity="error">{t("reporting.exportFailed")}</Alert>
+      ) : null}
       {operations.isFetching && !operations.isLoading ? <LinearProgress /> : null}
       {operations.isError ? (
         isForbidden(operations.error) ? (

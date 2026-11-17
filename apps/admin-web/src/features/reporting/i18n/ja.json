@@ -33,6 +33,8 @@
     "shippedCount": "出荷済み",
     "avgShipHours": "平均出荷時間",
     "avgDeliveryHours": "平均配達時間",
-    "hours": "{{value}} 時間"
+    "hours": "{{value}} 時間",
+    "exportCsv": "CSV 出力",
+    "exportFailed": "CSV 出力に失敗しました。もう一度お試しください。"
   }
 }
