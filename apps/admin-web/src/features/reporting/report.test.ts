@@ -3,6 +3,7 @@ import { ApiError } from "@logistics/api-client";
 import {
   defaultReportingPeriod,
   formatHours,
+  formatPercent,
   formatRevenue,
   isDateOnly,
   isForbidden,
@@ -87,5 +88,12 @@ describe("formatHours", () => {
   it("formats nullable hours with one decimal", () => {
     expect(formatHours(12.34, "en")).toBe("12.3");
     expect(formatHours(null, "en")).toBeNull();
+  });
+});
+
+describe("formatPercent", () => {
+  it("formats rates as localized percentages and keeps null empty", () => {
+    expect(formatPercent(0.934, "en")).toBe("93.4%");
+    expect(formatPercent(null, "en")).toBeNull();
   });
 });

@@ -56,6 +56,11 @@ export function formatHours(hours: number | null, locale: string): string | null
   return formatNumber(hours, { locale, maximumFractionDigits: 1 });
 }
 
+export function formatPercent(rate: number | null, locale: string): string | null {
+  if (rate === null) return null;
+  return formatNumber(rate, { locale, style: "percent", maximumFractionDigits: 1 });
+}
+
 /** Route rows for orders without both cities are rendered as a stable label. */
 export function isUnroutedRouteLabel(label: string): boolean {
   return label.trim() === "? -> ?";

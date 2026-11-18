@@ -27,7 +27,8 @@
     "unrouted": "未出荷",
     "tabs": {
       "summary": "サマリー",
-      "operations": "運用"
+      "operations": "運用",
+      "kpi": "KPI"
     },
     "groupWarehouse": "倉庫",
     "shippedCount": "出荷済み",
@@ -35,6 +36,9 @@
     "avgDeliveryHours": "平均配達時間",
     "hours": "{{value}} 時間",
     "exportCsv": "CSV 出力",
-    "exportFailed": "CSV 出力に失敗しました。もう一度お試しください。"
+    "exportFailed": "CSV 出力に失敗しました。もう一度お試しください。",
+    "kpiPromisedDelivered": "納期あり配達済み",
+    "kpiOnTimeDelivered": "時間内配達",
+    "kpiOtif": "OTIF"
   }
 }

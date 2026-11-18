@@ -27,7 +27,8 @@
     "unrouted": "未发运",
     "tabs": {
       "summary": "汇总",
-      "operations": "运营"
+      "operations": "运营",
+      "kpi": "KPI"
     },
     "groupWarehouse": "仓库",
     "shippedCount": "已发货",
@@ -35,6 +36,9 @@
     "avgDeliveryHours": "平均送达时长",
     "hours": "{{value}} 小时",
     "exportCsv": "导出 CSV",
-    "exportFailed": "CSV 导出失败，请重试。"
+    "exportFailed": "CSV 导出失败，请重试。",
+    "kpiPromisedDelivered": "有承诺已送达",
+    "kpiOnTimeDelivered": "准时送达",
+    "kpiOtif": "OTIF"
   }
 }
