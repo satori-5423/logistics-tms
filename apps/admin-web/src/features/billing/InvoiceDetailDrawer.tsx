@@ -2,6 +2,7 @@ import { useState } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -18,11 +19,12 @@ import type { GridColDef } from "@mui/x-data-grid";
 import { DataTable } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import { downloadCsv } from "./csv.ts";
-import { invoiceCsvFilename } from "./filename.ts";
+import { downloadBlob, downloadCsv } from "./csv.ts";
+import { invoiceCsvFilename, invoicePdfFilename } from "./filename.ts";
 import Field from "./Field.tsx";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
 import InvoicePrintDialog from "./InvoicePrintDialog.tsx";
+import { invoiceTaxAmount } from "./invoice-tax.ts";
 
 export interface InvoiceDetailDrawerProps {
   invoiceId: string | null;
@@ -56,6 +58,17 @@ export default function InvoiceDetailDrawer({
       return { invoiceNo: invoice.invoiceNo, csv: await api.billing.exportInvoiceCsv(invoice.id) };
     },
     onSuccess: ({ invoiceNo, csv }) => downloadCsv(invoiceCsvFilename(invoiceNo), csv),
+  });
+
+  const downloadPdf = useMutation({
+    mutationFn: async () => {
+      if (!invoice) throw new Error("invoice not loaded");
+      return {
+        invoiceNo: invoice.invoiceNo,
+        blob: await api.billing.downloadInvoicePdf(invoice.id),
+      };
+    },
+    onSuccess: ({ invoiceNo, blob }) => downloadBlob(invoicePdfFilename(invoiceNo), blob),
   });
 
   const lineColumns: GridColDef<StatementLine>[] = [
@@ -135,6 +148,14 @@ export default function InvoiceDetailDrawer({
               <Field label={t("billing.total")}>
                 <Typography variant="body2">{formatMoney(invoice.totalAmount)}</Typography>
               </Field>
+              <Field label={t("billing.taxAmount")}>
+                <Typography variant="body2">{formatMoney(invoiceTaxAmount(invoice))}</Typography>
+              </Field>
+              {invoice.taxRateName ? (
+                <Field label={t("billing.taxRate")}>
+                  <Typography variant="body2">{invoice.taxRateName}</Typography>
+                </Field>
+              ) : null}
               <Field label={t("billing.issuedAt")}>
                 <Typography variant="body2">
                   {formatTimestamp(invoice.issuedAt, i18n.language)}
@@ -149,16 +170,30 @@ export default function InvoiceDetailDrawer({
             </Typography>
             <DataTable rows={invoice.lines} columns={lineColumns} height={320} />
 
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              sx={{ mt: 2 }}
-              onClick={() => exportInvoice.mutate()}
-              disabled={exportInvoice.isPending}
-            >
-              {t("billing.exportCsv")}
-            </Button>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={() => exportInvoice.mutate()}
+                disabled={exportInvoice.isPending}
+              >
+                {t("billing.exportCsv")}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={() => downloadPdf.mutate()}
+                disabled={downloadPdf.isPending}
+              >
+                {t("billing.downloadPdf")}
+              </Button>
+            </Stack>
             {exportInvoice.isError ? <ErrorBlock error={exportInvoice.error} /> : null}
+            {downloadPdf.isError ? (
+              <Alert severity="error" sx={{ mt: 1.5 }}>
+                {t("billing.downloadPdfFailed")}
+              </Alert>
+            ) : null}
           </>
         ) : null}
         </Box>

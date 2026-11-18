@@ -70,6 +70,10 @@
     "agingEmpty": "未回収の請求書はありません",
     "agingEmptyHint": "この基準日の請求書はありません。",
     "invoicePrint": "請求書",
-    "print": "印刷"
+    "print": "印刷",
+    "taxAmount": "税額",
+    "taxRate": "税率",
+    "downloadPdf": "PDF ダウンロード",
+    "downloadPdfFailed": "PDF のダウンロードに失敗しました。もう一度お試しください。"
   }
 }

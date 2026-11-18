@@ -70,6 +70,10 @@
     "agingEmpty": "暂无未收款发票",
     "agingEmptyHint": "该日期暂无已开具发票。",
     "invoicePrint": "发票",
-    "print": "打印"
+    "print": "打印",
+    "taxAmount": "税额",
+    "taxRate": "税率",
+    "downloadPdf": "下载 PDF",
+    "downloadPdfFailed": "PDF 下载失败，请重试。"
   }
 }

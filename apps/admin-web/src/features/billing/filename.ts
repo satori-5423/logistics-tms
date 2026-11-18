@@ -6,3 +6,7 @@ export function statementCsvFilename(statementNo: string): string {
 export function invoiceCsvFilename(invoiceNo: string): string {
   return `${invoiceNo}.csv`;
 }
+
+export function invoicePdfFilename(invoiceNo: string): string {
+  return `${invoiceNo}.pdf`;
+}

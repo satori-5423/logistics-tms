@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { InvoiceDetail } from "@logistics/contracts";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
+import { invoiceTaxAmount } from "./invoice-tax.ts";
 
 const PRINT_ID = "invoice-print";
 
@@ -84,6 +85,16 @@ export default function InvoicePrintDialog({
                   {formatTimestamp(invoice.issuedAt, i18n.language)}
                 </Typography>
               </Stack>
+              <Stack spacing={0.5}>
+                <Typography variant="caption">{t("billing.taxAmount")}</Typography>
+                <Typography variant="body2">{formatMoney(invoiceTaxAmount(invoice))}</Typography>
+              </Stack>
+              {invoice.taxRateName ? (
+                <Stack spacing={0.5}>
+                  <Typography variant="caption">{t("billing.taxRate")}</Typography>
+                  <Typography variant="body2">{invoice.taxRateName}</Typography>
+                </Stack>
+              ) : null}
             </Stack>
             <Divider sx={{ borderColor: "#000", my: 2 }} />
             <Table size="small" sx={{ "& .MuiTableCell-root": { borderColor: "#000" } }}>

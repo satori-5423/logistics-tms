@@ -70,6 +70,10 @@
     "agingEmpty": "No outstanding invoices",
     "agingEmptyHint": "No issued invoices match this aging date.",
     "invoicePrint": "Invoice",
-    "print": "Print"
+    "print": "Print",
+    "taxAmount": "Tax",
+    "taxRate": "Tax rate",
+    "downloadPdf": "Download PDF",
+    "downloadPdfFailed": "PDF download failed. Please try again."
   }
 }
