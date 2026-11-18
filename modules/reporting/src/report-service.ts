@@ -1,5 +1,7 @@
 import type {
   Db,
+  ReportingKpiQuery,
+  ReportingKpiRow,
   ReportingOperationsQuery,
   ReportingOperationsRow,
   ReportingSummaryQuery,
@@ -24,6 +26,14 @@ interface OperationsDbRow {
   cancelled_count: string | number;
   avg_ship_hours: string | number | null;
   avg_delivery_hours: string | number | null;
+}
+
+interface KpiDbRow {
+  key: string;
+  order_count: string | number;
+  delivered_count: string | number;
+  promised_delivered_count: string | number;
+  on_time_delivered_count: string | number;
 }
 
 function roundHours(value: string | number | null): number | null {
@@ -109,5 +119,48 @@ export class ReportService {
       avgShipHours: roundHours(row.avg_ship_hours),
       avgDeliveryHours: roundHours(row.avg_delivery_hours),
     }));
+  }
+
+  /**
+   * On-time-in-full proxy: delivered orders whose delivery date (Asia/Shanghai)
+   * is not after the carrier's promised date. Orders without a promised date
+   * are excluded from the denominator; otifRate is a 0..1 fraction or null.
+   */
+  async kpi(tenantId: string, query: ReportingKpiQuery): Promise<ReportingKpiRow[]> {
+    const { start, end } = rangeBounds(query.from, query.to);
+    const group = operationsGroupExpression(query.groupBy);
+    const { rows } = await this.db.query<KpiDbRow>(
+      `select ${group} as key,
+              count(*) as order_count,
+              count(*) filter (where o.delivered_at is not null) as delivered_count,
+              count(*) filter (
+                where o.delivered_at is not null and o.promised_date is not null
+              ) as promised_delivered_count,
+              count(*) filter (
+                where o.delivered_at is not null
+                  and o.promised_date is not null
+                  and (o.delivered_at at time zone 'Asia/Shanghai')::date <= o.promised_date
+              ) as on_time_delivered_count
+         from reporting.order_fact o
+        where o.tenant_id = $1
+          and o.created_at >= $2::timestamptz
+          and o.created_at < $3::timestamptz
+        group by 1
+        order by 1`,
+      [tenantId, start, end],
+    );
+    return rows.map((row) => {
+      const promised = Number(row.promised_delivered_count);
+      const onTime = Number(row.on_time_delivered_count);
+      return {
+        key: String(row.key),
+        label: String(row.key),
+        orderCount: Number(row.order_count),
+        deliveredCount: Number(row.delivered_count),
+        promisedDeliveredCount: promised,
+        onTimeDeliveredCount: onTime,
+        otifRate: promised === 0 ? null : Math.round((onTime / promised) * 10_000) / 10_000,
+      };
+    });
   }
 }

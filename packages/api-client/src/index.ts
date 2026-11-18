@@ -15,6 +15,7 @@ import type {
   Pod,
   PublicTracking,
   ReportingGroupBy,
+  ReportingKpi,
   ReportingOperations,
   ReportingOperationsGroupBy,
   ReportingSummary,
@@ -300,6 +301,11 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         const params = new URLSearchParams({ from: query.from, to: query.to });
         if (query.groupBy) params.set("groupBy", query.groupBy);
         return requestText("GET", `/api/v1/reporting/operations/export?${params.toString()}`);
+      },
+      kpi: (query: { from: string; to: string; groupBy?: ReportingOperationsGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return get<ReportingKpi>(`/api/v1/reporting/kpi?${params.toString()}`);
       },
     },
     notifications: {

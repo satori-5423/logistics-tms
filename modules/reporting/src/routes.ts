@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
   ModuleContext,
+  ReportingKpi,
+  ReportingKpiQuery,
+  ReportingKpiRow,
   ReportingOperations,
   ReportingOperationsQuery,
   ReportingOperationsRow,
@@ -10,6 +13,7 @@ import type {
 } from "@logistics/contracts";
 import {
   AppError,
+  ReportingKpiQuerySchema,
   ReportingOperationsQuerySchema,
   ReportingSummaryQuerySchema,
 } from "@logistics/contracts";
@@ -81,6 +85,36 @@ export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext
     return query;
   }
 
+  function kpiQuery(raw: unknown): ReportingKpiQuery {
+    const parsed = parseQuery(ReportingKpiQuerySchema, raw);
+    const query: ReportingKpiQuery = { ...parsed, groupBy: parsed.groupBy ?? "warehouse" };
+    if (!isValidRange(query.from, query.to)) {
+      throw new AppError("VALIDATION_FAILED", "from must not be after to");
+    }
+    return query;
+  }
+
+  async function loadKpi(
+    tenantId: string,
+    query: ReportingKpiQuery,
+  ): Promise<ReportingKpiRow[]> {
+    const rows = await service.kpi(tenantId, query);
+    if (query.groupBy === "customer") {
+      const names = await ctx.ports.mdm.customerNames(
+        tenantId,
+        [...new Set(rows.map((row) => row.key))],
+      );
+      for (const row of rows) row.label = names.get(row.key) ?? row.key;
+    } else if (query.groupBy === "warehouse") {
+      const names = await ctx.ports.mdm.warehouseNames(
+        tenantId,
+        [...new Set(rows.map((row) => row.key))],
+      );
+      for (const row of rows) row.label = names.get(row.key) ?? row.key;
+    }
+    return rows;
+  }
+
   app.get(
     "/api/v1/reporting/summary",
     { preHandler: [requirePermission("reporting:read")] },
@@ -122,6 +156,16 @@ export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext
         `reporting-operations-${query.from}-${query.to}.csv`,
         operationsCsv(rows),
       );
+    },
+  );
+
+  app.get(
+    "/api/v1/reporting/kpi",
+    { preHandler: [requirePermission("reporting:read")] },
+    async (request) => {
+      const query = kpiQuery(request.query);
+      const rows = await loadKpi(tenantOf(request), query);
+      return { from: query.from, to: query.to, groupBy: query.groupBy, rows } satisfies ReportingKpi;
     },
   );
 }

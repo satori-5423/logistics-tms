@@ -63,6 +63,12 @@ describeWithDb("ReportService", () => {
       );
     }
     await pool.query(
+      `update reporting.order_fact
+          set promised_date = '2026-12-02'
+        where tenant_id = $1 and delivered_at is not null`,
+      [tenantId],
+    );
+    await pool.query(
       `insert into reporting.revenue_fact (tenant_id, charge_id, order_id, amount, currency, occurred_at)
        values ($1, $2, $3, 1250, 'CNY', $4::timestamptz), ($1, $5, $6, 800, 'CNY', $4::timestamptz)`,
       [tenantId, randomUUID(), orders[0]!.id, "2026-12-02T03:00:00Z", randomUUID(), orders[2]!.id],
@@ -139,6 +145,28 @@ describeWithDb("ReportService", () => {
       deliveredCount: 1,
       avgShipHours: 2,
       avgDeliveryHours: 4,
+    });
+  });
+
+  it("reports OTIF using the promised delivery date", async () => {
+    const rows = await service.kpi(tenantId, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      groupBy: "customer",
+    });
+    expect(rows.find((row) => row.key === customerId)).toMatchObject({
+      orderCount: 2,
+      deliveredCount: 1,
+      promisedDeliveredCount: 1,
+      onTimeDeliveredCount: 1,
+      otifRate: 1,
+    });
+    expect(rows.find((row) => row.key === otherCustomerId)).toMatchObject({
+      orderCount: 1,
+      deliveredCount: 1,
+      promisedDeliveredCount: 1,
+      onTimeDeliveredCount: 1,
+      otifRate: 1,
     });
   });
 });

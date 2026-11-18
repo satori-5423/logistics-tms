@@ -33,12 +33,22 @@ export const reportingModule: AppModule = {
 
     const orderShipped: EventHandler = async (event) => {
       if (event.name !== "order.shipped") return;
+      const waybill = await ctx.ports.transport.getByWaybillNo(
+        event.tenantId,
+        event.payload.waybillNo,
+      );
       await ctx.db.query(
         `update reporting.order_fact
             set shipped_at = coalesce(shipped_at, $3::timestamptz),
+                promised_date = coalesce(promised_date, $4::date),
                 updated_at = now()
           where tenant_id = $1 and order_id = $2`,
-        [event.tenantId, event.payload.orderId, event.occurredAt],
+        [
+          event.tenantId,
+          event.payload.orderId,
+          event.occurredAt,
+          waybill?.estimatedDelivery ?? null,
+        ],
       );
     };
 
@@ -60,6 +70,7 @@ export const reportingModule: AppModule = {
       await ctx.db.query(
         `update reporting.order_fact
             set delivered_at = coalesce(delivered_at, $3::timestamptz),
+                promised_date = coalesce(promised_date, $7::date),
                 origin_city = coalesce($4, origin_city),
                 destination_city = coalesce($5, destination_city),
                 carrier_name = coalesce($6, carrier_name),
@@ -72,6 +83,7 @@ export const reportingModule: AppModule = {
           waybill?.originCity ?? null,
           waybill?.destinationCity ?? null,
           waybill?.carrierName ?? null,
+          waybill?.estimatedDelivery ?? null,
         ],
       );
     };

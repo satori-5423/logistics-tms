@@ -648,3 +648,29 @@ export const ReportingOperationsSchema = z.object({
   rows: z.array(ReportingOperationsRowSchema),
 });
 export type ReportingOperations = z.infer<typeof ReportingOperationsSchema>;
+
+export const ReportingKpiQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  groupBy: ReportingOperationsGroupBySchema.default("warehouse"),
+});
+export type ReportingKpiQuery = z.infer<typeof ReportingKpiQuerySchema>;
+
+export const ReportingKpiRowSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  orderCount: z.number().int().nonnegative(),
+  deliveredCount: z.number().int().nonnegative(),
+  promisedDeliveredCount: z.number().int().nonnegative(),
+  onTimeDeliveredCount: z.number().int().nonnegative(),
+  otifRate: z.number().nullable(),
+});
+export type ReportingKpiRow = z.infer<typeof ReportingKpiRowSchema>;
+
+export const ReportingKpiSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  groupBy: ReportingOperationsGroupBySchema,
+  rows: z.array(ReportingKpiRowSchema),
+});
+export type ReportingKpi = z.infer<typeof ReportingKpiSchema>;
