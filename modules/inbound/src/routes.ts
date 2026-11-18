@@ -22,7 +22,7 @@ import {
   UpdateReplenishmentRuleInputSchema,
 } from "./replenishment.ts";
 import { StockAgingQuerySchema, StockAgingService } from "./stock-aging.ts";
-import { releaseExpiredAllocations } from "./stock-service.ts";
+import { listStockIn, releaseExpiredAllocations } from "./stock-service.ts";
 import { BatchTraceParamSchema, BatchTraceService } from "./batch-traceability.ts";
 import {
   CreateStockHoldInputSchema,
@@ -52,6 +52,14 @@ import {
   ListCycleCountsQuerySchema,
   UpdateCycleCountLineInputSchema,
 } from "./cycle-counts.ts";
+import {
+  AssignStockLocationInputSchema,
+  CreateLocationInputSchema,
+  ListLocationsQuerySchema,
+  LocationService,
+  StockListQuerySchema,
+  UpdateLocationInputSchema,
+} from "./locations.ts";
 import {
   AsnService,
   CreateAsnInputSchema,
@@ -84,13 +92,92 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   const cycleCounts = new CycleCountService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
+  const locations = new LocationService(ctx.db);
 
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
-    const query = request.query as { warehouseId?: string };
-    const items = await ctx.ports.stock.listStock(tenantId, query.warehouseId);
+    const query = parseQuery(StockListQuerySchema, request.query);
+    const items = await listStockIn(
+      ctx.db,
+      (tenantIdValue, ids) => ctx.ports.mdm.itemNames(tenantIdValue, ids),
+      tenantId,
+      query.warehouseId,
+      query.locationId,
+    );
     return { items };
   });
+
+  app.get(
+    "/api/v1/inbound/locations",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(ListLocationsQuerySchema, request.query);
+      const items = await locations.list(tenantId, query);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/locations",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateLocationInputSchema, request.body);
+      const warehouse = await ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId);
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      const location = await locations.create(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "location.create",
+        entity: "location",
+        entityId: location.id,
+        data: { warehouseId: location.warehouseId, code: location.code },
+      });
+      reply.code(201);
+      return location;
+    },
+  );
+
+  app.patch(
+    "/api/v1/inbound/locations/:id",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const input = parseBody(UpdateLocationInputSchema, request.body);
+      const location = await locations.update(tenantId, id, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "location.update",
+        entity: "location",
+        entityId: location.id,
+        data: { code: location.code, active: location.active },
+      });
+      return location;
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/stock/:stockId/location",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { stockId: string };
+      const stockId = parseBody(IdSchema, params.stockId);
+      const input = parseBody(AssignStockLocationInputSchema, request.body);
+      const result = await locations.assignStock(tenantId, stockId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "stock.location_assign",
+        entity: "stock",
+        entityId: result.stockId,
+        data: { locationId: result.locationId },
+      });
+      return result;
+    },
+  );
 
   app.get(
     "/api/v1/inbound/stock-aging",

@@ -210,6 +210,33 @@ export async function resolveAllocationStrategyIn(
   return rows[0]?.strategy ?? DEFAULT_ALLOCATION_STRATEGY;
 }
 
+/** List stock, optionally filtered by warehouse and/or location. */
+export async function listStockIn(
+  db: Db,
+  itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+  tenantId: string,
+  warehouseId?: string,
+  locationId?: string,
+): Promise<Stock[]> {
+  const { rows } = await db.query<StockRow>(
+    `select s.*, coalesce(h.held, 0)::int as qty_held
+       from inbound.stock s
+       left join (
+         select stock_id, sum(quantity)::int as held
+           from inbound.stock_hold
+          where tenant_id = $1 and status = 'ACTIVE'
+          group by stock_id
+       ) h on h.stock_id = s.id
+      where s.tenant_id = $1
+        and ($2::uuid is null or s.warehouse_id = $2)
+        and ($3::uuid is null or s.location_id = $3)
+      order by s.created_at desc limit 500`,
+    [tenantId, warehouseId ?? null, locationId ?? null],
+  );
+  const names = await itemNames(tenantId, [...new Set(rows.map((row) => row.item_id))]);
+  return rows.map((row) => mapStockRow(row, names.get(row.item_id) ?? row.item_id));
+}
+
 export class StockService implements StockPort {
   constructor(
     private readonly db: Db,
@@ -384,24 +411,7 @@ export class StockService implements StockPort {
   }
 
   async listStock(tenantId: string, warehouseId?: string): Promise<Stock[]> {
-    const { rows } = await this.db.query<StockRow>(
-      `select s.*, coalesce(h.held, 0)::int as qty_held
-         from inbound.stock s
-         left join (
-           select stock_id, sum(quantity)::int as held
-             from inbound.stock_hold
-            where tenant_id = $1 and status = 'ACTIVE'
-            group by stock_id
-         ) h on h.stock_id = s.id
-        where s.tenant_id = $1 and ($2::uuid is null or s.warehouse_id = $2)
-        order by s.created_at desc limit 500`,
-      [tenantId, warehouseId ?? null],
-    );
-    const names = await this.itemNames(
-      tenantId,
-      [...new Set(rows.map((r) => r.item_id))],
-    );
-    return rows.map((row) => mapStockRow(row, names.get(row.item_id) ?? row.item_id));
+    return listStockIn(this.db, this.itemNames, tenantId, warehouseId);
   }
 
 }

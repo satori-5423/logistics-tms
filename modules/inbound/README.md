@@ -158,6 +158,26 @@ not idempotent retries.
 Components are returned to the empty-batch lot during disassembly because the
 original component batches cannot be reconstructed.
 
+## Locations and putaway
+
+`inbound.location` stores warehouse locations (`code` unique per warehouse,
+`name`, `active`) and `inbound.stock.location_id` points a stock lot at one
+location. The routes are:
+
+- `GET /api/v1/inbound/locations?warehouseId=` (`warehouse:read`)
+- `POST /api/v1/inbound/locations` (`warehouse:write`) - body
+  `{ warehouseId, code, name }`
+- `PATCH /api/v1/inbound/locations/:id` (`warehouse:write`) - update
+  `code`/`name`/`active`; `active: false` archives the location
+- `POST /api/v1/inbound/stock/:stockId/location` (`warehouse:write`) - body
+  `{ locationId }` or `{ locationId: null }` to put away or clear
+- `GET /api/v1/stock?locationId=` (`warehouse:read`) - location filter in
+  addition to `warehouseId`
+
+Assignments validate the stock and location belong to the same tenant and
+warehouse, and refuse archived locations (`422`). Location CRUD and assignment
+write audit records. Archived locations remain listed but cannot receive stock.
+
 ## Cycle counts
 
 `inbound.cycle_count` and `inbound.cycle_count_line` implement warehouse cycle
@@ -317,6 +337,7 @@ because no other module consumes dock appointments yet.
 - `src/returns.test.ts` - return receipt and disposition validation (no database).
 - `src/kits.test.ts` - kit definition and operation validation (no database).
 - `src/cycle-counts.test.ts` - cycle count payload and status validation (no database).
+- `src/locations.test.ts` - location and putaway payload validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
@@ -346,6 +367,9 @@ because no other module consumes dock appointments yet.
 - `src/cycle-counts.integration.test.ts` - snapshot creation, counting, submit,
   approve differences, availability blocking, cancel, repeat operations, tenant
   isolation and permissions.
+- `src/locations.integration.test.ts` - location CRUD/archive, stock assignment
+  and clearing, location filtering, cross-warehouse rejection, tenant isolation
+  and permissions.
 - `src/batch-traceability.integration.test.ts` - stock rows across warehouses,
   movements from receiving, ASN, adjustments, returns, kits and allocation
   commit, plus shipment/tracking links, tenant and permission checks.
