@@ -18,7 +18,7 @@ on conflict (id) do nothing;
 update platform.app_user
    set username = 'customer'
  where id = 'aaaaaaaa-0000-4000-8000-000000000005'
-   and username = 'customer';
+   and username = 'customer1';
 
 insert into platform.app_user
   (id, tenant_id, username, email, password_hash, customer_id, customer_status)
@@ -53,6 +53,12 @@ values
   ('aaaaaaaa-0000-4000-8000-000000000004', 'finance'),
   ('aaaaaaaa-0000-4000-8000-000000000005', 'customer')
 on conflict do nothing;
+
+-- The demo customer owns its team and can manage sub-users.
+update platform.app_user
+   set customer_admin = true
+ where id = 'aaaaaaaa-0000-4000-8000-000000000005'
+   and customer_id is not null;
 
 insert into mdm.customer
   (id, tenant_id, code, name, contact_name, contact_phone, email, city)
