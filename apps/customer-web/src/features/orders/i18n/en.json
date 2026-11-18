@@ -12,6 +12,9 @@
     "tracking": "Tracking",
     "noTracking": "No waybill yet",
     "quantity": "Quantity",
+    "reorder": "Reorder",
+    "reordering": "Reordering...",
+    "reorderRemark": "Reorder of {{reference}}",
     "form": {
       "title": "New order",
       "createOrder": "New order",

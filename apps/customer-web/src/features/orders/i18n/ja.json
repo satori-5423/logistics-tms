@@ -12,6 +12,9 @@
     "tracking": "追跡",
     "noTracking": "送り状はまだありません",
     "quantity": "数量",
+    "reorder": "再注文",
+    "reordering": "作成中...",
+    "reorderRemark": "{{reference}} の再注文",
     "form": {
       "title": "新規注文",
       "createOrder": "新規注文",

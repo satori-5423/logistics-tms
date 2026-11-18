@@ -12,6 +12,9 @@
     "tracking": "物流轨迹",
     "noTracking": "尚未生成运单",
     "quantity": "数量",
+    "reorder": "再次下单",
+    "reordering": "正在创建...",
+    "reorderRemark": "原订单 {{reference}} 再次下单",
     "form": {
       "title": "新建订单",
       "createOrder": "新建订单",

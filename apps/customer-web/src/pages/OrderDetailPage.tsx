@@ -1,18 +1,23 @@
+import { useState } from "react";
 import { Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { reorderInput } from "../features/orders/reorder.ts";
 import PodList from "../features/tracking/PodList.tsx";
 import TrackingTimeline from "../features/tracking/TrackingTimeline.tsx";
 
 export default function OrderDetailPage() {
   const { t, i18n } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { orderId } = useParams({ from: "/orders/$orderId" });
+  const [reordering, setReordering] = useState(false);
+  const [reorderError, setReorderError] = useState<unknown>(null);
 
   const order = useQuery({ queryKey: ["my-orders", orderId], queryFn: () => api.orders.get(orderId) });
   const tracking = useQuery({
@@ -27,10 +32,35 @@ export default function OrderDetailPage() {
   if (!order.data) return null;
   const data = order.data;
 
+  async function reorder() {
+    setReordering(true);
+    setReorderError(null);
+    try {
+      const created = await api.customer.orders.create(
+        reorderInput(data, t("orders.reorderRemark", { reference: data.reference })),
+      );
+      await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+      void navigate({ to: "/orders/$orderId", params: { orderId: created.id } });
+    } catch (value) {
+      setReorderError(value);
+    } finally {
+      setReordering(false);
+    }
+  }
+
   return (
     <Page
       title={`${t("orders.detailTitle")} ${data.reference}`}
-      actions={<Button onClick={() => void navigate({ to: "/orders" })}>{t("actions.back")}</Button>}
+      actions={
+        <Stack direction="row" spacing={1}>
+          {principal?.customerId && data.lines.length > 0 ? (
+            <Button variant="contained" onClick={() => void reorder()} disabled={reordering}>
+              {reordering ? t("orders.reordering") : t("orders.reorder")}
+            </Button>
+          ) : null}
+          <Button onClick={() => void navigate({ to: "/orders" })}>{t("actions.back")}</Button>
+        </Stack>
+      }
     >
       <Card>
         <CardContent>
@@ -76,6 +106,8 @@ export default function OrderDetailPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      {reorderError ? <ErrorBlock error={reorderError} /> : null}
 
       <Card>
         <CardContent>
