@@ -64,6 +64,36 @@
     "confirmRevokeTitle": "吊销 API Key？",
     "confirmRevokeBody": "确定吊销「{{name}}」？使用该密钥的请求将立即失败。",
     "apiKeyEmpty": "暂无 API Key。",
-    "apiKeyRevokedNotice": "API Key 已吊销。"
+    "apiKeyRevokedNotice": "API Key 已吊销。",
+    "team": {
+      "title": "团队用户",
+      "hint": "管理可登录该客户账户的同事。",
+      "addUser": "添加用户",
+      "createTitle": "新建团队用户",
+      "username": "用户名",
+      "email": "邮箱",
+      "password": "初始密码",
+      "displayName": "显示名",
+      "customerAdmin": "客户管理员",
+      "admin": "管理员",
+      "active": "启用",
+      "roleAdmin": "管理员",
+      "roleMember": "成员",
+      "statusActive": "启用",
+      "statusInactive": "已停用",
+      "empty": "暂无团队用户。",
+      "created": "团队用户已创建。",
+      "createConflict": "该用户名或邮箱已被注册。",
+      "updateConflict": "此变更不被允许：不能停用自己的账户，且至少需要一名启用中的管理员。",
+      "usernameRequired": "请输入用户名。",
+      "usernameInvalid": "用户名需为 3-32 位字母、数字、点、短横线或下划线。",
+      "emailRequired": "请输入邮箱。",
+      "emailInvalid": "请输入有效邮箱。",
+      "passwordRequired": "请输入初始密码。",
+      "passwordTooShort": "密码至少需要 8 个字符。",
+      "displayNameTooLong": "显示名不能超过 120 个字符。",
+      "toggleAdmin": "{{username}}：管理员",
+      "toggleActive": "{{username}}：启用"
+    }
   }
 }

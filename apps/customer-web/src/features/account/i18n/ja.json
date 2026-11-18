@@ -64,6 +64,36 @@
     "confirmRevokeTitle": "API キーを無効化しますか？",
     "confirmRevokeBody": "「{{name}}」を無効化します。このキーを使ったリクエストは失敗します。",
     "apiKeyEmpty": "API キーはまだありません。",
-    "apiKeyRevokedNotice": "API キーを無効化しました。"
+    "apiKeyRevokedNotice": "API キーを無効化しました。",
+    "team": {
+      "title": "チームユーザー",
+      "hint": "この顧客アカウントにログインできる同僚を管理します。",
+      "addUser": "ユーザーを追加",
+      "createTitle": "チームユーザーを作成",
+      "username": "ユーザー名",
+      "email": "メール",
+      "password": "初期パスワード",
+      "displayName": "表示名",
+      "customerAdmin": "顧客管理者",
+      "admin": "管理者",
+      "active": "有効",
+      "roleAdmin": "管理者",
+      "roleMember": "メンバー",
+      "statusActive": "有効",
+      "statusInactive": "無効",
+      "empty": "チームユーザーはまだありません。",
+      "created": "チームユーザーを作成しました。",
+      "createConflict": "このユーザー名またはメールアドレスは既に登録されています。",
+      "updateConflict": "この変更は許可されません。自分のアカウントは無効化できず、有効な管理者が少なくとも 1 名必要です。",
+      "usernameRequired": "ユーザー名を入力してください。",
+      "usernameInvalid": "ユーザー名は 3〜32 文字の英数字、ドット、ハイフン、アンダースコアで入力してください。",
+      "emailRequired": "メールアドレスを入力してください。",
+      "emailInvalid": "有効なメールアドレスを入力してください。",
+      "passwordRequired": "初期パスワードを入力してください。",
+      "passwordTooShort": "パスワードは 8 文字以上必要です。",
+      "displayNameTooLong": "表示名は 120 文字以内で入力してください。",
+      "toggleAdmin": "{{username}}：管理者",
+      "toggleActive": "{{username}}：有効"
+    }
   }
 }

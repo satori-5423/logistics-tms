@@ -6,6 +6,7 @@ import { useAuth } from "../auth.tsx";
 import AddressBook from "../features/account/AddressBook.tsx";
 import ApiKeys from "../features/account/ApiKeys.tsx";
 import NotificationPreferences from "../features/account/NotificationPreferences.tsx";
+import TeamUsers from "../features/account/TeamUsers.tsx";
 import { accountSummary } from "../features/account/summary.ts";
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -68,6 +69,7 @@ export default function AccountPage() {
 
       {bound ? <AddressBook /> : null}
       {bound ? <ApiKeys /> : null}
+      {bound ? <TeamUsers /> : null}
       <NotificationPreferences />
     </Page>
   );

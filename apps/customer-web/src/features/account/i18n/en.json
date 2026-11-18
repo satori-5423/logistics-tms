@@ -64,6 +64,36 @@
     "confirmRevokeTitle": "Revoke API key?",
     "confirmRevokeBody": "Revoke \"{{name}}\"? Requests using this key will stop working.",
     "apiKeyEmpty": "No API keys yet.",
-    "apiKeyRevokedNotice": "API key revoked."
+    "apiKeyRevokedNotice": "API key revoked.",
+    "team": {
+      "title": "Team users",
+      "hint": "Manage colleagues who can sign in to this customer account.",
+      "addUser": "Add user",
+      "createTitle": "New team user",
+      "username": "Username",
+      "email": "Email",
+      "password": "Initial password",
+      "displayName": "Display name",
+      "customerAdmin": "Customer administrator",
+      "admin": "Admin",
+      "active": "Active",
+      "roleAdmin": "Admin",
+      "roleMember": "Member",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "empty": "No team users yet.",
+      "created": "Team user created.",
+      "createConflict": "That username or email is already registered.",
+      "updateConflict": "This change is not allowed. You cannot deactivate your own account, and at least one active administrator is required.",
+      "usernameRequired": "Enter a username.",
+      "usernameInvalid": "Use 3-32 letters, digits, dots, dashes or underscores.",
+      "emailRequired": "Enter an email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordRequired": "Enter an initial password.",
+      "passwordTooShort": "Password must be at least 8 characters.",
+      "displayNameTooLong": "Display name must be 120 characters or fewer.",
+      "toggleAdmin": "{{username}}: administrator",
+      "toggleActive": "{{username}}: active"
+    }
   }
 }
