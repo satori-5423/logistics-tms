@@ -117,6 +117,16 @@ export interface TrackingAlert {
   hours: number;
 }
 
+export interface CustomerTeamUser {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string | null;
+  active: boolean;
+  customerAdmin: boolean;
+  createdAt: string;
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -545,6 +555,27 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     },
     customer: {
       catalog: () => get<CustomerCatalog>("/api/v1/customer/catalog"),
+      users: {
+        list: () => get<{ items: CustomerTeamUser[] }>("/api/v1/customer/users"),
+        create: (input: {
+          username: string;
+          email: string;
+          password: string;
+          displayName?: string;
+          customerAdmin?: boolean;
+        }) => post<CustomerTeamUser>("/api/v1/customer/users", input),
+        update: (id: string, input: { customerAdmin?: boolean; active?: boolean }) =>
+          request<CustomerTeamUser>(
+            "PATCH",
+            `/api/v1/customer/users/${encodeURIComponent(id)}`,
+            input,
+          ),
+        deactivate: (id: string) =>
+          request<{ ok: boolean }>(
+            "DELETE",
+            `/api/v1/customer/users/${encodeURIComponent(id)}`,
+          ),
+      },
       addresses: {
         list: () =>
           get<{ items: Array<{ id: string; label: string; line1: string; line2: string | null; city: string; postalCode: string | null; country: string | null; latitude: number | null; longitude: number | null; createdAt: string }> }>(
@@ -615,6 +646,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       },
       createInvoice: (input: CreateInvoiceInput) => post<Invoice>("/api/v1/invoices", input),
       exportInvoiceCsv: (id: string) => requestText("GET", `/api/v1/invoices/${id}/export`),
+      downloadInvoicePdf: (id: string) => requestBlob(`/api/v1/invoices/${encodeURIComponent(id)}/pdf`),
     },
   };
 }
