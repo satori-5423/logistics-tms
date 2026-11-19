@@ -2,12 +2,17 @@ import { randomUUID } from "node:crypto";
 import type { Db, Money } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 
+export type SurchargeKind = "FIXED" | "PERCENT";
+
 export interface SurchargeRule {
   id: string;
   customerId: string | null;
   originCity: string | null;
   destinationCity: string | null;
-  amount: Money;
+  kind: SurchargeKind;
+  amount: Money | null;
+  percentBp: number | null;
+  indexName: string | null;
   validFrom: string | null;
   validTo: string | null;
   note: string;
@@ -19,7 +24,10 @@ export interface CreateSurchargeRuleInput {
   customerId?: string | null;
   originCity?: string | null;
   destinationCity?: string | null;
-  amount: Money;
+  kind?: SurchargeKind;
+  amount?: Money | null;
+  percentBp?: number | null;
+  indexName?: string | null;
   validFrom?: string | null;
   validTo?: string | null;
   note: string;
@@ -30,8 +38,11 @@ interface SurchargeRuleRow {
   customer_id: string | null;
   origin_city: string | null;
   destination_city: string | null;
-  amount: number;
-  currency: string;
+  kind: SurchargeKind;
+  amount: number | null;
+  currency: string | null;
+  percent_bp: number | null;
+  index_name: string | null;
   valid_from: string | null;
   valid_to: string | null;
   note: string;
@@ -40,7 +51,8 @@ interface SurchargeRuleRow {
 }
 
 const RULE_COLUMNS = `
-  id, customer_id, origin_city, destination_city, amount, currency,
+  id, customer_id, origin_city, destination_city, kind, amount, currency,
+  percent_bp, index_name,
   valid_from::text as valid_from, valid_to::text as valid_to, note, active, created_at
 `;
 
@@ -54,13 +66,63 @@ function mapRule(row: SurchargeRuleRow): SurchargeRule {
     customerId: row.customer_id,
     originCity: row.origin_city,
     destinationCity: row.destination_city,
-    amount: { amount: row.amount, currency: row.currency },
+    kind: row.kind,
+    amount:
+      row.amount === null || row.currency === null
+        ? null
+        : { amount: row.amount, currency: row.currency },
+    percentBp: row.percent_bp,
+    indexName: row.index_name,
     validFrom: row.valid_from,
     validTo: row.valid_to,
     note: row.note,
     active: row.active,
     createdAt: iso(row.created_at),
   };
+}
+
+interface NormalizedRule {
+  kind: SurchargeKind;
+  amount: Money | null;
+  percentBp: number | null;
+  indexName: string | null;
+}
+
+function normalizeRuleInput(input: CreateSurchargeRuleInput): NormalizedRule {
+  const kind = input.kind ?? "FIXED";
+  const indexName = input.indexName?.trim() || null;
+  const amount = input.amount ?? null;
+  const percentBp = input.percentBp ?? null;
+
+  if (kind === "FIXED") {
+    if (amount === null || !Number.isInteger(amount.amount) || amount.amount <= 0) {
+      throw new AppError("VALIDATION_FAILED", "FIXED rules require a positive amount");
+    }
+    if (percentBp !== null || indexName !== null) {
+      throw new AppError("VALIDATION_FAILED", "FIXED rules do not accept percentBp or indexName");
+    }
+    return { kind, amount, percentBp: null, indexName: null };
+  }
+
+  if (kind !== "PERCENT") {
+    throw new AppError("VALIDATION_FAILED", "unknown surcharge kind");
+  }
+  if (amount !== null) {
+    throw new AppError("VALIDATION_FAILED", "PERCENT rules do not accept amount");
+  }
+  if (indexName !== null) {
+    if (percentBp !== null) {
+      throw new AppError(
+        "VALIDATION_FAILED",
+        "PERCENT rules use either percentBp or indexName, not both",
+      );
+    }
+    return { kind, amount: null, percentBp: null, indexName };
+  }
+  if (percentBp === null || !Number.isInteger(percentBp) || percentBp < 1 || percentBp > 10000) {
+    throw new AppError("VALIDATION_FAILED", "PERCENT rules require percentBp between 1 and 10000");
+  }
+  return { kind, amount: null, percentBp, indexName: null };
 }
 
 export class SurchargeService {
@@ -70,13 +132,14 @@ export class SurchargeService {
     if (input.validFrom && input.validTo && input.validFrom > input.validTo) {
       throw new AppError("VALIDATION_FAILED", "validFrom must not be after validTo");
     }
+    const normalized = normalizeRuleInput(input);
     const originCity = input.originCity?.trim() || null;
     const destinationCity = input.destinationCity?.trim() || null;
     const { rows } = await this.db.query<SurchargeRuleRow>(
       `insert into billing.surcharge_rule
-         (id, tenant_id, customer_id, origin_city, destination_city, amount, currency,
-          valid_from, valid_to, note)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (id, tenant_id, customer_id, origin_city, destination_city, kind,
+          amount, currency, percent_bp, index_name, valid_from, valid_to, note)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        returning ${RULE_COLUMNS}`,
       [
         randomUUID(),
@@ -84,8 +147,11 @@ export class SurchargeService {
         input.customerId ?? null,
         originCity,
         destinationCity,
-        input.amount.amount,
-        input.amount.currency,
+        normalized.kind,
+        normalized.amount?.amount ?? null,
+        normalized.amount?.currency ?? null,
+        normalized.percentBp,
+        normalized.indexName,
         input.validFrom ?? null,
         input.validTo ?? null,
         input.note,

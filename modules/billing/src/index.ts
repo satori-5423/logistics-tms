@@ -52,8 +52,14 @@ export {
 export {
   SurchargeService,
   type CreateSurchargeRuleInput,
+  type SurchargeKind,
   type SurchargeRule,
 } from "./surcharge-service.ts";
+export {
+  IndexRateService,
+  type CreateIndexRateInput,
+  type IndexRate,
+} from "./index-rate-service.ts";
 export { RateRepository } from "./rate-repository.ts";
 export { RateService } from "./rate-service.ts";
 export {

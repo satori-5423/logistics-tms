@@ -189,4 +189,84 @@ describe.skipIf(!databaseReady)("surcharge rule routes", () => {
     expect(forbidden.statusCode).toBe(403);
     await viewerApp.close();
   });
+
+  it("validates fixed and percent rule combinations", async () => {
+    const cases: Array<{ payload: Record<string, unknown>; status: number }> = [
+      {
+        payload: { amount: { amount: 100, currency: "CNY" }, percentBp: 500, note: "Bad" },
+        status: 400,
+      },
+      {
+        payload: { kind: "FIXED", indexName: "Fuel", amount: { amount: 100, currency: "CNY" }, note: "Bad" },
+        status: 400,
+      },
+      {
+        payload: { kind: "PERCENT", amount: { amount: 100, currency: "CNY" }, note: "Bad" },
+        status: 400,
+      },
+      {
+        payload: { kind: "PERCENT", note: "Missing percent" },
+        status: 400,
+      },
+      {
+        payload: { kind: "PERCENT", percentBp: 500, indexName: "Fuel", note: "Both" },
+        status: 400,
+      },
+      {
+        payload: { kind: "PERCENT", percentBp: 0, note: "Zero" },
+        status: 400,
+      },
+      {
+        payload: { kind: "OTHER", amount: { amount: 100, currency: "CNY" }, note: "Unknown" },
+        status: 400,
+      },
+    ];
+    for (const entry of cases) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/billing/surcharge-rules",
+        payload: entry.payload,
+      });
+      expect(response.statusCode, JSON.stringify(entry.payload)).toBe(entry.status);
+    }
+
+    const percent = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/surcharge-rules",
+      payload: { kind: "PERCENT", percentBp: 1250, note: "Fuel percent" },
+    });
+    expect(percent.statusCode).toBe(201);
+    expect(percent.json()).toMatchObject({
+      kind: "PERCENT",
+      amount: null,
+      percentBp: 1250,
+      indexName: null,
+    });
+
+    const indexed = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/surcharge-rules",
+      payload: { kind: "PERCENT", indexName: "Fuel", note: "Fuel index" },
+    });
+    expect(indexed.statusCode).toBe(201);
+    expect(indexed.json()).toMatchObject({
+      kind: "PERCENT",
+      amount: null,
+      percentBp: null,
+      indexName: "Fuel",
+    });
+
+    const fixed = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/surcharge-rules",
+      payload: { amount: { amount: 700, currency: "CNY" }, note: "Fixed" },
+    });
+    expect(fixed.statusCode).toBe(201);
+    expect(fixed.json()).toMatchObject({
+      kind: "FIXED",
+      amount: { amount: 700, currency: "CNY" },
+      percentBp: null,
+      indexName: null,
+    });
+  });
 });

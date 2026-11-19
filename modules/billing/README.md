@@ -16,7 +16,8 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
-| `billing.surcharge_rule` | Customer/route/date surcharge applied as its own charge line |
+| `billing.surcharge_rule` | Customer/route/date surcharge, fixed or percent/index based |
+| `billing.index_rate` | Named monthly percentage used by index surcharges |
 | `billing.budget` | Period/currency budget used by the budget-vs-actual report |
 | `billing.dispute` | Customer dispute against an invoice and optional charge line |
 | `billing.cost_allocation_rule` | Named basis (weight/volume/pieces) used to split shared costs |
@@ -277,14 +278,28 @@ may target a customer (or all customers), origin/destination cities (or any),
 and an inclusive validity window. Every active matching rule applies; there is
 no precedence between surcharges.
 
+`kind` selects the calculation:
+
+- `FIXED` requires `amount` in a currency and keeps the historical behaviour.
+- `PERCENT` requires either `percentBp` (1..10000) or an `indexName`, but not
+  both. The amount is `round(base freight amount * percentBp / 10000)` in the
+  base freight currency.
+
+When `indexName` is set, the latest `billing.index_rate` row with that name and
+`period <= delivery date` supplies the percentage. If no period exists, the
+rule is skipped and other surcharges continue. Index rates are managed with
+`GET/POST /api/v1/billing/index-rates` (`{ name, period, percentBp }`); name and
+period are unique per tenant.
+
 On `shipment.delivered` each matching rule writes one `billing.charge` with
-`charge_key = SURCHARGE:<ruleId>`, the rule currency and amount, and a
-description containing the rule note. Event replay remains idempotent because
-the charge key is stable. Surcharges publish `charge.created` and update the
-margin model exactly like base freight.
+`charge_key = SURCHARGE:<ruleId>` and a description containing the rule note.
+Event replay remains idempotent because the charge key is stable. Surcharges
+publish `charge.created` and update the margin model exactly like base freight.
 
 `GET/POST /api/v1/billing/surcharge-rules` manage rules and
-`PATCH /api/v1/billing/surcharge-rules/:id/archive` deactivates one.
+`PATCH /api/v1/billing/surcharge-rules/:id/archive` deactivates one. Validation
+rejects mixed kinds (`FIXED` with `percentBp`/`indexName`, `PERCENT` with
+`amount`), missing percentages and out-of-range basis points.
 
 ## Credit notes
 
@@ -431,6 +446,8 @@ revenue is zero).
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
+| GET | `/api/v1/billing/index-rates` | `billing:read` | List index rates |
+| POST | `/api/v1/billing/index-rates` | `billing:write` | Create an index rate |
 | GET | `/api/v1/rate-cards` | `billing:read` | List rate cards |
 | POST | `/api/v1/rate-cards` | `billing:write` | Create a rate card |
 | PATCH | `/api/v1/rate-cards/:id` | `billing:write` | Update or deactivate a card |
@@ -485,9 +502,13 @@ statement generation/locking and invoicing are staff-only.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
   currency, validation, 404 and permissions.
 - `src/surcharge-routes.integration.test.ts`: rule create/list/archive,
-  validation and permissions.
+  fixed/percent validation and permissions.
 - `src/surcharge-delivery.integration.test.ts`: matching by customer/route/date,
   multi-currency, expired/inactive/cross-tenant exclusion and event emission.
+- `src/surcharge-index-delivery.integration.test.ts`: fixed/percent/indexed
+  calculations, latest index period, missing index skip and replay idempotency.
+- `src/index-rates.integration.test.ts`: index rate create/list, duplicate and
+  range validation, permissions and tenant isolation.
 - `src/carrier-reconciliation.integration.test.ts`: aggregation, missing
   revenue/cost flags, multi-currency, date/carrier filters and permissions.
 - `src/budget.integration.test.ts`: budget CRUD, duplicate/validation handling,
