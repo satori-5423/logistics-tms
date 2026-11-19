@@ -11,6 +11,7 @@ import type {
   Invoice,
   InvoiceDetail,
   Item,
+  Money,
   Order,
   OrderStatus,
   Page,
@@ -262,6 +263,51 @@ export interface CarrierRateInput {
   amount: { amount: number; currency: string };
   validFrom?: string | null;
   validTo?: string | null;
+}
+
+export type SurchargeKind = "FIXED" | "PERCENT";
+
+export interface SurchargeRule {
+  id: string;
+  customerId: string | null;
+  originCity: string | null;
+  destinationCity: string | null;
+  kind: SurchargeKind;
+  amount: Money | null;
+  percentBp: number | null;
+  indexName: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  note: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CreateSurchargeRuleInput {
+  customerId?: string | null;
+  originCity?: string | null;
+  destinationCity?: string | null;
+  kind?: SurchargeKind;
+  amount?: Money;
+  percentBp?: number;
+  indexName?: string | null;
+  validFrom?: string | null;
+  validTo?: string | null;
+  note: string;
+}
+
+export interface IndexRate {
+  id: string;
+  name: string;
+  period: string;
+  percentBp: number;
+  createdAt: string;
+}
+
+export interface CreateIndexRateInput {
+  name: string;
+  period: string;
+  percentBp: number;
 }
 
 export interface PlatformUser {
@@ -797,6 +843,21 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       createRule: (input: CreateRateRuleInput) => post<RateRule>("/api/v1/rate-rules", input),
       updateRule: (id: string, input: Partial<CreateRateRuleInput> & { active?: boolean }) =>
         request<RateRule>("PATCH", `/api/v1/rate-rules/${encodeURIComponent(id)}`, input),
+    },
+    surcharges: {
+      list: () => get<{ items: SurchargeRule[] }>("/api/v1/billing/surcharge-rules"),
+      create: (input: CreateSurchargeRuleInput) =>
+        post<SurchargeRule>("/api/v1/billing/surcharge-rules", input),
+      archive: (id: string) =>
+        request<SurchargeRule>(
+          "PATCH",
+          `/api/v1/billing/surcharge-rules/${encodeURIComponent(id)}/archive`,
+        ),
+    },
+    indexRates: {
+      list: () => get<{ items: IndexRate[] }>("/api/v1/billing/index-rates"),
+      create: (input: CreateIndexRateInput) =>
+        post<IndexRate>("/api/v1/billing/index-rates", input),
     },
     billing: {
       listStatements: (query: { status?: string; customerId?: string } = {}) =>
