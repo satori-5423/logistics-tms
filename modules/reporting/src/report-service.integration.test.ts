@@ -166,8 +166,10 @@ describeWithDb("ReportService", () => {
       promisedDeliveredCount: 1,
       onTimeDeliveredCount: 1,
       perfectOrderCount: 1,
+      exceptionCount: 0,
       otifRate: 1,
       perfectOrderRate: 1,
+      exceptionRate: 0,
     });
     expect(rows.find((row) => row.key === otherCustomerId)).toMatchObject({
       orderCount: 1,
@@ -175,8 +177,10 @@ describeWithDb("ReportService", () => {
       promisedDeliveredCount: 1,
       onTimeDeliveredCount: 1,
       perfectOrderCount: 0,
+      exceptionCount: 1,
       otifRate: 1,
       perfectOrderRate: 0,
+      exceptionRate: 1,
     });
   });
 });

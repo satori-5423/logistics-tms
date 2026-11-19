@@ -23,8 +23,10 @@ const rows: ReportingKpiRow[] = [
     promisedDeliveredCount: 15,
     onTimeDeliveredCount: 13,
     perfectOrderCount: 12,
+    exceptionCount: 2,
     otifRate: 0.8667,
     perfectOrderRate: 0.8,
+    exceptionRate: 0.1,
   },
   {
     key: "wh-2",
@@ -34,8 +36,10 @@ const rows: ReportingKpiRow[] = [
     promisedDeliveredCount: 0,
     onTimeDeliveredCount: 0,
     perfectOrderCount: 0,
+    exceptionCount: 0,
     otifRate: null,
     perfectOrderRate: null,
+    exceptionRate: 0,
   },
 ];
 

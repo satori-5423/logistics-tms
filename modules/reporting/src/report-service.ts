@@ -35,6 +35,7 @@ interface KpiDbRow {
   promised_delivered_count: string | number;
   on_time_delivered_count: string | number;
   perfect_order_count: string | number;
+  exception_count: string | number;
 }
 
 function roundHours(value: string | number | null): number | null {
@@ -148,7 +149,8 @@ export class ReportService {
                   and o.promised_date is not null
                   and (o.delivered_at at time zone 'Asia/Shanghai')::date <= o.promised_date
                   and o.exception_count = 0
-              ) as perfect_order_count
+              ) as perfect_order_count,
+              count(*) filter (where o.exception_count > 0) as exception_count
          from reporting.order_fact o
         where o.tenant_id = $1
           and o.created_at >= $2::timestamptz
@@ -161,17 +163,21 @@ export class ReportService {
       const promised = Number(row.promised_delivered_count);
       const onTime = Number(row.on_time_delivered_count);
       const perfect = Number(row.perfect_order_count);
+      const orders = Number(row.order_count);
+      const exceptions = Number(row.exception_count);
       return {
         key: String(row.key),
         label: String(row.key),
-        orderCount: Number(row.order_count),
+        orderCount: orders,
         deliveredCount: Number(row.delivered_count),
         promisedDeliveredCount: promised,
         onTimeDeliveredCount: onTime,
         perfectOrderCount: perfect,
+        exceptionCount: exceptions,
         otifRate: promised === 0 ? null : Math.round((onTime / promised) * 10_000) / 10_000,
         perfectOrderRate:
           promised === 0 ? null : Math.round((perfect / promised) * 10_000) / 10_000,
+        exceptionRate: orders === 0 ? null : Math.round((exceptions / orders) * 10_000) / 10_000,
       };
     });
   }
