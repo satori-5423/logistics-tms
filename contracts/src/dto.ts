@@ -664,7 +664,9 @@ export const ReportingKpiRowSchema = z.object({
   deliveredCount: z.number().int().nonnegative(),
   promisedDeliveredCount: z.number().int().nonnegative(),
   onTimeDeliveredCount: z.number().int().nonnegative(),
+  perfectOrderCount: z.number().int().nonnegative(),
   otifRate: z.number().nullable(),
+  perfectOrderRate: z.number().nullable(),
 });
 export type ReportingKpiRow = z.infer<typeof ReportingKpiRowSchema>;
 

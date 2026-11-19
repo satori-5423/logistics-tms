@@ -137,6 +137,103 @@ export interface StockLocation {
   createdAt: string;
 }
 
+export type AsnStatus = "EXPECTED" | "PARTIAL" | "RECEIVED" | "CANCELLED";
+
+export interface AsnLine {
+  id: string;
+  lineNo: number;
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  receivedQuantity: number;
+  remainingQuantity: number;
+  batch: string | null;
+  expiryDate: string | null;
+}
+
+export interface AsnSummary {
+  id: string;
+  asnNo: string;
+  warehouseId: string;
+  supplierName: string;
+  expectedAt: string;
+  status: AsnStatus;
+  lineCount: number;
+  totalQuantity: number;
+  receivedQuantity: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Asn extends AsnSummary {
+  lines: AsnLine[];
+}
+
+export interface CreateAsnInput {
+  asnNo: string;
+  warehouseId: string;
+  supplierName: string;
+  expectedAt: string;
+  lines: Array<{
+    itemId: string;
+    quantity: number;
+    batch?: string;
+    expiryDate?: string;
+  }>;
+}
+
+export interface ReceiveAsnInput {
+  lines: Array<{ lineId: string; quantity: number }>;
+}
+
+export type ReturnStatus = "RECEIVED" | "DISPOSED";
+export type ReturnDisposition = "GOOD" | "SCRAP" | "REPAIR";
+
+export interface ReturnLineView {
+  id: string;
+  lineNo: number;
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  batch: string | null;
+  expiryDate: string | null;
+  disposition: ReturnDisposition | null;
+}
+
+export interface ReturnSummary {
+  id: string;
+  returnNo: string;
+  customerId: string | null;
+  originalOrderNo: string | null;
+  warehouseId: string;
+  status: ReturnStatus;
+  lineCount: number;
+  totalQuantity: number;
+  createdAt: string;
+  disposedAt: string | null;
+}
+
+export interface ReturnReceipt extends ReturnSummary {
+  lines: ReturnLineView[];
+}
+
+export interface CreateReturnInput {
+  returnNo: string;
+  customerId?: string;
+  originalOrderNo?: string;
+  warehouseId: string;
+  lines: Array<{
+    itemId: string;
+    quantity: number;
+    batch?: string;
+    expiryDate?: string;
+  }>;
+}
+
+export interface DisposeReturnInput {
+  lines: Array<{ lineId: string; disposition: ReturnDisposition }>;
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -479,6 +576,37 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<StockLocation>("/api/v1/inbound/locations", input),
       update: (id: string, input: { code?: string; name?: string; active?: boolean }) =>
         request<StockLocation>("PATCH", `/api/v1/inbound/locations/${encodeURIComponent(id)}`, input),
+    },
+    inbound: {
+      asns: {
+        list: (query: { warehouseId?: string; status?: AsnStatus } = {}) => {
+          const params = new URLSearchParams();
+          if (query.warehouseId) params.set("warehouseId", query.warehouseId);
+          if (query.status) params.set("status", query.status);
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<{ items: AsnSummary[] }>(`/api/v1/inbound/asns${suffix}`);
+        },
+        get: (id: string) => get<Asn>(`/api/v1/inbound/asns/${encodeURIComponent(id)}`),
+        create: (input: CreateAsnInput) => post<Asn>("/api/v1/inbound/asns", input),
+        receive: (id: string, input: ReceiveAsnInput) =>
+          post<Asn>(`/api/v1/inbound/asns/${encodeURIComponent(id)}/receive`, input),
+        cancel: (id: string) =>
+          request<Asn>("PATCH", `/api/v1/inbound/asns/${encodeURIComponent(id)}/cancel`),
+      },
+      returns: {
+        list: (query: { status?: ReturnStatus; warehouseId?: string } = {}) => {
+          const params = new URLSearchParams();
+          if (query.status) params.set("status", query.status);
+          if (query.warehouseId) params.set("warehouseId", query.warehouseId);
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<{ items: ReturnSummary[] }>(`/api/v1/inbound/returns${suffix}`);
+        },
+        get: (id: string) => get<ReturnReceipt>(`/api/v1/inbound/returns/${encodeURIComponent(id)}`),
+        create: (input: CreateReturnInput) =>
+          post<ReturnReceipt>("/api/v1/inbound/returns", input),
+        dispose: (id: string, input: DisposeReturnInput) =>
+          post<ReturnReceipt>(`/api/v1/inbound/returns/${encodeURIComponent(id)}/dispose`, input),
+      },
     },
     cycleCounts: {
       list: (query: { warehouseId?: string; status?: CycleCountStatus } = {}) => {

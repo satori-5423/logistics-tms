@@ -69,6 +69,12 @@ describeWithDb("ReportService", () => {
       [tenantId],
     );
     await pool.query(
+      `update reporting.order_fact
+          set exception_count = 1
+        where tenant_id = $1 and order_id = $2`,
+      [tenantId, orders[2]!.id],
+    );
+    await pool.query(
       `insert into reporting.revenue_fact (tenant_id, charge_id, order_id, amount, currency, occurred_at)
        values ($1, $2, $3, 1250, 'CNY', $4::timestamptz), ($1, $5, $6, 800, 'CNY', $4::timestamptz)`,
       [tenantId, randomUUID(), orders[0]!.id, "2026-12-02T03:00:00Z", randomUUID(), orders[2]!.id],
@@ -148,7 +154,7 @@ describeWithDb("ReportService", () => {
     });
   });
 
-  it("reports OTIF using the promised delivery date", async () => {
+  it("reports OTIF and perfect order rates using the promised delivery date", async () => {
     const rows = await service.kpi(tenantId, {
       from: "2026-12-01",
       to: "2026-12-31",
@@ -159,14 +165,18 @@ describeWithDb("ReportService", () => {
       deliveredCount: 1,
       promisedDeliveredCount: 1,
       onTimeDeliveredCount: 1,
+      perfectOrderCount: 1,
       otifRate: 1,
+      perfectOrderRate: 1,
     });
     expect(rows.find((row) => row.key === otherCustomerId)).toMatchObject({
       orderCount: 1,
       deliveredCount: 1,
       promisedDeliveredCount: 1,
       onTimeDeliveredCount: 1,
+      perfectOrderCount: 0,
       otifRate: 1,
+      perfectOrderRate: 0,
     });
   });
 });

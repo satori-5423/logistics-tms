@@ -34,6 +34,7 @@ interface KpiDbRow {
   delivered_count: string | number;
   promised_delivered_count: string | number;
   on_time_delivered_count: string | number;
+  perfect_order_count: string | number;
 }
 
 function roundHours(value: string | number | null): number | null {
@@ -125,6 +126,7 @@ export class ReportService {
    * On-time-in-full proxy: delivered orders whose delivery date (Asia/Shanghai)
    * is not after the carrier's promised date. Orders without a promised date
    * are excluded from the denominator; otifRate is a 0..1 fraction or null.
+   * Perfect orders are on-time deliveries with no tracking exception.
    */
   async kpi(tenantId: string, query: ReportingKpiQuery): Promise<ReportingKpiRow[]> {
     const { start, end } = rangeBounds(query.from, query.to);
@@ -140,7 +142,13 @@ export class ReportService {
                 where o.delivered_at is not null
                   and o.promised_date is not null
                   and (o.delivered_at at time zone 'Asia/Shanghai')::date <= o.promised_date
-              ) as on_time_delivered_count
+              ) as on_time_delivered_count,
+              count(*) filter (
+                where o.delivered_at is not null
+                  and o.promised_date is not null
+                  and (o.delivered_at at time zone 'Asia/Shanghai')::date <= o.promised_date
+                  and o.exception_count = 0
+              ) as perfect_order_count
          from reporting.order_fact o
         where o.tenant_id = $1
           and o.created_at >= $2::timestamptz
@@ -152,6 +160,7 @@ export class ReportService {
     return rows.map((row) => {
       const promised = Number(row.promised_delivered_count);
       const onTime = Number(row.on_time_delivered_count);
+      const perfect = Number(row.perfect_order_count);
       return {
         key: String(row.key),
         label: String(row.key),
@@ -159,7 +168,10 @@ export class ReportService {
         deliveredCount: Number(row.delivered_count),
         promisedDeliveredCount: promised,
         onTimeDeliveredCount: onTime,
+        perfectOrderCount: perfect,
         otifRate: promised === 0 ? null : Math.round((onTime / promised) * 10_000) / 10_000,
+        perfectOrderRate:
+          promised === 0 ? null : Math.round((perfect / promised) * 10_000) / 10_000,
       };
     });
   }

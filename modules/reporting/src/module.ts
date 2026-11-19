@@ -88,6 +88,27 @@ export const reportingModule: AppModule = {
       );
     };
 
+    const trackingUpdated: EventHandler = async (event) => {
+      if (event.name !== "tracking.updated") return;
+      if (event.payload.status !== "EXCEPTION") return;
+      const waybill = await ctx.ports.transport.getByWaybillNo(
+        event.tenantId,
+        event.payload.waybillNo,
+      );
+      if (!waybill) return;
+      await ctx.db.query(
+        `update reporting.order_fact
+            set exception_count = exception_count + 1,
+                last_exception_at = greatest(
+                  coalesce(last_exception_at, $3::timestamptz),
+                  $3::timestamptz
+                ),
+                updated_at = now()
+          where tenant_id = $1 and order_id = $2`,
+        [event.tenantId, waybill.orderId, event.occurredAt],
+      );
+    };
+
     const chargeCreated: EventHandler = async (event) => {
       if (event.name !== "charge.created") return;
       const { chargeId, orderId, amount, currency } = event.payload;
@@ -105,6 +126,7 @@ export const reportingModule: AppModule = {
       "order.shipped": orderShipped,
       "order.cancelled": orderCancelled,
       "shipment.delivered": shipmentDelivered,
+      "tracking.updated": trackingUpdated,
       "charge.created": chargeCreated,
     };
   },
