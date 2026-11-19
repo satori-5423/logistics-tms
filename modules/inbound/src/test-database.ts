@@ -58,6 +58,8 @@ export async function deleteTenantData(pool: pg.Pool, tenantIds: string[]): Prom
   await pool.query("delete from inbound.cycle_count where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.stock where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.location where tenant_id = any($1::uuid[])", [tenantIds]);
+  await pool.query("delete from inbound.transfer_line where tenant_id = any($1::uuid[])", [tenantIds]);
+  await pool.query("delete from inbound.transfer where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.allocation_policy where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.replenishment_rule where tenant_id = any($1::uuid[])", [tenantIds]);
   await pool.query("delete from inbound.asn_line where tenant_id = any($1::uuid[])", [tenantIds]);

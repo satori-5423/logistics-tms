@@ -158,6 +158,27 @@ not idempotent retries.
 Components are returned to the empty-batch lot during disassembly because the
 original component batches cannot be reconstructed.
 
+## Transfers
+
+`inbound.transfer` and `inbound.transfer_line` move stock between warehouses in
+one tenant. A transfer starts in `DRAFT`; the routes are:
+
+- `GET/POST /api/v1/inbound/transfers` (`warehouse:read`/`warehouse:write`)
+- `GET /api/v1/inbound/transfers/:id` (`warehouse:read`)
+- `POST /api/v1/inbound/transfers/:id/dispatch` (`warehouse:write`)
+- `POST /api/v1/inbound/transfers/:id/receive` (`warehouse:write`)
+- `PATCH /api/v1/inbound/transfers/:id/cancel` (`warehouse:write`)
+
+The create body is
+`{ reference, fromWarehouseId, toWarehouseId, lines: [{ itemId, quantity, batch?, expiryDate? }] }`;
+`reference` is unique per tenant and source/destination must differ. Dispatch
+consumes source stock in one transaction using the warehouse allocation strategy
+and the line's batch when set, writing `TRANSFER_OUT` batch movements. Receive
+recreates the destination lots from those dispatched batches, applying the line
+expiry, and writes `TRANSFER_IN` movements. Only `DRAFT` transfers can be
+cancelled; cancelled and received transfers reject further dispatch/receive.
+All operations are tenant scoped and audited.
+
 ## Locations and putaway
 
 `inbound.location` stores warehouse locations (`code` unique per warehouse,
@@ -212,8 +233,9 @@ repeating submit/approve or editing after cancel returns `409`.
 `inbound.batch_movement` records a signed movement for every operation that
 changes a batch quantity: generic receiving, ASN receipt, stock adjustment,
 return `GOOD` restock, kit assembly/disassembly consumption or production, and
-allocation commit (shipping, negative quantity with the order reference), and
-cycle count approvals (signed difference).
+allocation commit (shipping, negative quantity with the order reference), cycle
+count approvals (signed difference), and inter-warehouse transfer dispatch or
+receive.
 `GET /api/v1/inbound/traceability/:batch` (`warehouse:read`) returns, for the
 caller's tenant:
 
@@ -340,6 +362,7 @@ because no other module consumes dock appointments yet.
 - `src/kits.test.ts` - kit definition and operation validation (no database).
 - `src/cycle-counts.test.ts` - cycle count payload and status validation (no database).
 - `src/locations.test.ts` - location and putaway payload validation (no database).
+- `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
@@ -372,6 +395,9 @@ because no other module consumes dock appointments yet.
 - `src/locations.integration.test.ts` - location CRUD/archive, stock assignment
   and clearing, location filtering, cross-warehouse rejection, tenant isolation
   and permissions.
+- `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
+  stock + movement effects, batch scoping, shortage rollback, cancel, tenant
+  isolation and permissions.
 - `src/batch-traceability.integration.test.ts` - stock rows across warehouses,
   movements from receiving, ASN, adjustments, returns, kits and allocation
   commit, plus shipment/tracking links, tenant and permission checks.

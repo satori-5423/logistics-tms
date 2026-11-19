@@ -3,15 +3,9 @@ import { z } from "zod";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
-import {
-  allocatedQuantity,
-  planAllocation,
-  type AllocatableLot,
-  type AllocationStrategy,
-} from "./allocation-policy.ts";
-import { dateOnly, toIso } from "./dates.ts";
+import { toIso } from "./dates.ts";
 import { receiveStockIn, resolveAllocationStrategyIn } from "./stock-service.ts";
-import { recordBatchMovement } from "./batch-movements.ts";
+import { consumeStockIn } from "./stock-consumption.ts";
 
 /**
  * Kit definitions and assembly/disassembly. Assembling consumes component
@@ -75,19 +69,6 @@ interface KitComponentRow {
   quantity: number;
 }
 
-interface ConsumeLotRow {
-  id: string;
-  batch: string;
-  expiry_date: Date | string | null;
-  created_at: Date | string;
-  available: number | string;
-}
-
-interface ConsumeMovement {
-  kind: "KIT_ASSEMBLE_CONSUME" | "KIT_DISASSEMBLE_CONSUME";
-  referenceId: string;
-}
-
 function assertUniqueComponents(components: KitComponentInput[]): void {
   const seen = new Set<string>();
   for (const component of components) {
@@ -119,74 +100,6 @@ function mapKit(row: KitRow, components: KitComponentRow[], names: Map<string, s
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
-}
-
-/** Consume qty of an item across lots, respecting allocation strategy and holds. */
-async function consumeStockIn(
-  client: Db,
-  tenantId: string,
-  warehouseId: string,
-  itemId: string,
-  quantity: number,
-  strategy: AllocationStrategy,
-  movement: ConsumeMovement,
-): Promise<void> {
-  const { rows } = await client.query<ConsumeLotRow>(
-    `select s.id, s.batch, s.expiry_date, s.created_at,
-            (s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0)) as available
-       from inbound.stock s
-       left join (
-         select stock_id, sum(quantity)::int as held
-           from inbound.stock_hold
-          where tenant_id = $1 and status = 'ACTIVE'
-          group by stock_id
-       ) h on h.stock_id = s.id
-      where s.tenant_id = $1 and s.warehouse_id = $2 and s.item_id = $3
-        and s.qty_on_hand - s.qty_allocated - coalesce(h.held, 0) > 0
-      order by s.id
-      for update of s`,
-    [tenantId, warehouseId, itemId],
-  );
-  const batchByLot = new Map(rows.map((row) => [row.id, row.batch]));
-  const lots: AllocatableLot[] = rows.map((row) => ({
-    id: row.id,
-    receivedAt: row.created_at instanceof Date ? row.created_at.getTime() : Date.parse(row.created_at),
-    expiryDate: dateOnly(row.expiry_date),
-    available: Number(row.available),
-  }));
-  const picks = planAllocation(lots, quantity, strategy);
-  if (allocatedQuantity(picks) < quantity) {
-    throw new AppError("UNPROCESSABLE", "insufficient stock for kit operation", {
-      itemId,
-      requested: quantity,
-      available: lots.reduce((total, lot) => total + lot.available, 0),
-    });
-  }
-  for (const pick of picks) {
-    const updated = await client.query(
-      `update inbound.stock s set qty_on_hand = s.qty_on_hand - $2
-        where s.id = $1
-          and s.qty_on_hand - s.qty_allocated - coalesce((
-            select sum(quantity)::int
-              from inbound.stock_hold
-             where tenant_id = $3 and stock_id = s.id and status = 'ACTIVE'
-          ), 0) >= $2`,
-      [pick.lotId, pick.quantity, tenantId],
-    );
-    if (updated.rowCount === 0) {
-      throw new AppError("CONFLICT", "stock changed during kit operation", { stockId: pick.lotId });
-    }
-    await recordBatchMovement(client, {
-      tenantId,
-      batch: batchByLot.get(pick.lotId) ?? "",
-      itemId,
-      warehouseId,
-      quantity: -pick.quantity,
-      kind: movement.kind,
-      referenceType: "kit",
-      referenceId: movement.referenceId,
-    });
-  }
 }
 
 export class KitService {
@@ -299,7 +212,7 @@ export class KitService {
           component.item_id,
           component.quantity * input.quantity,
           strategy,
-          { kind: "KIT_ASSEMBLE_CONSUME", referenceId: id },
+          { movement: { kind: "KIT_ASSEMBLE_CONSUME", referenceType: "kit", referenceId: id } },
         );
       }
       await receiveStockIn(
@@ -333,7 +246,7 @@ export class KitService {
         kit.kit_item_id,
         input.quantity,
         strategy,
-        { kind: "KIT_DISASSEMBLE_CONSUME", referenceId: id },
+        { movement: { kind: "KIT_DISASSEMBLE_CONSUME", referenceType: "kit", referenceId: id } },
       );
       for (const component of components) {
         await receiveStockIn(

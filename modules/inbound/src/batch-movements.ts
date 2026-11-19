@@ -17,6 +17,8 @@ export const BATCH_MOVEMENT_KINDS = [
   "KIT_DISASSEMBLE_PRODUCE",
   "ALLOCATION_COMMIT",
   "CYCLE_COUNT",
+  "TRANSFER_OUT",
+  "TRANSFER_IN",
 ] as const;
 export type BatchMovementKind = (typeof BATCH_MOVEMENT_KINDS)[number];
 

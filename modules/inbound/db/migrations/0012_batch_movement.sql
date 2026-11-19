@@ -23,7 +23,9 @@ create table if not exists inbound.batch_movement (
     'KIT_DISASSEMBLE_CONSUME',
     'KIT_DISASSEMBLE_PRODUCE',
     'ALLOCATION_COMMIT',
-    'CYCLE_COUNT'
+    'CYCLE_COUNT',
+    'TRANSFER_OUT',
+    'TRANSFER_IN'
   ))
 );
 
@@ -45,5 +47,7 @@ alter table inbound.batch_movement add constraint batch_movement_kind_valid chec
   'KIT_DISASSEMBLE_CONSUME',
   'KIT_DISASSEMBLE_PRODUCE',
   'ALLOCATION_COMMIT',
-  'CYCLE_COUNT'
+  'CYCLE_COUNT',
+  'TRANSFER_OUT',
+  'TRANSFER_IN'
 ));
