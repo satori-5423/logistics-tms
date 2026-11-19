@@ -158,6 +158,7 @@ export const StockSchema = z.object({
   qtyOnHand: z.number().int(),
   qtyAllocated: z.number().int(),
   qtyAvailable: z.number().int(),
+  locationId: IdSchema.nullable().optional(),
 });
 export type Stock = z.infer<typeof StockSchema>;
 
