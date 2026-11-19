@@ -9,6 +9,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
+import AsnPanel from "../features/warehouse/AsnPanel.tsx";
 import AssignLocationDialog from "../features/warehouse/AssignLocationDialog.tsx";
 import CycleCountsPanel from "../features/warehouse/CycleCountsPanel.tsx";
 import StockLocationsPanel from "../features/warehouse/StockLocationsPanel.tsx";
@@ -150,6 +151,8 @@ export default function StockPage() {
       ) : (
         <DataTable rows={stock.data?.items ?? []} columns={columns} />
       )}
+
+      <AsnPanel warehouses={warehouses.data?.items ?? []} />
 
       <StockLocationsPanel
         locations={allLocations}

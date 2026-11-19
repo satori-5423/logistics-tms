@@ -66,6 +66,32 @@
       "cleared": "ロケーションを解除しました",
       "allWarehouses": "すべての倉庫",
       "allLocations": "すべてのロケーション"
+    },
+    "asns": {
+      "title": "入荷 / ASN",
+      "filterStatus": "ステータス",
+      "allStatuses": "すべてのステータス",
+      "progress": "入荷済み {{received}} / {{total}}",
+      "empty": "ASN はまだありません。",
+      "status": {
+        "EXPECTED": "予定",
+        "PARTIAL": "一部入荷",
+        "RECEIVED": "入荷済み",
+        "CANCELLED": "取消済み"
+      },
+      "receive": "入荷",
+      "receiveTitle": "ASN 入荷",
+      "scan": "商品 SKU をスキャン",
+      "scanHint": "商品 SKU をスキャンまたは入力して Enter で 1 個追加します。",
+      "scanError": {
+        "notFound": "一致する ASN 明細がありません。",
+        "full": "この商品は入荷済みです。"
+      },
+      "lineProgress": "発注：{{ordered}}、入荷：{{received}}、残り：{{remaining}}",
+      "invalidQuantity": "残数量以内の整数を入力してください。",
+      "submit": "入荷",
+      "receivedNotice": "ASN を全て入荷しました",
+      "partialNotice": "ASN を一部入荷しました"
     }
   }
 }

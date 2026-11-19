@@ -66,6 +66,32 @@
       "cleared": "Location cleared",
       "allWarehouses": "All warehouses",
       "allLocations": "All locations"
+    },
+    "asns": {
+      "title": "Inbound / ASN",
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "progress": "{{received}} / {{total}} received",
+      "empty": "No ASNs yet.",
+      "status": {
+        "EXPECTED": "Expected",
+        "PARTIAL": "Partial",
+        "RECEIVED": "Received",
+        "CANCELLED": "Cancelled"
+      },
+      "receive": "Receive",
+      "receiveTitle": "Receive ASN",
+      "scan": "Scan item SKU",
+      "scanHint": "Scan or type an item SKU and press Enter to add one unit.",
+      "scanError": {
+        "notFound": "No line matches that SKU.",
+        "full": "That item is already fully received."
+      },
+      "lineProgress": "Ordered: {{ordered}}, received: {{received}}, remaining: {{remaining}}",
+      "invalidQuantity": "Enter a whole number up to the remaining quantity.",
+      "submit": "Receive",
+      "receivedNotice": "ASN fully received",
+      "partialNotice": "ASN partially received"
     }
   }
 }

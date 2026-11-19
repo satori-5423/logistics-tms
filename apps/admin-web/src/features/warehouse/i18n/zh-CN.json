@@ -66,6 +66,32 @@
       "cleared": "库位已清空",
       "allWarehouses": "全部仓库",
       "allLocations": "全部库位"
+    },
+    "asns": {
+      "title": "入库 / ASN",
+      "filterStatus": "状态",
+      "allStatuses": "全部状态",
+      "progress": "已收 {{received}} / {{total}}",
+      "empty": "暂无 ASN。",
+      "status": {
+        "EXPECTED": "预期",
+        "PARTIAL": "部分收货",
+        "RECEIVED": "已收货",
+        "CANCELLED": "已取消"
+      },
+      "receive": "收货",
+      "receiveTitle": "ASN 收货",
+      "scan": "扫描货物 SKU",
+      "scanHint": "扫描或输入货物 SKU 后回车，每次累加 1 件。",
+      "scanError": {
+        "notFound": "未找到匹配的 ASN 行。",
+        "full": "该货物已全部收货。"
+      },
+      "lineProgress": "订购：{{ordered}}，已收：{{received}}，剩余：{{remaining}}",
+      "invalidQuantity": "请输入不超过剩余数量的整数。",
+      "submit": "收货",
+      "receivedNotice": "ASN 已全部收货",
+      "partialNotice": "ASN 已部分收货"
     }
   }
 }
