@@ -41,6 +41,8 @@
     "kpiOnTimeDelivered": "On-time delivered",
     "kpiOtif": "OTIF",
     "kpiPerfectOrders": "Perfect orders",
-    "kpiPerfectOrderRate": "Perfect order rate"
+    "kpiPerfectOrderRate": "Perfect order rate",
+    "kpiExceptions": "Exceptions",
+    "kpiExceptionRate": "Exception rate"
   }
 }

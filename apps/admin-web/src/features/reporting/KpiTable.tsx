@@ -50,10 +50,16 @@ export default function KpiTable({ rows, groupBy }: KpiTableProps) {
                 {t("reporting.kpiPerfectOrders")}
               </TableCell>
               <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                {t("reporting.kpiExceptions")}
+              </TableCell>
+              <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                 {t("reporting.kpiOtif")}
               </TableCell>
               <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                 {t("reporting.kpiPerfectOrderRate")}
+              </TableCell>
+              <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                {t("reporting.kpiExceptionRate")}
               </TableCell>
             </TableRow>
           </TableHead>
@@ -66,11 +72,15 @@ export default function KpiTable({ rows, groupBy }: KpiTableProps) {
                 <TableCell align="right">{row.promisedDeliveredCount}</TableCell>
                 <TableCell align="right">{row.onTimeDeliveredCount}</TableCell>
                 <TableCell align="right">{row.perfectOrderCount}</TableCell>
+                <TableCell align="right">{row.exceptionCount}</TableCell>
                 <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                   {formatPercent(row.otifRate, i18n.language) ?? "-"}
                 </TableCell>
                 <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                   {formatPercent(row.perfectOrderRate, i18n.language) ?? "-"}
+                </TableCell>
+                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                  {formatPercent(row.exceptionRate, i18n.language) ?? "-"}
                 </TableCell>
               </TableRow>
             ))}

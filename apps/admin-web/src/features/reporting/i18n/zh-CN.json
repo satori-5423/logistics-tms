@@ -41,6 +41,8 @@
     "kpiOnTimeDelivered": "准时送达",
     "kpiOtif": "OTIF",
     "kpiPerfectOrders": "完美订单",
-    "kpiPerfectOrderRate": "完美订单率"
+    "kpiPerfectOrderRate": "完美订单率",
+    "kpiExceptions": "异常数",
+    "kpiExceptionRate": "异常率"
   }
 }

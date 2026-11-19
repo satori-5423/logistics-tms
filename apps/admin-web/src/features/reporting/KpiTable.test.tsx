@@ -55,8 +55,11 @@ describe("KpiTable", () => {
     expect(html).toContain("reporting.kpiOtif");
     expect(html).toContain("reporting.kpiPerfectOrders");
     expect(html).toContain("reporting.kpiPerfectOrderRate");
+    expect(html).toContain("reporting.kpiExceptions");
+    expect(html).toContain("reporting.kpiExceptionRate");
     expect(html).toContain("86.7%");
     expect(html).toContain("80%");
+    expect(html).toContain("10%");
     expect(html).toContain("Tokyo");
     expect(html).toContain(">-<");
   });
