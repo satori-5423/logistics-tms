@@ -80,6 +80,21 @@ function createContext(fixtures: Fixture[]): ModuleContext {
             createdAt: "2026-12-09T00:00:00.000Z",
           }
         : null,
+    getItem: async (tenantId: string, itemId: string) => {
+      const fixture = fixtures.find((entry) => entry.tenantId === tenantId);
+      return fixture && fixture.itemId === itemId
+        ? {
+            id: fixture.itemId,
+            sku: "SKU-1",
+            name: fixture.itemName,
+            unit: "PCS",
+            weightKg: 1,
+            volumeM3: 0.1,
+            batchTracked: true,
+            expiryTracked: false,
+          }
+        : null;
+    },
     itemNames: async (tenantId: string, ids: string[]) => itemNames(fixtures, tenantId, ids),
   } as unknown as Ports["mdm"];
   const audit = { record: async () => undefined } as unknown as Ports["audit"];
@@ -272,18 +287,46 @@ describe.skipIf(!databaseReady)("locations and putaway", () => {
       expect(assigned.statusCode).toBe(200);
       expect(assigned.json()).toEqual({ stockId: firstStock, locationId });
 
+      const received = await app.inject({
+        method: "POST",
+        url: "/api/v1/stock/receive",
+        payload: {
+          warehouseId: fixture.warehouseId,
+          itemId: fixture.itemId,
+          quantity: 1,
+          batch: "B1",
+        },
+      });
+      expect(received.statusCode).toBe(201);
+      expect(received.json()).toMatchObject({ id: firstStock, locationId });
+
       const filtered = await listStock(app, `?locationId=${locationId}`);
       expect(filtered.statusCode).toBe(200);
       expect(filtered.json().items).toHaveLength(1);
-      expect(filtered.json().items[0].id).toBe(firstStock);
+      expect(filtered.json().items[0]).toMatchObject({
+        id: firstStock,
+        locationId,
+      });
 
       const byWarehouse = await listStock(app, `?warehouseId=${fixture.warehouseId}`);
       expect(byWarehouse.json().items).toHaveLength(2);
+      const assignedLine = byWarehouse
+        .json()
+        .items.find((item: { id: string }) => item.id === firstStock);
+      const unassignedLine = byWarehouse
+        .json()
+        .items.find((item: { id: string }) => item.id !== firstStock);
+      expect(assignedLine.locationId).toBe(locationId);
+      expect(unassignedLine.locationId).toBeNull();
 
       const cleared = await assignLocation(app, firstStock, null);
       expect(cleared.statusCode).toBe(200);
       expect(cleared.json()).toEqual({ stockId: firstStock, locationId: null });
       expect((await listStock(app, `?locationId=${locationId}`)).json().items).toEqual([]);
+      const afterClear = await listStock(app, `?warehouseId=${fixture.warehouseId}`);
+      expect(
+        afterClear.json().items.find((item: { id: string }) => item.id === firstStock).locationId,
+      ).toBeNull();
     } finally {
       await app.close();
     }

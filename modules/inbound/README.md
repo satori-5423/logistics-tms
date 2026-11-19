@@ -177,6 +177,8 @@ location. The routes are:
 Assignments validate the stock and location belong to the same tenant and
 warehouse, and refuse archived locations (`422`). Location CRUD and assignment
 write audit records. Archived locations remain listed but cannot receive stock.
+Stock responses include `locationId` (null when unassigned) and support the
+`locationId` filter on `GET /api/v1/stock`.
 
 ## Cycle counts
 

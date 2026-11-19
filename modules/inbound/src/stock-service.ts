@@ -19,6 +19,7 @@ interface StockRow {
   item_id: string;
   batch: string;
   expiry_date: Date | string | null;
+  location_id: string | null;
   created_at: Date | string;
   qty_on_hand: number;
   qty_allocated: number;
@@ -70,6 +71,7 @@ function mapStockRow(row: StockRow, itemName: string): Stock {
     itemName,
     batch: row.batch === "" ? null : row.batch,
     expiryDate: dateOnly(row.expiry_date),
+    locationId: row.location_id,
     qtyOnHand: row.qty_on_hand,
     qtyAllocated: row.qty_allocated,
     qtyAvailable: row.qty_on_hand - row.qty_allocated - held,
