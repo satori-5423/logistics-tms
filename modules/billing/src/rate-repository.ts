@@ -47,6 +47,8 @@ interface CardRuleRow {
   card_name: string;
   customer_id: string | null;
   card_active: boolean;
+  card_version: number;
+  card_status: string;
   effective_from: string | null;
   effective_to: string | null;
   card_created_at: Date | string;
@@ -73,6 +75,8 @@ function mapCard(row: CardRow): RateCard {
     name: row.name,
     customerId: row.customer_id,
     active: row.active,
+    version: row.version,
+    status: row.status as RateCard["status"],
     effectiveFrom: row.effective_from,
     effectiveTo: row.effective_to,
     createdAt: iso(row.created_at),
@@ -108,6 +112,8 @@ function groupCards(rows: CardRuleRow[]): RateCardWithRules[] {
         name: row.card_name,
         customerId: row.customer_id,
         active: row.card_active,
+        version: row.card_version,
+        status: row.card_status as RateCard["status"],
         effectiveFrom: row.effective_from,
         effectiveTo: row.effective_to,
         createdAt: iso(row.card_created_at),
@@ -152,6 +158,8 @@ const CARD_RULE_SELECT = `
          c.name          as card_name,
          c.customer_id,
          c.active        as card_active,
+         c.version       as card_version,
+         c.status        as card_status,
          c.effective_from::text as effective_from,
          c.effective_to::text   as effective_to,
          c.created_at    as card_created_at,

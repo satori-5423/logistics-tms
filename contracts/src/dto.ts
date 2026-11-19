@@ -403,11 +403,22 @@ export type MarginReport = z.infer<typeof MarginReportSchema>;
 export const RateBasisSchema = z.enum(["WEIGHT", "VOLUME", "PIECE", "FLAT"]);
 export type RateBasis = z.infer<typeof RateBasisSchema>;
 
+export const RateCardStatusSchema = z.enum([
+  "DRAFT",
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "ACTIVE",
+  "ARCHIVED",
+]);
+export type RateCardStatus = z.infer<typeof RateCardStatusSchema>;
+
 export const RateCardSchema = z.object({
   id: IdSchema,
   name: z.string(),
   customerId: CustomerIdSchema.nullable(),
   active: z.boolean(),
+  version: z.number().int().positive(),
+  status: RateCardStatusSchema,
   effectiveFrom: DateOnlySchema.nullable(),
   effectiveTo: DateOnlySchema.nullable(),
   createdAt: TimestampSchema,

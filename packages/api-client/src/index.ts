@@ -3,6 +3,8 @@ import type {
   Charge,
   CreateInvoiceInput,
   CreateOrderInput,
+  CreateRateCardInput,
+  CreateRateRuleInput,
   CreateStatementInput,
   CreateTrackingEventInput,
   Customer,
@@ -14,6 +16,8 @@ import type {
   Page,
   Pod,
   PublicTracking,
+  RateCard,
+  RateRule,
   ReportingGroupBy,
   ReportingKpi,
   ReportingOperations,
@@ -774,6 +778,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         create: (input: Omit<CreateOrderInput, "customerId">) =>
           post<Order>("/api/v1/customer/orders", input),
       },
+    },
+    rateCards: {
+      list: () => get<{ items: RateCard[] }>("/api/v1/rate-cards"),
+      create: (input: CreateRateCardInput) => post<RateCard>("/api/v1/rate-cards", input),
+      update: (id: string, input: Partial<CreateRateCardInput> & { active?: boolean }) =>
+        request<RateCard>("PATCH", `/api/v1/rate-cards/${encodeURIComponent(id)}`, input),
+      createVersion: (id: string) =>
+        post<RateCard>(`/api/v1/rate-cards/${encodeURIComponent(id)}/versions`),
+      submit: (id: string) =>
+        post<RateCard>(`/api/v1/rate-cards/${encodeURIComponent(id)}/submit`),
+      approve: (id: string) =>
+        post<RateCard>(`/api/v1/rate-cards/${encodeURIComponent(id)}/approve`),
+      activate: (id: string) =>
+        post<RateCard>(`/api/v1/rate-cards/${encodeURIComponent(id)}/activate`),
+      rules: (id: string) =>
+        get<{ items: RateRule[] }>(`/api/v1/rate-cards/${encodeURIComponent(id)}/rules`),
+      createRule: (input: CreateRateRuleInput) => post<RateRule>("/api/v1/rate-rules", input),
+      updateRule: (id: string, input: Partial<CreateRateRuleInput> & { active?: boolean }) =>
+        request<RateRule>("PATCH", `/api/v1/rate-rules/${encodeURIComponent(id)}`, input),
     },
     billing: {
       listStatements: (query: { status?: string; customerId?: string } = {}) =>

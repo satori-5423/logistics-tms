@@ -37,6 +37,8 @@ function makeCard(overrides: Partial<RateCardWithRules> = {}): RateCardWithRules
     name: "Default card",
     customerId: null,
     active: true,
+    version: 1,
+    status: "ACTIVE",
     effectiveFrom: null,
     effectiveTo: null,
     createdAt: CREATED_AT,
