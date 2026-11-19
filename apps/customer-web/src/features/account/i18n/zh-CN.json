@@ -75,8 +75,6 @@
       "password": "初始密码",
       "displayName": "显示名",
       "customerAdmin": "客户管理员",
-      "admin": "管理员",
-      "active": "启用",
       "roleAdmin": "管理员",
       "roleMember": "成员",
       "statusActive": "启用",
@@ -92,8 +90,16 @@
       "passwordRequired": "请输入初始密码。",
       "passwordTooShort": "密码至少需要 8 个字符。",
       "displayNameTooLong": "显示名不能超过 120 个字符。",
-      "toggleAdmin": "{{username}}：管理员",
-      "toggleActive": "{{username}}：启用"
+      "makeAdmin": "设为管理员",
+      "removeAdmin": "取消管理员",
+      "deactivate": "停用",
+      "activate": "启用",
+      "lastAdminHint": "至少需要一名启用中的管理员。",
+      "selfDeactivateHint": "不能停用自己的账户。",
+      "makeAdminAria": "{{username}}：设为管理员",
+      "removeAdminAria": "{{username}}：取消管理员",
+      "deactivateAria": "{{username}}：停用账户",
+      "activateAria": "{{username}}：启用账户"
     }
   }
 }

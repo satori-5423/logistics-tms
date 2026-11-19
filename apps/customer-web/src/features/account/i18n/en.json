@@ -75,8 +75,6 @@
       "password": "Initial password",
       "displayName": "Display name",
       "customerAdmin": "Customer administrator",
-      "admin": "Admin",
-      "active": "Active",
       "roleAdmin": "Admin",
       "roleMember": "Member",
       "statusActive": "Active",
@@ -92,8 +90,16 @@
       "passwordRequired": "Enter an initial password.",
       "passwordTooShort": "Password must be at least 8 characters.",
       "displayNameTooLong": "Display name must be 120 characters or fewer.",
-      "toggleAdmin": "{{username}}: administrator",
-      "toggleActive": "{{username}}: active"
+      "makeAdmin": "Make admin",
+      "removeAdmin": "Remove admin",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "lastAdminHint": "At least one active administrator is required.",
+      "selfDeactivateHint": "You cannot deactivate your own account.",
+      "makeAdminAria": "{{username}}: make administrator",
+      "removeAdminAria": "{{username}}: remove administrator",
+      "deactivateAria": "{{username}}: deactivate account",
+      "activateAria": "{{username}}: activate account"
     }
   }
 }

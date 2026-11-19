@@ -75,8 +75,6 @@
       "password": "初期パスワード",
       "displayName": "表示名",
       "customerAdmin": "顧客管理者",
-      "admin": "管理者",
-      "active": "有効",
       "roleAdmin": "管理者",
       "roleMember": "メンバー",
       "statusActive": "有効",
@@ -92,8 +90,16 @@
       "passwordRequired": "初期パスワードを入力してください。",
       "passwordTooShort": "パスワードは 8 文字以上必要です。",
       "displayNameTooLong": "表示名は 120 文字以内で入力してください。",
-      "toggleAdmin": "{{username}}：管理者",
-      "toggleActive": "{{username}}：有効"
+      "makeAdmin": "管理者にする",
+      "removeAdmin": "管理者を解除",
+      "deactivate": "無効化",
+      "activate": "有効化",
+      "lastAdminHint": "有効な管理者が少なくとも 1 名必要です。",
+      "selfDeactivateHint": "自分のアカウントは無効化できません。",
+      "makeAdminAria": "{{username}}：管理者にする",
+      "removeAdminAria": "{{username}}：管理者を解除",
+      "deactivateAria": "{{username}}：アカウントを無効化",
+      "activateAria": "{{username}}：アカウントを有効化"
     }
   }
 }

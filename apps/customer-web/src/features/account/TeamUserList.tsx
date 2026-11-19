@@ -1,11 +1,13 @@
-import { Box, Chip, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { CustomerTeamUser } from "@logistics/api-client";
 import { EmptyState } from "@logistics/ui-kit";
+import { teamUserActions } from "./team-actions.ts";
 
 export interface TeamUserListProps {
   items: CustomerTeamUser[];
   busyId: string | null;
+  currentUserId: string;
   onToggleAdmin: (user: CustomerTeamUser, value: boolean) => void;
   onToggleActive: (user: CustomerTeamUser, value: boolean) => void;
 }
@@ -13,6 +15,7 @@ export interface TeamUserListProps {
 export default function TeamUserList({
   items,
   busyId,
+  currentUserId,
   onToggleAdmin,
   onToggleActive,
 }: TeamUserListProps) {
@@ -26,6 +29,17 @@ export default function TeamUserList({
     <Stack spacing={1}>
       {items.map((user) => {
         const busy = busyId === user.id;
+        const actions = teamUserActions(user, items, currentUserId);
+        const adminDisabled = busy || (user.customerAdmin ? !actions.removeAdmin : !actions.makeAdmin);
+        const activeDisabled = busy || (user.active ? !actions.deactivate : !actions.activate);
+        const adminHint =
+          actions.removeAdminBlocked === "lastAdmin" ? t("account.team.lastAdminHint") : "";
+        const activeHint =
+          actions.deactivateBlocked === "lastAdmin"
+            ? t("account.team.lastAdminHint")
+            : actions.deactivateBlocked === "self"
+              ? t("account.team.selfDeactivateHint")
+              : "";
         return (
           <Box key={user.id} sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
             <Stack
@@ -55,38 +69,45 @@ export default function TeamUserList({
                   {user.email}
                 </Typography>
               </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    size="small"
-                    checked={user.customerAdmin}
-                    disabled={busy}
-                    onChange={(event) => onToggleAdmin(user, event.target.checked)}
-                    slotProps={{
-                      input: {
-                        "aria-label": t("account.team.toggleAdmin", { username: user.username }),
-                      },
-                    }}
-                  />
-                }
-                label={t("account.team.admin")}
-              />
-              <FormControlLabel
-                control={
-                  <Switch
-                    size="small"
-                    checked={user.active}
-                    disabled={busy}
-                    onChange={(event) => onToggleActive(user, event.target.checked)}
-                    slotProps={{
-                      input: {
-                        "aria-label": t("account.team.toggleActive", { username: user.username }),
-                      },
-                    }}
-                  />
-                }
-                label={t("account.team.active")}
-              />
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                <Tooltip title={adminHint}>
+                  <span>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={adminDisabled}
+                      aria-label={
+                        user.customerAdmin
+                          ? t("account.team.removeAdminAria", { username: user.username })
+                          : t("account.team.makeAdminAria", { username: user.username })
+                      }
+                      onClick={() => onToggleAdmin(user, !user.customerAdmin)}
+                    >
+                      {user.customerAdmin
+                        ? t("account.team.removeAdmin")
+                        : t("account.team.makeAdmin")}
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Tooltip title={activeHint}>
+                  <span>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color={user.active ? "error" : "primary"}
+                      disabled={activeDisabled}
+                      aria-label={
+                        user.active
+                          ? t("account.team.deactivateAria", { username: user.username })
+                          : t("account.team.activateAria", { username: user.username })
+                      }
+                      onClick={() => onToggleActive(user, !user.active)}
+                    >
+                      {user.active ? t("account.team.deactivate") : t("account.team.activate")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Stack>
             </Stack>
           </Box>
         );

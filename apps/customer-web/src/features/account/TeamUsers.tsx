@@ -14,7 +14,7 @@ function isForbidden(error: unknown): boolean {
 
 export default function TeamUsers() {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,6 +106,7 @@ export default function TeamUsers() {
         <TeamUserList
           items={items}
           busyId={busyId}
+          currentUserId={principal?.userId ?? ""}
           onToggleAdmin={(user, value) => void toggleAdmin(user, value)}
           onToggleActive={(user, value) => void toggleActive(user, value)}
         />

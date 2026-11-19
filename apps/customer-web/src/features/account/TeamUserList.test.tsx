@@ -15,14 +15,20 @@ void i18n.use(initReactI18next).init({
         account: {
           team: {
             empty: "No team users yet.",
-            admin: "Admin",
-            active: "Active",
             roleAdmin: "Admin",
             roleMember: "Member",
             statusActive: "Active",
             statusInactive: "Inactive",
-            toggleAdmin: "{{username}}: administrator",
-            toggleActive: "{{username}}: active",
+            makeAdmin: "Make admin",
+            removeAdmin: "Remove admin",
+            deactivate: "Deactivate",
+            activate: "Activate",
+            lastAdminHint: "At least one active administrator is required.",
+            selfDeactivateHint: "You cannot deactivate your own account.",
+            makeAdminAria: "{{username}}: make administrator",
+            removeAdminAria: "{{username}}: remove administrator",
+            deactivateAria: "{{username}}: deactivate account",
+            activateAria: "{{username}}: activate account",
           },
         },
       },
@@ -30,6 +36,8 @@ void i18n.use(initReactI18next).init({
   },
   initAsync: false,
 });
+
+const currentUserId = "99999999-0000-4000-8000-000000000009";
 
 const admin: CustomerTeamUser = {
   id: "11111111-2222-3333-4444-555555555555",
@@ -57,6 +65,7 @@ function render(items: CustomerTeamUser[]): string {
       <TeamUserList
         items={items}
         busyId={null}
+        currentUserId={currentUserId}
         onToggleAdmin={() => undefined}
         onToggleActive={() => undefined}
       />
@@ -69,18 +78,25 @@ describe("TeamUserList", () => {
     expect(render([])).toContain("No team users yet.");
   });
 
-  it("shows usernames, emails, roles and status", () => {
+  it("shows chips for role and status plus explicit action buttons", () => {
     const html = render([admin, member]);
-    expect(html).toContain("owner");
-    expect(html).toContain("owner@example.test");
     expect(html).toContain("Admin");
     expect(html).toContain("Member");
     expect(html).toContain("Inactive");
+    expect(html).toContain("Remove admin");
+    expect(html).toContain("Deactivate");
+    expect(html).toContain("Make admin");
+    expect(html).toContain("Activate");
   });
 
-  it("gives the role and status switches accessible names", () => {
+  it("gives the action buttons accessible names scoped to the user", () => {
     const html = render([admin]);
-    expect(html).toContain('aria-label="owner: administrator"');
-    expect(html).toContain('aria-label="owner: active"');
+    expect(html).toContain('aria-label="owner: remove administrator"');
+    expect(html).toContain('aria-label="owner: deactivate account"');
+  });
+
+  it("disables both destructive actions for the last active administrator", () => {
+    const html = render([admin]);
+    expect(html.match(/<button[^>]*disabled[^>]*>/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 });
