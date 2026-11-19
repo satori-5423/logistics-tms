@@ -128,6 +128,15 @@ export interface CustomerTeamUser {
   createdAt: string;
 }
 
+export interface StockLocation {
+  id: string;
+  warehouseId: string;
+  code: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface CarrierRate {
   id: string;
   carrierId: string;
@@ -441,8 +450,18 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         get<{ items: OrderTimelineEntry[] }>(`/api/v1/orders/${encodeURIComponent(id)}/timeline`),
     },
     stock: {
-      list: (warehouseId?: string) =>
-        get<{ items: Stock[] }>(`/api/v1/stock${warehouseId ? `?warehouseId=${warehouseId}` : ""}`),
+      list: (warehouseId?: string, locationId?: string) => {
+        const params = new URLSearchParams();
+        if (warehouseId) params.set("warehouseId", warehouseId);
+        if (locationId) params.set("locationId", locationId);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: Stock[] }>(`/api/v1/stock${suffix}`);
+      },
+      assignLocation: (stockId: string, locationId: string | null) =>
+        post<{ stockId: string; locationId: string | null }>(
+          `/api/v1/inbound/stock/${encodeURIComponent(stockId)}/location`,
+          { locationId },
+        ),
       receive: (input: {
         warehouseId: string;
         itemId: string;
@@ -450,6 +469,16 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         batch?: string;
         expiryDate?: string;
       }) => post<Stock>("/api/v1/stock/receive", input),
+    },
+    locations: {
+      list: (warehouseId?: string) => {
+        const suffix = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : "";
+        return get<{ items: StockLocation[] }>(`/api/v1/inbound/locations${suffix}`);
+      },
+      create: (input: { warehouseId: string; code: string; name: string }) =>
+        post<StockLocation>("/api/v1/inbound/locations", input),
+      update: (id: string, input: { code?: string; name?: string; active?: boolean }) =>
+        request<StockLocation>("PATCH", `/api/v1/inbound/locations/${encodeURIComponent(id)}`, input),
     },
     cycleCounts: {
       list: (query: { warehouseId?: string; status?: CycleCountStatus } = {}) => {
