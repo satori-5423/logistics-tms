@@ -92,6 +92,28 @@
       "submit": "Receive",
       "receivedNotice": "ASN fully received",
       "partialNotice": "ASN partially received"
+    },
+    "returns": {
+      "title": "Returns",
+      "status": {
+        "RECEIVED": "Received",
+        "DISPOSED": "Disposed"
+      },
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "lineCount": "Lines: {{count}}",
+      "units": "Units: {{count}}",
+      "empty": "No returns yet.",
+      "dispose": "Dispose",
+      "disposeTitle": "Dispose return",
+      "disposition": "Disposition",
+      "dispositionValues": {
+        "GOOD": "Good",
+        "SCRAP": "Scrap",
+        "REPAIR": "Repair"
+      },
+      "submit": "Dispose",
+      "disposedNotice": "Return disposed"
     }
   }
 }

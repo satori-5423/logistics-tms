@@ -92,6 +92,28 @@
       "submit": "收货",
       "receivedNotice": "ASN 已全部收货",
       "partialNotice": "ASN 已部分收货"
+    },
+    "returns": {
+      "title": "退货",
+      "status": {
+        "RECEIVED": "已收货",
+        "DISPOSED": "已处置"
+      },
+      "filterStatus": "状态",
+      "allStatuses": "全部状态",
+      "lineCount": "行数：{{count}}",
+      "units": "数量：{{count}}",
+      "empty": "暂无退货单。",
+      "dispose": "处置",
+      "disposeTitle": "处置退货",
+      "disposition": "处置方式",
+      "dispositionValues": {
+        "GOOD": "良品",
+        "SCRAP": "报废",
+        "REPAIR": "返修"
+      },
+      "submit": "处置",
+      "disposedNotice": "退货已处置"
     }
   }
 }

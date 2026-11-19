@@ -31,6 +31,19 @@
       "noWaybill": "无",
       "empty": "暂无时间线记录。"
     },
+    "returns": {
+      "create": "创建退货",
+      "title": "创建退货",
+      "returnNo": "退货单号",
+      "order": "订单",
+      "customer": "客户",
+      "warehouse": "仓库",
+      "quantity": "退货数量",
+      "ordered": "订购：{{count}}",
+      "invalidQuantity": "请输入 1 到订购数量之间的整数。",
+      "submit": "创建退货",
+      "created": "退货单 {{returnNo}} 已创建"
+    },
     "waybill": "运单号",
     "barcode": "条码",
     "waybillBarcodeTitle": "运单条码",

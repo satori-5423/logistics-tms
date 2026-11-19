@@ -92,6 +92,28 @@
       "submit": "入荷",
       "receivedNotice": "ASN を全て入荷しました",
       "partialNotice": "ASN を一部入荷しました"
+    },
+    "returns": {
+      "title": "返品",
+      "status": {
+        "RECEIVED": "入荷済み",
+        "DISPOSED": "処分済み"
+      },
+      "filterStatus": "ステータス",
+      "allStatuses": "すべてのステータス",
+      "lineCount": "明細：{{count}}",
+      "units": "数量：{{count}}",
+      "empty": "返品はまだありません。",
+      "dispose": "処分",
+      "disposeTitle": "返品を処分",
+      "disposition": "処分方法",
+      "dispositionValues": {
+        "GOOD": "良品",
+        "SCRAP": "廃棄",
+        "REPAIR": "修理"
+      },
+      "submit": "処分",
+      "disposedNotice": "返品を処分しました"
     }
   }
 }

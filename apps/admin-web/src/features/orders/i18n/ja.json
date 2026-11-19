@@ -31,6 +31,19 @@
       "noWaybill": "なし",
       "empty": "タイムラインの記録がありません。"
     },
+    "returns": {
+      "create": "返品を作成",
+      "title": "返品を作成",
+      "returnNo": "返品番号",
+      "order": "受注",
+      "customer": "顧客",
+      "warehouse": "倉庫",
+      "quantity": "返品数量",
+      "ordered": "発注：{{count}}",
+      "invalidQuantity": "1 から発注数量までの整数を入力してください。",
+      "submit": "返品を作成",
+      "created": "返品 {{returnNo}} を作成しました"
+    },
     "waybill": "送り状番号",
     "barcode": "バーコード",
     "waybillBarcodeTitle": "送り状バーコード",

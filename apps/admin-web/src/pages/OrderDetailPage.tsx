@@ -5,11 +5,12 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { formatDateTime } from "@logistics/i18n";
-import { useAuth } from "../auth.tsx";
+import { hasPermission, useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
+import CreateReturnDialog from "../features/warehouse/CreateReturnDialog.tsx";
 import OrderTimeline from "../features/orders/OrderTimeline.tsx";
 import { isForbidden, type OrderAction } from "../features/orders/lib.ts";
 
@@ -21,13 +22,14 @@ const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
 
 export default function OrderDetailPage() {
   const { t, i18n } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { orderId } = useParams({ from: "/orders/$orderId" });
   const [notice, setNotice] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const timeline = useQuery({
@@ -79,6 +81,9 @@ export default function OrderDetailPage() {
             <Button variant="contained" disabled={action.isPending} onClick={() => action.mutate("ship")}>
               {t("orders.ship")}
             </Button>
+          ) : null}
+          {hasPermission(principal, "warehouse:write") && data.lines.length > 0 ? (
+            <Button onClick={() => setReturnOpen(true)}>{t("orders.returns.create")}</Button>
           ) : null}
           {data.status === "CREATED" || data.status === "ALLOCATED" ? (
             <Button
@@ -213,6 +218,8 @@ export default function OrderDetailPage() {
         label={t("orders.waybill")}
         value={data.waybillNo ?? ""}
       />
+
+      <CreateReturnDialog order={returnOpen ? data : null} onClose={() => setReturnOpen(false)} />
 
       <CancelOrderDialog
         target={cancelTarget}

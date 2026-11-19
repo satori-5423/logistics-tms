@@ -31,6 +31,19 @@
       "noWaybill": "none",
       "empty": "No timeline entries yet."
     },
+    "returns": {
+      "create": "Create return",
+      "title": "Create return",
+      "returnNo": "Return number",
+      "order": "Order",
+      "customer": "Customer",
+      "warehouse": "Warehouse",
+      "quantity": "Return quantity",
+      "ordered": "Ordered: {{count}}",
+      "invalidQuantity": "Enter a whole number between 1 and the ordered quantity.",
+      "submit": "Create return",
+      "created": "Return {{returnNo}} created"
+    },
     "waybill": "Waybill",
     "barcode": "Barcode",
     "waybillBarcodeTitle": "Waybill barcode",
