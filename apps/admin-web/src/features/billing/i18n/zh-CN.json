@@ -19,7 +19,8 @@
       "charges": "费用",
       "statements": "对账单",
       "invoices": "发票",
-      "aging": "账龄"
+      "aging": "账龄",
+      "rateCards": "运价卡"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -57,7 +58,11 @@
       "periodStartInvalid": "请输入有效的开始日期。",
       "periodEndInvalid": "请输入有效的结束日期。",
       "periodOrder": "结束日期不能早于开始日期。",
-      "currencyInvalid": "请输入三位币种代码。"
+      "currencyInvalid": "请输入三位币种代码。",
+      "rateCardName": "请输入运价卡名称。",
+      "effectiveRange": "失效日期不能早于生效日期。",
+      "ruleName": "请输入规则名称。",
+      "rulePrice": "请输入有效的非负价格。"
     },
     "statementNo": "对账单编号",
     "asOf": "截止日期",
@@ -74,6 +79,48 @@
     "taxAmount": "税额",
     "taxRate": "税率",
     "downloadPdf": "下载 PDF",
-    "downloadPdfFailed": "PDF 下载失败，请重试。"
+    "downloadPdfFailed": "PDF 下载失败，请重试。",
+    "createRateCard": "新建运价卡",
+    "rateCardName": "名称",
+    "effectiveFrom": "生效日期",
+    "effectiveTo": "失效日期",
+    "effectivePeriod": "有效期",
+    "version": "版本",
+    "allCustomers": "全部客户",
+    "rateCardsEmpty": "暂无运价卡",
+    "rateCardsEmptyHint": "创建运价卡后即可开始运费计价。",
+    "readOnlyRateCards": "编辑运价卡需要 billing:write 权限。",
+    "rateCardStatus": {
+      "DRAFT": "草稿",
+      "PENDING_APPROVAL": "待审批",
+      "APPROVED": "已审批",
+      "ACTIVE": "生效中",
+      "ARCHIVED": "已归档"
+    },
+    "rateCardAction": {
+      "submit": "提交审批",
+      "approve": "审批通过",
+      "activate": "启用",
+      "newVersion": "新建版本"
+    },
+    "rateRules": "运价规则",
+    "createRateRule": "新建规则",
+    "rateRulesEmpty": "暂无规则",
+    "rateRulesHint": "规则按优先级从小到大匹配。",
+    "ruleName": "名称",
+    "route": "线路",
+    "rateBasis": {
+      "WEIGHT": "重量",
+      "VOLUME": "体积",
+      "PIECE": "件数",
+      "FLAT": "固定"
+    },
+    "unitPrice": "单价",
+    "minimumCharge": "最低收费",
+    "priority": "优先级",
+    "active": "启用",
+    "inactive": "停用",
+    "activate": "启用",
+    "deactivate": "停用"
   }
 }

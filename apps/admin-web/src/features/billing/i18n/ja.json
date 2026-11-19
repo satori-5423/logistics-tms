@@ -19,7 +19,8 @@
       "charges": "費用",
       "statements": "請求明細書",
       "invoices": "請求書",
-      "aging": "売掛金年齢表"
+      "aging": "売掛金齢",
+      "rateCards": "運賃カード"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -57,7 +58,11 @@
       "periodStartInvalid": "有効な開始日を入力してください。",
       "periodEndInvalid": "有効な終了日を入力してください。",
       "periodOrder": "終了日は開始日より前にできません。",
-      "currencyInvalid": "3 文字の通貨コードを入力してください。"
+      "currencyInvalid": "3 文字の通貨コードを入力してください。",
+      "rateCardName": "運賃カード名を入力してください。",
+      "effectiveRange": "終了日は開始日より前にできません。",
+      "ruleName": "ルール名を入力してください。",
+      "rulePrice": "有効な非負の価格を入力してください。"
     },
     "statementNo": "請求明細書番号",
     "asOf": "基準日",
@@ -74,6 +79,48 @@
     "taxAmount": "税額",
     "taxRate": "税率",
     "downloadPdf": "PDF ダウンロード",
-    "downloadPdfFailed": "PDF のダウンロードに失敗しました。もう一度お試しください。"
+    "downloadPdfFailed": "PDF のダウンロードに失敗しました。もう一度お試しください。",
+    "createRateCard": "運賃カードを作成",
+    "rateCardName": "名前",
+    "effectiveFrom": "適用開始",
+    "effectiveTo": "適用終了",
+    "effectivePeriod": "適用期間",
+    "version": "バージョン",
+    "allCustomers": "すべての顧客",
+    "rateCardsEmpty": "運賃カードはありません",
+    "rateCardsEmptyHint": "運賃カードを作成すると運賃計算を開始できます。",
+    "readOnlyRateCards": "運賃カードの編集には billing:write 権限が必要です。",
+    "rateCardStatus": {
+      "DRAFT": "下書き",
+      "PENDING_APPROVAL": "承認待ち",
+      "APPROVED": "承認済み",
+      "ACTIVE": "有効",
+      "ARCHIVED": "アーカイブ"
+    },
+    "rateCardAction": {
+      "submit": "申請",
+      "approve": "承認",
+      "activate": "有効化",
+      "newVersion": "新バージョン"
+    },
+    "rateRules": "運賃ルール",
+    "createRateRule": "ルールを作成",
+    "rateRulesEmpty": "ルールはありません",
+    "rateRulesHint": "ルールは優先度の小さい順に評価されます。",
+    "ruleName": "名前",
+    "route": "ルート",
+    "rateBasis": {
+      "WEIGHT": "重量",
+      "VOLUME": "容積",
+      "PIECE": "個数",
+      "FLAT": "固定"
+    },
+    "unitPrice": "単価",
+    "minimumCharge": "最低料金",
+    "priority": "優先度",
+    "active": "有効",
+    "inactive": "無効",
+    "activate": "有効化",
+    "deactivate": "無効化"
   }
 }

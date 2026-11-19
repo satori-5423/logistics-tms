@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import AgingPanel from "../features/billing/AgingPanel.tsx";
+import RateCardsPanel from "../features/billing/RateCardsPanel.tsx";
 import ChargesPanel from "../features/billing/ChargesPanel.tsx";
 import InvoicesPanel from "../features/billing/InvoicesPanel.tsx";
 import StatementsPanel from "../features/billing/StatementsPanel.tsx";
 
-type BillingTab = "charges" | "statements" | "invoices" | "aging";
+type BillingTab = "charges" | "statements" | "invoices" | "aging" | "rateCards";
 
 export default function ChargesPage() {
   const { t } = useTranslation();
@@ -35,11 +36,13 @@ export default function ChargesPage() {
         <Tab value="statements" label={t("billing.tabs.statements")} />
         <Tab value="invoices" label={t("billing.tabs.invoices")} />
         <Tab value="aging" label={t("billing.tabs.aging")} />
+        <Tab value="rateCards" label={t("billing.tabs.rateCards")} />
       </Tabs>
       {tab === "charges" ? <ChargesPanel /> : null}
       {tab === "statements" ? <StatementsPanel /> : null}
       {tab === "invoices" ? <InvoicesPanel /> : null}
       {tab === "aging" ? <AgingPanel /> : null}
+      {tab === "rateCards" ? <RateCardsPanel /> : null}
     </Page>
   );
 }

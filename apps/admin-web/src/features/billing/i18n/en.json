@@ -19,7 +19,8 @@
       "charges": "Charges",
       "statements": "Statements",
       "invoices": "Invoices",
-      "aging": "Aging"
+      "aging": "Aging",
+      "rateCards": "Rate cards"
     },
     "noPermission": "You need the billing:read permission to view billing.",
     "filterStatus": "Filter by status",
@@ -57,7 +58,11 @@
       "periodStartInvalid": "Enter a valid start date.",
       "periodEndInvalid": "Enter a valid end date.",
       "periodOrder": "The end date must not be before the start date.",
-      "currencyInvalid": "Enter a three-letter currency code."
+      "currencyInvalid": "Enter a three-letter currency code.",
+      "rateCardName": "Enter a rate card name.",
+      "effectiveRange": "The end date must not be before the start date.",
+      "ruleName": "Enter a rule name.",
+      "rulePrice": "Enter valid non-negative prices."
     },
     "statementNo": "Statement No.",
     "asOf": "As of",
@@ -74,6 +79,48 @@
     "taxAmount": "Tax",
     "taxRate": "Tax rate",
     "downloadPdf": "Download PDF",
-    "downloadPdfFailed": "PDF download failed. Please try again."
+    "downloadPdfFailed": "PDF download failed. Please try again.",
+    "createRateCard": "New rate card",
+    "rateCardName": "Name",
+    "effectiveFrom": "Effective from",
+    "effectiveTo": "Effective to",
+    "effectivePeriod": "Effective period",
+    "version": "Version",
+    "allCustomers": "All customers",
+    "rateCardsEmpty": "No rate cards",
+    "rateCardsEmptyHint": "Create a rate card to start pricing freight.",
+    "readOnlyRateCards": "You need billing:write to edit rate cards.",
+    "rateCardStatus": {
+      "DRAFT": "Draft",
+      "PENDING_APPROVAL": "Pending approval",
+      "APPROVED": "Approved",
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived"
+    },
+    "rateCardAction": {
+      "submit": "Submit",
+      "approve": "Approve",
+      "activate": "Activate",
+      "newVersion": "New version"
+    },
+    "rateRules": "Rate rules",
+    "createRateRule": "New rule",
+    "rateRulesEmpty": "No rules yet",
+    "rateRulesHint": "Rules are evaluated by priority; lower numbers are considered first.",
+    "ruleName": "Name",
+    "route": "Route",
+    "rateBasis": {
+      "WEIGHT": "Weight",
+      "VOLUME": "Volume",
+      "PIECE": "Piece",
+      "FLAT": "Flat"
+    },
+    "unitPrice": "Unit price",
+    "minimumCharge": "Minimum charge",
+    "priority": "Priority",
+    "active": "Active",
+    "inactive": "Inactive",
+    "activate": "Activate",
+    "deactivate": "Deactivate"
   }
 }
