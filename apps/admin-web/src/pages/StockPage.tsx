@@ -1,29 +1,47 @@
 import { useState } from "react";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { Stock } from "@logistics/contracts";
 import { DataTable, Page } from "@logistics/ui-kit";
-import { useAuth } from "../auth.tsx";
+import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
+import AssignLocationDialog from "../features/warehouse/AssignLocationDialog.tsx";
 import CycleCountsPanel from "../features/warehouse/CycleCountsPanel.tsx";
+import StockLocationsPanel from "../features/warehouse/StockLocationsPanel.tsx";
+import { activeLocations, locationCode, locationsForWarehouse } from "../features/warehouse/locations.ts";
 
 export default function StockPage() {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const queryClient = useQueryClient();
+  const canWrite = hasPermission(principal, "warehouse:write");
   const [open, setOpen] = useState(false);
   const [warehouseId, setWarehouseId] = useState("");
   const [itemId, setItemId] = useState("");
   const [quantity, setQuantity] = useState(10);
   const [batch, setBatch] = useState("");
+  const [filterWarehouseId, setFilterWarehouseId] = useState("");
+  const [filterLocationId, setFilterLocationId] = useState("");
+  const [assignTarget, setAssignTarget] = useState<Stock | null>(null);
 
-  const stock = useQuery({ queryKey: ["stock"], queryFn: () => api.stock.list() });
+  const stock = useQuery({
+    queryKey: ["stock", filterWarehouseId, filterLocationId],
+    queryFn: () =>
+      api.stock.list(filterWarehouseId || undefined, filterLocationId || undefined),
+    placeholderData: keepPreviousData,
+  });
   const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: () => api.mdm.listWarehouses() });
+  const locations = useQuery({ queryKey: ["locations"], queryFn: () => api.locations.list() });
   const items = useQuery({ queryKey: ["items"], queryFn: () => api.mdm.listItems() });
+
+  const allLocations = locations.data?.items ?? [];
+  const filterLocations = activeLocations(
+    filterWarehouseId ? locationsForWarehouse(allLocations, filterWarehouseId) : allLocations,
+  );
 
   const receive = useMutation({
     mutationFn: () =>
@@ -46,6 +64,28 @@ export default function StockPage() {
     { field: "qtyOnHand", headerName: t("warehouse.qtyOnHand"), width: 130 },
     { field: "qtyAllocated", headerName: t("warehouse.qtyAllocated"), width: 140 },
     { field: "qtyAvailable", headerName: t("warehouse.qtyAvailable"), width: 140 },
+    {
+      field: "locationId",
+      headerName: t("warehouse.locations.column"),
+      width: 150,
+      valueGetter: (_value, row) =>
+        locationCode(row.locationId, allLocations) ?? t("warehouse.locations.none"),
+    },
+    ...(canWrite
+      ? [
+          {
+            field: "actions",
+            headerName: t("warehouse.locations.actions"),
+            width: 120,
+            sortable: false,
+            renderCell: (params: { row: Stock }) => (
+              <Button size="small" onClick={() => setAssignTarget(params.row)}>
+                {t("warehouse.locations.assign")}
+              </Button>
+            ),
+          } satisfies GridColDef<Stock>,
+        ]
+      : []),
   ];
 
   return (
@@ -63,6 +103,42 @@ export default function StockPage() {
         </Button>
       }
     >
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
+        <TextField
+          select
+          size="small"
+          label={t("warehouse.warehouse")}
+          value={filterWarehouseId}
+          onChange={(event) => {
+            setFilterWarehouseId(event.target.value);
+            setFilterLocationId("");
+          }}
+          sx={{ minWidth: 200 }}
+        >
+          <MenuItem value="">{t("warehouse.locations.allWarehouses")}</MenuItem>
+          {(warehouses.data?.items ?? []).map((warehouse) => (
+            <MenuItem key={warehouse.id} value={warehouse.id}>
+              {warehouse.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label={t("warehouse.locations.column")}
+          value={filterLocationId}
+          onChange={(event) => setFilterLocationId(event.target.value)}
+          sx={{ minWidth: 200 }}
+        >
+          <MenuItem value="">{t("warehouse.locations.allLocations")}</MenuItem>
+          {filterLocations.map((location) => (
+            <MenuItem key={location.id} value={location.id}>
+              {location.code} - {location.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Stack>
+
       {stock.isError ? (
         isForbidden(stock.error) ? (
           <Alert severity="warning">{t("common.noPermission")}</Alert>
@@ -74,6 +150,20 @@ export default function StockPage() {
       ) : (
         <DataTable rows={stock.data?.items ?? []} columns={columns} />
       )}
+
+      <StockLocationsPanel
+        locations={allLocations}
+        warehouses={warehouses.data?.items ?? []}
+        warehouseId={filterWarehouseId}
+        loading={locations.isLoading}
+        error={locations.error}
+      />
+
+      <AssignLocationDialog
+        stock={assignTarget}
+        locations={allLocations}
+        onClose={() => setAssignTarget(null)}
+      />
 
       <CycleCountsPanel />
 

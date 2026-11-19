@@ -42,6 +42,30 @@
         "COMPLETED": "完了",
         "CANCELLED": "取消済み"
       }
+    },
+    "locations": {
+      "title": "ロケーション",
+      "new": "ロケーションを追加",
+      "createTitle": "ロケーションの作成",
+      "code": "コード",
+      "name": "名称",
+      "active": "有効",
+      "archived": "アーカイブ済み",
+      "archive": "アーカイブ",
+      "empty": "ロケーションがありません。",
+      "created": "ロケーションを作成しました",
+      "archivedNotice": "ロケーションをアーカイブしました",
+      "column": "ロケーション",
+      "actions": "操作",
+      "assign": "配置",
+      "assignTitle": "ロケーションに配置",
+      "assignHint": "在庫の倉庫にある有効なロケーションのみ表示します。",
+      "none": "未配置",
+      "clear": "ロケーションを解除",
+      "assigned": "配置しました",
+      "cleared": "ロケーションを解除しました",
+      "allWarehouses": "すべての倉庫",
+      "allLocations": "すべてのロケーション"
     }
   }
 }

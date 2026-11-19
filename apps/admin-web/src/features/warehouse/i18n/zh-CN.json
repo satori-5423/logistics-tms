@@ -42,6 +42,30 @@
         "COMPLETED": "已完成",
         "CANCELLED": "已取消"
       }
+    },
+    "locations": {
+      "title": "库位",
+      "new": "新建库位",
+      "createTitle": "新建库位",
+      "code": "编码",
+      "name": "名称",
+      "active": "启用",
+      "archived": "已归档",
+      "archive": "归档",
+      "empty": "暂无库位。",
+      "created": "库位已创建",
+      "archivedNotice": "库位已归档",
+      "column": "库位",
+      "actions": "操作",
+      "assign": "上架",
+      "assignTitle": "上架到库位",
+      "assignHint": "仅列出该库存所属仓库的启用库位。",
+      "none": "未上架",
+      "clear": "清空库位",
+      "assigned": "已上架",
+      "cleared": "库位已清空",
+      "allWarehouses": "全部仓库",
+      "allLocations": "全部库位"
     }
   }
 }

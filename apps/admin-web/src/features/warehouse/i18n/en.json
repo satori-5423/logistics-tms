@@ -42,6 +42,30 @@
         "COMPLETED": "Completed",
         "CANCELLED": "Cancelled"
       }
+    },
+    "locations": {
+      "title": "Locations",
+      "new": "New location",
+      "createTitle": "New location",
+      "code": "Code",
+      "name": "Name",
+      "active": "Active",
+      "archived": "Archived",
+      "archive": "Archive",
+      "empty": "No locations yet.",
+      "created": "Location created",
+      "archivedNotice": "Location archived",
+      "column": "Location",
+      "actions": "Actions",
+      "assign": "Assign",
+      "assignTitle": "Assign location",
+      "assignHint": "Only active locations of the stock warehouse are listed.",
+      "none": "Unassigned",
+      "clear": "Clear location",
+      "assigned": "Stock put away",
+      "cleared": "Location cleared",
+      "allWarehouses": "All warehouses",
+      "allLocations": "All locations"
     }
   }
 }
