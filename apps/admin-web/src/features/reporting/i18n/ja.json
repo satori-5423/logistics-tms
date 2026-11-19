@@ -39,6 +39,8 @@
     "exportFailed": "CSV 出力に失敗しました。もう一度お試しください。",
     "kpiPromisedDelivered": "納期あり配達済み",
     "kpiOnTimeDelivered": "時間内配達",
-    "kpiOtif": "OTIF"
+    "kpiOtif": "OTIF",
+    "kpiPerfectOrders": "完全注文",
+    "kpiPerfectOrderRate": "完全注文率"
   }
 }

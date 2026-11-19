@@ -39,6 +39,8 @@
     "exportFailed": "CSV 导出失败，请重试。",
     "kpiPromisedDelivered": "有承诺已送达",
     "kpiOnTimeDelivered": "准时送达",
-    "kpiOtif": "OTIF"
+    "kpiOtif": "OTIF",
+    "kpiPerfectOrders": "完美订单",
+    "kpiPerfectOrderRate": "完美订单率"
   }
 }

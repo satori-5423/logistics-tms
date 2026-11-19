@@ -39,6 +39,8 @@
     "exportFailed": "CSV export failed. Please try again.",
     "kpiPromisedDelivered": "Delivered with promise",
     "kpiOnTimeDelivered": "On-time delivered",
-    "kpiOtif": "OTIF"
+    "kpiOtif": "OTIF",
+    "kpiPerfectOrders": "Perfect orders",
+    "kpiPerfectOrderRate": "Perfect order rate"
   }
 }
