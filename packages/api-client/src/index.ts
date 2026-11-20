@@ -310,6 +310,31 @@ export interface CreateIndexRateInput {
   percentBp: number;
 }
 
+export type CarrierSettlementStatus = "PENDING" | "APPROVED" | "PAID" | "DISPUTED";
+
+export interface CarrierCostSettlement {
+  costId: string;
+  orderId: string;
+  waybillNo: string | null;
+  carrierId: string | null;
+  carrierName: string | null;
+  customerId: string;
+  amount: Money;
+  incurredOn: string;
+  description: string | null;
+  status: CarrierSettlementStatus;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  paidAt: string | null;
+  paymentReference: string | null;
+  updatedAt: string;
+}
+
+export interface UpdateCarrierSettlementInput {
+  status: CarrierSettlementStatus;
+  paymentReference?: string | null;
+}
+
 export interface PlatformUser {
   id: string;
   username: string;
@@ -902,6 +927,24 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<IndexRate>("/api/v1/billing/index-rates", input),
     },
     billing: {
+      carrierSettlements: {
+        list: (query: { status?: CarrierSettlementStatus; carrierId?: string; from?: string; to?: string; limit?: number } = {}) => {
+          const params = new URLSearchParams();
+          for (const [key, value] of Object.entries(query)) {
+            if (value !== undefined) params.set(key, String(value));
+          }
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<{ items: CarrierCostSettlement[] }>(
+            `/api/v1/carrier-costs/settlements${suffix}`,
+          );
+        },
+        update: (id: string, input: UpdateCarrierSettlementInput) =>
+          request<CarrierCostSettlement>(
+            "PATCH",
+            `/api/v1/carrier-costs/${encodeURIComponent(id)}/settlement`,
+            input,
+          ),
+      },
       listStatements: (query: { status?: string; customerId?: string } = {}) =>
         get<{ items: Statement[] }>(`/api/v1/statements${statementQuery(query)}`),
       getStatement: (id: string) => get<StatementDetail>(`/api/v1/statements/${id}`),
