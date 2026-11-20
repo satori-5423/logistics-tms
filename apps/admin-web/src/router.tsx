@@ -23,8 +23,18 @@ import WaybillsPage from "./pages/WaybillsPage.tsx";
 import ChargesPage from "./pages/ChargesPage.tsx";
 import CustomersPage from "./pages/CustomersPage.tsx";
 import AuditPage from "./pages/AuditPage.tsx";
+import TenantSettingsPanel from "./features/mdm/TenantSettingsPanel.tsx";
 
-type NavTarget = "/dashboard" | "/orders" | "/stock" | "/waybills" | "/charges" | "/customers" | "/audit" | "/reporting";
+type NavTarget =
+  | "/dashboard"
+  | "/orders"
+  | "/stock"
+  | "/waybills"
+  | "/charges"
+  | "/customers"
+  | "/audit"
+  | "/reporting"
+  | "/settings";
 
 const reportingPageLoader = import.meta.glob("./pages/ReportingPage.tsx")["./pages/ReportingPage.tsx"];
 const ReportingPage = reportingPageLoader
@@ -80,6 +90,7 @@ function Shell() {
     { key: "customers", label: t("nav.customers"), path: "/customers" },
     { key: "audit", label: t("audit.nav"), path: "/audit" },
     { key: "reporting", label: t("reporting.nav", { defaultValue: t("nav.admin") }), path: "/reporting" },
+    { key: "settings", label: t("settings.tab"), path: "/settings" },
   ].filter((item) => {
     if (item.key === "dashboard") return true;
     if (item.key === "orders") return hasPermission(principal, "orders:read");
@@ -88,6 +99,7 @@ function Shell() {
     if (item.key === "charges") return hasPermission(principal, "billing:read");
     if (item.key === "audit") return hasPermission(principal, "platform:admin");
     if (item.key === "reporting") return hasPermission(principal, "reporting:read");
+    if (item.key === "settings") return hasPermission(principal, "platform:admin");
     return hasPermission(principal, "mdm:read");
   }) as Array<NavItem & { path: NavTarget }>;
 
@@ -250,6 +262,21 @@ const reportingRoute = createRoute({
   component: ReportingRoutePage,
 });
 
+function SettingsRoute() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("settings.tab")}>
+      <TenantSettingsPanel />
+    </Page>
+  );
+}
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -264,6 +291,7 @@ const routeTree = rootRoute.addChildren([
   customersRoute,
   auditRoute,
   reportingRoute,
+  settingsRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
