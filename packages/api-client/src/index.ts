@@ -321,6 +321,22 @@ export interface PlatformUser {
   createdAt: string;
 }
 
+export interface TenantSettings {
+  id: string;
+  slug: string;
+  name: string;
+  timezone: string;
+  currency: string;
+  locale: string;
+}
+
+export interface UpdateTenantSettingsInput {
+  name?: string;
+  timezone?: string;
+  currency?: string;
+  locale?: string;
+}
+
 export interface AuditLogEntry {
   id: string;
   actorUserId: string | null;
@@ -493,6 +509,9 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     },
     platform: {
       health: () => get<PlatformHealth>("/api/v1/platform/health"),
+      tenant: () => get<TenantSettings>("/api/v1/platform/tenant"),
+      updateTenant: (input: UpdateTenantSettingsInput) =>
+        request<TenantSettings>("PATCH", "/api/v1/platform/tenant", input),
       listUsers: (query: { status?: string; q?: string } = {}) => {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
