@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+import { Alert, Button, Card, CardContent, MenuItem, Snackbar, Stack, TextField, Typography } from "@mui/material";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { SUPPORTED_LANGUAGES } from "@logistics/i18n";
+import { TimezoneSelect } from "@logistics/ui-kit";
+import { useAuth } from "../../auth.tsx";
+import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import { isForbidden } from "../orders/lib.ts";
+import {
+  buildTenantUpdate,
+  isTenantFormValid,
+  tenantFormFrom,
+  type TenantFormState,
+} from "./tenant.ts";
+
+const CURRENCIES = ["CNY", "USD", "EUR", "JPY"] as const;
+
+const EMPTY_FORM: TenantFormState = { name: "", timezone: "", currency: "CNY", locale: "en" };
+
+/** Tenant profile and system defaults; only platform admins can reach it. */
+export default function TenantSettingsPanel() {
+  const { t } = useTranslation();
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  const tenant = useQuery({ queryKey: ["tenant"], queryFn: () => api.platform.tenant() });
+  const [form, setForm] = useState<TenantFormState>(() =>
+    tenant.data ? tenantFormFrom(tenant.data) : EMPTY_FORM,
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tenant.data) setForm(tenantFormFrom(tenant.data));
+  }, [tenant.data?.id]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      const update = tenant.data ? buildTenantUpdate(tenant.data, form) : null;
+      if (!update) throw new Error("tenant update is incomplete");
+      return api.platform.updateTenant(update);
+    },
+    onSuccess: async (updated) => {
+      setForm(tenantFormFrom(updated));
+      setNotice("settings.saved");
+      await queryClient.invalidateQueries({ queryKey: ["tenant"] });
+    },
+  });
+
+  if (tenant.isError) {
+    return isForbidden(tenant.error) ? (
+      <Alert severity="warning">{t("common.noPermission")}</Alert>
+    ) : (
+      <ErrorBlock error={tenant.error} />
+    );
+  }
+  if (tenant.isLoading || !tenant.data) return <LoadingBlock />;
+
+  const update = buildTenantUpdate(tenant.data, form);
+
+  return (
+    <>
+      <Card>
+        <CardContent>
+          <Stack spacing={2}>
+            <Stack>
+              <Typography variant="h6">{t("settings.title")}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t("settings.subtitle")}
+              </Typography>
+            </Stack>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                label={t("settings.tenantName")}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                error={form.name.trim() === ""}
+                helperText={form.name.trim() === "" ? t("settings.nameRequired") : undefined}
+                required
+                fullWidth
+              />
+              <TextField label={t("settings.slug")} value={tenant.data.slug} disabled fullWidth />
+            </Stack>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TimezoneSelect
+                value={form.timezone}
+                onChange={(timezone) => setForm({ ...form, timezone })}
+                label={t("settings.timezone")}
+                fullWidth
+              />
+              <TextField
+                select
+                label={t("settings.currency")}
+                value={form.currency}
+                onChange={(event) => setForm({ ...form, currency: event.target.value })}
+                fullWidth
+              >
+                {CURRENCIES.map((currency) => (
+                  <MenuItem key={currency} value={currency}>
+                    {currency}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label={t("settings.locale")}
+                value={form.locale}
+                onChange={(event) => setForm({ ...form, locale: event.target.value })}
+                fullWidth
+              >
+                {SUPPORTED_LANGUAGES.map((language) => (
+                  <MenuItem key={language.code} value={language.code}>
+                    {language.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            {save.isError ? <ErrorBlock error={save.error} /> : null}
+            <Stack direction="row" justifyContent="flex-end">
+              <Button
+                variant="contained"
+                disabled={!update || !isTenantFormValid(form) || save.isPending}
+                onClick={() => save.mutate()}
+              >
+                {t("settings.save")}
+              </Button>
+            </Stack>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      <Snackbar
+        open={notice !== null}
+        autoHideDuration={4000}
+        onClose={() => setNotice(null)}
+        message={notice ? t(notice) : ""}
+      />
+    </>
+  );
+}

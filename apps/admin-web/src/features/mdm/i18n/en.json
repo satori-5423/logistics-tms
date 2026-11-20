@@ -181,5 +181,18 @@
       "noCustomers": "No customer profile is available yet.",
       "limitHint": "Showing the latest {{shown}} pending accounts. Refine the search to find others."
     }
+  },
+  "settings": {
+    "tab": "Settings",
+    "title": "System settings",
+    "subtitle": "Tenant profile and defaults for time zone, currency and language",
+    "tenantName": "Tenant name",
+    "slug": "Slug",
+    "timezone": "Time zone",
+    "currency": "Default currency",
+    "locale": "Default language",
+    "save": "Save settings",
+    "saved": "Settings saved",
+    "nameRequired": "Tenant name is required"
   }
 }
