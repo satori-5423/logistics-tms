@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -16,11 +15,12 @@ import {
 } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@logistics/i18n";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import { apiKeyProblem, isApiKeyActive, type CustomerApiKey } from "./api-keys.ts";
+import ApiKeyList from "./ApiKeyList.tsx";
+import RotateApiKeyDialog from "./RotateApiKeyDialog.tsx";
+import { apiKeyProblem, type CustomerApiKey } from "./api-keys.ts";
 
 interface CreatedKey {
   name: string;
@@ -29,7 +29,7 @@ interface CreatedKey {
 }
 
 export default function ApiKeys() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { api } = useAuth();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -38,6 +38,8 @@ export default function ApiKeys() {
   const [created, setCreated] = useState<CreatedKey | null>(null);
   const [copied, setCopied] = useState(false);
   const [revoking, setRevoking] = useState<CustomerApiKey | null>(null);
+  const [rotating, setRotating] = useState<CustomerApiKey | null>(null);
+  const [createdTitle, setCreatedTitle] = useState("account.apiKeyCreatedTitle");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export default function ApiKeys() {
     setName("");
     setProblem(null);
     setCreated(null);
+    setCreatedTitle("account.apiKeyCreatedTitle");
     setCopied(false);
     setError(null);
     setSuccess(null);
@@ -101,6 +104,26 @@ export default function ApiKeys() {
     }
   }
 
+  async function rotate() {
+    if (!rotating) return;
+    setBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await api.customer.apiKeys.rotate(rotating.id);
+      setRotating(null);
+      setCreatedTitle("account.apiKeyRotatedTitle");
+      setCreated({ name: result.name, prefix: result.prefix, token: result.token });
+      setCopied(false);
+      setCreateOpen(true);
+      await queryClient.invalidateQueries({ queryKey: ["customer-api-keys"] });
+    } catch (value) {
+      setError(value);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revoke() {
     if (!revoking) return;
     setBusy(true);
@@ -140,7 +163,7 @@ export default function ApiKeys() {
             {t(success)}
           </Alert>
         ) : null}
-        {error && !createOpen && !revoking ? (
+        {error && !createOpen && !revoking && !rotating ? (
           <Box sx={{ mb: 2 }}>
             <ErrorBlock error={error} />
           </Box>
@@ -153,59 +176,13 @@ export default function ApiKeys() {
         ) : items.length === 0 ? (
           <EmptyState title={t("account.apiKeyEmpty")} minHeight={120} />
         ) : (
-          <Stack spacing={1}>
-            {items.map((key) => {
-              const active = isApiKeyActive(key);
-              return (
-                <Box key={key.id} sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
-                  <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1}
-                    alignItems={{ xs: "flex-start", sm: "center" }}
-                    flexWrap="wrap"
-                    useFlexGap
-                  >
-                    <Box sx={{ flexGrow: 1, minWidth: 200 }}>
-                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                        <Typography variant="subtitle2">{key.name}</Typography>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ fontFamily: "monospace" }}
-                        >
-                          {key.prefix}...
-                        </Typography>
-                        {active ? null : (
-                          <Chip size="small" color="default" label={t("account.apiKeyRevoked")} />
-                        )}
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {t("account.apiKeyCreatedAt")}:{" "}
-                        {formatDateTime(key.createdAt, { locale: i18n.language })}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {t("account.apiKeyLastUsed")}:{" "}
-                        {key.lastUsedAt
-                          ? formatDateTime(key.lastUsedAt, { locale: i18n.language })
-                          : t("account.apiKeyNeverUsed")}
-                      </Typography>
-                    </Box>
-                    {active ? (
-                      <Button color="error" size="small" onClick={() => setRevoking(key)}>
-                        {t("account.revokeApiKey")}
-                      </Button>
-                    ) : null}
-                  </Stack>
-                </Box>
-              );
-            })}
-          </Stack>
+          <ApiKeyList items={items} busy={busy} onRotate={setRotating} onRevoke={setRevoking} />
         )}
       </CardContent>
 
       <Dialog open={createOpen} onClose={busy ? undefined : closeCreate} maxWidth="sm" fullWidth>
         <DialogTitle>
-          {created ? t("account.apiKeyCreatedTitle") : t("account.createApiKey")}
+          {created ? t(createdTitle) : t("account.createApiKey")}
         </DialogTitle>
         <DialogContent>
           {created ? (
@@ -254,6 +231,16 @@ export default function ApiKeys() {
           )}
         </DialogActions>
       </Dialog>
+
+      {rotating ? (
+        <RotateApiKeyDialog
+          name={rotating.name}
+          busy={busy}
+          error={error}
+          onClose={() => setRotating(null)}
+          onConfirm={() => void rotate()}
+        />
+      ) : null}
 
       <Dialog open={revoking !== null} onClose={busy ? undefined : () => setRevoking(null)}>
         <DialogTitle>{t("account.confirmRevokeTitle")}</DialogTitle>

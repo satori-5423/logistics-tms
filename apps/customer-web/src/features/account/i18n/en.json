@@ -67,6 +67,12 @@
     "confirmRevokeBody": "Revoke \"{{name}}\"? Requests using this key will stop working.",
     "apiKeyEmpty": "No API keys yet.",
     "apiKeyRevokedNotice": "API key revoked.",
+    "rotateApiKey": "Rotate",
+    "confirmRotateTitle": "Rotate API key?",
+    "confirmRotateBody": "Rotate \"{{name}}\"? The old key stops working immediately; update your integrations with the new token.",
+    "apiKeyRotatedTitle": "API key rotated",
+    "rotateAria": "{{name}}: rotate key",
+    "revokeAria": "{{name}}: revoke key",
     "team": {
       "title": "Team users",
       "hint": "Manage colleagues who can sign in to this customer account.",

@@ -67,6 +67,12 @@
     "confirmRevokeBody": "确定吊销「{{name}}」？使用该密钥的请求将立即失败。",
     "apiKeyEmpty": "暂无 API Key。",
     "apiKeyRevokedNotice": "API Key 已吊销。",
+    "rotateApiKey": "轮换",
+    "confirmRotateTitle": "轮换 API Key？",
+    "confirmRotateBody": "确定轮换「{{name}}」？旧密钥将立即失效，请及时用新令牌更新集成。",
+    "apiKeyRotatedTitle": "API Key 已轮换",
+    "rotateAria": "{{name}}：轮换密钥",
+    "revokeAria": "{{name}}：吊销密钥",
     "team": {
       "title": "团队用户",
       "hint": "管理可登录该客户账户的同事。",

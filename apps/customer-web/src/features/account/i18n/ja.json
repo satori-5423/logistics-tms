@@ -67,6 +67,12 @@
     "confirmRevokeBody": "「{{name}}」を無効化します。このキーを使ったリクエストは失敗します。",
     "apiKeyEmpty": "API キーはまだありません。",
     "apiKeyRevokedNotice": "API キーを無効化しました。",
+    "rotateApiKey": "ローテーション",
+    "confirmRotateTitle": "API キーをローテーションしますか？",
+    "confirmRotateBody": "「{{name}}」をローテーションします。古いキーは直ちに無効になります。新しいトークンで連携を更新してください。",
+    "apiKeyRotatedTitle": "API キーをローテーションしました",
+    "rotateAria": "{{name}}：キーをローテーション",
+    "revokeAria": "{{name}}：キーを無効化",
     "team": {
       "title": "チームユーザー",
       "hint": "この顧客アカウントにログインできる同僚を管理します。",
