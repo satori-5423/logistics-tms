@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DownloadIcon from "@mui/icons-material/Download";
 import {
   Alert,
   Button,
@@ -8,11 +9,12 @@ import {
   Stack,
   TextField,
 } from "@mui/material";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import { downloadBlob, reportingPdfFilename } from "./download.ts";
 import KpiTable from "./KpiTable.tsx";
 import {
   defaultReportingPeriod,
@@ -44,6 +46,11 @@ export default function ReportingKpiPanel() {
   });
 
   const rows = kpi.data?.rows ?? [];
+
+  const exportPdf = useMutation({
+    mutationFn: () => api.reporting.exportKpiPdf({ ...filters, groupBy }),
+    onSuccess: (blob) => downloadBlob(reportingPdfFilename("kpi", filters.from, filters.to), blob),
+  });
 
   function apply(): void {
     const error = validateReportingRange(draft.from, draft.to);
@@ -130,10 +137,22 @@ export default function ReportingKpiPanel() {
               {t("reporting.search")}
             </Button>
             <Button onClick={reset}>{t("reporting.reset")}</Button>
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<DownloadIcon />}
+              disabled={exportPdf.isPending}
+              onClick={() => exportPdf.mutate()}
+            >
+              {t("reporting.exportPdf")}
+            </Button>
           </Stack>
         </Stack>
       </Card>
 
+      {exportPdf.isError ? (
+        <Alert severity="error">{t("reporting.pdfExportFailed")}</Alert>
+      ) : null}
       {kpi.isFetching && !kpi.isLoading ? <LinearProgress /> : null}
       {kpi.isError ? (
         isForbidden(kpi.error) ? (

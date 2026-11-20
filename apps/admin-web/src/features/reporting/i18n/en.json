@@ -43,6 +43,8 @@
     "kpiPerfectOrders": "Perfect orders",
     "kpiPerfectOrderRate": "Perfect order rate",
     "kpiExceptions": "Exceptions",
-    "kpiExceptionRate": "Exception rate"
+    "kpiExceptionRate": "Exception rate",
+    "exportPdf": "Export PDF",
+    "pdfExportFailed": "PDF export failed. Please try again."
   }
 }

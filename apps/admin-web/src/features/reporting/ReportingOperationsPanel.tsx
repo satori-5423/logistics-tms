@@ -14,7 +14,12 @@ import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import { downloadCsv, reportingCsvFilename } from "./download.ts";
+import {
+  downloadBlob,
+  downloadCsv,
+  reportingCsvFilename,
+  reportingPdfFilename,
+} from "./download.ts";
 import OperationsTable from "./OperationsTable.tsx";
 import {
   defaultReportingPeriod,
@@ -51,6 +56,12 @@ export default function ReportingOperationsPanel() {
     mutationFn: () => api.reporting.exportOperationsCsv({ ...filters, groupBy }),
     onSuccess: (csv) =>
       downloadCsv(reportingCsvFilename("operations", filters.from, filters.to), csv),
+  });
+
+  const exportPdf = useMutation({
+    mutationFn: () => api.reporting.exportOperationsPdf({ ...filters, groupBy }),
+    onSuccess: (blob) =>
+      downloadBlob(reportingPdfFilename("operations", filters.from, filters.to), blob),
   });
 
   function apply(): void {
@@ -147,12 +158,24 @@ export default function ReportingOperationsPanel() {
             >
               {t("reporting.exportCsv")}
             </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<DownloadIcon />}
+              disabled={exportPdf.isPending}
+              onClick={() => exportPdf.mutate()}
+            >
+              {t("reporting.exportPdf")}
+            </Button>
           </Stack>
         </Stack>
       </Card>
 
       {exportCsv.isError ? (
         <Alert severity="error">{t("reporting.exportFailed")}</Alert>
+      ) : null}
+      {exportPdf.isError ? (
+        <Alert severity="error">{t("reporting.pdfExportFailed")}</Alert>
       ) : null}
       {operations.isFetching && !operations.isLoading ? <LinearProgress /> : null}
       {operations.isError ? (

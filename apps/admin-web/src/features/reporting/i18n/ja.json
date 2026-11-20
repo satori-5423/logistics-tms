@@ -43,6 +43,8 @@
     "kpiPerfectOrders": "完全注文",
     "kpiPerfectOrderRate": "完全注文率",
     "kpiExceptions": "異常数",
-    "kpiExceptionRate": "異常率"
+    "kpiExceptionRate": "異常率",
+    "exportPdf": "PDF 出力",
+    "pdfExportFailed": "PDF 出力に失敗しました。もう一度お試しください。"
   }
 }
