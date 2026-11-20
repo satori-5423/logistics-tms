@@ -827,6 +827,10 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           ),
         create: (input: { name: string }) =>
           post<{ id: string; name: string; prefix: string; token: string }>("/api/v1/customer/api-keys", input),
+        rotate: (id: string) =>
+          post<{ id: string; name: string; prefix: string; token: string }>(
+            `/api/v1/customer/api-keys/${encodeURIComponent(id)}/rotate`,
+          ),
         revoke: (id: string) =>
           request<{ ok: boolean }>("DELETE", `/api/v1/customer/api-keys/${encodeURIComponent(id)}`),
       },
