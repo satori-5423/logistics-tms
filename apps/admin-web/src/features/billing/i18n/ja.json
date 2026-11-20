@@ -21,7 +21,8 @@
       "invoices": "請求書",
       "aging": "売掛金齢",
       "rateCards": "運賃カード",
-      "surcharges": "割増"
+      "surcharges": "割増",
+      "carrierCosts": "運送会社費用"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -70,7 +71,8 @@
       "surchargeIndex": "指数を選択してください。",
       "indexName": "指数名を入力してください。",
       "indexPeriod": "期間を入力してください。",
-      "indexPercent": "0 から 100 の割合を入力してください。"
+      "indexPercent": "0 から 100 の割合を入力してください。",
+      "settlementRange": "終了日は開始日より前にできません。"
     },
     "statementNo": "請求明細書番号",
     "asOf": "基準日",
@@ -156,6 +158,27 @@
     "indexName": "指数名",
     "indexPeriod": "期間",
     "indexPeriodPlaceholder": "2026-12",
-    "indexPercent": "割合"
+    "indexPercent": "割合",
+    "allCarriers": "すべての運送会社",
+    "resetFilters": "リセット",
+    "incurredOn": "発生日",
+    "incurredFrom": "発生日（開始）",
+    "incurredTo": "発生日（終了）",
+    "costId": "コスト ID",
+    "settlementStatus": {
+      "PENDING": "承認待ち",
+      "APPROVED": "承認済み",
+      "PAID": "支払済み",
+      "DISPUTED": "異議あり"
+    },
+    "settlementAction": {
+      "approve": "承認",
+      "pay": "支払",
+      "dispute": "異議"
+    },
+    "settlementConfirm": "{{waybill}} の精算ステータスを更新しますか？",
+    "paymentReference": "支払参照番号",
+    "settlementSaved": "精算ステータスを更新しました",
+    "settlementsEmpty": "運送会社費用はありません"
   }
 }

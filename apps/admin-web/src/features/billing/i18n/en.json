@@ -21,7 +21,8 @@
       "invoices": "Invoices",
       "aging": "Aging",
       "rateCards": "Rate cards",
-      "surcharges": "Surcharges"
+      "surcharges": "Surcharges",
+      "carrierCosts": "Carrier costs"
     },
     "noPermission": "You need the billing:read permission to view billing.",
     "filterStatus": "Filter by status",
@@ -70,7 +71,8 @@
       "surchargeIndex": "Choose an index.",
       "indexName": "Enter an index name.",
       "indexPeriod": "Enter a period.",
-      "indexPercent": "Enter a percent between 0 and 100."
+      "indexPercent": "Enter a percent between 0 and 100.",
+      "settlementRange": "The to date must not be before the from date."
     },
     "statementNo": "Statement No.",
     "asOf": "As of",
@@ -156,6 +158,27 @@
     "indexName": "Index name",
     "indexPeriod": "Period",
     "indexPeriodPlaceholder": "2026-12",
-    "indexPercent": "Percent"
+    "indexPercent": "Percent",
+    "allCarriers": "All carriers",
+    "resetFilters": "Reset",
+    "incurredOn": "Incurred on",
+    "incurredFrom": "Incurred from",
+    "incurredTo": "Incurred to",
+    "costId": "Cost ID",
+    "settlementStatus": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "PAID": "Paid",
+      "DISPUTED": "Disputed"
+    },
+    "settlementAction": {
+      "approve": "Approve",
+      "pay": "Pay",
+      "dispute": "Dispute"
+    },
+    "settlementConfirm": "Update settlement for {{waybill}}?",
+    "paymentReference": "Payment reference",
+    "settlementSaved": "Settlement updated",
+    "settlementsEmpty": "No carrier costs found"
   }
 }

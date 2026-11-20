@@ -21,7 +21,8 @@
       "invoices": "发票",
       "aging": "账龄",
       "rateCards": "运价卡",
-      "surcharges": "附加费"
+      "surcharges": "附加费",
+      "carrierCosts": "承运商费用"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -70,7 +71,8 @@
       "surchargeIndex": "请选择指数。",
       "indexName": "请输入指数名称。",
       "indexPeriod": "请输入周期。",
-      "indexPercent": "请输入 0 到 100 之间的百分比。"
+      "indexPercent": "请输入 0 到 100 之间的百分比。",
+      "settlementRange": "结束日期不能早于开始日期。"
     },
     "statementNo": "对账单编号",
     "asOf": "截止日期",
@@ -156,6 +158,27 @@
     "indexName": "指数名称",
     "indexPeriod": "周期",
     "indexPeriodPlaceholder": "2026-12",
-    "indexPercent": "百分比"
+    "indexPercent": "百分比",
+    "allCarriers": "全部承运商",
+    "resetFilters": "重置",
+    "incurredOn": "发生日期",
+    "incurredFrom": "发生日期起",
+    "incurredTo": "发生日期止",
+    "costId": "成本号",
+    "settlementStatus": {
+      "PENDING": "待审批",
+      "APPROVED": "已审批",
+      "PAID": "已支付",
+      "DISPUTED": "有争议"
+    },
+    "settlementAction": {
+      "approve": "审批通过",
+      "pay": "支付",
+      "dispute": "标记争议"
+    },
+    "settlementConfirm": "确认更新 {{waybill}} 的结算状态？",
+    "paymentReference": "付款参考号",
+    "settlementSaved": "结算状态已更新",
+    "settlementsEmpty": "暂无承运商费用"
   }
 }
