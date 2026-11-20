@@ -460,4 +460,148 @@ describeWithDb("platform API keys", () => {
     )!;
     expect(item["revokedAt"]).toEqual(expect.any(String));
   });
+
+  it("rotates a customer key atomically and invalidates the old token", async () => {
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerAUserToken),
+      payload: { name: "Rotate me" },
+    });
+    expect(create.statusCode).toBe(201);
+    const oldKey = create.json() as {
+      id: string;
+      name: string;
+      prefix: string;
+      token: string;
+      customerId: string;
+      revokedAt: string | null;
+    };
+
+    const rotate = await app.inject({
+      method: "POST",
+      url: `/api/v1/customer/api-keys/${oldKey.id}/rotate`,
+      headers: auth(customerAUserToken),
+    });
+    expect(rotate.statusCode).toBe(200);
+    const newKey = rotate.json() as {
+      id: string;
+      name: string;
+      prefix: string;
+      token: string;
+      roles: string[];
+      customerId: string | null;
+      revokedAt: string | null;
+    };
+    expect(newKey.id).not.toBe(oldKey.id);
+    expect(newKey).toMatchObject({
+      name: "Rotate me",
+      roles: ["customer"],
+      customerId: customerAId,
+      revokedAt: null,
+    });
+    expect(newKey.token).toMatch(/^ltms_/);
+    expect(newKey.prefix).not.toBe(oldKey.prefix);
+
+    const oldToken = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(oldKey.token),
+    });
+    expect(oldToken.statusCode).toBe(401);
+
+    const newToken = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(newKey.token),
+    });
+    expect(newToken.statusCode).toBe(200);
+    expect(newToken.json()).toMatchObject({
+      principal: { userId: newKey.id, customerId: customerAId, roles: ["customer"] },
+    });
+
+    const rows = await pool.query<{
+      id: string;
+      revoked_at: Date | null;
+    }>(
+      `select id, revoked_at from platform.api_key where id = any($1::uuid[]) order by id`,
+      [[oldKey.id, newKey.id]],
+    );
+    const byId = new Map(rows.rows.map((row) => [String(row.id), row.revoked_at]));
+    expect(byId.get(oldKey.id)).not.toBeNull();
+    expect(byId.get(newKey.id)).toBeNull();
+
+    const audit = await pool.query<{
+      action: string;
+      entity_id: string;
+      data: Record<string, unknown>;
+    }>(
+      `select action, entity_id, data
+         from platform.audit_log
+        where tenant_id = $1 and action = 'api_key.rotate'
+        order by created_at desc
+        limit 1`,
+      [tenantA],
+    );
+    expect(audit.rows[0]).toMatchObject({
+      action: "api_key.rotate",
+      entity_id: newKey.id,
+      data: {
+        oldId: oldKey.id,
+        newId: newKey.id,
+        oldPrefix: oldKey.prefix,
+        newPrefix: newKey.prefix,
+      },
+    });
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerAUserToken),
+    });
+    const items = list.json().items as Array<{ id: string; revokedAt: string | null }>;
+    expect(items.find((item) => item.id === oldKey.id)?.revokedAt).toEqual(expect.any(String));
+    expect(items.find((item) => item.id === newKey.id)?.revokedAt).toBeNull();
+
+    const rotateAgain = await app.inject({
+      method: "POST",
+      url: `/api/v1/customer/api-keys/${oldKey.id}/rotate`,
+      headers: auth(customerAUserToken),
+    });
+    expect(rotateAgain.statusCode).toBe(404);
+
+    const crossCustomer = await app.inject({
+      method: "POST",
+      url: `/api/v1/customer/api-keys/${newKey.id}/rotate`,
+      headers: auth(customerBUserToken),
+    });
+    expect(crossCustomer.statusCode).toBe(404);
+
+    const stillActive = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(newKey.token),
+    });
+    expect(stillActive.statusCode).toBe(200);
+
+    const unbound = await app.inject({
+      method: "POST",
+      url: `/api/v1/customer/api-keys/${newKey.id}/rotate`,
+      headers: auth(unboundCustomerToken),
+    });
+    expect(unbound.statusCode).toBe(403);
+
+    const anonymous = await app.inject({
+      method: "POST",
+      url: `/api/v1/customer/api-keys/${newKey.id}/rotate`,
+    });
+    expect(anonymous.statusCode).toBe(401);
+
+    const invalid = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/api-keys/not-a-uuid/rotate",
+      headers: auth(customerAUserToken),
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
 });

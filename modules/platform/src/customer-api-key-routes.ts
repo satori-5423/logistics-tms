@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseBody, principalOf, requireAuth, requireCustomer } from "./http.ts";
-import { createApiKey, listApiKeys, revokeApiKey } from "./api-key-store.ts";
+import { createApiKey, listApiKeys, revokeApiKey, rotateApiKey } from "./api-key-store.ts";
 
 const CustomerApiKeyInput = z.object({
   name: z.string().trim().min(1).max(100),
@@ -52,6 +52,43 @@ export function registerCustomerApiKeyRoutes(app: FastifyInstance, ctx: ModuleCo
       });
       reply.code(201);
       return { ...created.item, token: created.token };
+    },
+  );
+
+  app.post(
+    "/api/v1/customer/api-keys/:id/rotate",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      const customerId = requireCustomer(request);
+      const params = CustomerApiKeyParams.safeParse(request.params);
+      if (!params.success) {
+        throw new AppError("VALIDATION_FAILED", "invalid api key id", params.error.issues);
+      }
+
+      const rotated = await rotateApiKey(
+        ctx.db,
+        principal.tenantId,
+        params.data.id,
+        customerId,
+      );
+      if (!rotated) throw new AppError("NOT_FOUND", "api key not found");
+
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "api_key.rotate",
+        entity: "api_key",
+        entityId: rotated.created.item.id,
+        data: {
+          customerId,
+          oldId: rotated.revoked.id,
+          newId: rotated.created.item.id,
+          oldPrefix: rotated.revoked.prefix,
+          newPrefix: rotated.created.item.prefix,
+        },
+      });
+      return { ...rotated.created.item, token: rotated.created.token };
     },
   );
 

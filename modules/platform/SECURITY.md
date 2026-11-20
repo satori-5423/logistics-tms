@@ -54,6 +54,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/customer/api-keys` | `auth`, bound customer only |
 | POST | `/api/v1/customer/api-keys` | `auth`, bound customer only, roles forced to customer |
 | DELETE | `/api/v1/customer/api-keys/:id` | `auth`, bound customer only, own keys only |
+| POST | `/api/v1/customer/api-keys/:id/rotate` | `auth`, bound customer only, own active key only, atomic revoke + create |
 | GET | `/api/v1/customer/users` | `auth`, bound customer admin, caller customer only |
 | POST | `/api/v1/customer/users` | `auth`, bound customer admin, caller customer only |
 | PATCH | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
@@ -248,8 +249,11 @@ Neither module is modified here; they are assigned to their owners.
 - TOTP secrets are stored as base32 text in `platform.app_user`. The minimal
   scope has no recovery codes or admin reset flow yet; losing the authenticator
   requires an operator-assisted database reset.
-- API keys have no automatic expiry. Rotation is create-new-and-revoke-old, and
-  a leaked key remains valid until an admin revokes it.
+- API keys have no automatic expiry. Customer keys can be rotated atomically
+  through `POST /api/v1/customer/api-keys/:id/rotate`, which revokes the old key
+  and returns the replacement token once; platform-admin keys must still be
+  rotated by creating a replacement and revoking the old key. A leaked key
+  remains valid until it is revoked or rotated.
 - File uploads are limited to raster image and PDF MIME types, but the type is
   the declared multipart MIME type. `FILE_SCAN_COMMAND` provides optional
   fail-closed scanning; without it no antivirus engine runs.

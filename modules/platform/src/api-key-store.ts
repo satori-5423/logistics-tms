@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Role } from "@logistics/contracts";
 import { generateApiKey } from "./api-key.ts";
+import { withTransaction } from "./tx.ts";
 
 export interface ApiKeyItem {
   id: string;
@@ -95,4 +96,47 @@ export async function revokeApiKey(
     [tenantId, id, customerId ?? null],
   );
   return Boolean(rowCount);
+}
+
+export interface RotatedApiKey {
+  revoked: ApiKeyItem;
+  created: CreatedApiKey;
+}
+
+/**
+ * Revoke an active customer key and create its replacement in one transaction.
+ * The row lock makes concurrent rotations resolve to at most one new key.
+ */
+export async function rotateApiKey(
+  db: Db,
+  tenantId: string,
+  id: string,
+  customerId: string,
+): Promise<RotatedApiKey | null> {
+  return withTransaction(db, async (client) => {
+    const { rows } = await client.query(
+      `select id, name, prefix, customer_id, roles, created_at, last_used_at, revoked_at
+         from platform.api_key
+        where tenant_id = $1 and id = $2 and customer_id = $3 and revoked_at is null
+        for update`,
+      [tenantId, id, customerId],
+    );
+    const existing = rows[0];
+    if (!existing) return null;
+
+    const { rows: revoked } = await client.query(
+      `update platform.api_key
+          set revoked_at = now()
+        where id = $1
+        returning id, name, prefix, customer_id, roles, created_at, last_used_at, revoked_at`,
+      [String(existing["id"])],
+    );
+    const created = await createApiKey(client, {
+      tenantId,
+      customerId,
+      name: String(existing["name"]),
+      roles: ["customer"],
+    });
+    return { revoked: mapApiKeyRow(revoked[0]!), created };
+  });
 }
