@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "notifications": "通知"
+  },
+  "notifications": {
+    "title": "通知",
+    "titleWithUnread": "通知（{{count}}）",
+    "subtitle": "运单与订单的最新动态",
+    "markRead": "标记为已读",
+    "markAllRead": "全部标为已读",
+    "new": "未读",
+    "empty": "暂无通知",
+    "types": {
+      "shipment.delivered": "运单已签收",
+      "order.shipped": "订单已发货",
+      "order.cancelled": "订单已取消"
+    }
+  }
+}

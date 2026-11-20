@@ -30,6 +30,7 @@ user-visible string must come from `t()`.
 | `/login`, `/register` | sign-in and customer registration |
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
 | `/orders`, `/orders/$orderId` | customer orders, self-service order creation and reorder, tracking timeline and POD downloads |
+| `/notifications` | notification inbox with per-item and bulk mark-as-read |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
@@ -68,6 +69,12 @@ by `api.customer.users` for creating members and toggling admin/active state. Th
 lists the notification preferences returned by `api.notifications.preferences`; each event
 type has in-app and email switches saved with `api.notifications.updatePreference`, with
 per-row saving and feedback.
+
+## Notifications inbox
+
+`/notifications` lists the current user's in-app notifications from `api.notifications.list`,
+newest first. Unread entries can be marked with `markRead` or all at once with `markAllRead`;
+the page title shows the unread count and updates the query cache immediately.
 
 ## Proof of delivery
 

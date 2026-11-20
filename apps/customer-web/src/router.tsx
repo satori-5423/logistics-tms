@@ -13,10 +13,11 @@ import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
 import BillingPage from "./pages/BillingPage.tsx";
+import NotificationsPage from "./pages/NotificationsPage.tsx";
 import AccountPage from "./pages/AccountPage.tsx";
 import PublicTrackPage from "./pages/PublicTrackPage.tsx";
 
-type NavTarget = "/orders" | "/billing" | "/track" | "/account";
+type NavTarget = "/orders" | "/notifications" | "/billing" | "/track" | "/account";
 
 const AUTH_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
@@ -80,6 +81,7 @@ function Shell() {
 
   const navItems: Array<NavItem & { path: NavTarget }> = [
     { key: "orders", label: t("nav.orders"), path: "/orders" },
+    { key: "notifications", label: t("nav.notifications"), path: "/notifications" },
     { key: "billing", label: t("nav.billing"), path: "/billing" },
     { key: "track", label: t("nav.tracking"), path: "/track" },
     { key: "account", label: t("nav.account"), path: "/account" },
@@ -128,6 +130,11 @@ const orderDetailRoute = createRoute({
   component: OrderDetailPage,
 });
 const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/billing", component: BillingPage });
+const notificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/notifications",
+  component: NotificationsPage,
+});
 const accountRoute = createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage });
 const trackRoute = createRoute({ getParentRoute: () => rootRoute, path: "/track", component: PublicTrackPage });
 const trackDetailRoute = createRoute({
@@ -145,6 +152,7 @@ const routeTree = rootRoute.addChildren([
   ordersRoute,
   orderDetailRoute,
   billingRoute,
+  notificationsRoute,
   accountRoute,
   trackRoute,
   trackDetailRoute,

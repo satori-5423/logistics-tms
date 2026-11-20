@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "notifications": "通知"
+  },
+  "notifications": {
+    "title": "通知",
+    "titleWithUnread": "通知（{{count}}）",
+    "subtitle": "荷物とご注文の最新情報",
+    "markRead": "既読にする",
+    "markAllRead": "すべて既読にする",
+    "new": "新着",
+    "empty": "通知はまだありません",
+    "types": {
+      "shipment.delivered": "荷物の配達完了",
+      "order.shipped": "注文発送済み",
+      "order.cancelled": "注文キャンセル"
+    }
+  }
+}

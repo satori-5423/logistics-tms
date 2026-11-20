@@ -21,7 +21,9 @@
     "notificationSaved": "Notification preferences saved.",
     "noNotifiableEvents": "No notifiable events are available yet.",
     "notificationTypes": {
-      "shipment.delivered": "Shipment delivered"
+      "shipment.delivered": "Shipment delivered",
+      "order.shipped": "Order shipped",
+      "order.cancelled": "Order cancelled"
     },
     "addressBookTitle": "Address book",
     "addressBookHint": "Delivery and pickup addresses for your company.",

@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "notifications": "Notifications"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "titleWithUnread": "Notifications ({{count}})",
+    "subtitle": "Updates about your shipments and orders",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read",
+    "new": "New",
+    "empty": "No notifications yet",
+    "types": {
+      "shipment.delivered": "Shipment delivered",
+      "order.shipped": "Order shipped",
+      "order.cancelled": "Order cancelled"
+    }
+  }
+}

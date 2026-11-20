@@ -21,7 +21,9 @@
     "notificationSaved": "通知設定を保存しました。",
     "noNotifiableEvents": "設定できる通知はまだありません。",
     "notificationTypes": {
-      "shipment.delivered": "荷物の配達完了"
+      "shipment.delivered": "荷物の配達完了",
+      "order.shipped": "注文発送済み",
+      "order.cancelled": "注文キャンセル"
     },
     "addressBookTitle": "住所録",
     "addressBookHint": "会社の配送・集荷先住所。",

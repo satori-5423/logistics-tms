@@ -21,7 +21,9 @@
     "notificationSaved": "通知偏好已保存。",
     "noNotifiableEvents": "暂无可配置的通知类型。",
     "notificationTypes": {
-      "shipment.delivered": "运单已签收"
+      "shipment.delivered": "运单已签收",
+      "order.shipped": "订单已发货",
+      "order.cancelled": "订单已取消"
     },
     "addressBookTitle": "地址簿",
     "addressBookHint": "公司的收发货地址。",
