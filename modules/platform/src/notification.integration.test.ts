@@ -20,6 +20,7 @@ describeWithDb("in-app notifications", () => {
   const tenantId = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
+  const orderCustomers = new Map<string, string>();
   const config: AppConfig = {
     nodeEnv: "test",
     apiPort: 0,
@@ -101,6 +102,10 @@ describeWithDb("in-app notifications", () => {
       clock: { now: () => new Date() },
       ports: {
         mdm: { getCustomer: async () => null },
+        orders: {
+          getOrderCustomer: async (_tenantId: string, orderId: string) =>
+            orderCustomers.get(orderId) ?? null,
+        },
         audit: { record: async () => undefined },
       } as unknown as Ports,
     } as unknown as ModuleContext;
@@ -151,6 +156,41 @@ describeWithDb("in-app notifications", () => {
         waybillNo,
         orderId: randomUUID(),
         customerId: customerA,
+      },
+    } as AnyDomainEvent;
+  }
+
+  function shippedEvent(orderId: string, reference: string, waybillNo: string): AnyDomainEvent {
+    return {
+      id: randomUUID(),
+      name: "order.shipped",
+      version: 1,
+      tenantId,
+      occurredAt: new Date().toISOString(),
+      payload: {
+        orderId,
+        reference,
+        shipmentId: randomUUID(),
+        waybillNo,
+      },
+    } as AnyDomainEvent;
+  }
+
+  function cancelledEvent(
+    orderId: string,
+    reference: string,
+    reason?: string,
+  ): AnyDomainEvent {
+    return {
+      id: randomUUID(),
+      name: "order.cancelled",
+      version: 1,
+      tenantId,
+      occurredAt: new Date().toISOString(),
+      payload: {
+        orderId,
+        reference,
+        ...(reason === undefined ? {} : { reason }),
       },
     } as AnyDomainEvent;
   }
@@ -279,7 +319,11 @@ describeWithDb("in-app notifications", () => {
     });
     expect(defaults.statusCode).toBe(200);
     expect(defaults.json()).toEqual({
-      items: [{ type: "shipment.delivered", in_app: true, email: true }],
+      items: [
+        { type: "shipment.delivered", in_app: true, email: true },
+        { type: "order.shipped", in_app: true, email: true },
+        { type: "order.cancelled", in_app: true, email: true },
+      ],
     });
 
     const update = await app.inject({
@@ -301,7 +345,11 @@ describeWithDb("in-app notifications", () => {
       headers: auth(a2Token),
     });
     expect(otherUser.json()).toEqual({
-      items: [{ type: "shipment.delivered", in_app: true, email: true }],
+      items: [
+        { type: "shipment.delivered", in_app: true, email: true },
+        { type: "order.shipped", in_app: true, email: true },
+        { type: "order.cancelled", in_app: true, email: true },
+      ],
     });
 
     const handler = createPlatformEventHandlers(notificationContext)["shipment.delivered"]!;
@@ -319,5 +367,98 @@ describeWithDb("in-app notifications", () => {
     );
     expect(byUser.get(a1.id)).toBe(1);
     expect(byUser.get(a2.id)).toBe(2);
+  });
+
+  it("notifies the owning customer when an order ships", async () => {
+    const orderId = randomUUID();
+    orderCustomers.set(orderId, customerA);
+    const disabled = await app.inject({
+      method: "PUT",
+      url: "/api/v1/notifications/preferences/order.shipped",
+      headers: auth(a2Token),
+      payload: { in_app: false, email: true },
+    });
+    expect(disabled.statusCode).toBe(200);
+
+    const handler = createPlatformEventHandlers(notificationContext)["order.shipped"]!;
+    const event = shippedEvent(orderId, "SO-3001", "WB-3001");
+    await handler(event, notificationContext);
+    await handler(event, notificationContext);
+
+    const { rows } = await pool.query<{
+      user_id: string;
+      type: string;
+      title: string;
+      body: string;
+    }>(
+      `select user_id, type, title, body
+         from platform.notification
+        where tenant_id = $1 and type = 'order.shipped'`,
+      [tenantId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      user_id: a1.id,
+      type: "order.shipped",
+      title: "Order shipped",
+      body: "Order SO-3001 has shipped on waybill WB-3001.",
+    });
+
+    await handler(
+      shippedEvent(randomUUID(), "SO-UNKNOWN", "WB-UNKNOWN"),
+      notificationContext,
+    );
+    const afterUnknown = await pool.query(
+      `select count(*)::int as count from platform.notification
+        where tenant_id = $1 and type = 'order.shipped'`,
+      [tenantId],
+    );
+    expect(afterUnknown.rows[0]!["count"]).toBe(1);
+  });
+
+  it("notifies the owning customer when an order is cancelled", async () => {
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+    orderCustomers.set(orderA, customerA);
+    orderCustomers.set(orderB, customerB);
+    const handler = createPlatformEventHandlers(notificationContext)["order.cancelled"]!;
+
+    const withReason = cancelledEvent(orderA, "SO-4001", "Damaged goods");
+    await handler(withReason, notificationContext);
+    await handler(withReason, notificationContext);
+    await handler(cancelledEvent(orderB, "SO-4002"), notificationContext);
+
+    const { rows } = await pool.query<{
+      user_id: string;
+      title: string;
+      body: string;
+    }>(
+      `select user_id, title, body
+         from platform.notification
+        where tenant_id = $1 and type = 'order.cancelled'
+        order by body`,
+      [tenantId],
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.body)).toEqual([
+      "Order SO-4001 was cancelled: Damaged goods.",
+      "Order SO-4001 was cancelled: Damaged goods.",
+      "Order SO-4002 was cancelled.",
+    ]);
+    expect(rows.filter((row) => row.user_id === a1.id)).toHaveLength(1);
+    expect(rows.filter((row) => row.user_id === a2.id)).toHaveLength(1);
+    expect(rows.filter((row) => row.user_id === b1.id)).toHaveLength(1);
+    expect(rows.find((row) => row.user_id === b1.id)!.title).toBe("Order cancelled");
+
+    await handler(
+      cancelledEvent(randomUUID(), "SO-UNKNOWN"),
+      notificationContext,
+    );
+    const afterUnknown = await pool.query(
+      `select count(*)::int as count from platform.notification
+        where tenant_id = $1 and type = 'order.cancelled'`,
+      [tenantId],
+    );
+    expect(afterUnknown.rows[0]!["count"]).toBe(3);
   });
 });

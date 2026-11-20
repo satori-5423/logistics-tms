@@ -111,9 +111,13 @@ they are not backed by a `platform.app_user` row. Mutations write `customer_user
 
 `GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH
 /api/v1/notifications/:id/read` marks one notification read, and `POST /api/v1/notifications/read-all` marks all
-unread notifications for the caller. The `shipment.delivered` event creates one `shipment.delivered` notification for
-each active user bound to the delivered customer; the event handler is idempotent, so outbox retries do not duplicate
-the same waybill notification. Titles and bodies currently use English text for the frontend to localize.
+unread notifications for the caller. `shipment.delivered` creates one notification for each active user bound to the
+delivered customer. `order.shipped` and `order.cancelled` resolve the owning customer through
+`ctx.ports.orders.getOrderCustomer` and notify every active user bound to that customer; the shipped message includes
+the order reference and waybill number, and the cancelled message includes the order reference plus an optional
+reason. All handlers honor `notification_preference.in_app`, use the `(tenant, user, type, body)` conflict key so
+outbox retries do not duplicate notifications, and skip events whose order has no customer. Titles and bodies
+currently use English text for the frontend to localize.
 
 ### Notification preferences
 
