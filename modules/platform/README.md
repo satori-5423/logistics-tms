@@ -152,6 +152,15 @@ means unlimited. File uploads check the tenant's current `platform.file_object.s
 `maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches the resolved limit for 30 seconds; quota updates
 invalidate that cache.
 
+### Tenant settings
+
+`platform:admin` accounts read and update the current tenant with `GET/PATCH /api/v1/platform/tenant`. The response is
+`{ id, slug, name, timezone, currency, locale }`; `slug` is read-only. New and existing tenants default to
+`Asia/Shanghai`, `CNY` and `zh-CN`. PATCH accepts any subset of `name`, `timezone`, `currency` and `locale` and
+returns the updated settings. Names must be non-empty, timezones must be accepted by `Intl.DateTimeFormat`, currency
+must be three uppercase letters, and locale must be `en`, `zh-CN` or `ja`. Updates write a `tenant.settings.update`
+audit entry for the caller tenant.
+
 ### Webhooks
 
 `platform:admin` accounts manage tenant-scoped webhook subscriptions with `GET/POST /api/v1/platform/webhooks`,

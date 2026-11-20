@@ -82,6 +82,8 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 | PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
+| GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
+| PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
 | GET | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only, public target enforced at dispatch |
 | PATCH | `/api/v1/platform/webhooks/:id` | `platform:admin`, caller tenant only |

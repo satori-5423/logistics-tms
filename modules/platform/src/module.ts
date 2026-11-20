@@ -12,6 +12,7 @@ import { registerMetrics } from "./metrics.ts";
 import { registerNotificationRoutes } from "./notification-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
 import { registerTenantQuotaRoutes } from "./tenant-quota-routes.ts";
+import { registerTenantSettingsRoutes } from "./tenant-settings-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
 import { AuditService, SequenceService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
@@ -39,6 +40,7 @@ export const platformModule: AppModule = {
     registerPlatformRoutes(app, ctx);
     registerHealthRoutes(app, ctx);
     registerTenantQuotaRoutes(app, ctx);
+    registerTenantSettingsRoutes(app, ctx);
     registerWebhookRoutes(app, ctx);
     registerSessionRoutes(app, ctx);
     registerCustomerApiKeyRoutes(app, ctx);
