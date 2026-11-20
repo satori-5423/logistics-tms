@@ -33,6 +33,7 @@ import { AgingService } from "./aging-service.ts";
 import { BudgetService } from "./budget-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
 import { CarrierReconciliationService } from "./carrier-reconciliation-service.ts";
+import { CarrierSettlementService } from "./carrier-settlement-service.ts";
 import { CostAllocationService } from "./cost-allocation-service.ts";
 import { CreditNoteService } from "./credit-note-service.ts";
 import { DisputeService } from "./dispute-service.ts";
@@ -77,6 +78,21 @@ const CarrierCostQuery = z.object({
   periodEnd: DateOnlySchema.optional(),
   customerId: CustomerIdSchema.optional(),
   waybillNo: z.string().max(64).optional(),
+});
+
+const SettlementStatusSchema = z.enum(["PENDING", "APPROVED", "PAID", "DISPUTED"]);
+
+const SettlementListQuery = z.object({
+  status: SettlementStatusSchema.optional(),
+  carrierId: IdSchema.optional(),
+  from: DateOnlySchema.optional(),
+  to: DateOnlySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+const SettlementUpdateInput = z.object({
+  status: SettlementStatusSchema,
+  paymentReference: z.string().trim().max(200).nullable().optional(),
 });
 
 const PreviewInput = z.union([
@@ -365,6 +381,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
     ctx.clock,
   );
   const carrierCosts = new CarrierCostService(ctx.db);
+  const settlements = new CarrierSettlementService(ctx.db);
   const margin = new MarginService(ctx.db);
   const aging = new AgingService(ctx.db);
   const creditNotes = new CreditNoteService(ctx.db, ctx.ports.reference, ctx.clock);
@@ -1215,6 +1232,38 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const query = parseQuery(CarrierCostQuery, request.query);
       const items = await carrierCosts.list(tenantOf(request), query);
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/carrier-costs/settlements",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(SettlementListQuery, request.query);
+      const items = await settlements.list(tenantOf(request), query);
+      return { items };
+    },
+  );
+
+  app.patch(
+    "/api/v1/carrier-costs/:id/settlement",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(SettlementUpdateInput, request.body);
+      const settlement = await settlements.update(
+        principal.tenantId,
+        id,
+        principal.userId,
+        input,
+      );
+      if (!settlement) throw new AppError("NOT_FOUND", "carrier cost not found");
+      await recordAudit(ctx, request, "carrier_cost.settlement.update", "carrier_cost", id, {
+        status: settlement.status,
+        paymentReference: settlement.paymentReference,
+      });
+      return settlement;
     },
   );
 

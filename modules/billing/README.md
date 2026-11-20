@@ -15,6 +15,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.statement_schedule` | Weekly/monthly cadence and next run date for draft statements |
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
+| `billing.carrier_cost_settlement` | Approval/payment status for each carrier cost |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
 | `billing.surcharge_rule` | Customer/route/date surcharge, fixed or percent/index based |
 | `billing.index_rate` | Named monthly percentage used by index surcharges |
@@ -398,6 +399,24 @@ Carrier costs are entered against a billed shipment by `orderId` or
 snapshot and rejects costs without a matching charge or with a different
 currency. Multiple cost lines per shipment are allowed.
 
+Each carrier cost starts `PENDING` in `billing.carrier_cost_settlement`.
+`GET /api/v1/carrier-costs/settlements?status=&carrierId=&from=&to=&limit=`
+returns the cost fields plus settlement status, newest `incurredOn` first.
+`PATCH /api/v1/carrier-costs/:id/settlement` moves the status:
+
+```
+PENDING  -> APPROVED | DISPUTED
+DISPUTED -> APPROVED
+APPROVED -> PAID | DISPUTED
+PAID     -> (terminal)
+```
+
+Approval records `approvedAt`/`approvedBy`; paying records `paidAt` and an
+optional `paymentReference`; moving to `DISPUTED` clears approval/payment
+fields. Other transitions return `409`, and unknown or other-tenant costs
+return `404`. Every transition writes a `carrier_cost.settlement.update`
+audit entry.
+
 `billing.margin_daily` is the reporting read model. Normal writes update it in
 the same transaction:
 
@@ -477,6 +496,8 @@ revenue is zero).
 | GET | `/api/v1/invoices/:id/credit-notes` | `billing:read` | List credit notes |
 | POST | `/api/v1/carrier-costs` | `billing:write` | Record a carrier cost line |
 | GET | `/api/v1/carrier-costs` | `billing:read` | List carrier costs |
+| GET | `/api/v1/carrier-costs/settlements` | `billing:read` | List carrier costs with settlement status |
+| PATCH | `/api/v1/carrier-costs/:id/settlement` | `billing:write` | Update settlement status |
 | GET | `/api/v1/margins` | `billing:read` | Revenue/cost/margin report |
 | POST | `/api/v1/margins/rebuild` | `billing:write` | Rebuild the margin read model |
 
@@ -549,5 +570,7 @@ statement generation/locking and invoicing are staff-only.
   currency/period filters, margin math and charge replay idempotency.
 - `src/margin-routes.integration.test.ts`: cost entry, margin report, filters,
   permissions, validation and rebuild.
+- `src/carrier-settlement.integration.test.ts`: automatic PENDING creation,
+  settlement transitions, filters, audit, permissions and tenant isolation.
 
 Database-backed tests skip when no database is reachable.

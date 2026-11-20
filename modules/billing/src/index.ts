@@ -106,3 +106,10 @@ export {
   MarginService,
   type CarrierCostFilter,
 } from "./margin-service.ts";
+export {
+  CarrierSettlementService,
+  type CarrierCostSettlement,
+  type SettlementFilter,
+  type SettlementStatus,
+  type UpdateSettlementInput,
+} from "./carrier-settlement-service.ts";

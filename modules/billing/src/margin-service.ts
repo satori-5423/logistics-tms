@@ -147,6 +147,12 @@ export class CarrierCostService {
       );
 
       await db.query(
+        `insert into billing.carrier_cost_settlement (cost_id, tenant_id, status)
+         values ($1, $2, 'PENDING')`,
+        [created.rows[0]!.id, tenantId],
+      );
+
+      await db.query(
         `insert into billing.margin_daily
            (tenant_id, customer_id, origin_city, destination_city, period_date, currency,
             revenue_amount, cost_amount, charge_count)
