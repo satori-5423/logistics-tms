@@ -112,3 +112,32 @@ export type AlertQuery = z.infer<typeof AlertQuerySchema>;
 
 export const AlertKindSchema = z.enum(["STALE", "DWELL"]);
 export type AlertKind = z.infer<typeof AlertKindSchema>;
+
+/* ------------------------------------------------------------- temperature */
+
+export const TemperaturePolicyInputSchema = z
+  .object({
+    minC: z.number().min(-100).max(100),
+    maxC: z.number().min(-100).max(100),
+  })
+  .strict()
+  .refine((value) => value.minC < value.maxC, { message: "minC must be lower than maxC" });
+export type TemperaturePolicyInput = z.infer<typeof TemperaturePolicyInputSchema>;
+
+export const CreateTemperatureReadingInputSchema = z
+  .object({
+    celsius: z.number().min(-100).max(100),
+    recordedAt: TimestampSchema.optional(),
+    location: z.string().trim().max(200).optional(),
+  })
+  .strict();
+export type CreateTemperatureReadingInput = z.infer<typeof CreateTemperatureReadingInputSchema>;
+
+export const TemperatureAlertsQuerySchema = z.object({
+  from: TimestampSchema.optional(),
+  to: TimestampSchema.optional(),
+});
+export type TemperatureAlertsQuery = z.infer<typeof TemperatureAlertsQuerySchema>;
+
+export const TemperatureDirectionSchema = z.enum(["HIGH", "LOW"]);
+export type TemperatureDirection = z.infer<typeof TemperatureDirectionSchema>;

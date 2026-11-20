@@ -6,6 +6,10 @@ import type {
   AlertKind,
   AlertQuery,
   CheckGeofencesInput,
+  CreateTemperatureReadingInput,
+  TemperatureAlertsQuery,
+  TemperatureDirection,
+  TemperaturePolicyInput,
   ClaimStatus,
   CreateDeliveryAttemptInput,
   CreateGeofenceInput,
@@ -39,6 +43,25 @@ interface PodRow {
   captured_at: Date | string | null;
   uploaded_by: string | null;
   created_at: Date | string;
+}
+
+interface TemperaturePolicyRow {
+  min_c: string | number;
+  max_c: string | number;
+}
+
+interface TemperatureReadingRow {
+  id: string;
+  waybill_no: string;
+  celsius: string | number;
+  recorded_at: Date | string;
+  location: string | null;
+  created_at: Date | string;
+}
+
+interface TemperatureAlertRow extends TemperatureReadingRow {
+  min_c: string | number;
+  max_c: string | number;
 }
 
 interface TrailingRunRow {
@@ -143,6 +166,42 @@ export function mapPod(row: PodRow): PodRecord {
     uploadedBy: row.uploaded_by,
     createdAt: iso(row.created_at),
   };
+}
+
+export interface TemperaturePolicy {
+  minC: number;
+  maxC: number;
+}
+
+export interface TemperatureReadingRecord {
+  id: string;
+  waybillNo: string;
+  celsius: number;
+  recordedAt: string;
+  location: string | null;
+  createdAt: string;
+}
+
+export function mapTemperatureReading(row: TemperatureReadingRow): TemperatureReadingRecord {
+  return {
+    id: row.id,
+    waybillNo: row.waybill_no,
+    celsius: Number(row.celsius),
+    recordedAt: iso(row.recorded_at),
+    location: row.location,
+    createdAt: iso(row.created_at),
+  };
+}
+
+export interface TemperatureAlert {
+  id: string;
+  waybillNo: string;
+  celsius: number;
+  recordedAt: string;
+  location: string | null;
+  direction: TemperatureDirection;
+  minC: number;
+  maxC: number;
 }
 
 export interface TrackingAlert {
@@ -489,6 +548,112 @@ export class TrackingService implements TrackingPort {
       breached,
       hoursLate: breached ? roundHours(effective - deadline) : 0,
     };
+  }
+
+  /* ----------------------------------------------------------- temperature */
+
+  async getTemperaturePolicy(tenantId: string): Promise<TemperaturePolicy | null> {
+    const { rows } = await this.db.query<TemperaturePolicyRow>(
+      `select min_c, max_c from tracking.temperature_policy where tenant_id = $1`,
+      [tenantId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return { minC: Number(row.min_c), maxC: Number(row.max_c) };
+  }
+
+  async setTemperaturePolicy(tenantId: string, input: TemperaturePolicyInput): Promise<TemperaturePolicy> {
+    const { rows } = await this.db.query<TemperaturePolicyRow>(
+      `insert into tracking.temperature_policy (tenant_id, min_c, max_c, updated_at)
+       values ($1, $2, $3, now())
+       on conflict (tenant_id) do update
+         set min_c = excluded.min_c,
+             max_c = excluded.max_c,
+             updated_at = now()
+       returning min_c, max_c`,
+      [tenantId, input.minC, input.maxC],
+    );
+    return { minC: Number(rows[0]!.min_c), maxC: Number(rows[0]!.max_c) };
+  }
+
+  async recordTemperatureReading(
+    tenantId: string,
+    waybillNo: string,
+    input: CreateTemperatureReadingInput,
+  ): Promise<TemperatureReadingRecord> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, waybillNo);
+    if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+
+    const { rows } = await this.db.query<TemperatureReadingRow>(
+      `insert into tracking.temperature_reading
+         (id, tenant_id, waybill_no, celsius, recorded_at, location)
+       values ($1, $2, $3, $4, $5, $6)
+       returning *`,
+      [
+        randomUUID(),
+        tenantId,
+        waybillNo,
+        input.celsius,
+        input.recordedAt ?? this.clock.now().toISOString(),
+        input.location ?? null,
+      ],
+    );
+    return mapTemperatureReading(rows[0]!);
+  }
+
+  async listTemperatureReadings(tenantId: string, waybillNo: string): Promise<TemperatureReadingRecord[]> {
+    const { rows } = await this.db.query<TemperatureReadingRow>(
+      `select * from tracking.temperature_reading
+        where tenant_id = $1 and waybill_no = $2
+        order by recorded_at desc, created_at desc`,
+      [tenantId, waybillNo],
+    );
+    return rows.map(mapTemperatureReading);
+  }
+
+  /**
+   * Readings outside the tenant policy. Without a policy there is nothing to
+   * compare against, so the result is empty rather than an error.
+   */
+  async listTemperatureAlerts(
+    tenantId: string,
+    query: TemperatureAlertsQuery = {},
+  ): Promise<TemperatureAlert[]> {
+    const params: unknown[] = [tenantId];
+    let filter = "";
+    if (query.from) {
+      params.push(query.from);
+      filter += ` and r.recorded_at >= $${params.length}`;
+    }
+    if (query.to) {
+      params.push(query.to);
+      filter += ` and r.recorded_at <= $${params.length}`;
+    }
+
+    const { rows } = await this.db.query<TemperatureAlertRow>(
+      `select r.id, r.waybill_no, r.celsius, r.recorded_at, r.location, r.created_at,
+              p.min_c, p.max_c
+         from tracking.temperature_reading r
+         join tracking.temperature_policy p on p.tenant_id = r.tenant_id
+        where r.tenant_id = $1
+          and (r.celsius < p.min_c or r.celsius > p.max_c)${filter}
+        order by r.recorded_at desc, r.id`,
+      params,
+    );
+
+    return rows.map((row) => {
+      const celsius = Number(row.celsius);
+      return {
+        id: row.id,
+        waybillNo: row.waybill_no,
+        celsius,
+        recordedAt: iso(row.recorded_at),
+        location: row.location,
+        direction: celsius > Number(row.max_c) ? "HIGH" : "LOW",
+        minC: Number(row.min_c),
+        maxC: Number(row.max_c),
+      };
+    });
   }
 
   /* ------------------------------------------------------------------ alerts */

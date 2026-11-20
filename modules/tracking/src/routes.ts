@@ -14,6 +14,7 @@ import { registerExceptionRoutes } from "./exception-routes.ts";
 import { registerGeofenceRoutes } from "./geofence-routes.ts";
 import { registerDeliveryAttemptRoutes } from "./delivery-attempt-routes.ts";
 import { registerAlertRoutes } from "./alert-routes.ts";
+import { registerTemperatureRoutes } from "./temperature-routes.ts";
 
 export interface TrackingRouteDeps {
   /** Shared per-process limiter; tests inject one with a controllable clock. */
@@ -29,6 +30,7 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
   registerGeofenceRoutes(app, ctx);
   registerDeliveryAttemptRoutes(app, ctx);
   registerAlertRoutes(app, ctx);
+  registerTemperatureRoutes(app, ctx);
 
   app.post(
     "/api/v1/tracking/events",

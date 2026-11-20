@@ -7,7 +7,8 @@ Tracking timeline, public tracking and the delivery signal that drives order, sh
 ## Data
 
 `tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception`, `tracking.exception_action`,
-`tracking.geofence`, `tracking.geofence_event` and `tracking.delivery_attempt`.
+`tracking.geofence`, `tracking.geofence_event`, `tracking.delivery_attempt`, `tracking.temperature_policy` and
+`tracking.temperature_reading`.
 No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
@@ -22,6 +23,13 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo/sla` - SLA breach report (`tracking:read`).
 - `GET /api/v1/tracking/alerts` - stale and dwell alerts, parameters `staleHours`, `dwellHours`, `asOf`
   (`tracking:read`).
+- `GET|PUT /api/v1/tracking/temperature-policy` - per tenant cold chain bounds `{minC,maxC}`
+  (`tracking:read` / `tracking:write`).
+- `POST /api/v1/tracking/:waybillNo/temperatures` - record a reading, body `{ celsius, recordedAt?, location? }`
+  (`tracking:write`).
+- `GET /api/v1/tracking/:waybillNo/temperatures` - readings newest first (`tracking:read`).
+- `GET /api/v1/tracking/temperature-alerts?from=&to=` - readings outside the policy with direction
+  `HIGH`/`LOW` (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/delivery-attempts` - last mile attempts, newest first (`tracking:read`).
 - `POST /api/v1/tracking/:waybillNo/delivery-attempts` - record an attempt, body
   `{ outcome, attemptedAt?, reason?, note? }` (`tracking:write`).
@@ -86,6 +94,17 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
 is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
+
+## Cold chain temperatures
+
+- `tracking.temperature_policy` holds one `{minC, maxC}` pair per tenant (validated to -100..100 with
+  `minC < maxC`); `tracking.temperature_reading` stores `celsius`, `recorded_at` and an optional `location` per
+  waybill.
+- Readings verify the waybill through `TransportPort` (unknown or other tenant -> `404`), and both policy updates and
+  readings write an `AuditPort` entry.
+- `GET /api/v1/tracking/temperature-alerts` derives alerts at read time: readings below `minC` are `LOW`, above `maxC`
+  are `HIGH`, optionally filtered by `from` / `to` on `recorded_at`. Without a policy the result is empty rather than
+  an error, and everything stays tenant scoped.
 
 ## Stale and dwell alerts
 

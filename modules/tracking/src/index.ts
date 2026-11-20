@@ -6,6 +6,7 @@ export {
   mapExceptionAction,
   mapGeofence,
   mapPod,
+  mapTemperatureReading,
   mapTrackingEvent,
 } from "./tracking-service.ts";
 export type {
@@ -14,6 +15,9 @@ export type {
   EtaBasis,
   EtaForecast,
   SlaReport,
+  TemperatureAlert,
+  TemperaturePolicy,
+  TemperatureReadingRecord,
   TrackingAlert,
   ExceptionActionRecord,
   GeofenceCheckResult,
