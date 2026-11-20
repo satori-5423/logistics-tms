@@ -463,6 +463,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         if (query.groupBy) params.set("groupBy", query.groupBy);
         return get<ReportingKpi>(`/api/v1/reporting/kpi?${params.toString()}`);
       },
+      exportSummaryPdf: (query: { from: string; to: string; groupBy?: ReportingGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return requestBlob(`/api/v1/reporting/summary/export.pdf?${params.toString()}`);
+      },
+      exportOperationsPdf: (query: {
+        from: string;
+        to: string;
+        groupBy?: ReportingOperationsGroupBy;
+      }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return requestBlob(`/api/v1/reporting/operations/export.pdf?${params.toString()}`);
+      },
+      exportKpiPdf: (query: { from: string; to: string; groupBy?: ReportingOperationsGroupBy }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.groupBy) params.set("groupBy", query.groupBy);
+        return requestBlob(`/api/v1/reporting/kpi/export.pdf?${params.toString()}`);
+      },
     },
     notifications: {
       list: () => get<{ items: Array<{ id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string }> }>("/api/v1/notifications"),

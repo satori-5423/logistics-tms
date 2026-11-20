@@ -19,6 +19,8 @@ import {
 } from "@logistics/contracts";
 import { parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
 import { operationsCsv, summaryCsv } from "./report-csv.ts";
+import { kpiPdf, operationsPdf, summaryPdf } from "./report-pdf-data.ts";
+import { reportPdf } from "./report-pdf.ts";
 import { ReportService } from "./report-service.ts";
 import { isValidRange } from "./report-query.ts";
 
@@ -26,6 +28,17 @@ function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyRep
   reply.header("Content-Type", "text/csv; charset=utf-8");
   reply.header("Content-Disposition", `attachment; filename="${filename}"`);
   return reply.send(csv);
+}
+
+async function sendPdf(
+  reply: FastifyReply,
+  filename: string,
+  input: Parameters<typeof reportPdf>[0],
+): Promise<FastifyReply> {
+  const bytes = await reportPdf(input);
+  reply.header("Content-Type", "application/pdf");
+  reply.header("Content-Disposition", `attachment; filename="${filename}"`);
+  return reply.send(Buffer.from(bytes));
 }
 
 export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -136,6 +149,20 @@ export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext
   );
 
   app.get(
+    "/api/v1/reporting/summary/export.pdf",
+    { preHandler: [requirePermission("reporting:read")] },
+    async (request, reply) => {
+      const query = summaryQuery(request.query);
+      const rows = await loadSummary(tenantOf(request), query);
+      return sendPdf(
+        reply,
+        `reporting-summary-${query.from}-${query.to}.pdf`,
+        summaryPdf(rows, query),
+      );
+    },
+  );
+
+  app.get(
     "/api/v1/reporting/operations",
     { preHandler: [requirePermission("reporting:read")] },
     async (request) => {
@@ -160,12 +187,36 @@ export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext
   );
 
   app.get(
+    "/api/v1/reporting/operations/export.pdf",
+    { preHandler: [requirePermission("reporting:read")] },
+    async (request, reply) => {
+      const query = operationsQuery(request.query);
+      const rows = await loadOperations(tenantOf(request), query);
+      return sendPdf(
+        reply,
+        `reporting-operations-${query.from}-${query.to}.pdf`,
+        operationsPdf(rows, query),
+      );
+    },
+  );
+
+  app.get(
     "/api/v1/reporting/kpi",
     { preHandler: [requirePermission("reporting:read")] },
     async (request) => {
       const query = kpiQuery(request.query);
       const rows = await loadKpi(tenantOf(request), query);
       return { from: query.from, to: query.to, groupBy: query.groupBy, rows } satisfies ReportingKpi;
+    },
+  );
+
+  app.get(
+    "/api/v1/reporting/kpi/export.pdf",
+    { preHandler: [requirePermission("reporting:read")] },
+    async (request, reply) => {
+      const query = kpiQuery(request.query);
+      const rows = await loadKpi(tenantOf(request), query);
+      return sendPdf(reply, `reporting-kpi-${query.from}-${query.to}.pdf`, kpiPdf(rows, query));
     },
   );
 }
