@@ -20,7 +20,8 @@
       "statements": "請求明細書",
       "invoices": "請求書",
       "aging": "売掛金齢",
-      "rateCards": "運賃カード"
+      "rateCards": "運賃カード",
+      "surcharges": "割増"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -62,7 +63,14 @@
       "rateCardName": "運賃カード名を入力してください。",
       "effectiveRange": "終了日は開始日より前にできません。",
       "ruleName": "ルール名を入力してください。",
-      "rulePrice": "有効な非負の価格を入力してください。"
+      "rulePrice": "有効な非負の価格を入力してください。",
+      "surchargeDates": "終了日は開始日より前にできません。",
+      "surchargeAmount": "有効な非負の金額を入力してください。",
+      "surchargePercent": "0 から 100 の割合を入力してください。",
+      "surchargeIndex": "指数を選択してください。",
+      "indexName": "指数名を入力してください。",
+      "indexPeriod": "期間を入力してください。",
+      "indexPercent": "0 から 100 の割合を入力してください。"
     },
     "statementNo": "請求明細書番号",
     "asOf": "基準日",
@@ -121,6 +129,33 @@
     "active": "有効",
     "inactive": "無効",
     "activate": "有効化",
-    "deactivate": "無効化"
+    "deactivate": "無効化",
+    "surcharges": "割増ルール",
+    "createSurcharge": "割増を作成",
+    "surchargeKindLabel": "種類",
+    "surchargeKind": {
+      "FIXED": "固定",
+      "PERCENT": "割合"
+    },
+    "surchargeValue": "値",
+    "surchargeAmount": "金額",
+    "surchargePercent": "割合",
+    "surchargePercentMode": {
+      "DIRECT": "直接割合",
+      "INDEX": "指数"
+    },
+    "surchargeIndex": "指数",
+    "surchargeNote": "備考",
+    "indexValue": "{{name}} 指数",
+    "archive": "アーカイブ",
+    "readOnlySurcharges": "割増の編集には billing:write 権限が必要です。",
+    "surchargesEmpty": "割増ルールはありません",
+    "indexRates": "指数レート",
+    "createIndexRate": "指数レートを作成",
+    "indexRatesEmpty": "指数レートはありません",
+    "indexName": "指数名",
+    "indexPeriod": "期間",
+    "indexPeriodPlaceholder": "2026-12",
+    "indexPercent": "割合"
   }
 }

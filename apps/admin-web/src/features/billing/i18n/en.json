@@ -20,7 +20,8 @@
       "statements": "Statements",
       "invoices": "Invoices",
       "aging": "Aging",
-      "rateCards": "Rate cards"
+      "rateCards": "Rate cards",
+      "surcharges": "Surcharges"
     },
     "noPermission": "You need the billing:read permission to view billing.",
     "filterStatus": "Filter by status",
@@ -62,7 +63,14 @@
       "rateCardName": "Enter a rate card name.",
       "effectiveRange": "The end date must not be before the start date.",
       "ruleName": "Enter a rule name.",
-      "rulePrice": "Enter valid non-negative prices."
+      "rulePrice": "Enter valid non-negative prices.",
+      "surchargeDates": "The end date must not be before the start date.",
+      "surchargeAmount": "Enter a valid non-negative amount.",
+      "surchargePercent": "Enter a percent between 0 and 100.",
+      "surchargeIndex": "Choose an index.",
+      "indexName": "Enter an index name.",
+      "indexPeriod": "Enter a period.",
+      "indexPercent": "Enter a percent between 0 and 100."
     },
     "statementNo": "Statement No.",
     "asOf": "As of",
@@ -121,6 +129,33 @@
     "active": "Active",
     "inactive": "Inactive",
     "activate": "Activate",
-    "deactivate": "Deactivate"
+    "deactivate": "Deactivate",
+    "surcharges": "Surcharge rules",
+    "createSurcharge": "New surcharge",
+    "surchargeKindLabel": "Kind",
+    "surchargeKind": {
+      "FIXED": "Fixed",
+      "PERCENT": "Percent"
+    },
+    "surchargeValue": "Value",
+    "surchargeAmount": "Amount",
+    "surchargePercent": "Percent",
+    "surchargePercentMode": {
+      "DIRECT": "Direct percent",
+      "INDEX": "Index rate"
+    },
+    "surchargeIndex": "Index",
+    "surchargeNote": "Note",
+    "indexValue": "{{name}} index",
+    "archive": "Archive",
+    "readOnlySurcharges": "You need billing:write to edit surcharges.",
+    "surchargesEmpty": "No surcharge rules",
+    "indexRates": "Index rates",
+    "createIndexRate": "New index rate",
+    "indexRatesEmpty": "No index rates",
+    "indexName": "Index name",
+    "indexPeriod": "Period",
+    "indexPeriodPlaceholder": "2026-12",
+    "indexPercent": "Percent"
   }
 }

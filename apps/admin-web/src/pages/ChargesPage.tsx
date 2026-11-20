@@ -5,11 +5,12 @@ import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import AgingPanel from "../features/billing/AgingPanel.tsx";
 import RateCardsPanel from "../features/billing/RateCardsPanel.tsx";
+import SurchargesPanel from "../features/billing/SurchargesPanel.tsx";
 import ChargesPanel from "../features/billing/ChargesPanel.tsx";
 import InvoicesPanel from "../features/billing/InvoicesPanel.tsx";
 import StatementsPanel from "../features/billing/StatementsPanel.tsx";
 
-type BillingTab = "charges" | "statements" | "invoices" | "aging" | "rateCards";
+type BillingTab = "charges" | "statements" | "invoices" | "aging" | "rateCards" | "surcharges";
 
 export default function ChargesPage() {
   const { t } = useTranslation();
@@ -37,12 +38,14 @@ export default function ChargesPage() {
         <Tab value="invoices" label={t("billing.tabs.invoices")} />
         <Tab value="aging" label={t("billing.tabs.aging")} />
         <Tab value="rateCards" label={t("billing.tabs.rateCards")} />
+        <Tab value="surcharges" label={t("billing.tabs.surcharges")} />
       </Tabs>
       {tab === "charges" ? <ChargesPanel /> : null}
       {tab === "statements" ? <StatementsPanel /> : null}
       {tab === "invoices" ? <InvoicesPanel /> : null}
       {tab === "aging" ? <AgingPanel /> : null}
       {tab === "rateCards" ? <RateCardsPanel /> : null}
+      {tab === "surcharges" ? <SurchargesPanel /> : null}
     </Page>
   );
 }

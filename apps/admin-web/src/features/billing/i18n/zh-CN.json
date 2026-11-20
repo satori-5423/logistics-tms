@@ -20,7 +20,8 @@
       "statements": "对账单",
       "invoices": "发票",
       "aging": "账龄",
-      "rateCards": "运价卡"
+      "rateCards": "运价卡",
+      "surcharges": "附加费"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -62,7 +63,14 @@
       "rateCardName": "请输入运价卡名称。",
       "effectiveRange": "失效日期不能早于生效日期。",
       "ruleName": "请输入规则名称。",
-      "rulePrice": "请输入有效的非负价格。"
+      "rulePrice": "请输入有效的非负价格。",
+      "surchargeDates": "结束日期不能早于开始日期。",
+      "surchargeAmount": "请输入有效的非负金额。",
+      "surchargePercent": "请输入 0 到 100 之间的百分比。",
+      "surchargeIndex": "请选择指数。",
+      "indexName": "请输入指数名称。",
+      "indexPeriod": "请输入周期。",
+      "indexPercent": "请输入 0 到 100 之间的百分比。"
     },
     "statementNo": "对账单编号",
     "asOf": "截止日期",
@@ -121,6 +129,33 @@
     "active": "启用",
     "inactive": "停用",
     "activate": "启用",
-    "deactivate": "停用"
+    "deactivate": "停用",
+    "surcharges": "附加费规则",
+    "createSurcharge": "新建附加费",
+    "surchargeKindLabel": "类型",
+    "surchargeKind": {
+      "FIXED": "固定",
+      "PERCENT": "百分比"
+    },
+    "surchargeValue": "数值",
+    "surchargeAmount": "金额",
+    "surchargePercent": "百分比",
+    "surchargePercentMode": {
+      "DIRECT": "直接百分比",
+      "INDEX": "指数"
+    },
+    "surchargeIndex": "指数",
+    "surchargeNote": "备注",
+    "indexValue": "{{name}} 指数",
+    "archive": "归档",
+    "readOnlySurcharges": "编辑附加费需要 billing:write 权限。",
+    "surchargesEmpty": "暂无附加费规则",
+    "indexRates": "指数记录",
+    "createIndexRate": "新建指数记录",
+    "indexRatesEmpty": "暂无指数记录",
+    "indexName": "指数名称",
+    "indexPeriod": "周期",
+    "indexPeriodPlaceholder": "2026-12",
+    "indexPercent": "百分比"
   }
 }
