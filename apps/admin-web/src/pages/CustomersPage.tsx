@@ -28,10 +28,8 @@ import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
 import MdmImportMenu from "../features/mdm/MdmImportMenu.tsx";
 import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
-import TenantSettingsPanel from "../features/mdm/TenantSettingsPanel.tsx";
+import { visibleMdmTabs, type MdmTab } from "../features/mdm/tabs.ts";
 import { isForbidden } from "../features/orders/lib.ts";
-
-type MdmTab = "customers" | "items" | "rates" | "accounts" | "settings";
 
 export default function CustomersPage() {
   const { t } = useTranslation();
@@ -87,14 +85,12 @@ export default function CustomersPage() {
   const itemsTab = tab === "items";
   const ratesTab = tab === "rates";
   const accountsTab = tab === "accounts";
-  const settingsTab = tab === "settings";
   const canAdmin = hasPermission(principal, "platform:admin");
   const heading: Record<MdmTab, { title: string; subtitle: string }> = {
     customers: { title: t("mdm.title"), subtitle: t("mdm.subtitle") },
     items: { title: t("mdm.items.title"), subtitle: t("mdm.items.subtitle") },
     rates: { title: t("mdm.rates.title"), subtitle: t("mdm.rates.subtitle") },
     accounts: { title: t("mdm.accounts.title"), subtitle: t("mdm.accounts.subtitle") },
-    settings: { title: t("settings.title"), subtitle: t("settings.subtitle") },
   };
 
   return (
@@ -102,7 +98,7 @@ export default function CustomersPage() {
       title={heading[tab].title}
       subtitle={heading[tab].subtitle}
       actions={
-        accountsTab || settingsTab ? null : (
+        accountsTab ? null : (
           <Stack direction="row" spacing={1}>
             <MdmImportMenu />
             <MdmExportMenu />
@@ -121,16 +117,12 @@ export default function CustomersPage() {
       }
     >
       <Tabs value={tab} onChange={(_event, value: MdmTab) => setTab(value)} sx={{ borderBottom: 1, borderColor: "divider" }}>
-        <Tab value="customers" label={t("mdm.tabs.customers")} />
-        <Tab value="items" label={t("mdm.tabs.items")} />
-        <Tab value="rates" label={t("mdm.tabs.rates")} />
-        {canAdmin ? <Tab value="accounts" label={t("mdm.tabs.accounts")} /> : null}
-        {canAdmin ? <Tab value="settings" label={t("settings.tab")} /> : null}
+        {visibleMdmTabs(canAdmin).map((value) => (
+          <Tab key={value} value={value} label={t(`mdm.tabs.${value}`)} />
+        ))}
       </Tabs>
 
-      {settingsTab && canAdmin ? (
-        <TenantSettingsPanel />
-      ) : accountsTab && canAdmin ? (
+      {accountsTab && canAdmin ? (
         <PendingAccountsPanel />
       ) : itemsTab ? (
         <ItemsPanel />
