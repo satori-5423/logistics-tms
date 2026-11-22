@@ -55,6 +55,7 @@ const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
   allocate: "orders.allocatedNotice",
   ship: "orders.shippedNotice",
   cancel: "orders.cancelledNotice",
+  approve: "orders.approvedNotice",
 };
 
 const BATCH_CONFIRM_KEYS: Record<BatchAction, string> = {

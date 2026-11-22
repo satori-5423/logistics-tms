@@ -11,6 +11,17 @@
     "createdAt": "Created",
     "allocate": "Allocate",
     "ship": "Ship",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectTitle": "Reject order",
+    "rejectBody": "Reject {{reference}}? It returns to draft so the customer can revise it.",
+    "rejectReason": "Reason (optional)",
+    "rejectReasonHint": "Up to {{max}} characters.",
+    "rejectReasonTooLong": "The reason is limited to {{max}} characters.",
+    "rejectSubmit": "Reject order",
+    "approvedNotice": "Order approved",
+    "rejectedNotice": "Order rejected",
+    "rejectionReasonTitle": "Rejected",
     "cancelOrder": "Cancel",
     "cancelConfirmTitle": "Cancel order?",
     "cancelConfirmBody": "Order {{reference}} will be cancelled. This cannot be undone.",
@@ -82,5 +93,9 @@
       "UNPROCESSABLE": "The action cannot be applied",
       "INTERNAL": "Server error"
     }
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "PENDING_APPROVAL": "Pending approval"
   }
 }

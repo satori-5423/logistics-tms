@@ -13,7 +13,7 @@ export const ORDER_STATUSES: readonly OrderStatus[] = [
 ];
 
 /** Single-order actions exposed by the orders API. */
-export type OrderAction = "allocate" | "ship" | "cancel";
+export type OrderAction = "allocate" | "ship" | "cancel" | "approve";
 
 /** Actions that can be applied to several selected orders at once. */
 export type BatchAction = Extract<OrderAction, "allocate" | "cancel">;
@@ -39,6 +39,29 @@ export function partitionForBatch(
     else skipped.push(order);
   }
   return { eligible, skipped };
+}
+
+/** Approval is only possible while an order waits for review. */
+export function canApproveOrder(order: Pick<Order, "status">): boolean {
+  return order.status === "PENDING_APPROVAL";
+}
+
+export function canRejectOrder(order: Pick<Order, "status">): boolean {
+  return order.status === "PENDING_APPROVAL";
+}
+
+/** Matches the backend limit for the optional rejection reason. */
+export const MAX_REJECT_REASON = 500;
+
+export function isRejectReasonValid(reason: string): boolean {
+  return reason.trim().length <= MAX_REJECT_REASON;
+}
+
+/** Rejection reasons are optional; empty or blank input means "no reason". */
+export function toRejectInput(reason: string): { reason?: string } | null {
+  const text = reason.trim();
+  if (text.length > MAX_REJECT_REASON) return null;
+  return text ? { reason: text } : {};
 }
 
 export interface BatchOutcome {

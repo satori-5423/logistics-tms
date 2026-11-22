@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { Order } from "@logistics/contracts";
 import { ApiError } from "@logistics/api-client";
 import {
+  canApproveOrder,
+  canRejectOrder,
   clampPage,
   errorCodeOf,
   errorMessageOf,
   hasActiveFilters,
   isEligible,
   isForbidden,
+  isRejectReasonValid,
+  MAX_REJECT_REASON,
+  toRejectInput,
   MAX_SEARCH_LENGTH,
   normalizeSearchTerm,
   ORDER_STATUSES,
@@ -159,5 +164,30 @@ describe("order list filters", () => {
     expect(hasActiveFilters(empty)).toBe(false);
     expect(hasActiveFilters({ status: "SHIPPED", customerId: "", q: "" })).toBe(true);
     expect(hasActiveFilters({ ...empty, q: "  SO  " })).toBe(true);
+  });
+});
+
+describe("order approval", () => {
+  it("approves and rejects only PENDING_APPROVAL orders", () => {
+    expect(canApproveOrder({ status: "PENDING_APPROVAL" })).toBe(true);
+    expect(canRejectOrder({ status: "PENDING_APPROVAL" })).toBe(true);
+    for (const status of ["DRAFT", "CREATED", "ALLOCATED", "SHIPPED", "DELIVERED", "CANCELLED"] as const) {
+      expect(canApproveOrder({ status })).toBe(false);
+      expect(canRejectOrder({ status })).toBe(false);
+    }
+  });
+
+  it("limits the rejection reason to the backend maximum", () => {
+    expect(isRejectReasonValid("")).toBe(true);
+    expect(isRejectReasonValid("x".repeat(MAX_REJECT_REASON))).toBe(true);
+    expect(isRejectReasonValid("x".repeat(MAX_REJECT_REASON + 1))).toBe(false);
+    expect(isRejectReasonValid("  x  ")).toBe(true);
+  });
+
+  it("builds the reject payload and omits blank reasons", () => {
+    expect(toRejectInput("")).toEqual({});
+    expect(toRejectInput("   ")).toEqual({});
+    expect(toRejectInput("  price mismatch ")).toEqual({ reason: "price mismatch" });
+    expect(toRejectInput("x".repeat(MAX_REJECT_REASON + 1))).toBeNull();
   });
 });

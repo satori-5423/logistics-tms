@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Alert, Box, Button, Card, CardContent, Divider, Snackbar, Stack, Typography } from "@mui/material";
+import {
+  Alert,
+  AlertTitle,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Divider,
+  Snackbar,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -10,14 +21,22 @@ import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
+import RejectOrderDialog, { type RejectTarget } from "../features/orders/RejectOrderDialog.tsx";
 import CreateReturnDialog from "../features/warehouse/CreateReturnDialog.tsx";
 import OrderTimeline from "../features/orders/OrderTimeline.tsx";
-import { isForbidden, type OrderAction } from "../features/orders/lib.ts";
+import {
+  canApproveOrder,
+  canRejectOrder,
+  isForbidden,
+  toRejectInput,
+  type OrderAction,
+} from "../features/orders/lib.ts";
 
 const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
   allocate: "orders.allocatedNotice",
   ship: "orders.shippedNotice",
   cancel: "orders.cancelledNotice",
+  approve: "orders.approvedNotice",
 };
 
 export default function OrderDetailPage() {
@@ -30,6 +49,7 @@ export default function OrderDetailPage() {
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const timeline = useQuery({
@@ -46,11 +66,25 @@ export default function OrderDetailPage() {
     mutationFn: async (kind: OrderAction): Promise<unknown> => {
       if (kind === "allocate") return api.orders.allocate(orderId);
       if (kind === "ship") return api.orders.ship(orderId);
+      if (kind === "approve") return api.orders.approve(orderId);
       return api.orders.cancel(orderId);
     },
     onSuccess: async (_result, kind) => {
       setCancelTarget(null);
       setNotice(ACTION_NOTICE_KEYS[kind]);
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+
+  const reject = useMutation({
+    mutationFn: (reason: string) => {
+      const input = toRejectInput(reason);
+      if (input === null) throw new Error("rejection reason is too long");
+      return api.orders.reject(orderId, input);
+    },
+    onSuccess: async () => {
+      setRejectTarget(null);
+      setNotice("orders.rejectedNotice");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
@@ -82,6 +116,23 @@ export default function OrderDetailPage() {
               {t("orders.ship")}
             </Button>
           ) : null}
+          {hasPermission(principal, "orders:write") && canApproveOrder(data) ? (
+            <Button variant="contained" disabled={action.isPending} onClick={() => action.mutate("approve")}>
+              {t("orders.approve")}
+            </Button>
+          ) : null}
+          {hasPermission(principal, "orders:write") && canRejectOrder(data) ? (
+            <Button
+              color="error"
+              disabled={reject.isPending}
+              onClick={() => {
+                reject.reset();
+                setRejectTarget({ id: data.id, reference: data.reference });
+              }}
+            >
+              {t("orders.reject")}
+            </Button>
+          ) : null}
           {hasPermission(principal, "warehouse:write") && data.lines.length > 0 ? (
             <Button onClick={() => setReturnOpen(true)}>{t("orders.returns.create")}</Button>
           ) : null}
@@ -101,6 +152,13 @@ export default function OrderDetailPage() {
       }
     >
       {action.isError && !cancelTarget ? <ApiErrorAlert error={action.error} /> : null}
+      {reject.isError && !rejectTarget ? <ApiErrorAlert error={reject.error} /> : null}
+      {data.status === "DRAFT" && data.approvalNote ? (
+        <Alert severity="warning">
+          <AlertTitle>{t("orders.rejectionReasonTitle")}</AlertTitle>
+          {data.approvalNote}
+        </Alert>
+      ) : null}
       <Card>
         <CardContent>
           <Stack direction="row" spacing={4} flexWrap="wrap">
@@ -220,6 +278,14 @@ export default function OrderDetailPage() {
       />
 
       <CreateReturnDialog order={returnOpen ? data : null} onClose={() => setReturnOpen(false)} />
+
+      <RejectOrderDialog
+        target={rejectTarget}
+        pending={reject.isPending}
+        error={rejectTarget && reject.isError ? reject.error : undefined}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={(reason) => reject.mutate(reason)}
+      />
 
       <CancelOrderDialog
         target={cancelTarget}

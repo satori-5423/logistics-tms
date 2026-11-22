@@ -11,6 +11,17 @@
     "createdAt": "作成日時",
     "allocate": "引当",
     "ship": "出荷",
+    "approve": "承認",
+    "reject": "却下",
+    "rejectTitle": "受注を却下",
+    "rejectBody": "{{reference}} を却下しますか？下書きに戻り、顧客が修正できます。",
+    "rejectReason": "理由（任意）",
+    "rejectReasonHint": "最大 {{max}} 文字。",
+    "rejectReasonTooLong": "理由は {{max}} 文字以内にしてください。",
+    "rejectSubmit": "却下する",
+    "approvedNotice": "受注を承認しました",
+    "rejectedNotice": "受注を却下しました",
+    "rejectionReasonTitle": "却下済み",
     "cancelOrder": "キャンセル",
     "cancelConfirmTitle": "受注をキャンセルしますか？",
     "cancelConfirmBody": "受注 {{reference}} をキャンセルします。元に戻すことはできません。",
@@ -82,5 +93,9 @@
       "UNPROCESSABLE": "現在のステータスでは実行できません",
       "INTERNAL": "サーバーエラー"
     }
+  },
+  "status": {
+    "DRAFT": "下書き",
+    "PENDING_APPROVAL": "承認待ち"
   }
 }
