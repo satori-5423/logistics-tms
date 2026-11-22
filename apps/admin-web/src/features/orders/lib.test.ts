@@ -39,7 +39,7 @@ function order(id: string, status: Order["status"]): Order {
 describe("order batch eligibility", () => {
   it("lists every order status exactly once", () => {
     expect([...ORDER_STATUSES].sort()).toEqual(
-      ["ALLOCATED", "CANCELLED", "CREATED", "DELIVERED", "SHIPPED"],
+      ["ALLOCATED", "CANCELLED", "CREATED", "DELIVERED", "DRAFT", "PENDING_APPROVAL", "SHIPPED"],
     );
   });
 

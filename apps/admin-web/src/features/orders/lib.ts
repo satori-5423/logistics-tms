@@ -3,6 +3,8 @@ import { ApiError } from "@logistics/api-client";
 
 /** Order statuses in the order the console lists them. */
 export const ORDER_STATUSES: readonly OrderStatus[] = [
+  "DRAFT",
+  "PENDING_APPROVAL",
   "CREATED",
   "ALLOCATED",
   "SHIPPED",

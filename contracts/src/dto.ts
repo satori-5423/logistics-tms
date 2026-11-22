@@ -93,6 +93,8 @@ export type CarrierRateQuote = z.infer<typeof CarrierRateQuoteSchema>;
 /* --------------------------------------------------------------------- orders */
 
 export const OrderStatusSchema = z.enum([
+  "DRAFT",
+  "PENDING_APPROVAL",
   "CREATED",
   "ALLOCATED",
   "SHIPPED",
