@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_ORDER_DRAFT,
+  canEditOrder,
+  canReorder,
+  canSubmitOrder,
   orderCreateInput,
   orderDraftIssues,
+  orderDraftUpdateInput,
   orderDraftValid,
+  orderToDraft,
   type OrderDraft,
 } from "./order-form.ts";
 
@@ -61,5 +66,48 @@ describe("orderCreateInput", () => {
       requestedDate: undefined,
       remark: undefined,
     });
+  });
+});
+
+describe("draft editing helpers", () => {
+  it("maps an order back into an editable draft", () => {
+    const order = {
+      warehouseId: "warehouse-1",
+      requestedDate: "2026-12-20",
+      remark: "Call first",
+      lines: [{ itemId: "item-1", quantity: 2 }],
+    };
+    expect(orderToDraft(order)).toEqual({
+      warehouseId: "warehouse-1",
+      requestedDate: "2026-12-20",
+      remark: "Call first",
+      lines: [{ itemId: "item-1", quantity: "2" }],
+    });
+  });
+
+  it("clears optional fields with null on draft updates", () => {
+    const form = orderToDraft({
+      warehouseId: "warehouse-1",
+      requestedDate: null,
+      remark: null,
+      lines: [{ itemId: "item-1", quantity: 1 }],
+    });
+    expect(orderDraftUpdateInput(form)).toMatchObject({
+      requestedDate: null,
+      remark: null,
+    });
+  });
+
+  it("allows editing and submitting only drafts", () => {
+    expect(canEditOrder("DRAFT")).toBe(true);
+    expect(canEditOrder("PENDING_APPROVAL")).toBe(false);
+    expect(canSubmitOrder("DRAFT")).toBe(true);
+    expect(canSubmitOrder("CREATED")).toBe(false);
+  });
+
+  it("disables reorder for drafts and orders awaiting approval", () => {
+    expect(canReorder("DRAFT")).toBe(false);
+    expect(canReorder("PENDING_APPROVAL")).toBe(false);
+    expect(canReorder("CREATED")).toBe(true);
   });
 });

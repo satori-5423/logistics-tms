@@ -1,4 +1,8 @@
 {
+  "status": {
+    "DRAFT": "Draft",
+    "PENDING_APPROVAL": "Waiting for approval"
+  },
   "orders": {
     "title": "My orders",
     "customerSubtitle": "Orders placed with our logistics network",
@@ -27,7 +31,14 @@
       "requiredItem": "Select an item.",
       "requiredQuantity": "Enter a positive whole number.",
       "invalidDate": "Enter a valid date.",
-      "remarkTooLong": "Remark must be 2000 characters or fewer."
+      "remarkTooLong": "Remark must be 2000 characters or fewer.",
+      "saveDraft": "Save draft",
+      "editDraftTitle": "Edit draft",
+      "submitApproval": "Submit for approval",
+      "submitting": "Submitting...",
+      "pendingTitle": "Waiting for approval",
+      "pendingBody": "This order is awaiting staff approval and cannot be edited.",
+      "rejectedTitle": "Changes requested"
     }
   }
 }

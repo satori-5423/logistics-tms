@@ -29,7 +29,7 @@ user-visible string must come from `t()`.
 | --- | --- |
 | `/login`, `/register` | sign-in and customer registration |
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
-| `/orders`, `/orders/$orderId` | customer orders, self-service order creation and reorder, tracking timeline and POD downloads |
+| `/orders`, `/orders/$orderId` | customer orders, drafts and approval submission, self-service order creation and reorder, tracking timeline and POD downloads |
 | `/notifications` | notification inbox with per-item and bulk mark-as-read |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
@@ -46,6 +46,13 @@ revokes the refresh token with `auth.logout(refreshToken)`.
 
 Password reset links may use either `/reset-password?token=...` or the development convenience
 `/login?resetToken=...`; both are read by `features/auth/reset.ts`.
+
+## Order drafts and approval
+
+The order form can save a draft through `api.customer.orders.createDraft` while keeping the
+direct create action. A `DRAFT` order can be edited with `updateDraft` and submitted with
+`submitDraft`; `PENDING_APPROVAL` orders are read-only and show the waiting notice, while a
+rejected draft shows the staff note returned in `approvalNote`.
 
 ## Billing data
 

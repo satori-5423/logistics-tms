@@ -8,7 +8,7 @@ import type { Order } from "@logistics/contracts";
 import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
-import CreateOrderDialog from "../features/orders/CreateOrderDialog.tsx";
+import OrderFormDialog from "../features/orders/OrderFormDialog.tsx";
 
 export default function OrdersPage() {
   const { t, i18n } = useTranslation();
@@ -75,9 +75,9 @@ export default function OrdersPage() {
       )}
 
       {creating ? (
-        <CreateOrderDialog
+        <OrderFormDialog
           onClose={() => setCreating(false)}
-          onCreated={(order) => {
+          onSaved={(order) => {
             setCreating(false);
             void queryClient.invalidateQueries({ queryKey: ["my-orders"] });
             void navigate({ to: "/orders/$orderId", params: { orderId: order.id } });

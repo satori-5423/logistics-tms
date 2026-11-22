@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   Alert,
   Button,
@@ -23,20 +23,24 @@ import {
   EMPTY_ORDER_DRAFT,
   orderCreateInput,
   orderDraftIssues,
+  orderDraftUpdateInput,
   orderDraftValid,
+  orderToDraft,
   type OrderDraft,
   type OrderDraftIssues,
 } from "./order-form.ts";
 
-export interface CreateOrderDialogProps {
+export interface OrderFormDialogProps {
+  /** Existing draft to edit; omit to create a new order. */
+  draft?: Order;
   onClose: () => void;
-  onCreated: (order: Order) => void;
+  onSaved: (order: Order, kind: "created" | "draft") => void;
 }
 
-export default function CreateOrderDialog({ onClose, onCreated }: CreateOrderDialogProps) {
+export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDialogProps) {
   const { t } = useTranslation();
   const { api } = useAuth();
-  const [form, setForm] = useState<OrderDraft>(EMPTY_ORDER_DRAFT);
+  const [form, setForm] = useState<OrderDraft>(() => (draft ? orderToDraft(draft) : EMPTY_ORDER_DRAFT));
   const [issues, setIssues] = useState<OrderDraftIssues | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -88,16 +92,35 @@ export default function CreateOrderDialog({ onClose, onCreated }: CreateOrderDia
     setIssues(null);
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  function validate(): boolean {
     const next = orderDraftIssues(form);
     setIssues(next);
-    if (!orderDraftValid(next)) return;
+    return orderDraftValid(next);
+  }
+
+  async function saveDraft() {
+    if (!validate()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const order = draft
+        ? await api.customer.orders.updateDraft(draft.id, orderDraftUpdateInput(form))
+        : await api.customer.orders.createDraft(orderCreateInput(form));
+      onSaved(order, "draft");
+    } catch (value) {
+      setError(value);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function create() {
+    if (!validate()) return;
     setSaving(true);
     setError(null);
     try {
       const order = await api.customer.orders.create(orderCreateInput(form));
-      onCreated(order);
+      onSaved(order, "created");
     } catch (value) {
       setError(value);
     } finally {
@@ -111,8 +134,17 @@ export default function CreateOrderDialog({ onClose, onCreated }: CreateOrderDia
 
   return (
     <Dialog open onClose={saving ? undefined : onClose} maxWidth="md" fullWidth>
-      <form onSubmit={submit} noValidate>
-        <DialogTitle>{t("orders.form.title")}</DialogTitle>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft) void saveDraft();
+          else void create();
+        }}
+        noValidate
+      >
+        <DialogTitle>
+          {draft ? t("orders.form.editDraftTitle") : t("orders.form.title")}
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {catalog.isLoading ? (
@@ -213,12 +245,21 @@ export default function CreateOrderDialog({ onClose, onCreated }: CreateOrderDia
             {t("actions.cancel")}
           </Button>
           <Button
-            type="submit"
-            variant="contained"
+            onClick={() => void saveDraft()}
+            variant="outlined"
             disabled={saving || catalog.isLoading || catalog.isError || catalogEmpty}
           >
-            {t("actions.create")}
+            {t("orders.form.saveDraft")}
           </Button>
+          {draft ? null : (
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={saving || catalog.isLoading || catalog.isError || catalogEmpty}
+            >
+              {t("actions.create")}
+            </Button>
+          )}
         </DialogActions>
       </form>
     </Dialog>

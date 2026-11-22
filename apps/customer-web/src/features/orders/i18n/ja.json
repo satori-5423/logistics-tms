@@ -1,4 +1,8 @@
 {
+  "status": {
+    "DRAFT": "下書き",
+    "PENDING_APPROVAL": "承認待ち"
+  },
   "orders": {
     "title": "ご注文一覧",
     "customerSubtitle": "当社の物流ネットワークで処理されるご注文",
@@ -27,7 +31,14 @@
       "requiredItem": "商品を選択してください。",
       "requiredQuantity": "正の整数を入力してください。",
       "invalidDate": "有効な日付を入力してください。",
-      "remarkTooLong": "備考は 2000 文字以内で入力してください。"
+      "remarkTooLong": "備考は 2000 文字以内で入力してください。",
+      "saveDraft": "下書きを保存",
+      "editDraftTitle": "下書きを編集",
+      "submitApproval": "承認申請",
+      "submitting": "送信中...",
+      "pendingTitle": "承認待ち",
+      "pendingBody": "この注文は担当者の承認待ちのため編集できません。",
+      "rejectedTitle": "修正が求められています"
     }
   }
 }

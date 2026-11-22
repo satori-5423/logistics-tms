@@ -1,4 +1,8 @@
 {
+  "status": {
+    "DRAFT": "草稿",
+    "PENDING_APPROVAL": "待审批"
+  },
   "orders": {
     "title": "我的订单",
     "customerSubtitle": "通过我们的物流网络履行的订单",
@@ -27,7 +31,14 @@
       "requiredItem": "请选择货物。",
       "requiredQuantity": "请输入正整数数量。",
       "invalidDate": "请输入有效日期。",
-      "remarkTooLong": "备注不能超过 2000 个字符。"
+      "remarkTooLong": "备注不能超过 2000 个字符。",
+      "saveDraft": "保存草稿",
+      "editDraftTitle": "编辑草稿",
+      "submitApproval": "提交审批",
+      "submitting": "提交中...",
+      "pendingTitle": "等待审批",
+      "pendingBody": "该订单正在等待工作人员审批，暂时无法编辑。",
+      "rejectedTitle": "审批要求修改"
     }
   }
 }

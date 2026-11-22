@@ -69,3 +69,45 @@ export function orderCreateInput(draft: OrderDraft) {
     })),
   };
 }
+
+export function orderDraftUpdateInput(draft: OrderDraft) {
+  return {
+    warehouseId: draft.warehouseId,
+    requestedDate: draft.requestedDate || null,
+    remark: draft.remark.trim() || null,
+    lines: draft.lines.map((line) => ({
+      itemId: line.itemId,
+      quantity: Number(line.quantity),
+    })),
+  };
+}
+
+export function orderToDraft(order: {
+  warehouseId: string;
+  requestedDate: string | null;
+  remark: string | null;
+  lines: Array<{ itemId: string; quantity: number }>;
+}): OrderDraft {
+  return {
+    warehouseId: order.warehouseId,
+    requestedDate: order.requestedDate ?? "",
+    remark: order.remark ?? "",
+    lines: order.lines.map((line) => ({
+      itemId: line.itemId,
+      quantity: String(line.quantity),
+    })),
+  };
+}
+
+export function canEditOrder(status: string): boolean {
+  return status === "DRAFT";
+}
+
+export function canSubmitOrder(status: string): boolean {
+  return status === "DRAFT";
+}
+
+export function canReorder(status: string): boolean {
+  return status !== "DRAFT" && status !== "PENDING_APPROVAL";
+}
+
