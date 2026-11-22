@@ -138,6 +138,7 @@ export const OrderSchema = z.object({
   warehouseId: WarehouseIdSchema,
   warehouseName: z.string(),
   status: OrderStatusSchema,
+  priority: z.number().int().min(0).max(100).optional(),
   requestedDate: z.string().nullable(),
   remark: z.string().nullable(),
   approvalNote: z.string().nullable().optional(),
