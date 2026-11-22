@@ -92,6 +92,14 @@ const MergeOrdersBody = z.object({
   orderIds: z.array(z.string().uuid()).min(2).max(100),
 });
 
+const UpdateOrderPriorityBody = z.object({
+  priority: z.number().int().min(0).max(100),
+});
+
+const AllocateBatchBody = z.object({
+  limit: z.number().int().positive().max(500).optional(),
+});
+
 const CadenceSchema = z.enum(["DAILY", "WEEKLY", "MONTHLY"]);
 type Cadence = z.infer<typeof CadenceSchema>;
 
@@ -152,6 +160,7 @@ interface OrderRow {
   customer_id: string;
   warehouse_id: string;
   status: Order["status"];
+  priority: number;
   requested_date: Date | string | null;
   remark: string | null;
   approval_note?: string | null;
@@ -271,6 +280,7 @@ function mapOrder(row: OrderRow, lines: OrderLine[], customerName: string, wareh
     warehouseId: row.warehouse_id,
     warehouseName,
     status: row.status,
+    priority: row.priority ?? 0,
     requestedDate: dateOnly(row.requested_date),
     remark: row.remark,
     approvalNote: row.approval_note ?? null,
@@ -527,6 +537,49 @@ export async function createOrder(
     });
     return mapOrder(row, lines, prepared.customer.name, prepared.warehouse.name);
   });
+}
+
+async function allocateCreatedOrder(
+  ctx: ModuleContext,
+  tenantId: string,
+  order: OrderRow,
+  actorUserId?: string,
+): Promise<Order> {
+  const { rows: lineRows } = await ctx.db.query<LineRow>(
+    `select * from orders.sales_order_line where order_id = $1 order by item_name asc`,
+    [order.id],
+  );
+  const lines = lineRows.map((line) => ({
+    itemId: line.item_id,
+    quantity: line.quantity,
+    ...(line.batch ? { batch: line.batch } : {}),
+    ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date) ?? undefined } : {}),
+  }));
+
+  const check = await ctx.ports.stock.checkAvailability(tenantId, order.warehouse_id, lines);
+  if (!check.ok) {
+    throw new AppError("UNPROCESSABLE", "insufficient stock", check.shortages);
+  }
+  await ctx.ports.stock.allocate(tenantId, order.id, order.warehouse_id, lines);
+
+  const updated = await ctx.db.query<OrderRow>(
+    `update orders.sales_order set status = 'ALLOCATED', updated_at = now()
+      where tenant_id = $1 and id = $2 and status = 'CREATED' returning *`,
+    [tenantId, order.id],
+  );
+  if (updated.rowCount === 0) {
+    await ctx.ports.stock.release(tenantId, order.id);
+    throw new AppError("CONFLICT", "order was modified concurrently");
+  }
+  await ctx.events.publish(ctx.db, {
+    name: "order.allocated",
+    tenantId,
+    payload: EventPayloads["order.allocated"].parse({ orderId: order.id, reference: order.reference }),
+  });
+  await recordOrderRevision(ctx, tenantId, order.id, actorUserId);
+  const hydrated = await loadOrderById(ctx, tenantId, order.id);
+  if (!hydrated) throw new AppError("INTERNAL", "allocated order could not be loaded");
+  return hydrated;
 }
 
 async function createCustomerDraft(
@@ -1316,6 +1369,37 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     return { items };
   });
 
+  app.patch(
+    "/api/v1/orders/:id/priority",
+    { preHandler: [requirePermission("orders:write")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const tenantId = principal.tenantId;
+      const params = request.params as { id: string };
+      const body = parseBody(UpdateOrderPriorityBody, request.body);
+      const { rows } = await db.query<OrderRow>(
+        `select * from orders.sales_order where tenant_id = $1 and id = $2`,
+        [tenantId, params.id],
+      );
+      const order = rows[0];
+      if (!order) throw new AppError("NOT_FOUND", "order not found");
+      if (order.status !== "CREATED") {
+        throw new AppError("CONFLICT", `cannot update priority for order in status ${order.status}`);
+      }
+      const updated = await db.query<OrderRow>(
+        `update orders.sales_order
+            set priority = $3, updated_at = now()
+          where tenant_id = $1 and id = $2 and status = 'CREATED'
+          returning *`,
+        [tenantId, order.id, body.priority],
+      );
+      if (updated.rowCount === 0) throw new AppError("CONFLICT", "order was modified concurrently");
+      await recordOrderRevision(ctx, tenantId, order.id, principal.userId);
+      const [hydrated] = await hydrate([updated.rows[0]!], tenantId);
+      return hydrated;
+    },
+  );
+
   app.post(
     "/api/v1/orders/:id/allocate",
     { preHandler: [requirePermission("orders:write")] },
@@ -1334,41 +1418,36 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         return hydrated;
       }
       if (order.status !== "CREATED") throw new AppError("CONFLICT", `cannot allocate order in status ${order.status}`);
+      return allocateCreatedOrder(ctx, tenantId, order, principal.userId);
+    },
+  );
 
-      const { rows: lineRows } = await db.query<LineRow>(
-        `select * from orders.sales_order_line where order_id = $1 order by item_name asc`,
-        [order.id],
+  app.post(
+    "/api/v1/orders/allocate-batch",
+    { preHandler: [requirePermission("orders:write")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const tenantId = principal.tenantId;
+      const body = parseBody(AllocateBatchBody, request.body ?? {});
+      const { rows } = await db.query<OrderRow>(
+        `select * from orders.sales_order
+          where tenant_id = $1 and status = 'CREATED'
+          order by priority desc, requested_date asc nulls last, created_at asc, id asc
+          limit $2`,
+        [tenantId, body.limit ?? null],
       );
-      const lines = lineRows.map((line) => ({
-        itemId: line.item_id,
-        quantity: line.quantity,
-        ...(line.batch ? { batch: line.batch } : {}),
-        ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date) ?? undefined } : {}),
-      }));
 
-      const check = await ctx.ports.stock.checkAvailability(tenantId, order.warehouse_id, lines);
-      if (!check.ok) {
-        throw new AppError("UNPROCESSABLE", "insufficient stock", check.shortages);
+      const allocated: Order[] = [];
+      const skipped: Array<{ id: string; reference: string; reason: string }> = [];
+      for (const order of rows) {
+        try {
+          allocated.push(await allocateCreatedOrder(ctx, tenantId, order, principal.userId));
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          skipped.push({ id: order.id, reference: order.reference, reason: error.message });
+        }
       }
-      await ctx.ports.stock.allocate(tenantId, order.id, order.warehouse_id, lines);
-
-      const updated = await db.query<OrderRow>(
-        `update orders.sales_order set status = 'ALLOCATED', updated_at = now()
-          where tenant_id = $1 and id = $2 and status = 'CREATED' returning *`,
-        [tenantId, order.id],
-      );
-      if (updated.rowCount === 0) {
-        await ctx.ports.stock.release(tenantId, order.id);
-        throw new AppError("CONFLICT", "order was modified concurrently");
-      }
-      await ctx.events.publish(db, {
-        name: "order.allocated",
-        tenantId,
-        payload: EventPayloads["order.allocated"].parse({ orderId: order.id, reference: order.reference }),
-      });
-      await recordOrderRevision(ctx, tenantId, order.id, principal.userId);
-      const [hydrated] = await hydrate([updated.rows[0]!], tenantId);
-      return hydrated;
+      return { allocated, skipped };
     },
   );
 

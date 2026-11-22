@@ -7,8 +7,10 @@ interface RevisionOrderRow {
   customer_id: string;
   warehouse_id: string;
   status: Order["status"];
+  priority: number;
   requested_date: Date | string | null;
   remark: string | null;
+  approval_note: string | null;
   waybill_no: string | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -86,8 +88,10 @@ async function orderSnapshot(
     customerId: row.customer_id,
     warehouseId: row.warehouse_id,
     status: row.status,
+    priority: row.priority ?? 0,
     requestedDate: dateOnly(row.requested_date),
     remark: row.remark,
+    approvalNote: row.approval_note ?? null,
     waybillNo: row.waybill_no,
     lineCount: lineRows.length,
     lines: lineRows.map(mapLine),

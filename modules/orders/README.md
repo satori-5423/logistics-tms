@@ -87,6 +87,23 @@ case-insensitive and stays inside the authenticated tenant.
 through the mdm port. It composes with the existing `status`, `customerId` and
 pagination parameters. Results keep the existing `created_at desc` ordering.
 
+## Priority and batch allocation
+
+Orders carry a priority from `0` to `100` (default `0`). It is returned on every
+order response.
+
+- `PATCH /api/v1/orders/:id/priority` with `{ "priority": 80 }` can only change
+  a `CREATED` order. It writes an order revision and returns the updated order.
+- `POST /api/v1/orders/allocate-batch` takes an optional `{ "limit": 50 }` and
+  walks `CREATED` orders ordered by priority descending, requested date
+  ascending (nulls last), creation time ascending and id ascending.
+  Each order goes through the same stock availability and allocation path as
+  `POST /api/v1/orders/:id/allocate`. Insufficient stock skips that order and
+  leaves earlier successful allocations in place.
+
+The batch response is `{ "allocated": [...orders], "skipped": [{ "id",
+"reference", "reason" }] }`.
+
 ## Customer self-service
 
 Customer portal accounts (`roles` containing `customer` and a bound
@@ -138,8 +155,9 @@ list and `GET /api/v1/orders/:id/revisions/:revision` use the same access rules
 as `GET /api/v1/orders/:id`, including customer scoping for portal users.
 
 The snapshot is the order DTO shape without customer/warehouse display names:
-`id`, `reference`, `customerId`, `warehouseId`, `status`, `requestedDate`,
-`remark`, `waybillNo`, `lineCount`, `lines`, `createdAt` and `updatedAt`.
+`id`, `reference`, `customerId`, `warehouseId`, `status`, `priority`,
+`requestedDate`, `remark`, `approvalNote`, `waybillNo`, `lineCount`, `lines`,
+`createdAt` and `updatedAt`.
 
 `GET /api/v1/orders/:id/timeline` returns the order history in chronological
 order using the same access rules as `GET /api/v1/orders/:id` (including
