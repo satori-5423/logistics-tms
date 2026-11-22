@@ -100,8 +100,29 @@ Customer portal accounts (`roles` containing `customer` and a bound
 - `GET /api/v1/customer/orders/:id` returns one of the caller's orders and
   returns `404` for another customer's order.
 
-Drafts use the existing `CREATED` status; there is no separate approval flow.
-Unbound customer accounts and non-customer roles receive `403 FORBIDDEN`.
+### Drafts and approval
+
+- `POST /api/v1/customer/orders/drafts` creates a `DRAFT` order. The body has
+  `warehouseId`, optional `requestedDate`/`remark` and `lines`; the server
+  validates the customer, warehouse and items, but does not check stock or
+  publish `order.created`.
+- `PATCH /api/v1/customer/orders/:id/draft` edits the caller's `DRAFT` order.
+  It can replace the warehouse, requested date, remark and the whole line set.
+  Any supplied lines replace the existing lines. No events are published.
+- `POST /api/v1/customer/orders/:id/submit` moves `DRAFT` to
+  `PENDING_APPROVAL`; submitting an already pending or non-draft order returns
+  `409 CONFLICT`.
+
+Staff with `orders:write` can decide pending orders:
+
+- `POST /api/v1/orders/:id/approve` moves `PENDING_APPROVAL` to `CREATED`,
+  publishes `order.created` with the current line count and writes an order
+  revision.
+- `POST /api/v1/orders/:id/reject` takes an optional `reason`, moves the order
+  back to `DRAFT`, stores the reason in `approval_note` and publishes no event.
+
+`DRAFT` and `PENDING_APPROVAL` orders cannot be allocated or shipped. Unbound
+customer accounts and non-customer roles receive `403 FORBIDDEN`.
 
 ## Revisions
 
