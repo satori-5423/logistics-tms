@@ -140,6 +140,7 @@ export const OrderSchema = z.object({
   status: OrderStatusSchema,
   requestedDate: z.string().nullable(),
   remark: z.string().nullable(),
+  approvalNote: z.string().nullable().optional(),
   lineCount: z.number().int(),
   waybillNo: z.string().nullable(),
   lines: z.array(OrderLineSchema),

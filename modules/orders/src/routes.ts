@@ -154,6 +154,7 @@ interface OrderRow {
   status: Order["status"];
   requested_date: Date | string | null;
   remark: string | null;
+  approval_note?: string | null;
   waybill_no: string | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -272,6 +273,7 @@ function mapOrder(row: OrderRow, lines: OrderLine[], customerName: string, wareh
     status: row.status,
     requestedDate: dateOnly(row.requested_date),
     remark: row.remark,
+    approvalNote: row.approval_note ?? null,
     lineCount: lines.length,
     waybillNo: row.waybill_no,
     lines,

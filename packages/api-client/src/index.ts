@@ -653,6 +653,9 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       },
       get: (id: string) => get<Order>(`/api/v1/orders/${id}`),
       create: (input: CreateOrderInput) => post<Order>("/api/v1/orders", input),
+      approve: (id: string) => post<Order>(`/api/v1/orders/${encodeURIComponent(id)}/approve`),
+      reject: (id: string, input: { reason?: string } = {}) =>
+        post<Order>(`/api/v1/orders/${encodeURIComponent(id)}/reject`, input),
       allocate: (id: string) => post<Order>(`/api/v1/orders/${id}/allocate`),
       ship: (id: string) => post<Order>(`/api/v1/orders/${id}/ship`),
       cancel: (id: string) => post<{ ok: boolean }>(`/api/v1/orders/${id}/cancel`),
@@ -890,6 +893,24 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         get: (id: string) => get<Order>(`/api/v1/customer/orders/${encodeURIComponent(id)}`),
         create: (input: Omit<CreateOrderInput, "customerId">) =>
           post<Order>("/api/v1/customer/orders", input),
+        createDraft: (input: Omit<CreateOrderInput, "customerId">) =>
+          post<Order>("/api/v1/customer/orders/drafts", input),
+        updateDraft: (
+          id: string,
+          input: {
+            warehouseId?: string;
+            requestedDate?: string | null;
+            remark?: string | null;
+            lines?: CreateOrderInput["lines"];
+          },
+        ) =>
+          request<Order>(
+            "PATCH",
+            `/api/v1/customer/orders/${encodeURIComponent(id)}/draft`,
+            input,
+          ),
+        submitDraft: (id: string) =>
+          post<Order>(`/api/v1/customer/orders/${encodeURIComponent(id)}/submit`),
       },
     },
     rateCards: {
