@@ -656,6 +656,13 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       approve: (id: string) => post<Order>(`/api/v1/orders/${encodeURIComponent(id)}/approve`),
       reject: (id: string, input: { reason?: string } = {}) =>
         post<Order>(`/api/v1/orders/${encodeURIComponent(id)}/reject`, input),
+      updatePriority: (id: string, priority: number) =>
+        request<Order>("PATCH", `/api/v1/orders/${encodeURIComponent(id)}/priority`, { priority }),
+      allocateBatch: (input: { limit?: number } = {}) =>
+        post<{
+          allocated: Order[];
+          skipped: Array<{ id: string; reference: string; reason: string }>;
+        }>("/api/v1/orders/allocate-batch", input),
       allocate: (id: string) => post<Order>(`/api/v1/orders/${id}/allocate`),
       ship: (id: string) => post<Order>(`/api/v1/orders/${id}/ship`),
       cancel: (id: string) => post<{ ok: boolean }>(`/api/v1/orders/${id}/cancel`),
