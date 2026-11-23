@@ -350,22 +350,36 @@ reported as `404` and never listed.
 ## Dock appointments
 
 `inbound.dock_appointment` reserves a loading/unloading window on a warehouse
-dock. The module exposes:
+dock. Staff routes are:
 
-- `GET /api/v1/inbound/dock-appointments?warehouseId=&from=&to=` (`warehouse:read`)
+- `GET /api/v1/inbound/dock-appointments?warehouseId=&customerId=&from=&to=`
+  (`warehouse:read`)
 - `POST /api/v1/inbound/dock-appointments` (`warehouse:write`)
 - `PATCH /api/v1/inbound/dock-appointments/:id/cancel` (`warehouse:write`)
 
-A slot has a warehouse, dock code, start/end timestamp, optional carrier name and
-waybill number, and a `BOOKED`/`CANCELLED` status. `startsAt` must be before
-`endsAt`. The list filter matches appointments that intersect `[from, to)`.
+A slot has a warehouse, dock code, start/end timestamp, optional carrier name,
+waybill number, optional `customerId`, and a `BOOKED`/`CANCELLED` status.
+`startsAt` must be before `endsAt`. Staff creation may set `customerId` after
+resolving it through `MdmPort`; staff `customerId` filters the list. The list
+filter matches appointments that intersect `[from, to)`.
+
+Customer accounts use the authenticated customer id automatically:
+
+- `GET /api/v1/customer/appointments?from=&to=&warehouseId=`
+- `POST /api/v1/customer/appointments`
+- `PATCH /api/v1/customer/appointments/:id/cancel`
+
+The customer list only sees its own appointments and customer creation ignores a
+body-supplied customer id. When a `waybillNo` is provided, the waybill is
+resolved through `TransportPort.getByWaybillNo` and must belong to that customer;
+otherwise the request is `404`. Customer cancellation only works for `BOOKED`
+appointments and repeats return `409` (staff cancellation remains idempotent).
 
 Two `BOOKED` appointments on the same tenant, warehouse and dock may not overlap;
 touching endpoints are allowed. The overlap check and insert run in one
 transaction under a Postgres advisory lock keyed by tenant/warehouse/dock, so
-concurrent bookings cannot race. Cancelling an appointment frees its slot, and
-cancelling twice is idempotent. All queries are tenant scoped; a foreign tenant's
-appointment is reported as not found on cancel and never listed.
+concurrent bookings cannot race. All queries are tenant and customer scoped; a
+foreign tenant's or customer's appointment is reported as not found.
 
 These routes are module-local: no DTOs or ports were added to `contracts/`
 because no other module consumes dock appointments yet.
@@ -433,6 +447,9 @@ because no other module consumes dock appointments yet.
   cancellation transitions, tenant scoping and permissions.
 - `src/dock-appointments.integration.test.ts` - create, list, overlap conflicts,
   touching slots, cancelled-slot rebooking, tenant isolation and permissions.
+- `src/dock-customer-appointments.integration.test.ts` - customer booking/list/
+  cancel, waybill ownership, staff customer filters, conflicts, tenant and
+  customer isolation and auth.
 
 The integration tests apply the module migrations, use a random tenant per test,
 and clean up afterwards. They are skipped when Postgres is not reachable.

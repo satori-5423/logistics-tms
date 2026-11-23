@@ -25,6 +25,7 @@ export const CreateDockAppointmentInputSchema = z
     endsAt: IsoTimestampSchema,
     carrierName: z.string().trim().min(1).max(200).optional(),
     waybillNo: z.string().trim().min(1).max(64).optional(),
+    customerId: z.string().uuid().optional(),
   })
   .refine((value) => new Date(value.startsAt).getTime() < new Date(value.endsAt).getTime(), {
     message: "startsAt must be before endsAt",
@@ -36,6 +37,7 @@ export type CreateDockAppointmentInput = z.infer<typeof CreateDockAppointmentInp
 export const ListDockAppointmentsQuerySchema = z
   .object({
     warehouseId: z.string().uuid().optional(),
+    customerId: z.string().uuid().optional(),
     from: IsoTimestampSchema.optional(),
     to: IsoTimestampSchema.optional(),
   })
@@ -55,6 +57,7 @@ export interface DockAppointment {
   endsAt: string;
   carrierName: string | null;
   waybillNo: string | null;
+  customerId: string | null;
   status: DockAppointmentStatus;
   createdAt: string;
 }
@@ -67,6 +70,7 @@ interface DockAppointmentRow {
   ends_at: Date | string;
   carrier_name: string | null;
   waybill_no: string | null;
+  customer_id: string | null;
   status: DockAppointmentStatus;
   created_at: Date | string;
 }
@@ -80,6 +84,7 @@ function mapRow(row: DockAppointmentRow): DockAppointment {
     endsAt: toIso(row.ends_at),
     carrierName: row.carrier_name,
     waybillNo: row.waybill_no,
+    customerId: row.customer_id,
     status: row.status,
     createdAt: toIso(row.created_at),
   };
@@ -94,11 +99,18 @@ export class DockAppointmentService {
       `select * from inbound.dock_appointment
         where tenant_id = $1
           and ($2::uuid is null or warehouse_id = $2)
-          and ($3::timestamptz is null or ends_at > $3)
-          and ($4::timestamptz is null or starts_at < $4)
+          and ($3::uuid is null or customer_id = $3)
+          and ($4::timestamptz is null or ends_at > $4)
+          and ($5::timestamptz is null or starts_at < $5)
         order by starts_at asc, dock_code asc, id asc
         limit 500`,
-      [tenantId, query.warehouseId ?? null, query.from ?? null, query.to ?? null],
+      [
+        tenantId,
+        query.warehouseId ?? null,
+        query.customerId ?? null,
+        query.from ?? null,
+        query.to ?? null,
+      ],
     );
     return rows.map(mapRow);
   }
@@ -128,8 +140,8 @@ export class DockAppointmentService {
       }
       const { rows } = await client.query<DockAppointmentRow>(
         `insert into inbound.dock_appointment
-           (id, tenant_id, warehouse_id, dock_code, starts_at, ends_at, carrier_name, waybill_no)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)
+           (id, tenant_id, warehouse_id, dock_code, starts_at, ends_at, carrier_name, waybill_no, customer_id)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          returning *`,
         [
           randomUUID(),
@@ -140,10 +152,35 @@ export class DockAppointmentService {
           input.endsAt,
           input.carrierName ?? null,
           input.waybillNo ?? null,
+          input.customerId ?? null,
         ],
       );
       return mapRow(rows[0]!);
     });
+  }
+
+  /** Cancel a customer's BOOKED appointment; repeat cancellation is a conflict. */
+  async cancelForCustomer(
+    tenantId: string,
+    customerId: string,
+    id: string,
+  ): Promise<DockAppointment> {
+    const { rows } = await this.db.query<DockAppointmentRow>(
+      `update inbound.dock_appointment set status = 'CANCELLED'
+        where tenant_id = $1 and customer_id = $2 and id = $3 and status = 'BOOKED'
+        returning *`,
+      [tenantId, customerId, id],
+    );
+    const row = rows[0];
+    if (row) return mapRow(row);
+
+    const existing = await this.db.query<{ status: DockAppointmentStatus }>(
+      `select status from inbound.dock_appointment
+        where tenant_id = $1 and customer_id = $2 and id = $3`,
+      [tenantId, customerId, id],
+    );
+    if (!existing.rows[0]) throw new AppError("NOT_FOUND", "dock appointment not found");
+    throw new AppError("CONFLICT", "only a booked appointment can be cancelled");
   }
 
   /** Cancel an appointment. Cancelling twice is idempotent. */
