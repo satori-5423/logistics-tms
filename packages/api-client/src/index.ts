@@ -151,6 +151,21 @@ export interface ItemZoneRule {
   updatedAt: string;
 }
 
+export type DockAppointmentStatus = "BOOKED" | "CANCELLED";
+
+export interface DockAppointment {
+  id: string;
+  warehouseId: string;
+  dockCode: string;
+  startsAt: string;
+  endsAt: string;
+  carrierName: string | null;
+  waybillNo: string | null;
+  customerId: string | null;
+  status: DockAppointmentStatus;
+  createdAt: string;
+}
+
 export interface PutawaySuggestion {
   locationId: string;
   code: string;
@@ -976,6 +991,29 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           ),
         submitDraft: (id: string) =>
           post<Order>(`/api/v1/customer/orders/${encodeURIComponent(id)}/submit`),
+      },
+      appointments: {
+        list: (query: { from?: string; to?: string; warehouseId?: string } = {}) => {
+          const params = new URLSearchParams();
+          for (const [key, value] of Object.entries(query)) {
+            if (value !== undefined) params.set(key, value);
+          }
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<{ items: DockAppointment[] }>(`/api/v1/customer/appointments${suffix}`);
+        },
+        create: (input: {
+          warehouseId: string;
+          dockCode: string;
+          startsAt: string;
+          endsAt: string;
+          carrierName?: string;
+          waybillNo?: string;
+        }) => post<DockAppointment>("/api/v1/customer/appointments", input),
+        cancel: (id: string) =>
+          request<DockAppointment>(
+            "PATCH",
+            `/api/v1/customer/appointments/${encodeURIComponent(id)}/cancel`,
+          ),
       },
     },
     rateCards: {
