@@ -11,10 +11,16 @@ const warehouseId = "22222222-2222-4222-8222-222222222222";
 const locationId = "33333333-3333-4333-8333-333333333333";
 
 describe("CreateLocationInputSchema", () => {
-  it("accepts and trims a location", () => {
+  it("accepts and trims a location with zone and capacity", () => {
     expect(
-      CreateLocationInputSchema.parse({ warehouseId, code: "  A-01  ", name: "  Aisle 1  " }),
-    ).toEqual({ warehouseId, code: "A-01", name: "Aisle 1" });
+      CreateLocationInputSchema.parse({
+        warehouseId,
+        code: "  A-01  ",
+        name: "  Aisle 1  ",
+        zone: "  COLD  ",
+        capacity: 100,
+      }),
+    ).toEqual({ warehouseId, code: "A-01", name: "Aisle 1", zone: "COLD", capacity: 100 });
   });
 
   it("rejects empty text and malformed warehouses", () => {
@@ -41,10 +47,22 @@ describe("UpdateLocationInputSchema", () => {
     });
   });
 
-  it("rejects an empty update and invalid text", () => {
+  it("accepts zone changes and a cleared capacity", () => {
+    expect(UpdateLocationInputSchema.parse({ zone: "DRY", capacity: null })).toEqual({
+      zone: "DRY",
+      capacity: null,
+    });
+    expect(UpdateLocationInputSchema.parse({ capacity: 0 })).toEqual({ capacity: 0 });
+  });
+
+  it("rejects an empty update, invalid text and negative capacity", () => {
     expect(UpdateLocationInputSchema.safeParse({}).success).toBe(false);
     expect(UpdateLocationInputSchema.safeParse({ code: " " }).success).toBe(false);
     expect(UpdateLocationInputSchema.safeParse({ name: "" }).success).toBe(false);
+    expect(UpdateLocationInputSchema.safeParse({ capacity: -1 }).success).toBe(false);
+    expect(
+      CreateLocationInputSchema.safeParse({ warehouseId, code: "A", name: "A", capacity: -1 }).success,
+    ).toBe(false);
   });
 });
 

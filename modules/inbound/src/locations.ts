@@ -14,6 +14,8 @@ export const CreateLocationInputSchema = z.object({
   warehouseId: z.string().uuid(),
   code: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(200),
+  zone: z.string().trim().max(64).optional(),
+  capacity: z.number().int().min(0).nullish(),
 });
 export type CreateLocationInput = z.infer<typeof CreateLocationInputSchema>;
 
@@ -21,10 +23,17 @@ export const UpdateLocationInputSchema = z
   .object({
     code: z.string().trim().min(1).max(64).optional(),
     name: z.string().trim().min(1).max(200).optional(),
+    zone: z.string().trim().max(64).optional(),
+    capacity: z.number().int().min(0).nullish(),
     active: z.boolean().optional(),
   })
   .refine(
-    (value) => value.code !== undefined || value.name !== undefined || value.active !== undefined,
+    (value) =>
+      value.code !== undefined ||
+      value.name !== undefined ||
+      value.zone !== undefined ||
+      value.active !== undefined ||
+      value.capacity !== undefined,
     { message: "at least one field is required" },
   );
 export type UpdateLocationInput = z.infer<typeof UpdateLocationInputSchema>;
@@ -50,6 +59,8 @@ export interface Location {
   warehouseId: string;
   code: string;
   name: string;
+  zone: string;
+  capacity: number | null;
   active: boolean;
   createdAt: string;
 }
@@ -64,6 +75,8 @@ interface LocationRow {
   warehouse_id: string;
   code: string;
   name: string;
+  zone: string;
+  capacity: number | null;
   active: boolean;
   created_at: Date | string;
 }
@@ -74,6 +87,8 @@ function mapLocation(row: LocationRow): Location {
     warehouseId: row.warehouse_id,
     code: row.code,
     name: row.name,
+    zone: row.zone,
+    capacity: row.capacity === null ? null : Number(row.capacity),
     active: row.active,
     createdAt: toIso(row.created_at),
   };
@@ -101,10 +116,18 @@ export class LocationService {
   async create(tenantId: string, input: CreateLocationInput): Promise<Location> {
     try {
       const { rows } = await this.db.query<LocationRow>(
-        `insert into inbound.location (id, tenant_id, warehouse_id, code, name)
-         values ($1, $2, $3, $4, $5)
+        `insert into inbound.location (id, tenant_id, warehouse_id, code, name, zone, capacity)
+         values ($1, $2, $3, $4, $5, $6, $7)
          returning *`,
-        [randomUUID(), tenantId, input.warehouseId, input.code, input.name],
+        [
+          randomUUID(),
+          tenantId,
+          input.warehouseId,
+          input.code,
+          input.name,
+          input.zone ?? "",
+          input.capacity ?? null,
+        ],
       );
       return mapLocation(rows[0]!);
     } catch (error) {
@@ -124,10 +147,21 @@ export class LocationService {
         `update inbound.location
             set code = coalesce($3, code),
                 name = coalesce($4, name),
-                active = coalesce($5, active)
+                active = coalesce($5, active),
+                zone = coalesce($6, zone),
+                capacity = case when $7::boolean then $8 else capacity end
           where tenant_id = $1 and id = $2
           returning *`,
-        [tenantId, id, input.code ?? null, input.name ?? null, input.active ?? null],
+        [
+          tenantId,
+          id,
+          input.code ?? null,
+          input.name ?? null,
+          input.active ?? null,
+          input.zone ?? null,
+          input.capacity !== undefined,
+          input.capacity ?? null,
+        ],
       );
       const row = rows[0];
       if (!row) throw new AppError("NOT_FOUND", "location not found");

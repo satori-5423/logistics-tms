@@ -205,6 +205,8 @@ describe.skipIf(!databaseReady)("locations and putaway", () => {
         warehouseId: fixture.warehouseId,
         code: "  A-01  ",
         name: "  Aisle 1  ",
+        zone: "COLD",
+        capacity: 100,
       });
       expect(created.statusCode).toBe(201);
       const location = created.json();
@@ -212,6 +214,8 @@ describe.skipIf(!databaseReady)("locations and putaway", () => {
         warehouseId: fixture.warehouseId,
         code: "A-01",
         name: "Aisle 1",
+        zone: "COLD",
+        capacity: 100,
         active: true,
       });
 
@@ -242,9 +246,21 @@ describe.skipIf(!databaseReady)("locations and putaway", () => {
       const updated = await updateLocation(app, location.id, {
         code: "A-01B",
         name: "Aisle 1B",
+        zone: "DRY",
+        capacity: 20,
       });
       expect(updated.statusCode).toBe(200);
-      expect(updated.json()).toMatchObject({ code: "A-01B", name: "Aisle 1B", active: true });
+      expect(updated.json()).toMatchObject({
+        code: "A-01B",
+        name: "Aisle 1B",
+        zone: "DRY",
+        capacity: 20,
+        active: true,
+      });
+
+      const clearedCapacity = await updateLocation(app, location.id, { capacity: null });
+      expect(clearedCapacity.statusCode).toBe(200);
+      expect(clearedCapacity.json().capacity).toBeNull();
 
       const second = await createLocation(app, {
         warehouseId: fixture.warehouseId,
@@ -407,6 +423,14 @@ describe.skipIf(!databaseReady)("locations and putaway", () => {
       expect(
         (await createLocation(app, { warehouseId: fixture.warehouseId, code: " ", name: "A" }))
           .statusCode,
+      ).toBe(400);
+      expect(
+        (await createLocation(app, {
+          warehouseId: fixture.warehouseId,
+          code: "NEG",
+          name: "Negative",
+          capacity: -1,
+        })).statusCode,
       ).toBe(400);
       expect(
         (await createLocation(app, { warehouseId: fixture.warehouseId, code: "A", name: "" }))

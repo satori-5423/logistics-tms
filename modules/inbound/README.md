@@ -158,6 +158,26 @@ not idempotent retries.
 Components are returned to the empty-batch lot during disassembly because the
 original component batches cannot be reconstructed.
 
+## Item zones and putaway suggestions
+
+`inbound.item_zone_rule` stores one recommended zone per item. The routes are:
+
+- `GET /api/v1/inbound/item-zones?itemId=` (`warehouse:read`)
+- `PUT /api/v1/inbound/item-zones` (`warehouse:write`) - body
+  `{ itemId, zone }` (upsert)
+- `DELETE /api/v1/inbound/item-zones?itemId=` (`warehouse:write`)
+- `GET /api/v1/inbound/putaway/suggestions?warehouseId=&itemId=&quantity=`
+  (`warehouse:read`)
+
+Suggestions only include active locations in the warehouse whose remaining
+capacity can hold `quantity` (locations without a capacity are unlimited).
+They are ordered by: item zone match, finite capacity before unlimited, larger
+remaining capacity, then code. `currentUnits` is the sum of `qty_on_hand` for
+stock assigned to the location, and `remainingCapacity` is `capacity -
+currentUnits` (null for unlimited). `score` is `1,000,000` for a zone match plus
+the remaining capacity capped at `999,000` (unlimited contributes 0), so it
+mirrors the ordering. Without an item rule all locations have `zoneMatch: false`.
+
 ## Transfers
 
 `inbound.transfer` and `inbound.transfer_line` move stock between warehouses in
@@ -182,8 +202,8 @@ All operations are tenant scoped and audited.
 ## Locations and putaway
 
 `inbound.location` stores warehouse locations (`code` unique per warehouse,
-`name`, `active`) and `inbound.stock.location_id` points a stock lot at one
-location. The routes are:
+`name`, `zone`, optional `capacity`, `active`) and `inbound.stock.location_id`
+points a stock lot at one location. The routes are:
 
 - `GET /api/v1/inbound/locations?warehouseId=` (`warehouse:read`)
 - `POST /api/v1/inbound/locations` (`warehouse:write`) - body
@@ -362,6 +382,7 @@ because no other module consumes dock appointments yet.
 - `src/kits.test.ts` - kit definition and operation validation (no database).
 - `src/cycle-counts.test.ts` - cycle count payload and status validation (no database).
 - `src/locations.test.ts` - location and putaway payload validation (no database).
+- `src/putaway.test.ts` - item zone and suggestion query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -392,9 +413,12 @@ because no other module consumes dock appointments yet.
 - `src/cycle-counts.integration.test.ts` - snapshot creation, counting, submit,
   approve differences, availability blocking, cancel, repeat operations, tenant
   isolation and permissions.
-- `src/locations.integration.test.ts` - location CRUD/archive, stock assignment
-  and clearing, location filtering, cross-warehouse rejection, tenant isolation
-  and permissions.
+- `src/locations.integration.test.ts` - location CRUD/archive (with zone and
+  capacity), stock assignment and clearing, location filtering, cross-warehouse
+  rejection, tenant isolation and permissions.
+- `src/putaway.integration.test.ts` - item zone CRUD, zone/capacity ranking,
+  finite-before-unlimited ordering, capacity filtering, tenant isolation and
+  permissions.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant
   isolation and permissions.
