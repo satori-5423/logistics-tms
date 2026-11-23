@@ -14,6 +14,8 @@ function location(overrides: Partial<StockLocation>): StockLocation {
     warehouseId: "w1",
     code: "A-01",
     name: "Aisle A",
+    zone: "",
+    capacity: null,
     active: true,
     createdAt: "2026-12-12T00:00:00.000Z",
     ...overrides,

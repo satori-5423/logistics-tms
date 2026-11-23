@@ -138,8 +138,29 @@ export interface StockLocation {
   warehouseId: string;
   code: string;
   name: string;
+  zone: string;
+  capacity: number | null;
   active: boolean;
   createdAt: string;
+}
+
+export interface ItemZoneRule {
+  itemId: string;
+  itemName: string;
+  zone: string;
+  updatedAt: string;
+}
+
+export interface PutawaySuggestion {
+  locationId: string;
+  code: string;
+  name: string;
+  zone: string;
+  capacity: number | null;
+  currentUnits: number;
+  remainingCapacity: number | null;
+  zoneMatch: boolean;
+  score: number;
 }
 
 export type AsnStatus = "EXPECTED" | "PARTIAL" | "RECEIVED" | "CANCELLED";
@@ -695,10 +716,47 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         const suffix = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : "";
         return get<{ items: StockLocation[] }>(`/api/v1/inbound/locations${suffix}`);
       },
-      create: (input: { warehouseId: string; code: string; name: string }) =>
-        post<StockLocation>("/api/v1/inbound/locations", input),
-      update: (id: string, input: { code?: string; name?: string; active?: boolean }) =>
+      create: (input: {
+        warehouseId: string;
+        code: string;
+        name: string;
+        zone?: string;
+        capacity?: number | null;
+      }) => post<StockLocation>("/api/v1/inbound/locations", input),
+      update: (
+        id: string,
+        input: {
+          code?: string;
+          name?: string;
+          zone?: string;
+          capacity?: number | null;
+          active?: boolean;
+        },
+      ) =>
         request<StockLocation>("PATCH", `/api/v1/inbound/locations/${encodeURIComponent(id)}`, input),
+    },
+    putaway: {
+      listZones: (query: { itemId?: string } = {}) => {
+        const suffix = query.itemId ? `?itemId=${encodeURIComponent(query.itemId)}` : "";
+        return get<{ items: ItemZoneRule[] }>(`/api/v1/inbound/item-zones${suffix}`);
+      },
+      putZone: (input: { itemId: string; zone: string }) =>
+        request<ItemZoneRule>("PUT", "/api/v1/inbound/item-zones", input),
+      deleteZone: (itemId: string) =>
+        request<{ ok: boolean }>(
+          "DELETE",
+          `/api/v1/inbound/item-zones?itemId=${encodeURIComponent(itemId)}`,
+        ),
+      suggestions: (query: { warehouseId: string; itemId: string; quantity: number }) => {
+        const params = new URLSearchParams({
+          warehouseId: query.warehouseId,
+          itemId: query.itemId,
+          quantity: String(query.quantity),
+        });
+        return get<{ items: PutawaySuggestion[] }>(
+          `/api/v1/inbound/putaway/suggestions?${params.toString()}`,
+        );
+      },
     },
     inbound: {
       asns: {
