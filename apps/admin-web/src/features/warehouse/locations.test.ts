@@ -6,6 +6,8 @@ import {
   canAssignLocation,
   locationCode,
   locationsForWarehouse,
+  parseCapacityInput,
+  stockUnitsByLocation,
 } from "./locations.ts";
 
 function location(overrides: Partial<StockLocation>): StockLocation {
@@ -54,5 +56,45 @@ describe("location helpers", () => {
     expect(canAssignLocation(undefined)).toBe(false);
     expect(canAssignLocation(list[0]!)).toBe(true);
     expect(canAssignLocation(list[1]!)).toBe(false);
+  });
+});
+
+describe("parseCapacityInput", () => {
+  it("treats a blank value as unlimited capacity", () => {
+    expect(parseCapacityInput("")).toEqual({ valid: true, capacity: null });
+    expect(parseCapacityInput("   ")).toEqual({ valid: true, capacity: null });
+  });
+
+  it("accepts non-negative whole numbers", () => {
+    expect(parseCapacityInput("0")).toEqual({ valid: true, capacity: 0 });
+    expect(parseCapacityInput(" 120 ")).toEqual({ valid: true, capacity: 120 });
+  });
+
+  it("rejects fractions, negatives and text", () => {
+    for (const value of ["-1", "1.5", "abc", "1e3"]) {
+      expect(parseCapacityInput(value)).toEqual({ valid: false });
+    }
+  });
+});
+
+describe("stockUnitsByLocation", () => {
+  it("sums on-hand units per location and ignores unassigned stock", () => {
+    const row = (locationId: string | null, qtyOnHand: number) => ({
+      id: `s-${locationId ?? "none"}-${qtyOnHand}`,
+      warehouseId: "w1",
+      itemId: "i1",
+      itemName: "Item",
+      batch: null,
+      expiryDate: null,
+      qtyOnHand,
+      qtyAllocated: 0,
+      qtyAvailable: qtyOnHand,
+      locationId,
+    });
+    const stock = [row("l1", 3), row("l1", 4), row("l2", 1), row(null, 99)];
+    expect([...stockUnitsByLocation(stock).entries()].sort()).toEqual([
+      ["l1", 7],
+      ["l2", 1],
+    ]);
   });
 });

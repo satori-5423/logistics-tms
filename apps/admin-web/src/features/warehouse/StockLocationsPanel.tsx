@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -17,14 +17,19 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { StockLocation } from "@logistics/api-client";
 import type { Warehouse } from "@logistics/contracts";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
-import { canArchiveLocation, locationsForWarehouse } from "./locations.ts";
+import {
+  canArchiveLocation,
+  locationsForWarehouse,
+  parseCapacityInput,
+  stockUnitsByLocation,
+} from "./locations.ts";
 
 export interface StockLocationsPanelProps {
   locations: StockLocation[];
@@ -51,6 +56,11 @@ export default function StockLocationsPanel({
   const [formWarehouseId, setFormWarehouseId] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [zone, setZone] = useState("");
+  const [capacityText, setCapacityText] = useState("");
+  const [editTarget, setEditTarget] = useState<StockLocation | null>(null);
+  const [editZone, setEditZone] = useState("");
+  const [editCapacityText, setEditCapacityText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,18 +70,47 @@ export default function StockLocationsPanel({
   const warehouseNames = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.name]));
   const visible = warehouseId ? locationsForWarehouse(locations, warehouseId) : locations;
 
+  // Capacity usage needs every stock row, not just the page-level filter.
+  const stock = useQuery({ queryKey: ["stock", "by-location"], queryFn: () => api.stock.list() });
+  const unitsByLocation = useMemo(
+    () => stockUnitsByLocation(stock.data?.items ?? []),
+    [stock.data],
+  );
+
+  const capacity = parseCapacityInput(capacityText);
+  const editCapacity = parseCapacityInput(editCapacityText);
+
   const create = useMutation({
     mutationFn: () =>
       api.locations.create({
         warehouseId: formWarehouseId,
         code: code.trim(),
         name: name.trim(),
+        zone: zone.trim(),
+        capacity: capacity.valid ? capacity.capacity : null,
       }),
     onSuccess: async () => {
       setOpen(false);
       setCode("");
       setName("");
+      setZone("");
+      setCapacityText("");
       setNotice("warehouse.locations.created");
+      await queryClient.invalidateQueries({ queryKey: ["locations"] });
+    },
+  });
+
+  const update = useMutation({
+    mutationFn: () => {
+      if (!editTarget || !editCapacity.valid) throw new Error("invalid capacity");
+      return api.locations.update(editTarget.id, {
+        zone: editZone.trim(),
+        capacity: editCapacity.capacity,
+      });
+    },
+    onSuccess: async () => {
+      setEditTarget(null);
+      setNotice("warehouse.locations.updatedNotice");
       await queryClient.invalidateQueries({ queryKey: ["locations"] });
     },
   });
@@ -141,6 +180,17 @@ export default function StockLocationsPanel({
                     <Typography variant="caption" color="text.secondary">
                       {warehouseNames.get(location.warehouseId) ?? location.warehouseId}
                     </Typography>
+                    {location.zone ? <Chip size="small" variant="outlined" label={location.zone} /> : null}
+                    <Typography variant="caption" color="text.secondary">
+                      {location.capacity === null
+                        ? t("warehouse.locations.unitsValue", {
+                            units: unitsByLocation.get(location.id) ?? 0,
+                          })
+                        : t("warehouse.locations.capacityValue", {
+                            units: unitsByLocation.get(location.id) ?? 0,
+                            capacity: location.capacity,
+                          })}
+                    </Typography>
                     <Chip
                       size="small"
                       variant="outlined"
@@ -152,15 +202,31 @@ export default function StockLocationsPanel({
                       }
                     />
                   </Stack>
-                  {canWrite && canArchiveLocation(location) ? (
-                    <Button
-                      size="small"
-                      color="inherit"
-                      disabled={archive.isPending}
-                      onClick={() => archive.mutate(location.id)}
-                    >
-                      {t("warehouse.locations.archive")}
-                    </Button>
+                  {canWrite ? (
+                    <Stack direction="row" spacing={0.5}>
+                      <Button
+                        size="small"
+                        color="inherit"
+                        onClick={() => {
+                          setEditTarget(location);
+                          setEditZone(location.zone);
+                          setEditCapacityText(location.capacity === null ? "" : String(location.capacity));
+                          update.reset();
+                        }}
+                      >
+                        {t("warehouse.locations.edit")}
+                      </Button>
+                      {canArchiveLocation(location) ? (
+                        <Button
+                          size="small"
+                          color="inherit"
+                          disabled={archive.isPending}
+                          onClick={() => archive.mutate(location.id)}
+                        >
+                          {t("warehouse.locations.archive")}
+                        </Button>
+                      ) : null}
+                    </Stack>
                   ) : null}
                 </Stack>
               ))}
@@ -203,6 +269,24 @@ export default function StockLocationsPanel({
               required
               fullWidth
             />
+            <TextField
+              label={t("warehouse.locations.zone")}
+              value={zone}
+              onChange={(event) => setZone(event.target.value)}
+              fullWidth
+            />
+            <TextField
+              label={t("warehouse.locations.capacity")}
+              value={capacityText}
+              onChange={(event) => setCapacityText(event.target.value)}
+              type="number"
+              error={!capacity.valid}
+              helperText={
+                capacity.valid ? t("warehouse.locations.capacityHint") : t("warehouse.locations.capacityInvalid")
+              }
+              slotProps={{ htmlInput: { min: 0, step: 1 } }}
+              fullWidth
+            />
             {create.isError ? <ErrorBlock error={create.error} /> : null}
           </Stack>
         </DialogContent>
@@ -210,8 +294,51 @@ export default function StockLocationsPanel({
           <Button onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
           <Button
             variant="contained"
-            disabled={!formWarehouseId || !code.trim() || !name.trim() || create.isPending}
+            disabled={
+              !formWarehouseId || !code.trim() || !name.trim() || !capacity.valid || create.isPending
+            }
             onClick={() => create.mutate()}
+          >
+            {t("actions.save")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={editTarget !== null} onClose={() => setEditTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle>
+          {t("warehouse.locations.editTitle", { code: editTarget?.code ?? "" })}
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label={t("warehouse.locations.zone")}
+              value={editZone}
+              onChange={(event) => setEditZone(event.target.value)}
+              fullWidth
+            />
+            <TextField
+              label={t("warehouse.locations.capacity")}
+              value={editCapacityText}
+              onChange={(event) => setEditCapacityText(event.target.value)}
+              type="number"
+              error={!editCapacity.valid}
+              helperText={
+                editCapacity.valid
+                  ? t("warehouse.locations.capacityHint")
+                  : t("warehouse.locations.capacityInvalid")
+              }
+              slotProps={{ htmlInput: { min: 0, step: 1 } }}
+              fullWidth
+            />
+            {update.isError ? <ErrorBlock error={update.error} /> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditTarget(null)}>{t("actions.cancel")}</Button>
+          <Button
+            variant="contained"
+            disabled={!editCapacity.valid || update.isPending}
+            onClick={() => update.mutate()}
           >
             {t("actions.save")}
           </Button>

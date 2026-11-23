@@ -65,7 +65,17 @@
       "assigned": "已上架",
       "cleared": "库位已清空",
       "allWarehouses": "全部仓库",
-      "allLocations": "全部库位"
+      "allLocations": "全部库位",
+      "zone": "库区",
+      "capacity": "容量（件）",
+      "capacityHint": "整数件数；留空表示不限容量。",
+      "capacityInvalid": "请输入 0 或正整数，或留空。",
+      "edit": "编辑",
+      "editTitle": "编辑 {{code}}",
+      "updatedNotice": "库位已更新",
+      "unitsValue": "{{units}} 件",
+      "capacityValue": "{{units}} / {{capacity}} 件",
+      "unlimited": "不限"
     },
     "asns": {
       "title": "入库 / ASN",
@@ -114,6 +124,29 @@
       },
       "submit": "处置",
       "disposedNotice": "退货已处置"
+    },
+    "putaway": {
+      "zoneRules": "物料库区规则",
+      "zoneRulesHint": "上架建议优先匹配物料库区，其次比较剩余容量。",
+      "findLocation": "查找库位",
+      "dialogTitle": "查找上架库位",
+      "hint": "按评分从高到低列出剩余容量足够的启用库位。",
+      "quantityInvalid": "请输入正整数。",
+      "empty": "没有剩余容量足够的启用库位。",
+      "search": "查找",
+      "rank": "#",
+      "zone": "库区",
+      "capacity": "容量",
+      "remaining": "剩余",
+      "score": "评分",
+      "match": "库区匹配",
+      "noMatch": "其他库区",
+      "itemZone": "建议库区",
+      "addRule": "保存规则",
+      "delete": "删除",
+      "emptyRules": "暂无物料库区规则。",
+      "ruleSaved": "库区规则已保存",
+      "ruleDeleted": "库区规则已删除"
     }
   }
 }

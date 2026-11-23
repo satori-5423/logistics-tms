@@ -65,7 +65,17 @@
       "assigned": "配置しました",
       "cleared": "ロケーションを解除しました",
       "allWarehouses": "すべての倉庫",
-      "allLocations": "すべてのロケーション"
+      "allLocations": "すべてのロケーション",
+      "zone": "ゾーン",
+      "capacity": "容量（個）",
+      "capacityHint": "整数で入力。空欄は容量無制限。",
+      "capacityInvalid": "0 以上の整数を入力するか、空欄にしてください。",
+      "edit": "編集",
+      "editTitle": "{{code}} を編集",
+      "updatedNotice": "ロケーションを更新しました",
+      "unitsValue": "{{units}} 個",
+      "capacityValue": "{{units}} / {{capacity}} 個",
+      "unlimited": "無制限"
     },
     "asns": {
       "title": "入荷 / ASN",
@@ -114,6 +124,29 @@
       },
       "submit": "処分",
       "disposedNotice": "返品を処分しました"
+    },
+    "putaway": {
+      "zoneRules": "品目ゾーンルール",
+      "zoneRulesHint": "品目のゾーンに一致するロケーションを優先し、次に残容量で並びます。",
+      "findLocation": "ロケーションを検索",
+      "dialogTitle": "格納ロケーションの検索",
+      "hint": "残容量が足りる有効なロケーションをスコア順に表示します。",
+      "quantityInvalid": "正の整数を入力してください。",
+      "empty": "残容量が足りる有効なロケーションがありません。",
+      "search": "検索",
+      "rank": "#",
+      "zone": "ゾーン",
+      "capacity": "容量",
+      "remaining": "残り",
+      "score": "スコア",
+      "match": "ゾーン一致",
+      "noMatch": "別ゾーン",
+      "itemZone": "推奨ゾーン",
+      "addRule": "ルールを保存",
+      "delete": "削除",
+      "emptyRules": "品目ゾーンルールはまだありません。",
+      "ruleSaved": "ゾーンルールを保存しました",
+      "ruleDeleted": "ゾーンルールを削除しました"
     }
   }
 }

@@ -65,7 +65,17 @@
       "assigned": "Stock put away",
       "cleared": "Location cleared",
       "allWarehouses": "All warehouses",
-      "allLocations": "All locations"
+      "allLocations": "All locations",
+      "zone": "Zone",
+      "capacity": "Capacity (units)",
+      "capacityHint": "Whole units; leave empty for unlimited capacity.",
+      "capacityInvalid": "Enter 0 or a positive whole number, or leave empty.",
+      "edit": "Edit",
+      "editTitle": "Edit {{code}}",
+      "updatedNotice": "Location updated",
+      "unitsValue": "{{units}} units",
+      "capacityValue": "{{units}} / {{capacity}} units",
+      "unlimited": "Unlimited"
     },
     "asns": {
       "title": "Inbound / ASN",
@@ -114,6 +124,29 @@
       },
       "submit": "Dispose",
       "disposedNotice": "Return disposed"
+    },
+    "putaway": {
+      "zoneRules": "Item zone rules",
+      "zoneRulesHint": "Suggestions prefer locations in the item's zone, then the most remaining capacity.",
+      "findLocation": "Find location",
+      "dialogTitle": "Find putaway location",
+      "hint": "Suggestions list active locations with enough remaining capacity, highest score first.",
+      "quantityInvalid": "Enter a positive whole number.",
+      "empty": "No active location has enough remaining capacity.",
+      "search": "Find",
+      "rank": "#",
+      "zone": "Zone",
+      "capacity": "Capacity",
+      "remaining": "Remaining",
+      "score": "Score",
+      "match": "Zone match",
+      "noMatch": "Other zone",
+      "itemZone": "Preferred zone",
+      "addRule": "Save rule",
+      "delete": "Delete",
+      "emptyRules": "No item zone rules yet.",
+      "ruleSaved": "Zone rule saved",
+      "ruleDeleted": "Zone rule deleted"
     }
   }
 }

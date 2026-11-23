@@ -1,4 +1,5 @@
 import type { StockLocation } from "@logistics/api-client";
+import type { Stock } from "@logistics/contracts";
 
 export function locationsForWarehouse(
   locations: readonly StockLocation[],
@@ -28,4 +29,24 @@ export function canArchiveLocation(location: Pick<StockLocation, "active">): boo
 /** Stock can only be put away into an active location of its own warehouse. */
 export function canAssignLocation(location: StockLocation | undefined): boolean {
   return location !== undefined && location.active;
+}
+
+/** Capacity input is optional: empty means unlimited, anything else must be a whole number. */
+export type CapacityParse = { valid: true; capacity: number | null } | { valid: false };
+
+export function parseCapacityInput(text: string): CapacityParse {
+  const trimmed = text.trim();
+  if (trimmed === "") return { valid: true, capacity: null };
+  if (!/^\d+$/.test(trimmed)) return { valid: false };
+  return { valid: true, capacity: Number(trimmed) };
+}
+
+/** Units already stored in each location, used to show capacity usage. */
+export function stockUnitsByLocation(stock: readonly Stock[]): Map<string, number> {
+  const units = new Map<string, number>();
+  for (const row of stock) {
+    if (!row.locationId) continue;
+    units.set(row.locationId, (units.get(row.locationId) ?? 0) + row.qtyOnHand);
+  }
+  return units;
 }

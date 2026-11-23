@@ -23,7 +23,8 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+  useMutation: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null }),
+  useQuery: () => ({ data: { items: [] }, isLoading: false, isError: false, error: null }),
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
 }));
 
@@ -64,8 +65,8 @@ function location(overrides: Partial<StockLocation>): StockLocation {
     warehouseId: "w1",
     code: "A-01",
     name: "Aisle A",
-    zone: "",
-    capacity: null,
+    zone: "COLD",
+    capacity: 120,
     active: true,
     createdAt: "2026-12-12T00:00:00.000Z",
     ...overrides,
@@ -101,6 +102,9 @@ describe("StockLocationsPanel", () => {
     expect(html).toContain("A-01");
     expect(html).toContain("Aisle A");
     expect(html).toContain("Shanghai Main DC");
+    expect(html).toContain("COLD");
+    expect(html).toContain("warehouse.locations.capacityValue:0,120");
+    expect(html).toContain("warehouse.locations.edit");
     expect(html).toContain("warehouse.locations.active");
     expect(html).toContain("warehouse.locations.archived");
     expect(html).toContain("warehouse.locations.new");
@@ -117,6 +121,7 @@ describe("StockLocationsPanel", () => {
     const html = render(["warehouse:read"]);
     expect(html).not.toContain("warehouse.locations.new");
     expect(html).not.toContain(">warehouse.locations.archive<");
+    expect(html).not.toContain(">warehouse.locations.edit<");
   });
 
   it("shows the empty state", () => {

@@ -12,6 +12,7 @@ import { isForbidden } from "../features/orders/lib.ts";
 import AsnPanel from "../features/warehouse/AsnPanel.tsx";
 import AssignLocationDialog from "../features/warehouse/AssignLocationDialog.tsx";
 import CycleCountsPanel from "../features/warehouse/CycleCountsPanel.tsx";
+import PutawayPanel from "../features/warehouse/PutawayPanel.tsx";
 import ReturnsPanel from "../features/warehouse/ReturnsPanel.tsx";
 import StockLocationsPanel from "../features/warehouse/StockLocationsPanel.tsx";
 import { activeLocations, locationCode, locationsForWarehouse } from "../features/warehouse/locations.ts";
@@ -163,6 +164,12 @@ export default function StockPage() {
         warehouseId={filterWarehouseId}
         loading={locations.isLoading}
         error={locations.error}
+      />
+
+      <PutawayPanel
+        warehouses={warehouses.data?.items ?? []}
+        items={items.data?.items ?? []}
+        warehouseId={filterWarehouseId}
       />
 
       <AssignLocationDialog
