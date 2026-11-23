@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatPercentBp,
   hasSurchargeNote,
+  isIsoDate,
   isValidSurchargePeriod,
   surchargeRoute,
   toPercentBp,
@@ -42,5 +43,13 @@ describe("hasSurchargeNote", () => {
   it("requires non-whitespace note text", () => {
     expect(hasSurchargeNote("delivery fee")).toBe(true);
     expect(hasSurchargeNote("   ")).toBe(false);
+  });
+});
+
+describe("isIsoDate", () => {
+  it("requires a real YYYY-MM-DD date", () => {
+    expect(isIsoDate("2026-12-31")).toBe(true);
+    expect(isIsoDate("2026-12")).toBe(false);
+    expect(isIsoDate("2026-02-30")).toBe(false);
   });
 });

@@ -73,7 +73,7 @@
       "surchargePercent": "0 から 100 の割合を入力してください。",
       "surchargeIndex": "指数を選択してください。",
       "indexName": "指数名を入力してください。",
-      "indexPeriod": "期間を入力してください。",
+      "indexPeriod": "有効な日付（YYYY-MM-DD）を入力してください。",
       "indexPercent": "0 から 100 の割合を入力してください。",
       "settlementRange": "終了日は開始日より前にできません。",
       "surchargeNote": "備考を入力してください。"

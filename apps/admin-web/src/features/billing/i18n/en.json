@@ -73,7 +73,7 @@
       "surchargePercent": "Enter a percent between 0 and 100.",
       "surchargeIndex": "Choose an index.",
       "indexName": "Enter an index name.",
-      "indexPeriod": "Enter a period.",
+      "indexPeriod": "Enter a valid date (YYYY-MM-DD).",
       "indexPercent": "Enter a percent between 0 and 100.",
       "settlementRange": "The to date must not be before the from date.",
       "surchargeNote": "Note is required."

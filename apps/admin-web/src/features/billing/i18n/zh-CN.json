@@ -73,7 +73,7 @@
       "surchargePercent": "请输入 0 到 100 之间的百分比。",
       "surchargeIndex": "请选择指数。",
       "indexName": "请输入指数名称。",
-      "indexPeriod": "请输入周期。",
+      "indexPeriod": "请输入有效日期（YYYY-MM-DD）。",
       "indexPercent": "请输入 0 到 100 之间的百分比。",
       "settlementRange": "结束日期不能早于开始日期。",
       "surchargeNote": "请输入备注。"

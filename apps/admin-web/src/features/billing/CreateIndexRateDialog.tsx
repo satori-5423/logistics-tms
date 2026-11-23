@@ -13,7 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
-import { toPercentBp } from "./surcharges.ts";
+import { isIsoDate, toPercentBp } from "./surcharges.ts";
 
 export interface CreateIndexRateDialogProps {
   open: boolean;
@@ -32,7 +32,7 @@ export default function CreateIndexRateDialog({ open, onClose }: CreateIndexRate
   const create = useMutation({
     mutationFn: () => {
       const percentBp = toPercentBp(percent);
-      if (!name.trim() || !period.trim() || percentBp === null) {
+      if (!name.trim() || !isIsoDate(period) || percentBp === null) {
         throw new Error("invalid index rate");
       }
       return api.indexRates.create({ name: name.trim(), period: period.trim(), percentBp });
@@ -57,7 +57,7 @@ export default function CreateIndexRateDialog({ open, onClose }: CreateIndexRate
       setError("billing.errors.indexName");
       return;
     }
-    if (!period.trim()) {
+    if (!isIsoDate(period)) {
       setError("billing.errors.indexPeriod");
       return;
     }
@@ -82,10 +82,18 @@ export default function CreateIndexRateDialog({ open, onClose }: CreateIndexRate
           />
           <TextField
             required
+            type="date"
             label={t("billing.indexPeriod")}
             value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-            placeholder={t("billing.indexPeriodPlaceholder")}
+            onChange={(event) => {
+              setPeriod(event.target.value);
+              setError(null);
+            }}
+            error={error === "billing.errors.indexPeriod"}
+            helperText={
+              error === "billing.errors.indexPeriod" ? t("billing.errors.indexPeriod") : undefined
+            }
+            slotProps={{ inputLabel: { shrink: true } }}
           />
           <TextField
             required
