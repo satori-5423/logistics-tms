@@ -187,6 +187,8 @@
     "archiveConfirmTitle": "确认归档附加费？",
     "archiveConfirmBody": "归档后该规则不再应用于新费用，本页无法撤销。",
     "surchargeArchived": "附加费已归档",
-    "openRules": "规则"
+    "openRules": "规则",
+    "rateBasisLabel": "计费依据",
+    "surchargePercentModeLabel": "百分比模式"
   }
 }

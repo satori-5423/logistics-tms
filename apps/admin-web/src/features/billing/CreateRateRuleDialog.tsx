@@ -123,7 +123,7 @@ export default function CreateRateRuleDialog({
             <TextField
               select
               fullWidth
-              label={t("billing.rateBasis")}
+              label={t("billing.rateBasisLabel")}
               value={basis}
               onChange={(event) => setBasis(event.target.value as RateBasis)}
             >

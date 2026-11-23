@@ -107,7 +107,7 @@ export default function RateCardRulesDialog({
                     <TableRow>
                       <TableCell>{t("billing.ruleName")}</TableCell>
                       <TableCell>{t("billing.route")}</TableCell>
-                      <TableCell>{t("billing.rateBasis")}</TableCell>
+                      <TableCell>{t("billing.rateBasisLabel")}</TableCell>
                       <TableCell align="right">{t("billing.unitPrice")}</TableCell>
                       <TableCell align="right">{t("billing.minimumCharge")}</TableCell>
                       <TableCell align="right">{t("billing.priority")}</TableCell>

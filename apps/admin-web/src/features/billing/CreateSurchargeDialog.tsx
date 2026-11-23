@@ -179,7 +179,7 @@ export default function CreateSurchargeDialog({
             <Stack spacing={1.5}>
               <TextField
                 select
-                label={t("billing.surchargePercentMode")}
+                label={t("billing.surchargePercentModeLabel")}
                 value={percentMode}
                 onChange={(event) => setPercentMode(event.target.value as "DIRECT" | "INDEX")}
               >

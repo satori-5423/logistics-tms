@@ -187,6 +187,8 @@
     "archiveConfirmTitle": "この割増をアーカイブしますか？",
     "archiveConfirmBody": "アーカイブ後は新しい費用に適用されません。このページから元に戻せません。",
     "surchargeArchived": "割増をアーカイブしました",
-    "openRules": "ルール"
+    "openRules": "ルール",
+    "rateBasisLabel": "運賃基準",
+    "surchargePercentModeLabel": "割合モード"
   }
 }
