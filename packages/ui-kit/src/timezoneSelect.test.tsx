@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import TimezoneSelect, {
   createTimezoneChangeHandler,
+  ensureTimezoneOption,
   getTimezoneOptions,
 } from "./TimezoneSelect.tsx";
 import { uiKitResources } from "./resources.ts";
@@ -40,6 +41,27 @@ describe("getTimezoneOptions", () => {
   });
 });
 
+describe("ensureTimezoneOption", () => {
+  it("puts an unknown current value first without disturbing the base order", () => {
+    expect(ensureTimezoneOption(["UTC", "Asia/Shanghai"], "Asia/Calcutta")).toEqual([
+      "Asia/Calcutta",
+      "UTC",
+      "Asia/Shanghai",
+    ]);
+  });
+
+  it("keeps the base order when the value is already present", () => {
+    expect(ensureTimezoneOption(["UTC", "Asia/Shanghai"], "Asia/Shanghai")).toEqual([
+      "UTC",
+      "Asia/Shanghai",
+    ]);
+  });
+
+  it("leaves the list unchanged for an empty value", () => {
+    expect(ensureTimezoneOption(["UTC", "Asia/Shanghai"], "")).toEqual(["UTC", "Asia/Shanghai"]);
+  });
+});
+
 describe("createTimezoneChangeHandler", () => {
   it("forwards a selected value and ignores clearing", () => {
     const onChange = vi.fn();
@@ -58,6 +80,12 @@ describe("TimezoneSelect", () => {
     expect(html).toContain("Asia/Shanghai");
     expect(html).toContain("Time zone");
     expect(html).toContain('aria-label="Time zone"');
+    expect(html).toContain('role="combobox"');
+  });
+
+  it("keeps an alias value visible when it is not in the supported list", () => {
+    const html = renderSelect(<TimezoneSelect value="Asia/Calcutta" onChange={() => undefined} />);
+    expect(html).toContain("Asia/Calcutta");
   });
 
   it("supports a custom accessible label and disabled state", () => {

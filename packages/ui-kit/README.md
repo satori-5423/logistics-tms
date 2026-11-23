@@ -39,8 +39,9 @@ always includes `UTC`, and falls back to a small common-zone list when the runti
 
 Props: `value`, `onChange`, optional `label`, `placeholder`, `ariaLabel`, `disabled`, `fullWidth` and `size`. Default
 label/placeholder/no-options copy comes from the `timeZone.*` keys in the ui-kit bundle. Clearing the Autocomplete does
-not call `onChange`; consumers keep the last valid zone until they select another. The component is not wired into a
-page yet.
+not call `onChange`; consumers keep the last valid zone until they select another. If the current value is not in the
+runtime list (for example an alias such as `Asia/Calcutta`), it is prepended as the first option so the input never
+renders blank. The component is not wired into a page yet.
 
 ## Error views and boundary
 

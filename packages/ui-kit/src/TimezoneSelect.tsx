@@ -43,6 +43,16 @@ export function createTimezoneChangeHandler(
   };
 }
 
+/**
+ * Keeps a persisted/alias time zone visible even when the runtime's
+ * `Intl.supportedValuesOf` list does not contain it. The current value becomes
+ * the first option; the base list keeps its sorted contract.
+ */
+export function ensureTimezoneOption(options: readonly string[], value: string): string[] {
+  if (!value || options.includes(value)) return [...options];
+  return [value, ...options];
+}
+
 export interface TimezoneSelectProps {
   value: string;
   onChange: (value: string) => void;
@@ -65,7 +75,8 @@ export default function TimezoneSelect({
   size = "medium",
 }: TimezoneSelectProps) {
   const { t } = useTranslation();
-  const options = useMemo(() => getTimezoneOptions(), []);
+  const baseOptions = useMemo(() => getTimezoneOptions(), []);
+  const options = useMemo(() => ensureTimezoneOption(baseOptions, value), [baseOptions, value]);
   const handleChange = useMemo(() => createTimezoneChangeHandler(onChange), [onChange]);
   const resolvedLabel = label ?? t("timeZone.label");
 
