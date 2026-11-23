@@ -22,6 +22,7 @@ import CreateRateCardDialog from "./CreateRateCardDialog.tsx";
 import { customerLabel } from "./lookup.ts";
 import { rateCardActions, rateCardPeriod, type RateCardAction } from "./rate-cards.ts";
 import RateCardRulesDialog from "./RateCardRulesDialog.tsx";
+import RateCardRulesButton from "./RateCardRulesButton.tsx";
 import RateCardStatusChip from "./RateCardStatusChip.tsx";
 
 const ACTION_LABELS: Record<RateCardAction, string> = {
@@ -110,6 +111,7 @@ export default function RateCardsPanel() {
                     <TableCell sx={{ whiteSpace: "nowrap" }}>{rateCardPeriod(card)}</TableCell>
                     <TableCell align="right">
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end" flexWrap="wrap" useFlexGap>
+                        <RateCardRulesButton onOpen={() => setSelectedId(card.id)} />
                         {canWrite
                           ? rateCardActions(card.status).map((kind) => (
                               <Button

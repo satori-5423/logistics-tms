@@ -186,6 +186,7 @@
     "settlementsEmpty": "運送会社費用はありません",
     "archiveConfirmTitle": "この割増をアーカイブしますか？",
     "archiveConfirmBody": "アーカイブ後は新しい費用に適用されません。このページから元に戻せません。",
-    "surchargeArchived": "割増をアーカイブしました"
+    "surchargeArchived": "割増をアーカイブしました",
+    "openRules": "ルール"
   }
 }

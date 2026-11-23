@@ -186,6 +186,7 @@
     "settlementsEmpty": "No carrier costs found",
     "archiveConfirmTitle": "Archive this surcharge?",
     "archiveConfirmBody": "Archived rules stop applying to new charges. This cannot be undone from this page.",
-    "surchargeArchived": "Surcharge archived"
+    "surchargeArchived": "Surcharge archived",
+    "openRules": "Rules"
   }
 }

@@ -186,6 +186,7 @@
     "settlementsEmpty": "暂无承运商费用",
     "archiveConfirmTitle": "确认归档附加费？",
     "archiveConfirmBody": "归档后该规则不再应用于新费用，本页无法撤销。",
-    "surchargeArchived": "附加费已归档"
+    "surchargeArchived": "附加费已归档",
+    "openRules": "规则"
   }
 }
