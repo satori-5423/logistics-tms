@@ -22,6 +22,7 @@ import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { fetchAllCustomers } from "./aging.ts";
 import CreateIndexRateDialog from "./CreateIndexRateDialog.tsx";
 import CreateSurchargeDialog from "./CreateSurchargeDialog.tsx";
+import SurchargeArchiveDialog from "./SurchargeArchiveDialog.tsx";
 import { formatPercentBp, surchargeRoute } from "./surcharges.ts";
 import SurchargeValue from "./SurchargeValue.tsx";
 import { customerLabel } from "./lookup.ts";
@@ -33,6 +34,8 @@ export default function SurchargesPanel() {
   const canWrite = hasPermission(principal, "billing:write");
   const [surchargeOpen, setSurchargeOpen] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<SurchargeRule | null>(null);
+  const [archivedNotice, setArchivedNotice] = useState(false);
 
   const surcharges = useQuery({ queryKey: ["surcharges"], queryFn: () => api.surcharges.list() });
   const indexRates = useQuery({ queryKey: ["indexRates"], queryFn: () => api.indexRates.list() });
@@ -44,6 +47,8 @@ export default function SurchargesPanel() {
   const archive = useMutation({
     mutationFn: (rule: SurchargeRule) => api.surcharges.archive(rule.id),
     onSuccess: async () => {
+      setArchiveTarget(null);
+      setArchivedNotice(true);
       await queryClient.invalidateQueries({ queryKey: ["surcharges"] });
     },
   });
@@ -66,6 +71,9 @@ export default function SurchargesPanel() {
         ) : null}
       </Stack>
 
+      {archivedNotice ? (
+        <Alert severity="success">{t("billing.surchargeArchived")}</Alert>
+      ) : null}
       <Typography variant="subtitle2">{t("billing.surcharges")}</Typography>
       {surcharges.isError ? (
         <ErrorBlock error={surcharges.error} />
@@ -120,7 +128,10 @@ export default function SurchargesPanel() {
                         {rule.active ? (
                           <Button
                             size="small"
-                            onClick={() => archive.mutate(rule)}
+                            onClick={() => {
+                              setArchivedNotice(false);
+                              setArchiveTarget(rule);
+                            }}
                             disabled={archive.isPending}
                           >
                             {t("billing.archive")}
@@ -173,6 +184,12 @@ export default function SurchargesPanel() {
 
       {!canWrite ? <Alert severity="info">{t("billing.readOnlySurcharges")}</Alert> : null}
 
+      <SurchargeArchiveDialog
+        open={archiveTarget !== null}
+        busy={archive.isPending}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() => archive.mutate(archiveTarget!)}
+      />
       <CreateSurchargeDialog
         open={surchargeOpen}
         customers={customers.data ?? []}

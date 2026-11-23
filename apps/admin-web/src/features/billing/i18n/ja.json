@@ -180,6 +180,9 @@
     "settlementConfirm": "{{waybill}} の精算ステータスを更新しますか？",
     "paymentReference": "支払参照番号",
     "settlementSaved": "精算ステータスを更新しました",
-    "settlementsEmpty": "運送会社費用はありません"
+    "settlementsEmpty": "運送会社費用はありません",
+    "archiveConfirmTitle": "この割増をアーカイブしますか？",
+    "archiveConfirmBody": "アーカイブ後は新しい費用に適用されません。このページから元に戻せません。",
+    "surchargeArchived": "割増をアーカイブしました"
   }
 }

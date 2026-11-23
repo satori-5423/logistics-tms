@@ -180,6 +180,9 @@
     "settlementConfirm": "Update settlement for {{waybill}}?",
     "paymentReference": "Payment reference",
     "settlementSaved": "Settlement updated",
-    "settlementsEmpty": "No carrier costs found"
+    "settlementsEmpty": "No carrier costs found",
+    "archiveConfirmTitle": "Archive this surcharge?",
+    "archiveConfirmBody": "Archived rules stop applying to new charges. This cannot be undone from this page.",
+    "surchargeArchived": "Surcharge archived"
   }
 }
