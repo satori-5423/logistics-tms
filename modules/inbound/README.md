@@ -178,6 +178,21 @@ currentUnits` (null for unlimited). `score` is `1,000,000` for a zone match plus
 the remaining capacity capped at `999,000` (unlimited contributes 0), so it
 mirrors the ordering. Without an item rule all locations have `zoneMatch: false`.
 
+## ABC classification
+
+`GET /api/v1/inbound/item-abc?warehouseId=&days=90` (`warehouse:read`) classifies
+items by outbound quantity from `inbound.batch_movement`:
+
+- only negative movements (allocation commit, transfer out, kit consumption,
+  negative adjustments/cycle counts, etc.) inside the rolling `days` window
+  count; positive receipts are ignored;
+- items are sorted by quantity descending (item id breaks ties) and the total is
+  accumulated: items starting below 80% cumulative are `A`, below 95% are `B`,
+  the rest are `C`;
+- zero-outbound items are omitted. `share` is the item percentage of the total,
+  rounded to 2 decimals. `days` defaults to 90 and must be 1..365; the warehouse
+  filter is optional and all queries are tenant scoped.
+
 ## Transfers
 
 `inbound.transfer` and `inbound.transfer_line` move stock between warehouses in
@@ -397,6 +412,7 @@ because no other module consumes dock appointments yet.
 - `src/cycle-counts.test.ts` - cycle count payload and status validation (no database).
 - `src/locations.test.ts` - location and putaway payload validation (no database).
 - `src/putaway.test.ts` - item zone and suggestion query validation (no database).
+- `src/item-abc.test.ts` - ABC query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -433,6 +449,9 @@ because no other module consumes dock appointments yet.
 - `src/putaway.integration.test.ts` - item zone CRUD, zone/capacity ranking,
   finite-before-unlimited ordering, capacity filtering, tenant isolation and
   permissions.
+- `src/item-abc.integration.test.ts` - ABC thresholds from signed movements,
+  warehouse/day filters, positive-movement exclusion, tenant isolation and
+  validation.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant
   isolation and permissions.

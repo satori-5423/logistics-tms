@@ -81,6 +81,12 @@ import {
   PutItemZoneInputSchema,
 } from "./putaway.ts";
 import {
+  ABC_DEFAULT_DAYS,
+  ABC_MAX_DAYS,
+  ItemAbcQuerySchema,
+  ItemAbcService,
+} from "./item-abc.ts";
+import {
   AsnService,
   CreateAsnInputSchema,
   ListAsnsQuerySchema,
@@ -117,6 +123,9 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
   const putaway = new PutawayService(ctx.db, (tenantId, ids) =>
+    ctx.ports.mdm.itemNames(tenantId, ids),
+  );
+  const itemAbc = new ItemAbcService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
 
@@ -376,6 +385,21 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
         query.itemId,
         Number(query.quantity),
       );
+      return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/item-abc",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(ItemAbcQuerySchema, request.query);
+      const days = query.days === undefined ? ABC_DEFAULT_DAYS : Number(query.days);
+      if (days > ABC_MAX_DAYS) {
+        throw new AppError("VALIDATION_FAILED", `days must be between 1 and ${ABC_MAX_DAYS}`);
+      }
+      const items = await itemAbc.report(tenantId, query.warehouseId, days);
       return { items };
     },
   );
