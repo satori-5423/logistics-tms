@@ -3,6 +3,7 @@ import type { Order } from "@logistics/contracts";
 import { ApiError } from "@logistics/api-client";
 import {
   canApproveOrder,
+  canEditPriority,
   canRejectOrder,
   clampPage,
   errorCodeOf,
@@ -10,8 +11,12 @@ import {
   hasActiveFilters,
   isEligible,
   isForbidden,
+  isPriorityChange,
   isRejectReasonValid,
+  MAX_ORDER_PRIORITY,
   MAX_REJECT_REASON,
+  parsePriorityInput,
+  summarizeAllocation,
   toRejectInput,
   MAX_SEARCH_LENGTH,
   normalizeSearchTerm,
@@ -189,5 +194,42 @@ describe("order approval", () => {
     expect(toRejectInput("   ")).toEqual({});
     expect(toRejectInput("  price mismatch ")).toEqual({ reason: "price mismatch" });
     expect(toRejectInput("x".repeat(MAX_REJECT_REASON + 1))).toBeNull();
+  });
+});
+
+describe("order priority", () => {
+  it("only allows priority edits while the order is CREATED", () => {
+    expect(canEditPriority({ status: "CREATED" })).toBe(true);
+    for (const status of ["DRAFT", "PENDING_APPROVAL", "ALLOCATED", "SHIPPED", "DELIVERED", "CANCELLED"] as const) {
+      expect(canEditPriority({ status })).toBe(false);
+    }
+  });
+
+  it("parses integers from 0 to the backend maximum", () => {
+    expect(parsePriorityInput("0")).toBe(0);
+    expect(parsePriorityInput(" 42 ")).toBe(42);
+    expect(parsePriorityInput(String(MAX_ORDER_PRIORITY))).toBe(MAX_ORDER_PRIORITY);
+    expect(parsePriorityInput(String(MAX_ORDER_PRIORITY + 1))).toBeNull();
+    expect(parsePriorityInput("-1")).toBeNull();
+    expect(parsePriorityInput("1.5")).toBeNull();
+    expect(parsePriorityInput("")).toBeNull();
+    expect(parsePriorityInput("abc")).toBeNull();
+  });
+
+  it("detects real changes against the stored priority", () => {
+    expect(isPriorityChange({ priority: 3 }, 3)).toBe(false);
+    expect(isPriorityChange({ priority: undefined }, 0)).toBe(false);
+    expect(isPriorityChange({ priority: 3 }, 4)).toBe(true);
+    expect(isPriorityChange({ priority: 3 }, null)).toBe(false);
+  });
+
+  it("summarizes an allocate-batch response", () => {
+    expect(summarizeAllocation({ allocated: [{}, {}], skipped: [] })).toEqual({ allocated: 2, skipped: [] });
+    expect(
+      summarizeAllocation({
+        allocated: [],
+        skipped: [{ id: "o1", reference: "ORD-1", reason: "insufficient stock" }],
+      }),
+    ).toEqual({ allocated: 0, skipped: [{ id: "o1", reference: "ORD-1", reason: "insufficient stock" }] });
   });
 });

@@ -92,7 +92,20 @@
       "CONFLICT": "レコードが更新されました。再読み込みしてください",
       "UNPROCESSABLE": "現在のステータスでは実行できません",
       "INTERNAL": "サーバーエラー"
-    }
+    },
+    "priority": "優先度",
+    "priorityHint": "0〜100。数値が大きいほど先に引き当てます。",
+    "priorityInvalid": "0〜100 の整数を入力してください。",
+    "prioritySave": "優先度を保存",
+    "prioritySaved": "優先度を保存しました",
+    "allocateByPriority": "優先度順に引き当て",
+    "allocateByPriorityTitle": "優先度順に引き当て",
+    "allocateByPriorityBody": "作成済みの全受注に、優先度の高い順で在庫を引き当てます。在庫不足の受注はスキップされます。",
+    "allocateByPriorityConfirm": "引き当てる",
+    "allocationResultTitle": "優先度順の引き当て結果",
+    "allocationSummary": "成功 {{allocated}} 件、スキップ {{skipped}} 件",
+    "allocationSkippedTitle": "スキップした受注",
+    "allocationSkippedLine": "{{reference}}：{{reason}}"
   },
   "status": {
     "DRAFT": "下書き",

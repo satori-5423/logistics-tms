@@ -23,6 +23,7 @@ import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
 import RejectOrderDialog, { type RejectTarget } from "../features/orders/RejectOrderDialog.tsx";
 import CreateReturnDialog from "../features/warehouse/CreateReturnDialog.tsx";
+import OrderPriorityEditor from "../features/orders/OrderPriorityEditor.tsx";
 import OrderTimeline from "../features/orders/OrderTimeline.tsx";
 import {
   canApproveOrder,
@@ -168,6 +169,7 @@ export default function OrderDetailPage() {
               </Typography>
               <StatusChip status={data.status} />
             </Stack>
+            <OrderPriorityEditor order={data} />
             <Stack>
               <Typography variant="caption" color="text.secondary">
                 {t("orders.customer")}

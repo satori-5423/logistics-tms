@@ -24,7 +24,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { GridRowSelectionModel } from "@mui/x-data-grid";
 import type { Order, OrderStatus } from "@logistics/contracts";
 import { Page } from "@logistics/ui-kit";
-import { useAuth } from "../auth.tsx";
+import { hasPermission, useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
@@ -38,8 +38,10 @@ import {
   normalizeSearchTerm,
   ORDER_STATUSES,
   partitionForBatch,
+  summarizeAllocation,
   summarizeBatch,
   toOrdersListQuery,
+  type AllocationSummary,
   type BatchAction,
   type BatchOutcome,
   type BatchSummary,
@@ -70,7 +72,7 @@ const BATCH_LABEL_KEYS: Record<BatchAction, string> = {
 
 export default function OrdersPage() {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -83,6 +85,8 @@ export default function OrdersPage() {
   const [selected, setSelected] = useState<Map<string, Order>>(new Map());
   const [confirmAction, setConfirmAction] = useState<BatchAction | null>(null);
   const [batchResult, setBatchResult] = useState<BatchSummary | null>(null);
+  const [allocationResult, setAllocationResult] = useState<AllocationSummary | null>(null);
+  const [priorityOpen, setPriorityOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
@@ -107,6 +111,7 @@ export default function OrdersPage() {
 
   const rows = orders.data?.items ?? [];
   const total = orders.data?.total ?? 0;
+  const canWrite = hasPermission(principal, "orders:write");
 
   useEffect(() => {
     if (!orders.data) return;
@@ -197,6 +202,15 @@ export default function OrdersPage() {
     },
   });
 
+  const allocation = useMutation({
+    mutationFn: () => api.orders.allocateBatch(),
+    onSuccess: async (result) => {
+      setPriorityOpen(false);
+      setAllocationResult(summarizeAllocation(result));
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+
   function resetFilters() {
     setStatus("");
     setFilterCustomerId("");
@@ -237,10 +251,23 @@ export default function OrdersPage() {
       title={t("orders.title")}
       subtitle={t("orders.subtitle")}
       actions={
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} flexWrap="wrap">
           <Button startIcon={<RefreshIcon />} onClick={() => void orders.refetch()} disabled={orders.isFetching}>
             {t("actions.refresh")}
           </Button>
+          {canWrite ? (
+            <Button
+              variant="outlined"
+              disabled={allocation.isPending}
+              onClick={() => {
+                allocation.reset();
+                setAllocationResult(null);
+                setPriorityOpen(true);
+              }}
+            >
+              {t("orders.allocateByPriority")}
+            </Button>
+          ) : null}
           <Button variant="contained" startIcon={<AddIcon />} disabled={orders.isError} onClick={() => setOpen(true)}>
             {t("orders.newOrder")}
           </Button>
@@ -351,6 +378,29 @@ export default function OrdersPage() {
         )
       ) : null}
       {actionError && !cancelTarget ? <ApiErrorAlert error={actionError} /> : null}
+      {allocationResult ? (
+        <Alert
+          severity={allocationResult.skipped.length > 0 ? "warning" : "success"}
+          onClose={() => setAllocationResult(null)}
+          sx={{ mb: 2 }}
+        >
+          <AlertTitle>{t("orders.allocationResultTitle")}</AlertTitle>
+          {t("orders.allocationSummary", {
+            allocated: allocationResult.allocated,
+            skipped: allocationResult.skipped.length,
+          })}
+          {allocationResult.skipped.length > 0 ? (
+            <Stack spacing={0.5} sx={{ mt: 1 }}>
+              <Typography variant="subtitle2">{t("orders.allocationSkippedTitle")}</Typography>
+              {allocationResult.skipped.map((skip) => (
+                <Typography key={skip.id} variant="body2">
+                  {t("orders.allocationSkippedLine", { reference: skip.reference, reason: skip.reason })}
+                </Typography>
+              ))}
+            </Stack>
+          ) : null}
+        </Alert>
+      ) : null}
       {batchResult ? (
         <Alert
           severity={batchResult.failed > 0 ? "warning" : "success"}
@@ -490,6 +540,31 @@ export default function OrdersPage() {
             onClick={() => create.mutate()}
           >
             {t("orders.submit")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={priorityOpen}
+        onClose={() => {
+          if (!allocation.isPending) setPriorityOpen(false);
+        }}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>{t("orders.allocateByPriorityTitle")}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1}>
+            <Typography>{t("orders.allocateByPriorityBody")}</Typography>
+            {allocation.isError ? <ApiErrorAlert error={allocation.error} /> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPriorityOpen(false)} disabled={allocation.isPending}>
+            {t("actions.cancel")}
+          </Button>
+          <Button variant="contained" disabled={allocation.isPending} onClick={() => allocation.mutate()}>
+            {t("orders.allocateByPriorityConfirm")}
           </Button>
         </DialogActions>
       </Dialog>

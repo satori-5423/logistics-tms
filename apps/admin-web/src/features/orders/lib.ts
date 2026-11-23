@@ -53,6 +53,28 @@ export function canRejectOrder(order: Pick<Order, "status">): boolean {
 /** Matches the backend limit for the optional rejection reason. */
 export const MAX_REJECT_REASON = 500;
 
+/** Priority only influences the order in which CREATED orders get stock. */
+export const MIN_ORDER_PRIORITY = 0;
+export const MAX_ORDER_PRIORITY = 100;
+
+/** The API only accepts priority edits while the order waits for allocation. */
+export function canEditPriority(order: Pick<Order, "status">): boolean {
+  return order.status === "CREATED";
+}
+
+/** Parses the priority input; null means the value is not a valid 0..100 integer. */
+export function parsePriorityInput(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value >= MIN_ORDER_PRIORITY && value <= MAX_ORDER_PRIORITY ? value : null;
+}
+
+/** True when the parsed value differs from the stored priority. */
+export function isPriorityChange(order: Pick<Order, "priority">, value: number | null): boolean {
+  return value !== null && value !== (order.priority ?? 0);
+}
+
 export function isRejectReasonValid(reason: string): boolean {
   return reason.trim().length <= MAX_REJECT_REASON;
 }
@@ -62,6 +84,25 @@ export function toRejectInput(reason: string): { reason?: string } | null {
   const text = reason.trim();
   if (text.length > MAX_REJECT_REASON) return null;
   return text ? { reason: text } : {};
+}
+
+export interface AllocationSkip {
+  id: string;
+  reference: string;
+  reason: string;
+}
+
+export interface AllocationSummary {
+  allocated: number;
+  skipped: AllocationSkip[];
+}
+
+/** Folds the allocate-batch response into the counters the result alert shows. */
+export function summarizeAllocation(result: {
+  allocated: readonly unknown[];
+  skipped: readonly AllocationSkip[];
+}): AllocationSummary {
+  return { allocated: result.allocated.length, skipped: [...result.skipped] };
 }
 
 export interface BatchOutcome {

@@ -50,6 +50,7 @@ export default function OrdersGrid({
       field: "reference",
       headerName: t("orders.reference"),
       width: 170,
+      sortable: false,
       renderCell: (params) => (
         <Button
           size="small"
@@ -62,20 +63,29 @@ export default function OrdersGrid({
         </Button>
       ),
     },
-    { field: "customerName", headerName: t("orders.customer"), flex: 1, minWidth: 160 },
-    { field: "warehouseName", headerName: t("orders.warehouse"), flex: 1, minWidth: 160 },
+    { field: "customerName", headerName: t("orders.customer"), flex: 1, minWidth: 160, sortable: false },
+    { field: "warehouseName", headerName: t("orders.warehouse"), flex: 1, minWidth: 160, sortable: false },
     {
       field: "status",
       headerName: t("orders.status"),
       width: 130,
+      sortable: false,
       renderCell: (params) => <StatusChip status={params.row.status} />,
     },
-    { field: "lineCount", headerName: t("orders.lines"), width: 90 },
-    { field: "waybillNo", headerName: t("orders.waybill"), width: 160 },
+    {
+      field: "priority",
+      headerName: t("orders.priority"),
+      width: 110,
+      type: "number",
+      valueGetter: (_value, row) => row.priority ?? 0,
+    },
+    { field: "lineCount", headerName: t("orders.lines"), width: 90, sortable: false },
+    { field: "waybillNo", headerName: t("orders.waybill"), width: 160, sortable: false },
     {
       field: "createdAt",
       headerName: t("orders.createdAt"),
       width: 190,
+      sortable: false,
       valueGetter: (_value, row) => formatDateTime(row.createdAt, { locale: i18n.language }),
     },
     {
@@ -124,7 +134,6 @@ export default function OrdersGrid({
         loading={loading}
         checkboxSelection
         disableRowSelectionOnClick
-        disableColumnSorting
         rowSelectionModel={selection}
         onRowSelectionModelChange={onSelectionChange}
         paginationMode="server"

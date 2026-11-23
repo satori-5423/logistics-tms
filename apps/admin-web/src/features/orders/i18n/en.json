@@ -92,7 +92,20 @@
       "CONFLICT": "The record changed, reload and retry",
       "UNPROCESSABLE": "The action cannot be applied",
       "INTERNAL": "Server error"
-    }
+    },
+    "priority": "Priority",
+    "priorityHint": "0-100; higher values are allocated first.",
+    "priorityInvalid": "Enter a whole number from 0 to 100.",
+    "prioritySave": "Save priority",
+    "prioritySaved": "Priority saved",
+    "allocateByPriority": "Allocate by priority",
+    "allocateByPriorityTitle": "Allocate by priority",
+    "allocateByPriorityBody": "Allocates every CREATED order with stock, highest priority first. Orders without enough stock are skipped.",
+    "allocateByPriorityConfirm": "Allocate",
+    "allocationResultTitle": "Priority allocation",
+    "allocationSummary": "{{allocated}} allocated, {{skipped}} skipped",
+    "allocationSkippedTitle": "Skipped orders",
+    "allocationSkippedLine": "{{reference}}: {{reason}}"
   },
   "status": {
     "DRAFT": "Draft",

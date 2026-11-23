@@ -92,7 +92,20 @@
       "CONFLICT": "记录已变更，请刷新后重试",
       "UNPROCESSABLE": "当前状态无法执行该操作",
       "INTERNAL": "服务器错误"
-    }
+    },
+    "priority": "优先级",
+    "priorityHint": "0-100，数值越大越先分配库存。",
+    "priorityInvalid": "请输入 0 到 100 的整数。",
+    "prioritySave": "保存优先级",
+    "prioritySaved": "优先级已保存",
+    "allocateByPriority": "按优先级分配",
+    "allocateByPriorityTitle": "按优先级分配",
+    "allocateByPriorityBody": "按优先级从高到低为所有已创建订单分配库存；库存不足的订单会被跳过。",
+    "allocateByPriorityConfirm": "开始分配",
+    "allocationResultTitle": "按优先级分配结果",
+    "allocationSummary": "成功 {{allocated}} 单，跳过 {{skipped}} 单",
+    "allocationSkippedTitle": "跳过的订单",
+    "allocationSkippedLine": "{{reference}}：{{reason}}"
   },
   "status": {
     "DRAFT": "草稿",
