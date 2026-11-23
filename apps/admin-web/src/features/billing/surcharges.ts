@@ -25,3 +25,7 @@ export function surchargeRoute(origin: string | null, destination: string | null
 export function isValidSurchargePeriod(from: string, to: string): boolean {
   return !from || !to || from <= to;
 }
+
+export function hasSurchargeNote(note: string): boolean {
+  return note.trim().length > 0;
+}

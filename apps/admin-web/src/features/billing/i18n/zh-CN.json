@@ -72,7 +72,8 @@
       "indexName": "请输入指数名称。",
       "indexPeriod": "请输入周期。",
       "indexPercent": "请输入 0 到 100 之间的百分比。",
-      "settlementRange": "结束日期不能早于开始日期。"
+      "settlementRange": "结束日期不能早于开始日期。",
+      "surchargeNote": "请输入备注。"
     },
     "statementNo": "对账单编号",
     "asOf": "截止日期",

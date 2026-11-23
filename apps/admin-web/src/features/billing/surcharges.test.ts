@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatPercentBp,
+  hasSurchargeNote,
   isValidSurchargePeriod,
   surchargeRoute,
   toPercentBp,
@@ -34,5 +35,12 @@ describe("isValidSurchargePeriod", () => {
   it("rejects inverted date ranges", () => {
     expect(isValidSurchargePeriod("", "2026-12-31")).toBe(true);
     expect(isValidSurchargePeriod("2026-12-31", "2026-12-01")).toBe(false);
+  });
+});
+
+describe("hasSurchargeNote", () => {
+  it("requires non-whitespace note text", () => {
+    expect(hasSurchargeNote("delivery fee")).toBe(true);
+    expect(hasSurchargeNote("   ")).toBe(false);
   });
 });

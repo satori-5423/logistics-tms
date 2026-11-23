@@ -17,7 +17,7 @@ import type { CreateSurchargeRuleInput, IndexRate, SurchargeKind } from "@logist
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
 import { toMinorUnits } from "./rate-cards.ts";
-import { isValidSurchargePeriod, toPercentBp } from "./surcharges.ts";
+import { hasSurchargeNote, isValidSurchargePeriod, toPercentBp } from "./surcharges.ts";
 
 const CURRENCIES = ["CNY", "USD", "EUR", "JPY"] as const;
 
@@ -78,6 +78,10 @@ export default function CreateSurchargeDialog({
   }, [open]);
 
   function submit(): void {
+    if (!hasSurchargeNote(note)) {
+      setError("billing.errors.surchargeNote");
+      return;
+    }
     if (!isValidSurchargePeriod(validFrom, validTo)) {
       setError("billing.errors.surchargeDates");
       return;
@@ -227,11 +231,17 @@ export default function CreateSurchargeDialog({
             />
           </Stack>
           <TextField
+            required
             multiline
             minRows={2}
             label={t("billing.surchargeNote")}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setError(null);
+            }}
+            error={error === "billing.errors.surchargeNote"}
+            helperText={error === "billing.errors.surchargeNote" ? t(error) : undefined}
           />
           {error ? (
             <Typography variant="caption" color="error">

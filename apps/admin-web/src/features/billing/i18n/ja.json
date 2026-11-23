@@ -72,7 +72,8 @@
       "indexName": "指数名を入力してください。",
       "indexPeriod": "期間を入力してください。",
       "indexPercent": "0 から 100 の割合を入力してください。",
-      "settlementRange": "終了日は開始日より前にできません。"
+      "settlementRange": "終了日は開始日より前にできません。",
+      "surchargeNote": "備考を入力してください。"
     },
     "statementNo": "請求明細書番号",
     "asOf": "基準日",
