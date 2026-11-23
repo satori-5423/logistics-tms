@@ -31,6 +31,7 @@ user-visible string must come from `t()`.
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
 | `/orders`, `/orders/$orderId` | customer orders, drafts and approval submission, self-service order creation and reorder, tracking timeline and POD downloads |
 | `/notifications` | notification inbox with per-item and bulk mark-as-read |
+| `/appointments` | dock appointment booking, cancellation and status list |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
@@ -53,6 +54,12 @@ The order form can save a draft through `api.customer.orders.createDraft` while 
 direct create action. A `DRAFT` order can be edited with `updateDraft` and submitted with
 `submitDraft`; `PENDING_APPROVAL` orders are read-only and show the waiting notice, while a
 rejected draft shows the staff note returned in `approvalNote`.
+
+## Dock appointments
+
+`/appointments` lists the customer's dock bookings from `api.customer.appointments.list`.
+The page books a warehouse/dock/time window with `create` (optional carrier and waybill) and
+cancels `BOOKED` slots after confirmation with `cancel`, refreshing the list and showing a toast.
 
 ## Billing data
 

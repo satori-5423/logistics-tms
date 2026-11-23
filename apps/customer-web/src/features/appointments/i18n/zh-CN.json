@@ -1,0 +1,32 @@
+{
+  "nav": {
+    "appointments": "预约发货"
+  },
+  "appointments": {
+    "title": "预约发货",
+    "subtitle": "预约并管理装货月台时段",
+    "addAppointment": "预约月台",
+    "createTitle": "预约装货月台",
+    "warehouse": "仓库",
+    "dockCode": "月台编号",
+    "startsAt": "开始时间",
+    "endsAt": "结束时间",
+    "carrierName": "承运商",
+    "waybillNo": "运单号",
+    "cancel": "取消预约",
+    "empty": "暂无预约",
+    "status": {
+      "BOOKED": "已预约",
+      "CANCELLED": "已取消"
+    },
+    "requiredWarehouse": "请选择仓库。",
+    "requiredDock": "请输入月台编号。",
+    "requiredStart": "请选择开始时间。",
+    "requiredEnd": "请选择结束时间。",
+    "invalidRange": "结束时间必须晚于开始时间。",
+    "conflict": "该月台在所选时段已被预约。",
+    "confirmCancelTitle": "取消预约？",
+    "confirmCancelBody": "确定取消月台 {{dock}} 的预约？",
+    "cancelledNotice": "预约已取消。"
+  }
+}

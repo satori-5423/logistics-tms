@@ -1,0 +1,32 @@
+{
+  "nav": {
+    "appointments": "搬入予約"
+  },
+  "appointments": {
+    "title": "搬入予約",
+    "subtitle": "荷物の搬入用ドック枠を予約・管理します",
+    "addAppointment": "ドックを予約",
+    "createTitle": "ドックの予約",
+    "warehouse": "倉庫",
+    "dockCode": "ドック番号",
+    "startsAt": "開始時刻",
+    "endsAt": "終了時刻",
+    "carrierName": "運送会社",
+    "waybillNo": "送り状番号",
+    "cancel": "予約をキャンセル",
+    "empty": "予約はまだありません",
+    "status": {
+      "BOOKED": "予約済み",
+      "CANCELLED": "キャンセル済み"
+    },
+    "requiredWarehouse": "倉庫を選択してください。",
+    "requiredDock": "ドック番号を入力してください。",
+    "requiredStart": "開始時刻を選択してください。",
+    "requiredEnd": "終了時刻を選択してください。",
+    "invalidRange": "終了時刻は開始時刻より後にしてください。",
+    "conflict": "そのドックは選択した時間帯に既に予約されています。",
+    "confirmCancelTitle": "予約をキャンセルしますか？",
+    "confirmCancelBody": "ドック {{dock}} の予約をキャンセルしますか？",
+    "cancelledNotice": "予約をキャンセルしました。"
+  }
+}

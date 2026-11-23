@@ -1,0 +1,32 @@
+{
+  "nav": {
+    "appointments": "Appointments"
+  },
+  "appointments": {
+    "title": "Dock appointments",
+    "subtitle": "Book and manage loading dock slots for your shipments",
+    "addAppointment": "Book appointment",
+    "createTitle": "Book a dock appointment",
+    "warehouse": "Warehouse",
+    "dockCode": "Dock code",
+    "startsAt": "Starts at",
+    "endsAt": "Ends at",
+    "carrierName": "Carrier",
+    "waybillNo": "Waybill number",
+    "cancel": "Cancel appointment",
+    "empty": "No appointments booked yet",
+    "status": {
+      "BOOKED": "Booked",
+      "CANCELLED": "Cancelled"
+    },
+    "requiredWarehouse": "Select a warehouse.",
+    "requiredDock": "Enter a dock code.",
+    "requiredStart": "Choose a start time.",
+    "requiredEnd": "Choose an end time.",
+    "invalidRange": "The end time must be after the start time.",
+    "conflict": "That dock is already booked for this time range.",
+    "confirmCancelTitle": "Cancel appointment?",
+    "confirmCancelBody": "Cancel the booking for dock {{dock}}?",
+    "cancelledNotice": "Appointment cancelled."
+  }
+}
