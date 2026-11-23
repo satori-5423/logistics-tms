@@ -17,8 +17,10 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { Order } from "@logistics/contracts";
+import { useToast } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import { draftSavedToast } from "./draft-notice.ts";
 import {
   EMPTY_ORDER_DRAFT,
   orderCreateInput,
@@ -40,6 +42,7 @@ export interface OrderFormDialogProps {
 export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDialogProps) {
   const { t } = useTranslation();
   const { api } = useAuth();
+  const { showToast } = useToast();
   const [form, setForm] = useState<OrderDraft>(() => (draft ? orderToDraft(draft) : EMPTY_ORDER_DRAFT));
   const [issues, setIssues] = useState<OrderDraftIssues | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,6 +109,7 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
       const order = draft
         ? await api.customer.orders.updateDraft(draft.id, orderDraftUpdateInput(form))
         : await api.customer.orders.createDraft(orderCreateInput(form));
+      showToast(draftSavedToast(t("orders.form.draftSaved")));
       onSaved(order, "draft");
     } catch (value) {
       setError(value);

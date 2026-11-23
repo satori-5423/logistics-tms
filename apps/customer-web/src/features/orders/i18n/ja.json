@@ -1,4 +1,7 @@
 {
+  "actions": {
+    "close": "閉じる"
+  },
   "status": {
     "DRAFT": "下書き",
     "PENDING_APPROVAL": "承認待ち"
@@ -33,6 +36,7 @@
       "invalidDate": "有効な日付を入力してください。",
       "remarkTooLong": "備考は 2000 文字以内で入力してください。",
       "saveDraft": "下書きを保存",
+      "draftSaved": "下書きを保存しました。",
       "editDraftTitle": "下書きを編集",
       "submitApproval": "承認申請",
       "submitting": "送信中...",

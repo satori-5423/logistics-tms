@@ -1,4 +1,7 @@
 {
+  "actions": {
+    "close": "关闭"
+  },
   "status": {
     "DRAFT": "草稿",
     "PENDING_APPROVAL": "待审批"
@@ -33,6 +36,7 @@
       "invalidDate": "请输入有效日期。",
       "remarkTooLong": "备注不能超过 2000 个字符。",
       "saveDraft": "保存草稿",
+      "draftSaved": "草稿已保存。",
       "editDraftTitle": "编辑草稿",
       "submitApproval": "提交审批",
       "submitting": "提交中...",

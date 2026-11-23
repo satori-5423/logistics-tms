@@ -1,4 +1,7 @@
 {
+  "actions": {
+    "close": "Close"
+  },
   "status": {
     "DRAFT": "Draft",
     "PENDING_APPROVAL": "Waiting for approval"
@@ -33,6 +36,7 @@
       "invalidDate": "Enter a valid date.",
       "remarkTooLong": "Remark must be 2000 characters or fewer.",
       "saveDraft": "Save draft",
+      "draftSaved": "Draft saved.",
       "editDraftTitle": "Edit draft",
       "submitApproval": "Submit for approval",
       "submitting": "Submitting...",
