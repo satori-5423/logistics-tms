@@ -87,7 +87,8 @@
     "staff": "运营人员",
     "warehouse": "仓库操作员",
     "finance": "财务",
-    "customer": "客户"
+    "customer": "客户",
+    "partner": "合作方"
   },
   "errors": {
     "notFoundTitle": "页面不存在",

@@ -87,7 +87,8 @@
     "staff": "Operations staff",
     "warehouse": "Warehouse operator",
     "finance": "Finance",
-    "customer": "Customer"
+    "customer": "Customer",
+    "partner": "Partner"
   },
   "errors": {
     "notFoundTitle": "Page not found",

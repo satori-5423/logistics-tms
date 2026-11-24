@@ -87,7 +87,8 @@
     "staff": "オペレーション担当",
     "warehouse": "倉庫オペレーター",
     "finance": "財務",
-    "customer": "顧客"
+    "customer": "顧客",
+    "partner": "パートナー"
   },
   "errors": {
     "notFoundTitle": "ページが見つかりません",
