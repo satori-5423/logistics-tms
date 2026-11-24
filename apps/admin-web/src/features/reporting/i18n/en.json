@@ -22,7 +22,10 @@
     "errors": {
       "fromInvalid": "Enter a valid start date.",
       "toInvalid": "Enter a valid end date.",
-      "rangeInvalid": "The end date must not be before the start date."
+      "rangeInvalid": "The end date must not be before the start date.",
+      "savedViewName": "Enter a view name.",
+      "savedViewDuplicate": "A view with this name already exists.",
+      "savedViewLimit": "You can save up to 20 views."
     },
     "unrouted": "Not shipped",
     "tabs": {
@@ -45,6 +48,12 @@
     "kpiExceptions": "Exceptions",
     "kpiExceptionRate": "Exception rate",
     "exportPdf": "Export PDF",
-    "pdfExportFailed": "PDF export failed. Please try again."
+    "pdfExportFailed": "PDF export failed. Please try again.",
+    "savedViews": "Saved views",
+    "saveView": "Save view",
+    "viewName": "View name",
+    "applyView": "Apply",
+    "deleteView": "Delete",
+    "savedViewsEmpty": "No saved views yet"
   }
 }

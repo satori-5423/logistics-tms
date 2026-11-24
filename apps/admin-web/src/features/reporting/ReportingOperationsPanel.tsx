@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -29,19 +29,34 @@ import {
   type ReportingOperationsGroupByValue,
   type ReportingRangeError,
 } from "./report.ts";
+import type { ReportViewSelection } from "./saved-views.ts";
 
 interface PeriodDraft {
   from: string;
   to: string;
 }
 
-export default function ReportingOperationsPanel() {
+export interface ReportingOperationsPanelProps {
+  initial?: ReportViewSelection;
+  onViewChange?: (selection: ReportViewSelection) => void;
+}
+
+export default function ReportingOperationsPanel({
+  initial,
+  onViewChange,
+}: ReportingOperationsPanelProps) {
   const { t } = useTranslation();
   const { api } = useAuth();
-  const defaults = defaultReportingPeriod();
-  const [draft, setDraft] = useState<PeriodDraft>(defaults);
-  const [filters, setFilters] = useState<PeriodDraft>(defaults);
-  const [groupBy, setGroupBy] = useState<ReportingOperationsGroupByValue>("warehouse");
+  const initialPeriod = initial
+    ? { from: initial.from, to: initial.to }
+    : defaultReportingPeriod();
+  const [draft, setDraft] = useState<PeriodDraft>(initialPeriod);
+  const [filters, setFilters] = useState<PeriodDraft>(initialPeriod);
+  const [groupBy, setGroupBy] = useState<ReportingOperationsGroupByValue>(
+    initial && (REPORTING_OPERATIONS_GROUP_BYS as readonly string[]).includes(initial.groupBy)
+      ? (initial.groupBy as ReportingOperationsGroupByValue)
+      : "warehouse",
+  );
   const [rangeError, setRangeError] = useState<ReportingRangeError | null>(null);
 
   const operations = useQuery({
@@ -51,6 +66,10 @@ export default function ReportingOperationsPanel() {
   });
 
   const rows = operations.data?.rows ?? [];
+
+  useEffect(() => {
+    onViewChange?.({ from: filters.from, to: filters.to, groupBy });
+  }, [filters.from, filters.to, groupBy, onViewChange]);
 
   const exportCsv = useMutation({
     mutationFn: () => api.reporting.exportOperationsCsv({ ...filters, groupBy }),

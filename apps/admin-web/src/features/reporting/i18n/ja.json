@@ -22,7 +22,10 @@
     "errors": {
       "fromInvalid": "有効な開始日を入力してください。",
       "toInvalid": "有効な終了日を入力してください。",
-      "rangeInvalid": "終了日は開始日より前にできません。"
+      "rangeInvalid": "終了日は開始日より前にできません。",
+      "savedViewName": "ビュー名を入力してください。",
+      "savedViewDuplicate": "同じ名前のビューが既にあります。",
+      "savedViewLimit": "保存できるビューは 20 件までです。"
     },
     "unrouted": "未出荷",
     "tabs": {
@@ -45,6 +48,12 @@
     "kpiExceptions": "異常数",
     "kpiExceptionRate": "異常率",
     "exportPdf": "PDF 出力",
-    "pdfExportFailed": "PDF 出力に失敗しました。もう一度お試しください。"
+    "pdfExportFailed": "PDF 出力に失敗しました。もう一度お試しください。",
+    "savedViews": "保存済みビュー",
+    "saveView": "ビューを保存",
+    "viewName": "ビュー名",
+    "applyView": "適用",
+    "deleteView": "削除",
+    "savedViewsEmpty": "保存済みビューはありません"
   }
 }

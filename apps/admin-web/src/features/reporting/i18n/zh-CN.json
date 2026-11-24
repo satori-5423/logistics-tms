@@ -22,7 +22,10 @@
     "errors": {
       "fromInvalid": "请输入有效的开始日期。",
       "toInvalid": "请输入有效的结束日期。",
-      "rangeInvalid": "结束日期不能早于开始日期。"
+      "rangeInvalid": "结束日期不能早于开始日期。",
+      "savedViewName": "请输入视图名称。",
+      "savedViewDuplicate": "同名视图已存在。",
+      "savedViewLimit": "最多保存 20 个视图。"
     },
     "unrouted": "未发运",
     "tabs": {
@@ -45,6 +48,12 @@
     "kpiExceptions": "异常数",
     "kpiExceptionRate": "异常率",
     "exportPdf": "导出 PDF",
-    "pdfExportFailed": "PDF 导出失败，请重试。"
+    "pdfExportFailed": "PDF 导出失败，请重试。",
+    "savedViews": "已保存视图",
+    "saveView": "保存视图",
+    "viewName": "视图名称",
+    "applyView": "应用",
+    "deleteView": "删除",
+    "savedViewsEmpty": "暂无保存视图"
   }
 }
