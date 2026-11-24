@@ -27,6 +27,7 @@
     "conflict": "そのドックは選択した時間帯に既に予約されています。",
     "confirmCancelTitle": "予約をキャンセルしますか？",
     "confirmCancelBody": "ドック {{dock}} の予約をキャンセルしますか？",
-    "cancelledNotice": "予約をキャンセルしました。"
+    "cancelledNotice": "予約をキャンセルしました。",
+    "createdNotice": "予約を作成しました。"
   }
 }

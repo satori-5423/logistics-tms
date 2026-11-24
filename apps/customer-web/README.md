@@ -59,7 +59,8 @@ rejected draft shows the staff note returned in `approvalNote`.
 
 `/appointments` lists the customer's dock bookings from `api.customer.appointments.list`.
 The page books a warehouse/dock/time window with `create` (optional carrier and waybill) and
-cancels `BOOKED` slots after confirmation with `cancel`, refreshing the list and showing a toast.
+shows a success toast, then cancels `BOOKED` slots after confirmation with `cancel`, refreshing
+the list and showing another toast.
 
 ## Billing data
 

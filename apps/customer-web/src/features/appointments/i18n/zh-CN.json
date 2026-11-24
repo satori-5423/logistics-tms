@@ -27,6 +27,7 @@
     "conflict": "该月台在所选时段已被预约。",
     "confirmCancelTitle": "取消预约？",
     "confirmCancelBody": "确定取消月台 {{dock}} 的预约？",
-    "cancelledNotice": "预约已取消。"
+    "cancelledNotice": "预约已取消。",
+    "createdNotice": "预约已创建。"
   }
 }

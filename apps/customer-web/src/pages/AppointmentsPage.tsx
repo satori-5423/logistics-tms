@@ -8,6 +8,7 @@ import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import AppointmentList from "../features/appointments/AppointmentList.tsx";
 import CreateAppointmentDialog from "../features/appointments/CreateAppointmentDialog.tsx";
+import { appointmentCreatedToast } from "../features/appointments/notice.ts";
 
 export default function AppointmentsPage() {
   const { t } = useTranslation();
@@ -89,6 +90,7 @@ export default function AppointmentsPage() {
           onClose={() => setCreating(false)}
           onCreated={() => {
             setCreating(false);
+            showToast(appointmentCreatedToast(t("appointments.createdNotice")));
             void queryClient.invalidateQueries({ queryKey: ["customer-appointments"] });
           }}
         />

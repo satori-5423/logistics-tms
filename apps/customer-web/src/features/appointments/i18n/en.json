@@ -27,6 +27,7 @@
     "conflict": "That dock is already booked for this time range.",
     "confirmCancelTitle": "Cancel appointment?",
     "confirmCancelBody": "Cancel the booking for dock {{dock}}?",
-    "cancelledNotice": "Appointment cancelled."
+    "cancelledNotice": "Appointment cancelled.",
+    "createdNotice": "Appointment booked."
   }
 }
