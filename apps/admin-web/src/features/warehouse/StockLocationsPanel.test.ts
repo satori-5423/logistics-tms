@@ -32,7 +32,7 @@ vi.mock("@mui/icons-material/Add", () => ({ default: () => null }));
 
 vi.mock("@mui/material", async () => {
   const { createElement: h, forwardRef } = await import("react");
-  type Props = { children?: Parameters<typeof h>[2]; open?: boolean; label?: unknown };
+  type Props = { children?: Parameters<typeof h>[2]; open?: boolean; label?: unknown; id?: string };
   const withTag = (tag: string) => (props: Props) => h(tag, null, props.children);
   const Button = forwardRef((props: Props, _ref) => h("button", null, props.children));
   Button.displayName = "Button";
@@ -41,7 +41,7 @@ vi.mock("@mui/material", async () => {
   return {
     Alert: withTag("div"),
     Button,
-    Card: withTag("div"),
+    Card: (props: Props) => h("div", { id: props.id }, props.children),
     CardContent: withTag("div"),
     Chip,
     Dialog,
@@ -108,6 +108,7 @@ describe("StockLocationsPanel", () => {
     expect(html).toContain("warehouse.locations.active");
     expect(html).toContain("warehouse.locations.archived");
     expect(html).toContain("warehouse.locations.new");
+    expect(html).toContain('id="stock-locations"');
     expect(html).toContain("warehouse.locations.archive");
   });
 

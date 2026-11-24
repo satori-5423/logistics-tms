@@ -75,7 +75,11 @@
       "updatedNotice": "Location updated",
       "unitsValue": "{{units}} units",
       "capacityValue": "{{units}} / {{capacity}} units",
-      "unlimited": "Unlimited"
+      "unlimited": "Unlimited",
+      "manage": "Manage",
+      "warehouseRequired": "Warehouse is required",
+      "codeRequired": "Code is required",
+      "nameRequired": "Name is required"
     },
     "asns": {
       "title": "Inbound / ASN",

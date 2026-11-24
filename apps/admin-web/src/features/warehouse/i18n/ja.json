@@ -75,7 +75,11 @@
       "updatedNotice": "ロケーションを更新しました",
       "unitsValue": "{{units}} 個",
       "capacityValue": "{{units}} / {{capacity}} 個",
-      "unlimited": "無制限"
+      "unlimited": "無制限",
+      "manage": "管理",
+      "warehouseRequired": "倉庫を選択してください",
+      "codeRequired": "コードは必須です",
+      "nameRequired": "名前は必須です"
     },
     "asns": {
       "title": "入荷 / ASN",

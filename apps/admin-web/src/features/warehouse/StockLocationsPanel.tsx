@@ -26,6 +26,8 @@ import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
 import {
   canArchiveLocation,
+  LOCATIONS_SECTION_ID,
+  locationDraftErrors,
   locationsForWarehouse,
   parseCapacityInput,
   stockUnitsByLocation,
@@ -61,6 +63,7 @@ export default function StockLocationsPanel({
   const [editTarget, setEditTarget] = useState<StockLocation | null>(null);
   const [editZone, setEditZone] = useState("");
   const [editCapacityText, setEditCapacityText] = useState("");
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,6 +82,12 @@ export default function StockLocationsPanel({
 
   const capacity = parseCapacityInput(capacityText);
   const editCapacity = parseCapacityInput(editCapacityText);
+  const draftErrors = locationDraftErrors({
+    warehouseId: formWarehouseId,
+    code,
+    name,
+  });
+  const showDraftErrors = submitAttempted;
 
   const create = useMutation({
     mutationFn: () =>
@@ -125,7 +134,7 @@ export default function StockLocationsPanel({
 
   return (
     <>
-      <Card>
+      <Card id={LOCATIONS_SECTION_ID}>
         <CardContent>
           <Stack
             direction="row"
@@ -142,6 +151,7 @@ export default function StockLocationsPanel({
                 startIcon={<AddIcon />}
                 onClick={() => {
                   setFormWarehouseId(warehouseId);
+                  setSubmitAttempted(false);
                   setOpen(true);
                 }}
               >
@@ -246,6 +256,12 @@ export default function StockLocationsPanel({
               label={t("warehouse.warehouse")}
               value={formWarehouseId}
               onChange={(event) => setFormWarehouseId(event.target.value)}
+              error={showDraftErrors && draftErrors.warehouseId}
+              helperText={
+                showDraftErrors && draftErrors.warehouseId
+                  ? t("warehouse.locations.warehouseRequired")
+                  : undefined
+              }
               required
               fullWidth
             >
@@ -259,6 +275,12 @@ export default function StockLocationsPanel({
               label={t("warehouse.locations.code")}
               value={code}
               onChange={(event) => setCode(event.target.value)}
+              error={showDraftErrors && draftErrors.code}
+              helperText={
+                showDraftErrors && draftErrors.code
+                  ? t("warehouse.locations.codeRequired")
+                  : undefined
+              }
               required
               fullWidth
             />
@@ -266,6 +288,12 @@ export default function StockLocationsPanel({
               label={t("warehouse.locations.name")}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              error={showDraftErrors && draftErrors.name}
+              helperText={
+                showDraftErrors && draftErrors.name
+                  ? t("warehouse.locations.nameRequired")
+                  : undefined
+              }
               required
               fullWidth
             />
@@ -294,10 +322,18 @@ export default function StockLocationsPanel({
           <Button onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
           <Button
             variant="contained"
-            disabled={
-              !formWarehouseId || !code.trim() || !name.trim() || !capacity.valid || create.isPending
-            }
-            onClick={() => create.mutate()}
+            disabled={create.isPending}
+            onClick={() => {
+              setSubmitAttempted(true);
+              if (
+                !draftErrors.warehouseId &&
+                !draftErrors.code &&
+                !draftErrors.name &&
+                capacity.valid
+              ) {
+                create.mutate();
+              }
+            }}
           >
             {t("actions.save")}
           </Button>

@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -15,7 +26,12 @@ import CycleCountsPanel from "../features/warehouse/CycleCountsPanel.tsx";
 import PutawayPanel from "../features/warehouse/PutawayPanel.tsx";
 import ReturnsPanel from "../features/warehouse/ReturnsPanel.tsx";
 import StockLocationsPanel from "../features/warehouse/StockLocationsPanel.tsx";
-import { activeLocations, locationCode, locationsForWarehouse } from "../features/warehouse/locations.ts";
+import {
+  activeLocations,
+  locationCode,
+  locationsForWarehouse,
+  scrollToLocations,
+} from "../features/warehouse/locations.ts";
 
 export default function StockPage() {
   const { t } = useTranslation();
@@ -70,9 +86,18 @@ export default function StockPage() {
     {
       field: "locationId",
       headerName: t("warehouse.locations.column"),
-      width: 150,
-      valueGetter: (_value, row) =>
-        locationCode(row.locationId, allLocations) ?? t("warehouse.locations.none"),
+      width: 210,
+      sortable: false,
+      renderCell: (params) => (
+        <Stack direction="row" spacing={0.5} alignItems="center">
+          <Typography variant="body2">
+            {locationCode(params.row.locationId, allLocations) ?? t("warehouse.locations.none")}
+          </Typography>
+          <Button size="small" onClick={() => scrollToLocations()}>
+            {t("warehouse.locations.manage")}
+          </Button>
+        </Stack>
+      ),
     },
     ...(canWrite
       ? [

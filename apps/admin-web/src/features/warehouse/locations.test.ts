@@ -1,12 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StockLocation } from "@logistics/api-client";
 import {
   activeLocations,
   canArchiveLocation,
   canAssignLocation,
   locationCode,
+  isLocationDraftValid,
+  LOCATIONS_SECTION_ID,
+  locationDraftErrors,
   locationsForWarehouse,
   parseCapacityInput,
+  scrollToLocations,
   stockUnitsByLocation,
 } from "./locations.ts";
 
@@ -96,5 +100,43 @@ describe("stockUnitsByLocation", () => {
       ["l1", 7],
       ["l2", 1],
     ]);
+  });
+});
+
+describe("location draft validation", () => {
+  it("flags empty or whitespace-only required fields", () => {
+    expect(locationDraftErrors({ warehouseId: "", code: " ", name: "" })).toEqual({
+      warehouseId: true,
+      code: true,
+      name: true,
+    });
+    expect(locationDraftErrors({ warehouseId: "w1", code: "A-01", name: "Aisle A" })).toEqual({
+      warehouseId: false,
+      code: false,
+      name: false,
+    });
+  });
+
+  it("accepts a complete draft", () => {
+    expect(isLocationDraftValid({ warehouseId: "w1", code: "A-01", name: "Aisle A" })).toBe(true);
+    expect(isLocationDraftValid({ warehouseId: "w1", code: "", name: "Aisle A" })).toBe(false);
+  });
+});
+
+describe("scrollToLocations", () => {
+  it("scrolls the locations section into view", () => {
+    const scrollIntoView = vi.fn();
+    const getElementById = vi.fn(() => ({ scrollIntoView }));
+    vi.stubGlobal("document", { getElementById });
+    scrollToLocations();
+    expect(getElementById).toHaveBeenCalledWith(LOCATIONS_SECTION_ID);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    vi.unstubAllGlobals();
+  });
+
+  it("does nothing without a document", () => {
+    vi.stubGlobal("document", undefined);
+    expect(() => scrollToLocations()).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });

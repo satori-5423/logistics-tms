@@ -75,7 +75,11 @@
       "updatedNotice": "库位已更新",
       "unitsValue": "{{units}} 件",
       "capacityValue": "{{units}} / {{capacity}} 件",
-      "unlimited": "不限"
+      "unlimited": "不限",
+      "manage": "管理",
+      "warehouseRequired": "请选择仓库",
+      "codeRequired": "请填写库位编码",
+      "nameRequired": "请填写库位名称"
     },
     "asns": {
       "title": "入库 / ASN",
