@@ -96,6 +96,13 @@ that customer's records. Revoking a key takes effect immediately. Bound customer
 `GET/POST/DELETE /api/v1/customer/api-keys`; those endpoints force `roles=["customer"]` and the caller's `customer_id`,
 and only list or revoke keys for that customer. Unbound accounts receive `403`.
 
+**Partner API keys.** A `platform:admin` can create a tenant-scoped key with `roles=["partner"]` through
+`POST /api/v1/platform/api-keys`. Partner keys carry only `tracking:read` and `tracking:write`: they can call
+`POST /api/v1/tracking/events` and `GET /api/v1/tracking/:waybillNo` for waybills in the key's tenant, while orders,
+billing and platform administration routes return `403`. Authenticate with `Authorization: Bearer <token>`; the API
+shell does not currently accept `X-API-Key`. The key is valid until revoked, so rotate by creating a replacement and
+revoking the old key with `DELETE /api/v1/platform/api-keys/:id`.
+
 ### Customer team users
 
 Customer accounts can be grouped into a team under one customer. A team member whose
