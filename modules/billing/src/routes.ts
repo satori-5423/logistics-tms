@@ -25,6 +25,7 @@ import {
   parseQuery,
   principalOf,
   requireAuth,
+  requireCustomer,
   requirePermission,
   tenantOf,
 } from "@logistics/module-platform";
@@ -99,6 +100,8 @@ const PreviewInput = z.union([
   z.object({ orderId: OrderIdSchema }),
   CreateOrderInputSchema,
 ]);
+
+const CustomerOrderPreviewInput = CreateOrderInputSchema.omit({ customerId: true });
 
 const AgingQuery = z.object({
   asOf: DateOnlySchema.optional(),
@@ -583,6 +586,17 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
         return previews.previewByOrder(tenantId, body.orderId);
       }
       return previews.previewDraft(tenantId, body);
+    },
+  );
+
+  app.post(
+    "/api/v1/customer/orders/preview",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const customerId = requireCustomer(request);
+      const input = parseBody(CustomerOrderPreviewInput, request.body);
+      return previews.previewDraft(tenantId, { ...input, customerId });
     },
   );
 

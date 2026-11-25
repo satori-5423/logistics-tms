@@ -177,6 +177,14 @@ margin row or outbox event. The body is either `{ "orderId": "..." }` or a
   flat fallback with null card/rule ids and basis `FLAT`.
 - The endpoint requires `billing:write` but is read-only.
 
+`POST /api/v1/customer/orders/preview` is the customer-facing variant. It
+requires an authenticated customer account and takes the same draft body without
+`customerId`. The logged-in customer is always used, even if the body contains
+another id. It calls the same `ChargePreviewService.previewDraft`, returns a
+`FreightQuote`, and never writes charges, margin or events. Accounts without a
+bound customer receive `403`; unknown warehouses or items return `404`; no
+matching rate falls back to the flat fee.
+
 ## Carrier reconciliation
 
 `GET /api/v1/billing/carrier-reconciliation?from=&to=&carrierId=` is a
@@ -438,6 +446,7 @@ revenue is zero).
 | GET | `/api/v1/charges` | `billing:read`, or a bound customer | List charges |
 | POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
+| POST | `/api/v1/customer/orders/preview` | bound customer account | Customer draft order price preview |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
 | GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
 | GET | `/api/v1/billing/budgets` | `billing:read` | List budgets |
@@ -518,6 +527,8 @@ statement generation/locking and invoicing are staff-only.
   invalid transitions, scope activation, immutable history and permissions.
 - `src/charge-preview.integration.test.ts`: dry-run preview by order and draft
   input, fallback, 404, permissions and no-write assertions.
+- `src/customer-order-preview.integration.test.ts`: customer draft preview,
+  forced customer, flat fallback, validation, permissions and no side effects.
 - `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
   statements without invoices, default date and permissions.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
