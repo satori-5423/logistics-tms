@@ -166,6 +166,43 @@ export interface DockAppointment {
   createdAt: string;
 }
 
+export type PickWaveStatus = "OPEN" | "PICKING" | "COMPLETED" | "CANCELLED";
+
+export interface PickWave {
+  id: string;
+  warehouseId: string;
+  status: PickWaveStatus;
+  shipmentCount: number;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface PickWaveShipment {
+  id: string;
+  orderId: string;
+  waybillNo: string | null;
+  status: Shipment["status"];
+  lineCount: number;
+  quantity: number;
+  pickedQuantity: number;
+  packedQuantity: number;
+}
+
+export interface PickWaveItem {
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  pickedQuantity: number;
+  packedQuantity: number;
+}
+
+export interface PickWaveDetail extends PickWave {
+  shipments: PickWaveShipment[];
+  items: PickWaveItem[];
+}
+
 export interface PutawaySuggestion {
   locationId: string;
   code: string;
@@ -346,9 +383,7 @@ export interface CreateIndexRateInput {
   percentBp: number;
 }
 
-export type CarrierSettlementStatus = "PENDING" | "APPROVED" | "PAID" | "DISPUTED";
-
-export interface CarrierCostSettlement {
+export type CarrierSettlementStatus = "PENDING" | "APPROVED" | "PAID" | "DISPUTED";export interface CarrierCostSettlement {
   costId: string;
   orderId: string;
   waybillNo: string | null;
@@ -831,6 +866,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     },
     shipments: {
       list: () => get<{ items: Shipment[] }>("/api/v1/shipments"),
+    },
+    pickWaves: {
+      list: (query: { status?: PickWaveStatus; warehouseId?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, value);
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: PickWave[] }>(`/api/v1/pick-waves${suffix}`);
+      },
+      get: (id: string) => get<PickWaveDetail>(`/api/v1/pick-waves/${encodeURIComponent(id)}`),
+      create: (input: { warehouseId: string; shipmentIds: string[] }) =>
+        post<PickWaveDetail>("/api/v1/pick-waves", input),
+      start: (id: string) =>
+        post<PickWaveDetail>(`/api/v1/pick-waves/${encodeURIComponent(id)}/start`),
+      complete: (id: string) =>
+        post<PickWaveDetail>(`/api/v1/pick-waves/${encodeURIComponent(id)}/complete`),
+      cancel: (id: string) =>
+        request<PickWaveDetail>("PATCH", `/api/v1/pick-waves/${encodeURIComponent(id)}/cancel`),
     },
     waybills: {
       list: () => get<{ items: Waybill[] }>("/api/v1/waybills"),
