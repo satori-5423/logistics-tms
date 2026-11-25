@@ -105,7 +105,18 @@
     "allocationResultTitle": "Priority allocation",
     "allocationSummary": "{{allocated}} allocated, {{skipped}} skipped",
     "allocationSkippedTitle": "Skipped orders",
-    "allocationSkippedLine": "{{reference}}: {{reason}}"
+    "allocationSkippedLine": "{{reference}}: {{reason}}",
+    "split": "Split",
+    "splitTitle": "Split order",
+    "splitHint": "Move quantities into a new CREATED order. The original keeps the rest.",
+    "splitAvailable": "Available: {{quantity}}",
+    "splitMove": "Move",
+    "splitEmpty": "Move at least one unit to the new order.",
+    "splitInvalid": "Enter a whole number from 0 to the available quantity.",
+    "splitNoRemaining": "Leave at least one unit on the original order.",
+    "splitSubmit": "Split order",
+    "splitSuccess": "Split into {{reference}}",
+    "splitOpen": "Open"
   },
   "status": {
     "DRAFT": "Draft",

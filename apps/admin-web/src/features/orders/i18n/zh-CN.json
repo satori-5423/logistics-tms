@@ -105,7 +105,18 @@
     "allocationResultTitle": "按优先级分配结果",
     "allocationSummary": "成功 {{allocated}} 单，跳过 {{skipped}} 单",
     "allocationSkippedTitle": "跳过的订单",
-    "allocationSkippedLine": "{{reference}}：{{reason}}"
+    "allocationSkippedLine": "{{reference}}：{{reason}}",
+    "split": "拆分",
+    "splitTitle": "拆分订单",
+    "splitHint": "把部分数量移入一个新的已创建订单，原订单保留剩余数量。",
+    "splitAvailable": "可用数量：{{quantity}}",
+    "splitMove": "移出数量",
+    "splitEmpty": "请至少移出一个单位到新订单。",
+    "splitInvalid": "请输入 0 到可用数量之间的整数。",
+    "splitNoRemaining": "原订单至少保留一个单位。",
+    "splitSubmit": "拆分订单",
+    "splitSuccess": "已拆分为 {{reference}}",
+    "splitOpen": "打开"
   },
   "status": {
     "DRAFT": "草稿",

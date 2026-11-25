@@ -18,6 +18,7 @@ import {
   parsePriorityInput,
   summarizeAllocation,
   toRejectInput,
+  validateSplit,
   MAX_SEARCH_LENGTH,
   normalizeSearchTerm,
   ORDER_STATUSES,
@@ -231,5 +232,59 @@ describe("order priority", () => {
         skipped: [{ id: "o1", reference: "ORD-1", reason: "insufficient stock" }],
       }),
     ).toEqual({ allocated: 0, skipped: [{ id: "o1", reference: "ORD-1", reason: "insufficient stock" }] });
+  });
+});
+
+describe("validateSplit", () => {
+  const order = {
+    lines: [
+      { id: "l1", itemId: "i1", itemName: "Milk", quantity: 5, batch: null, expiryDate: null },
+      { id: "l2", itemId: "i2", itemName: "Cable", quantity: 4, batch: null, expiryDate: null },
+    ],
+  };
+
+  it("builds the payload from positive quantities only", () => {
+    expect(validateSplit(order, { l1: "2", l2: "0" })).toEqual({
+      ok: true,
+      lines: [{ lineId: "l1", quantity: 2 }],
+    });
+    expect(validateSplit(order, { l1: "2", l2: "3" })).toEqual({
+      ok: true,
+      lines: [
+        { lineId: "l1", quantity: 2 },
+        { lineId: "l2", quantity: 3 },
+      ],
+    });
+  });
+
+  it("treats blank inputs as zero", () => {
+    expect(validateSplit(order, { l1: "", l2: "1" })).toEqual({
+      ok: true,
+      lines: [{ lineId: "l2", quantity: 1 }],
+    });
+  });
+
+  it("rejects quantities above the line or non-integers", () => {
+    expect(validateSplit(order, { l1: "6" })).toEqual({ ok: false, reason: "invalid" });
+    expect(validateSplit(order, { l1: "1.5" })).toEqual({ ok: false, reason: "invalid" });
+    expect(validateSplit(order, { l1: "-1" })).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("requires at least one moved unit", () => {
+    expect(validateSplit(order, { l1: "0", l2: "" })).toEqual({ ok: false, reason: "empty" });
+  });
+
+  it("keeps at least one unit on the original order", () => {
+    expect(validateSplit(order, { l1: "5", l2: "4" })).toEqual({
+      ok: false,
+      reason: "noRemaining",
+    });
+    expect(validateSplit(order, { l1: "4", l2: "4" })).toEqual({
+      ok: true,
+      lines: [
+        { lineId: "l1", quantity: 4 },
+        { lineId: "l2", quantity: 4 },
+      ],
+    });
   });
 });

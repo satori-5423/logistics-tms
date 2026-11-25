@@ -105,7 +105,18 @@
     "allocationResultTitle": "優先度順の引き当て結果",
     "allocationSummary": "成功 {{allocated}} 件、スキップ {{skipped}} 件",
     "allocationSkippedTitle": "スキップした受注",
-    "allocationSkippedLine": "{{reference}}：{{reason}}"
+    "allocationSkippedLine": "{{reference}}：{{reason}}",
+    "split": "分割",
+    "splitTitle": "受注を分割",
+    "splitHint": "数量の一部を新しい CREATED 受注へ移します。元の受注には残りが残ります。",
+    "splitAvailable": "利用可能: {{quantity}}",
+    "splitMove": "移動数",
+    "splitEmpty": "少なくとも 1 単位を新しい受注へ移動してください。",
+    "splitInvalid": "0 から利用可能数までの整数を入力してください。",
+    "splitNoRemaining": "元の受注に少なくとも 1 単位を残してください。",
+    "splitSubmit": "分割する",
+    "splitSuccess": "{{reference}} に分割しました",
+    "splitOpen": "開く"
   },
   "status": {
     "DRAFT": "下書き",

@@ -86,6 +86,41 @@ export function toRejectInput(reason: string): { reason?: string } | null {
   return text ? { reason: text } : {};
 }
 
+export interface SplitLineInput {
+  lineId: string;
+  quantity: number;
+}
+
+export type SplitValidation =
+  | { ok: true; lines: SplitLineInput[] }
+  | { ok: false; reason: "invalid" | "empty" | "noRemaining" };
+
+/**
+ * Builds the split payload from the per-line inputs. Blank inputs count as zero;
+ * the original order must keep at least one unit so the API does not reject it.
+ */
+export function validateSplit(
+  order: Pick<Order, "lines">,
+  quantities: Record<string, string>,
+): SplitValidation {
+  const lines: SplitLineInput[] = [];
+  for (const line of order.lines) {
+    const raw = (quantities[line.id] ?? "0").trim();
+    if (raw === "") continue;
+    if (!/^\d+$/.test(raw)) return { ok: false, reason: "invalid" };
+    const quantity = Number(raw);
+    if (quantity > line.quantity) return { ok: false, reason: "invalid" };
+    if (quantity > 0) lines.push({ lineId: line.id, quantity });
+  }
+  if (lines.length === 0) return { ok: false, reason: "empty" };
+  const moved = new Map(lines.map((line) => [line.lineId, line.quantity]));
+  const keepsRemaining = order.lines.some(
+    (line) => line.quantity - (moved.get(line.id) ?? 0) > 0,
+  );
+  if (!keepsRemaining) return { ok: false, reason: "noRemaining" };
+  return { ok: true, lines };
+}
+
 export interface AllocationSkip {
   id: string;
   reference: string;

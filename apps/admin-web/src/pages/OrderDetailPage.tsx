@@ -14,6 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import type { Order } from "@logistics/contracts";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { formatDateTime } from "@logistics/i18n";
 import { hasPermission, useAuth } from "../auth.tsx";
@@ -21,6 +22,7 @@ import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
+import SplitOrderDialog from "../features/orders/SplitOrderDialog.tsx";
 import RejectOrderDialog, { type RejectTarget } from "../features/orders/RejectOrderDialog.tsx";
 import CreateReturnDialog from "../features/warehouse/CreateReturnDialog.tsx";
 import OrderPriorityEditor from "../features/orders/OrderPriorityEditor.tsx";
@@ -31,6 +33,7 @@ import {
   isForbidden,
   toRejectInput,
   type OrderAction,
+  type SplitLineInput,
 } from "../features/orders/lib.ts";
 
 const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
@@ -51,6 +54,8 @@ export default function OrderDetailPage() {
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitResult, setSplitResult] = useState<Order | null>(null);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const timeline = useQuery({
@@ -90,6 +95,15 @@ export default function OrderDetailPage() {
     },
   });
 
+  const split = useMutation({
+    mutationFn: (lines: SplitLineInput[]) => api.orders.split(orderId, { lines }),
+    onSuccess: async (result) => {
+      setSplitOpen(false);
+      setSplitResult(result.newOrder);
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+
   if (order.isLoading) return <LoadingBlock />;
   if (order.isError) {
     return isForbidden(order.error) ? (
@@ -115,6 +129,16 @@ export default function OrderDetailPage() {
           {data.status === "ALLOCATED" ? (
             <Button variant="contained" disabled={action.isPending} onClick={() => action.mutate("ship")}>
               {t("orders.ship")}
+            </Button>
+          ) : null}
+          {hasPermission(principal, "orders:write") && data.status === "CREATED" ? (
+            <Button
+              onClick={() => {
+                split.reset();
+                setSplitOpen(true);
+              }}
+            >
+              {t("orders.split")}
             </Button>
           ) : null}
           {hasPermission(principal, "orders:write") && canApproveOrder(data) ? (
@@ -281,6 +305,14 @@ export default function OrderDetailPage() {
 
       <CreateReturnDialog order={returnOpen ? data : null} onClose={() => setReturnOpen(false)} />
 
+      <SplitOrderDialog
+        order={splitOpen ? data : null}
+        pending={split.isPending}
+        error={splitOpen ? split.error : undefined}
+        onClose={() => setSplitOpen(false)}
+        onConfirm={(lines) => split.mutate(lines)}
+      />
+
       <RejectOrderDialog
         target={rejectTarget}
         pending={reject.isPending}
@@ -295,6 +327,28 @@ export default function OrderDetailPage() {
         error={cancelTarget && action.isError ? action.error : undefined}
         onClose={() => setCancelTarget(null)}
         onConfirm={() => action.mutate("cancel")}
+      />
+
+      <Snackbar
+        open={splitResult !== null}
+        autoHideDuration={6000}
+        onClose={() => setSplitResult(null)}
+        message={splitResult ? t("orders.splitSuccess", { reference: splitResult.reference }) : ""}
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => {
+              const target = splitResult;
+              setSplitResult(null);
+              if (target) {
+                void navigate({ to: "/orders/$orderId", params: { orderId: target.id } });
+              }
+            }}
+          >
+            {t("orders.splitOpen")}
+          </Button>
+        }
       />
 
       <Snackbar
