@@ -24,6 +24,7 @@ import ChargesPage from "./pages/ChargesPage.tsx";
 import CustomersPage from "./pages/CustomersPage.tsx";
 import AuditPage from "./pages/AuditPage.tsx";
 import TenantSettingsPanel from "./features/mdm/TenantSettingsPanel.tsx";
+import GettingStartedCard from "./features/mdm/GettingStartedCard.tsx";
 
 type NavTarget =
   | "/dashboard"
@@ -215,7 +216,9 @@ function DashboardRoute() {
       onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["dashboard"] })}
       onViewAll={() => void navigate({ to: "/orders" })}
       onOpenOrder={(order) => void navigate({ to: "/orders/$orderId", params: { orderId: order.id } })}
-    />
+    >
+      <GettingStartedCard />
+    </Dashboard>
   );
 }
 

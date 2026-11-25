@@ -41,6 +41,8 @@ export interface DashboardProps {
   loading?: boolean;
   canViewOrders: boolean;
   error?: ReactNode;
+  /** Optional content rendered inside the page, above the KPI grid. */
+  children?: ReactNode;
   onRefresh?: () => void;
   onViewAll?: () => void;
   onOpenOrder?: (order: Order) => void;
@@ -53,6 +55,7 @@ export default function Dashboard({
   loading = false,
   canViewOrders,
   error,
+  children,
   onRefresh,
   onViewAll,
   onOpenOrder,
@@ -87,6 +90,7 @@ export default function Dashboard({
       }
     >
       {error}
+      {children}
 
       <Box
         sx={{

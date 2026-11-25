@@ -115,7 +115,8 @@ The apps still render the light theme in this pass; a user-facing switch is a se
 
 `summarizeDashboard` derives the dashboard KPI values from the existing list endpoints (`orders`, `waybills`, `stock`,
 `charges`). Keeping the aggregation pure makes it testable without a browser or network. The dashboard does not need a
-dedicated API contract.
+dedicated API contract. `Dashboard` also accepts optional `children`, rendered inside the page above the KPI grid; the
+admin shell uses that slot for feature-owned cards such as the getting-started checklist.
 
 ## Session retry helper
 
