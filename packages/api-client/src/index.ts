@@ -204,6 +204,27 @@ export interface PickWaveDetail extends PickWave {
   items: PickWaveItem[];
 }
 
+export interface WarehouseFlowRow {
+  date: string;
+  warehouseId: string;
+  inboundQuantity: number;
+  outboundQuantity: number;
+  netQuantity: number;
+}
+
+export interface WarehouseDwellRow {
+  warehouseId: string;
+  units: number;
+  averageDays: number;
+}
+
+export interface WarehouseFlowReport {
+  from: string;
+  to: string;
+  rows: WarehouseFlowRow[];
+  dwell: WarehouseDwellRow[];
+}
+
 export interface PutawaySuggestion {
   locationId: string;
   code: string;
@@ -843,6 +864,11 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           post<ReturnReceipt>("/api/v1/inbound/returns", input),
         dispose: (id: string, input: DisposeReturnInput) =>
           post<ReturnReceipt>(`/api/v1/inbound/returns/${encodeURIComponent(id)}/dispose`, input),
+      },
+      warehouseFlow: (query: { from: string; to: string; warehouseId?: string }) => {
+        const params = new URLSearchParams({ from: query.from, to: query.to });
+        if (query.warehouseId) params.set("warehouseId", query.warehouseId);
+        return get<WarehouseFlowReport>(`/api/v1/inbound/warehouse-flow?${params.toString()}`);
       },
     },
     cycleCounts: {
