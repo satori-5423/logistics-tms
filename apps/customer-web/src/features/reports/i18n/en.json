@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "reports": "Reports"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Order, delivery and service metrics for your account",
+    "from": "From",
+    "to": "To",
+    "apply": "Apply",
+    "summaryGroupBy": "Summary grouping",
+    "operationsGroupBy": "Operations grouping",
+    "group_day": "By day",
+    "group_route": "By route",
+    "group_warehouse": "By warehouse",
+    "summaryTitle": "Order summary",
+    "kpiTitle": "Service KPIs",
+    "operationsTitle": "Operations",
+    "group": "Group",
+    "orders": "Orders",
+    "delivered": "Delivered",
+    "cancelled": "Cancelled",
+    "revenue": "Revenue",
+    "shipped": "Shipped",
+    "otif": "OTIF",
+    "perfectOrder": "Perfect orders",
+    "exceptionRate": "Exception rate",
+    "avgShipHours": "Avg ship (h)",
+    "avgDeliveryHours": "Avg delivery (h)",
+    "empty": "No data for this period",
+    "invalidFrom": "Enter a valid start date.",
+    "invalidTo": "Enter a valid end date.",
+    "invalidRange": "The end date must be on or after the start date."
+  }
+}

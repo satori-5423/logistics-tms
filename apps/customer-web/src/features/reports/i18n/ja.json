@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "reports": "レポート"
+  },
+  "reports": {
+    "title": "レポート",
+    "subtitle": "アカウントの注文・配送・サービス指標",
+    "from": "開始日",
+    "to": "終了日",
+    "apply": "適用",
+    "summaryGroupBy": "集計単位",
+    "operationsGroupBy": "運用集計単位",
+    "group_day": "日別",
+    "group_route": "ルート別",
+    "group_warehouse": "倉庫別",
+    "summaryTitle": "注文サマリー",
+    "kpiTitle": "サービス KPI",
+    "operationsTitle": "運用指標",
+    "group": "グループ",
+    "orders": "注文",
+    "delivered": "配達完了",
+    "cancelled": "キャンセル",
+    "revenue": "売上",
+    "shipped": "発送済み",
+    "otif": "OTIF",
+    "perfectOrder": "完全注文",
+    "exceptionRate": "例外率",
+    "avgShipHours": "平均発送時間（h）",
+    "avgDeliveryHours": "平均配達時間（h）",
+    "empty": "この期間のデータはありません",
+    "invalidFrom": "有効な開始日を入力してください。",
+    "invalidTo": "有効な終了日を入力してください。",
+    "invalidRange": "終了日は開始日以降にしてください。"
+  }
+}

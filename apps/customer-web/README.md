@@ -32,6 +32,7 @@ user-visible string must come from `t()`.
 | `/orders`, `/orders/$orderId` | customer orders, drafts and approval submission, self-service order creation and reorder, tracking timeline and POD downloads |
 | `/notifications` | notification inbox with per-item and bulk mark-as-read |
 | `/appointments` | dock appointment booking, cancellation and status list |
+| `/reports` | customer-scoped order summary, service KPIs and operations |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
@@ -65,6 +66,13 @@ dropped, and preview failures never block creating or saving a draft.
 The page books a warehouse/dock/time window with `create` (optional carrier and waybill) and
 shows a success toast, then cancels `BOOKED` slots after confirmation with `cancel`, refreshing
 the list and showing another toast.
+
+## Reports
+
+`/reports` shows customer-scoped reporting for a date range. Summary rows come from
+`api.customer.reports.summary` (grouped by day or route), KPIs such as OTIF, perfect-order and
+exception rates from `reports.kpi`, and optional operational timings from `reports.operations`
+(grouped by day or warehouse). The API enforces the caller's own customer scope.
 
 ## Billing data
 

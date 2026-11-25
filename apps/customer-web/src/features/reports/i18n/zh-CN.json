@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "reports": "报表"
+  },
+  "reports": {
+    "title": "报表",
+    "subtitle": "您账户的订单、配送与服务指标",
+    "from": "开始日期",
+    "to": "结束日期",
+    "apply": "应用",
+    "summaryGroupBy": "汇总分组",
+    "operationsGroupBy": "运营分组",
+    "group_day": "按天",
+    "group_route": "按线路",
+    "group_warehouse": "按仓库",
+    "summaryTitle": "订单汇总",
+    "kpiTitle": "服务 KPI",
+    "operationsTitle": "运营指标",
+    "group": "分组",
+    "orders": "订单",
+    "delivered": "已送达",
+    "cancelled": "已取消",
+    "revenue": "收入",
+    "shipped": "已发货",
+    "otif": "OTIF",
+    "perfectOrder": "完美订单",
+    "exceptionRate": "异常率",
+    "avgShipHours": "平均发货时长（小时）",
+    "avgDeliveryHours": "平均送达时长（小时）",
+    "empty": "该时段暂无数据",
+    "invalidFrom": "请输入有效的开始日期。",
+    "invalidTo": "请输入有效的结束日期。",
+    "invalidRange": "结束日期必须不早于开始日期。"
+  }
+}
