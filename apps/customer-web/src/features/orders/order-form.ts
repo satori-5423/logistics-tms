@@ -1,3 +1,5 @@
+import type { CreateOrderInput } from "@logistics/contracts";
+
 export interface DraftOrderLine {
   itemId: string;
   quantity: string;
@@ -64,6 +66,24 @@ export function orderCreateInput(draft: OrderDraft) {
     requestedDate: draft.requestedDate || undefined,
     remark: draft.remark.trim() || undefined,
     lines: draft.lines.map((line) => ({
+      itemId: line.itemId,
+      quantity: Number(line.quantity),
+    })),
+  };
+}
+
+export function orderPreviewInput(
+  draft: OrderDraft,
+): Omit<CreateOrderInput, "customerId"> | null {
+  if (!draft.warehouseId) return null;
+  const lines = draft.lines.filter((line) => {
+    const quantity = Number(line.quantity);
+    return Boolean(line.itemId) && Number.isInteger(quantity) && quantity > 0;
+  });
+  if (lines.length === 0) return null;
+  return {
+    warehouseId: draft.warehouseId,
+    lines: lines.map((line) => ({
       itemId: line.itemId,
       quantity: Number(line.quantity),
     })),

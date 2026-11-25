@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -16,7 +18,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { Order } from "@logistics/contracts";
+import type { CreateOrderInput, FreightQuote, Order } from "@logistics/contracts";
+import { formatMoney } from "@logistics/i18n";
 import { useToast } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
@@ -27,10 +30,12 @@ import {
   orderDraftIssues,
   orderDraftUpdateInput,
   orderDraftValid,
+  orderPreviewInput,
   orderToDraft,
   type OrderDraft,
   type OrderDraftIssues,
 } from "./order-form.ts";
+import { createPreviewScheduler, type PreviewScheduler } from "./preview-scheduler.ts";
 
 export interface OrderFormDialogProps {
   /** Existing draft to edit; omit to create a new order. */
@@ -40,13 +45,47 @@ export interface OrderFormDialogProps {
 }
 
 export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api } = useAuth();
   const { showToast } = useToast();
   const [form, setForm] = useState<OrderDraft>(() => (draft ? orderToDraft(draft) : EMPTY_ORDER_DRAFT));
   const [issues, setIssues] = useState<OrderDraftIssues | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [quote, setQuote] = useState<FreightQuote | null>(null);
+  const [previewStatus, setPreviewStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  const previewInput = useMemo(() => orderPreviewInput(form), [form]);
+  const previewScheduler = useRef<PreviewScheduler<Omit<CreateOrderInput, "customerId">> | null>(
+    null,
+  );
+  if (!previewScheduler.current) {
+    previewScheduler.current = createPreviewScheduler({
+      delay: 500,
+      run: (input) => api.customer.orders.preview(input),
+      onLoading: () => setPreviewStatus("loading"),
+      onResult: (result) => {
+        setQuote(result);
+        setPreviewStatus("ready");
+      },
+      onError: () => {
+        setQuote(null);
+        setPreviewStatus("error");
+      },
+    });
+  }
+
+  useEffect(() => {
+    const scheduler = previewScheduler.current!;
+    if (!previewInput) {
+      scheduler.cancel();
+      setQuote(null);
+      setPreviewStatus("idle");
+      return;
+    }
+    scheduler.schedule(previewInput);
+    return () => scheduler.cancel();
+  }, [previewInput]);
 
   const catalog = useQuery({
     queryKey: ["customer-catalog"],
@@ -239,6 +278,44 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
                   minRows={2}
                   fullWidth
                 />
+
+                <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
+                  <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    spacing={1}
+                    justifyContent="space-between"
+                    alignItems={{ xs: "flex-start", sm: "center" }}
+                    flexWrap="wrap"
+                    useFlexGap
+                  >
+                    <Typography variant="subtitle2">{t("orders.form.estimatedFreight")}</Typography>
+                    {previewStatus === "loading" ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {t("orders.form.previewLoading")}
+                      </Typography>
+                    ) : previewStatus === "error" ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {t("orders.form.previewUnavailable")}
+                      </Typography>
+                    ) : quote ? (
+                      <Stack direction="row" spacing={1} alignItems="baseline" flexWrap="wrap" useFlexGap>
+                        <Typography variant="h6">
+                          {formatMoney(quote.amount, { locale: i18n.language })}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {t(`orders.form.previewBasis.${quote.basis}`)} / {quote.billableQuantity}
+                        </Typography>
+                        {quote.minimumApplied ? (
+                          <Chip size="small" label={t("orders.form.previewMinimumApplied")} />
+                        ) : null}
+                      </Stack>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        -
+                      </Typography>
+                    )}
+                  </Stack>
+                </Box>
               </>
             )}
             {error ? <ErrorBlock error={error} /> : null}

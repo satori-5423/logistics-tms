@@ -35,6 +35,16 @@
       "requiredQuantity": "正の整数を入力してください。",
       "invalidDate": "有効な日付を入力してください。",
       "remarkTooLong": "備考は 2000 文字以内で入力してください。",
+      "estimatedFreight": "概算運賃",
+      "previewLoading": "計算中...",
+      "previewUnavailable": "運賃を計算できません",
+      "previewMinimumApplied": "最低料金を適用",
+      "previewBasis": {
+        "WEIGHT": "重量基準",
+        "VOLUME": "容積基準",
+        "PIECE": "個数基準",
+        "FLAT": "定額"
+      },
       "saveDraft": "下書きを保存",
       "draftSaved": "下書きを保存しました。",
       "editDraftTitle": "下書きを編集",

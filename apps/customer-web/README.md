@@ -55,6 +55,10 @@ direct create action. A `DRAFT` order can be edited with `updateDraft` and submi
 `submitDraft`; `PENDING_APPROVAL` orders are read-only and show the waiting notice, while a
 rejected draft shows the staff note returned in `approvalNote`.
 
+The create/draft dialog also shows an estimated freight preview from
+`api.customer.orders.preview`. Requests are debounced by 500 ms and stale responses are
+dropped, and preview failures never block creating or saving a draft.
+
 ## Dock appointments
 
 `/appointments` lists the customer's dock bookings from `api.customer.appointments.list`.

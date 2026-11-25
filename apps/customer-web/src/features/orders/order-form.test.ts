@@ -8,6 +8,7 @@ import {
   orderDraftIssues,
   orderDraftUpdateInput,
   orderDraftValid,
+  orderPreviewInput,
   orderToDraft,
   type OrderDraft,
 } from "./order-form.ts";
@@ -109,5 +110,30 @@ describe("draft editing helpers", () => {
     expect(canReorder("DRAFT")).toBe(false);
     expect(canReorder("PENDING_APPROVAL")).toBe(false);
     expect(canReorder("CREATED")).toBe(true);
+  });
+});
+
+describe("orderPreviewInput", () => {
+  it("returns null until a warehouse and one complete line exist", () => {
+    expect(orderPreviewInput(EMPTY_ORDER_DRAFT)).toBeNull();
+    expect(orderPreviewInput(draft({ warehouseId: "" }))).toBeNull();
+    expect(orderPreviewInput(draft({ lines: [{ itemId: "", quantity: "2" }] }))).toBeNull();
+    expect(orderPreviewInput(draft({ lines: [{ itemId: "item-1", quantity: "0" }] }))).toBeNull();
+  });
+
+  it("previews only complete lines", () => {
+    const preview = orderPreviewInput(
+      draft({
+        lines: [
+          { itemId: "item-1", quantity: "2" },
+          { itemId: "", quantity: "3" },
+          { itemId: "item-2", quantity: "1.5" },
+        ],
+      }),
+    );
+    expect(preview).toEqual({
+      warehouseId: "11111111-2222-3333-4444-555555555555",
+      lines: [{ itemId: "item-1", quantity: 2 }],
+    });
   });
 });

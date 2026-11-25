@@ -35,6 +35,16 @@
       "requiredQuantity": "Enter a positive whole number.",
       "invalidDate": "Enter a valid date.",
       "remarkTooLong": "Remark must be 2000 characters or fewer.",
+      "estimatedFreight": "Estimated freight",
+      "previewLoading": "Calculating estimate...",
+      "previewUnavailable": "Price preview unavailable",
+      "previewMinimumApplied": "Minimum charge applied",
+      "previewBasis": {
+        "WEIGHT": "by weight",
+        "VOLUME": "by volume",
+        "PIECE": "per piece",
+        "FLAT": "flat rate"
+      },
       "saveDraft": "Save draft",
       "draftSaved": "Draft saved.",
       "editDraftTitle": "Edit draft",

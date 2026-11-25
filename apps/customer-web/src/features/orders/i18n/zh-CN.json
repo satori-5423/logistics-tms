@@ -35,6 +35,16 @@
       "requiredQuantity": "请输入正整数数量。",
       "invalidDate": "请输入有效日期。",
       "remarkTooLong": "备注不能超过 2000 个字符。",
+      "estimatedFreight": "预估运费",
+      "previewLoading": "正在计算...",
+      "previewUnavailable": "暂时无法预览价格",
+      "previewMinimumApplied": "已应用最低收费",
+      "previewBasis": {
+        "WEIGHT": "按重量",
+        "VOLUME": "按体积",
+        "PIECE": "按件",
+        "FLAT": "固定价"
+      },
       "saveDraft": "保存草稿",
       "draftSaved": "草稿已保存。",
       "editDraftTitle": "编辑草稿",
