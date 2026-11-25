@@ -31,7 +31,8 @@
     "tabs": {
       "summary": "サマリー",
       "operations": "運用",
-      "kpi": "KPI"
+      "kpi": "KPI",
+      "warehouseFlow": "倉庫フロー"
     },
     "groupWarehouse": "倉庫",
     "shippedCount": "出荷済み",
@@ -54,6 +55,16 @@
     "viewName": "ビュー名",
     "applyView": "適用",
     "deleteView": "削除",
-    "savedViewsEmpty": "保存済みビューはありません"
+    "savedViewsEmpty": "保存済みビューはありません",
+    "warehouse": "倉庫",
+    "allWarehouses": "すべての倉庫",
+    "date": "日付",
+    "inbound": "入庫",
+    "outbound": "出庫",
+    "net": "純増減",
+    "units": "数量",
+    "averageDays": "平均滞留日数",
+    "warehouseFlowTable": "倉庫フロー",
+    "warehouseDwellTable": "倉庫滞留"
   }
 }

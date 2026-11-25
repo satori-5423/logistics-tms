@@ -20,6 +20,7 @@ import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import ReportingKpiPanel from "../features/reporting/ReportingKpiPanel.tsx";
 import ReportingOperationsPanel from "../features/reporting/ReportingOperationsPanel.tsx";
+import ReportingWarehouseFlowPanel from "../features/reporting/ReportingWarehouseFlowPanel.tsx";
 import { defaultReportingPeriod } from "../features/reporting/report.ts";
 import ReportingPanel from "../features/reporting/ReportingPanel.tsx";
 import SavedViewsList from "../features/reporting/SavedViewsList.tsx";
@@ -35,10 +36,12 @@ import {
   type SavedViewTab,
 } from "../features/reporting/saved-views.ts";
 
+type ReportingTab = SavedViewTab | "warehouseFlow";
+
 export default function ReportingPage() {
   const { t } = useTranslation();
   const { principal } = useAuth();
-  const [view, setView] = useState<SavedViewTab>("summary");
+  const [view, setView] = useState<ReportingTab>("summary");
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => loadSavedViews(localStorage));
   const [current, setCurrent] = useState<ReportViewSelection & { tab: SavedViewTab }>(() => ({
     tab: "summary",
@@ -61,15 +64,17 @@ export default function ReportingPage() {
     setCurrent({ tab: "kpi", ...selection });
   }, []);
 
-  function changeTab(next: SavedViewTab): void {
+  function changeTab(next: ReportingTab): void {
     setView(next);
     setApplied(null);
     setRevision((value) => value + 1);
-    setCurrent({
-      tab: next,
-      ...defaultReportingPeriod(),
-      groupBy: next === "summary" ? "customer" : "warehouse",
-    });
+    if (next !== "warehouseFlow") {
+      setCurrent({
+        tab: next,
+        ...defaultReportingPeriod(),
+        groupBy: next === "summary" ? "customer" : "warehouse",
+      });
+    }
   }
 
   function applyView(saved: SavedView): void {
@@ -114,7 +119,8 @@ export default function ReportingPage() {
 
   return (
     <Page title={t("reporting.title")} subtitle={t("reporting.subtitle")}>
-      <Card sx={{ p: 2, minWidth: 0, maxWidth: "100%" }}>
+      {view === "warehouseFlow" ? null : (
+        <Card sx={{ p: 2, minWidth: 0, maxWidth: "100%" }}>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
             {t("reporting.savedViews")}
@@ -132,19 +138,23 @@ export default function ReportingPage() {
             {t("reporting.saveView")}
           </Button>
         </Stack>
-        <Box sx={{ mt: 1.5 }}>
-          <SavedViewsList views={savedViews} onApply={applyView} onDelete={deleteView} />
-        </Box>
-      </Card>
+          <Box sx={{ mt: 1.5 }}>
+            <SavedViewsList views={savedViews} onApply={applyView} onDelete={deleteView} />
+          </Box>
+        </Card>
+      )}
       <Tabs
         value={view}
-        onChange={(_event, value: SavedViewTab) => changeTab(value)}
+        onChange={(_event, value: ReportingTab) => changeTab(value)}
         variant="scrollable"
         allowScrollButtonsMobile
       >
         <Tab value="summary" label={t("reporting.tabs.summary")} />
         <Tab value="operations" label={t("reporting.tabs.operations")} />
         <Tab value="kpi" label={t("reporting.tabs.kpi")} />
+        {hasPermission(principal, "warehouse:read") ? (
+          <Tab value="warehouseFlow" label={t("reporting.tabs.warehouseFlow")} />
+        ) : null}
       </Tabs>
       {view === "summary" ? (
         <ReportingPanel
@@ -158,12 +168,14 @@ export default function ReportingPage() {
           initial={applied?.tab === "operations" ? applied : undefined}
           onViewChange={operationsChange}
         />
-      ) : (
+      ) : view === "kpi" ? (
         <ReportingKpiPanel
           key={`kpi-${revision}`}
           initial={applied?.tab === "kpi" ? applied : undefined}
           onViewChange={kpiChange}
         />
+      ) : (
+        <ReportingWarehouseFlowPanel />
       )}
 
       <Dialog open={saveOpen} onClose={() => setSaveOpen(false)} fullWidth maxWidth="xs">

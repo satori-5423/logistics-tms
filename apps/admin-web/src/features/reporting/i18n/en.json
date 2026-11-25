@@ -31,7 +31,8 @@
     "tabs": {
       "summary": "Summary",
       "operations": "Operations",
-      "kpi": "KPI"
+      "kpi": "KPI",
+      "warehouseFlow": "Warehouse flow"
     },
     "groupWarehouse": "Warehouse",
     "shippedCount": "Shipped",
@@ -54,6 +55,16 @@
     "viewName": "View name",
     "applyView": "Apply",
     "deleteView": "Delete",
-    "savedViewsEmpty": "No saved views yet"
+    "savedViewsEmpty": "No saved views yet",
+    "warehouse": "Warehouse",
+    "allWarehouses": "All warehouses",
+    "date": "Date",
+    "inbound": "Inbound",
+    "outbound": "Outbound",
+    "net": "Net",
+    "units": "Units",
+    "averageDays": "Average days",
+    "warehouseFlowTable": "Warehouse flow",
+    "warehouseDwellTable": "Warehouse dwell"
   }
 }

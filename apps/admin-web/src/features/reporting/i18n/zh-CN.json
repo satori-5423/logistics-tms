@@ -31,7 +31,8 @@
     "tabs": {
       "summary": "汇总",
       "operations": "运营",
-      "kpi": "KPI"
+      "kpi": "KPI",
+      "warehouseFlow": "仓库流量"
     },
     "groupWarehouse": "仓库",
     "shippedCount": "已发货",
@@ -54,6 +55,16 @@
     "viewName": "视图名称",
     "applyView": "应用",
     "deleteView": "删除",
-    "savedViewsEmpty": "暂无保存视图"
+    "savedViewsEmpty": "暂无保存视图",
+    "warehouse": "仓库",
+    "allWarehouses": "全部仓库",
+    "date": "日期",
+    "inbound": "入库",
+    "outbound": "出库",
+    "net": "净变化",
+    "units": "数量",
+    "averageDays": "平均停留天数",
+    "warehouseFlowTable": "仓库流量",
+    "warehouseDwellTable": "仓库停留"
   }
 }
