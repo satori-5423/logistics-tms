@@ -178,6 +178,23 @@ currentUnits` (null for unlimited). `score` is `1,000,000` for a zone match plus
 the remaining capacity capped at `999,000` (unlimited contributes 0), so it
 mirrors the ordering. Without an item rule all locations have `zoneMatch: false`.
 
+## Warehouse flow and dwell
+
+`GET /api/v1/inbound/warehouse-flow?from=&to=&warehouseId=` (`warehouse:read`,
+`from`/`to` required dates) reports:
+
+- `rows`: `inbound.batch_movement` grouped by `warehouse_id` and
+  `occurred_at::date` inside the inclusive window. Positive quantities are
+  `inboundQuantity`, negative quantities contribute their absolute value to
+  `outboundQuantity`, and `netQuantity` is inbound minus outbound. Rows are
+  ordered by date then warehouse.
+- `dwell`: current `inbound.stock` per warehouse, where `units` is the total
+  `qty_on_hand` and `averageDays` is the `qty_on_hand`-weighted average of
+  `now()::date - created_at::date` (rounded to 2 decimals).
+
+The warehouse filter applies to both sections; all queries are tenant scoped
+and read-only.
+
 ## ABC classification
 
 `GET /api/v1/inbound/item-abc?warehouseId=&days=90` (`warehouse:read`) classifies
@@ -413,6 +430,7 @@ because no other module consumes dock appointments yet.
 - `src/locations.test.ts` - location and putaway payload validation (no database).
 - `src/putaway.test.ts` - item zone and suggestion query validation (no database).
 - `src/item-abc.test.ts` - ABC query validation (no database).
+- `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -451,6 +469,9 @@ because no other module consumes dock appointments yet.
   permissions.
 - `src/item-abc.integration.test.ts` - ABC thresholds from signed movements,
   warehouse/day filters, positive-movement exclusion, tenant isolation and
+  validation.
+- `src/warehouse-flow.integration.test.ts` - daily inbound/outbound grouping,
+  net quantities, warehouse filter, weighted dwell, tenant isolation and
   validation.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant

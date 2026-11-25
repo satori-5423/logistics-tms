@@ -86,6 +86,7 @@ import {
   ItemAbcQuerySchema,
   ItemAbcService,
 } from "./item-abc.ts";
+import { WarehouseFlowQuerySchema, WarehouseFlowService } from "./warehouse-flow.ts";
 import {
   AsnService,
   CreateAsnInputSchema,
@@ -128,6 +129,7 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   const itemAbc = new ItemAbcService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
+  const warehouseFlow = new WarehouseFlowService(ctx.db);
 
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
@@ -401,6 +403,16 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
       }
       const items = await itemAbc.report(tenantId, query.warehouseId, days);
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/warehouse-flow",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(WarehouseFlowQuerySchema, request.query);
+      return warehouseFlow.report(tenantId, query);
     },
   );
 
