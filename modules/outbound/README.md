@@ -11,8 +11,14 @@ schema and provides `OutboundPort` (`contracts/src/ports.ts`).
   snapshots `item_name` and keeps `quantity`, `picked_quantity` and
   `packed_quantity`. `order_line_id` is an id-only reference to the orders
   module; there is no cross-schema foreign key.
+- `outbound.pick_wave` - a warehouse picking batch with `OPEN`, `PICKING`,
+  `COMPLETED` or `CANCELLED` status and its transition timestamps.
+- `outbound.pick_wave_shipment` - membership of shipments in a wave. The pair
+  `(wave_id, shipment_id)` is unique and rows are kept for history after a wave
+  completes or is cancelled.
 
-Deleting a shipment cascades to its lines.
+Deleting a shipment cascades to its lines and wave membership; deleting a wave
+cascades to its membership rows.
 
 ## Lifecycle
 
@@ -63,6 +69,12 @@ CREATED --(all lines picked)--> PICKED --(all lines packed + dispatch)--> DISPAT
 | `POST /api/v1/shipments/:id/dispatch` | `warehouse:write` | Dispatch when lines are picked and packed. |
 | `GET /api/v1/shipments/:id/handover` | `warehouse:read` | Driver handover manifest as JSON. |
 | `GET /api/v1/shipments/:id/handover.csv` | `warehouse:read` | The same manifest as UTF-8 CSV (`text/csv`). |
+| `GET /api/v1/pick-waves` | `warehouse:read` | Latest 200 waves; optional `status` and `warehouseId` filters. |
+| `POST /api/v1/pick-waves` | `warehouse:write` | Create an `OPEN` wave from `{ warehouseId, shipmentIds }`. |
+| `GET /api/v1/pick-waves/:id` | `warehouse:read` | Wave with its shipments and aggregated pick list. |
+| `POST /api/v1/pick-waves/:id/start` | `warehouse:write` | `OPEN -> PICKING`. |
+| `POST /api/v1/pick-waves/:id/complete` | `warehouse:write` | `PICKING -> COMPLETED`. |
+| `PATCH /api/v1/pick-waves/:id/cancel` | `warehouse:write` | `OPEN` or `PICKING -> CANCELLED`. |
 
 Request bodies are validated with the contract schemas
 `SetShipmentLinesInputSchema` and `ConfirmShipmentLinesInputSchema`. Domain
@@ -130,6 +142,57 @@ so the file is never header-only. The response sets
 This is a handover manifest only; carrier label printing and PDF output are
 out of scope.
 
+## Pick waves
+
+A pick wave groups shipments of one warehouse into a single picking batch.
+
+Creation (`POST /api/v1/pick-waves`) validates that every shipment exists in the
+caller tenant, belongs to the requested warehouse, is still `CREATED`, and is
+not already part of an `OPEN` or `PICKING` wave. Shipment rows are locked
+`for update` in id order before the occupancy check, so two concurrent requests
+cannot put the same shipment into two active waves. A failed check returns
+`404` for a missing or cross-tenant shipment and `409` for a wrong warehouse,
+wrong status or active occupation.
+
+State machine:
+
+```
+OPEN --start--> PICKING --complete--> COMPLETED
+  \               /
+   +---cancel-----+--> CANCELLED
+```
+
+`COMPLETED` and `CANCELLED` waves keep their membership rows for history but no
+longer occupy the shipments, so the same shipment can join a new wave. Illegal
+transitions return `409`. Every mutation writes an audit record
+(`pick_wave.create`, `pick_wave.start`, `pick_wave.complete`,
+`pick_wave.cancel`).
+
+The detail response contains `shipments` (one row per shipment with line and
+quantity totals) and `items`, the pick list aggregated by `item_id` across all
+shipments:
+
+```json
+{
+  "id": "<uuid>",
+  "warehouseId": "<uuid>",
+  "status": "OPEN",
+  "shipmentCount": 2,
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "startedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "shipments": [
+    { "id": "<uuid>", "orderId": "<uuid>", "waybillNo": null, "status": "CREATED",
+      "lineCount": 2, "quantity": 3, "pickedQuantity": 2, "packedQuantity": 1 }
+  ],
+  "items": [
+    { "itemId": "<uuid>", "itemName": "Widget", "quantity": 5,
+      "pickedQuantity": 3, "packedQuantity": 1 }
+  ]
+}
+```
+
 ## Events
 
 Consumes `shipment.delivered` and marks the matching shipment delivered. The
@@ -145,9 +208,12 @@ handler is idempotent.
   and the empty-lines row (no database).
 - `src/routes.integration.test.ts` - full HTTP lifecycle against Postgres:
   lines, partial/full pick, partial/full pack, dispatch guard, post-dispatch
-  line lock, handover JSON/CSV and `404` responses. The integration tests apply
-  the module migrations, use a random tenant and clean up afterwards; they are
-  skipped when `DATABASE_URL` is unset.
+  line lock, handover JSON/CSV and `404` responses.
+- `src/pick-wave.routes.integration.test.ts` - wave creation, aggregated pick
+  list, active-occupation conflict, cancel/reuse, validation, state machine and
+  permission checks against Postgres. The integration tests apply the module
+  migrations, use a random tenant and clean up afterwards; they are skipped when
+  `DATABASE_URL` is unset.
 
 ## Non-goals
 

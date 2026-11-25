@@ -1,12 +1,32 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import {
   AppError,
   ConfirmShipmentLinesInputSchema,
+  IdSchema,
   SetShipmentLinesInputSchema,
+  ShipmentIdSchema,
+  WarehouseIdSchema,
 } from "@logistics/contracts";
-import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
 import { buildHandover, handoverCsv, type HandoverManifest } from "./handover.ts";
+import { PICK_WAVE_STATUSES, PickWaveService } from "./pick-wave-service.ts";
+
+const CreatePickWaveInputSchema = z
+  .object({
+    warehouseId: WarehouseIdSchema,
+    shipmentIds: z.array(ShipmentIdSchema).min(1).max(200),
+  })
+  .refine((input) => new Set(input.shipmentIds).size === input.shipmentIds.length, {
+    message: "shipmentIds must be unique",
+    path: ["shipmentIds"],
+  });
+
+const ListPickWavesQuerySchema = z.object({
+  status: z.enum(PICK_WAVE_STATUSES).optional(),
+  warehouseId: WarehouseIdSchema.optional(),
+});
 
 async function loadHandover(
   ctx: ModuleContext,
@@ -113,6 +133,106 @@ export function registerOutboundRoutes(app: FastifyInstance, ctx: ModuleContext)
       const params = request.params as { id: string };
       await ctx.ports.outbound.markDispatched(tenantOf(request), params.id);
       return { ok: true };
+    },
+  );
+
+  const pickWaves = new PickWaveService(ctx.db);
+
+  app.get(
+    "/api/v1/pick-waves",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const query = parseQuery(ListPickWavesQuerySchema, request.query);
+      const items = await pickWaves.list(tenantOf(request), query);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/pick-waves",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreatePickWaveInputSchema, request.body);
+      const wave = await pickWaves.create(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "pick_wave.create",
+        entity: "pick_wave",
+        entityId: wave.id,
+        data: { warehouseId: input.warehouseId, shipmentIds: input.shipmentIds },
+      });
+      reply.code(201);
+      return wave;
+    },
+  );
+
+  app.get(
+    "/api/v1/pick-waves/:id",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const wave = await pickWaves.get(tenantOf(request), id);
+      if (!wave) throw new AppError("NOT_FOUND", "pick wave not found");
+      return wave;
+    },
+  );
+
+  app.post(
+    "/api/v1/pick-waves/:id/start",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const wave = await pickWaves.start(tenantId, id);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "pick_wave.start",
+        entity: "pick_wave",
+        entityId: wave.id,
+        data: { status: wave.status },
+      });
+      return wave;
+    },
+  );
+
+  app.post(
+    "/api/v1/pick-waves/:id/complete",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const wave = await pickWaves.complete(tenantId, id);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "pick_wave.complete",
+        entity: "pick_wave",
+        entityId: wave.id,
+        data: { status: wave.status },
+      });
+      return wave;
+    },
+  );
+
+  app.patch(
+    "/api/v1/pick-waves/:id/cancel",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { id: string };
+      const id = parseBody(IdSchema, params.id);
+      const wave = await pickWaves.cancel(tenantId, id);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "pick_wave.cancel",
+        entity: "pick_wave",
+        entityId: wave.id,
+        data: { status: wave.status },
+      });
+      return wave;
     },
   );
 }
