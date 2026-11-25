@@ -182,6 +182,23 @@
       "limitHint": "仅显示最近 {{shown}} 个待审核账号，请细化搜索条件查看其他账号。"
     }
   },
+  "gettingStarted": {
+    "title": "开始使用",
+    "subtitle": "完成以下步骤，准备好你的工作空间。",
+    "settings": "检查租户设置",
+    "settingsHint": "确认时区、币种与默认语言。",
+    "masterData": "准备主数据",
+    "masterDataHint": "至少添加一个仓库、客户和物料。",
+    "firstOrder": "创建首个订单",
+    "firstOrderHint": "订单将出现在这里，用于分配与发运。",
+    "complete": "已完成",
+    "pending": "待完成",
+    "open": "打开",
+    "dismiss": "不再显示",
+    "allDone": "所有步骤已完成，可关闭此清单。",
+    "error": "无法加载引导清单。",
+    "retry": "重试"
+  },
   "settings": {
     "tab": "系统设置",
     "title": "系统设置",

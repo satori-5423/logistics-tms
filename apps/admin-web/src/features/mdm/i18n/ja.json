@@ -182,6 +182,23 @@
       "limitHint": "最新の承認待ちアカウント {{shown}} 件を表示しています。検索条件を絞ってください。"
     }
   },
+  "gettingStarted": {
+    "title": "はじめに",
+    "subtitle": "以下の手順を完了してワークスペースを準備します。",
+    "settings": "テナント設定を確認",
+    "settingsHint": "タイムゾーン・通貨・既定言語を確認します。",
+    "masterData": "マスタデータを準備",
+    "masterDataHint": "倉庫・顧客・品目をそれぞれ1件以上登録します。",
+    "firstOrder": "最初の受注を作成",
+    "firstOrderHint": "受注は引当・出荷のためにここに表示されます。",
+    "complete": "完了",
+    "pending": "未完了",
+    "open": "開く",
+    "dismiss": "閉じる",
+    "allDone": "すべての手順が完了しました。このチェックリストを閉じられます。",
+    "error": "チェックリストを読み込めませんでした。",
+    "retry": "再試行"
+  },
   "settings": {
     "tab": "システム設定",
     "title": "システム設定",

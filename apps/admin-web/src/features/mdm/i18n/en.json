@@ -182,6 +182,23 @@
       "limitHint": "Showing the latest {{shown}} pending accounts. Refine the search to find others."
     }
   },
+  "gettingStarted": {
+    "title": "Getting started",
+    "subtitle": "Finish these steps to get your workspace ready.",
+    "settings": "Review tenant settings",
+    "settingsHint": "Confirm time zone, currency and default language.",
+    "masterData": "Prepare master data",
+    "masterDataHint": "Add at least one warehouse, customer and item.",
+    "firstOrder": "Create your first order",
+    "firstOrderHint": "Orders appear here for allocation and shipping.",
+    "complete": "Done",
+    "pending": "Pending",
+    "open": "Open",
+    "dismiss": "Dismiss",
+    "allDone": "All steps are complete. You can dismiss this checklist.",
+    "error": "The checklist could not be loaded.",
+    "retry": "Retry"
+  },
   "settings": {
     "tab": "Settings",
     "title": "System settings",
