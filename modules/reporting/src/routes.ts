@@ -17,7 +17,7 @@ import {
   ReportingOperationsQuerySchema,
   ReportingSummaryQuerySchema,
 } from "@logistics/contracts";
-import { parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import { parseQuery, requireAuth, requireCustomer, requirePermission, tenantOf } from "@logistics/module-platform";
 import { operationsCsv, summaryCsv } from "./report-csv.ts";
 import { kpiPdf, operationsPdf, summaryPdf } from "./report-pdf-data.ts";
 import { reportPdf } from "./report-pdf.ts";
@@ -217,6 +217,39 @@ export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext
       const query = kpiQuery(request.query);
       const rows = await loadKpi(tenantOf(request), query);
       return sendPdf(reply, `reporting-kpi-${query.from}-${query.to}.pdf`, kpiPdf(rows, query));
+    },
+  );
+
+  app.get(
+    "/api/v1/customer/reports/summary",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const customerId = requireCustomer(request);
+      const query = { ...summaryQuery(request.query), customerId };
+      const rows = await loadSummary(tenantOf(request), query);
+      return { from: query.from, to: query.to, groupBy: query.groupBy, rows } satisfies ReportingSummary;
+    },
+  );
+
+  app.get(
+    "/api/v1/customer/reports/operations",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const customerId = requireCustomer(request);
+      const query = { ...operationsQuery(request.query), customerId };
+      const rows = await loadOperations(tenantOf(request), query);
+      return { from: query.from, to: query.to, groupBy: query.groupBy, rows } satisfies ReportingOperations;
+    },
+  );
+
+  app.get(
+    "/api/v1/customer/reports/kpi",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const customerId = requireCustomer(request);
+      const query = { ...kpiQuery(request.query), customerId };
+      const rows = await loadKpi(tenantOf(request), query);
+      return { from: query.from, to: query.to, groupBy: query.groupBy, rows } satisfies ReportingKpi;
     },
   );
 }

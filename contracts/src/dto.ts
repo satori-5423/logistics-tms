@@ -613,6 +613,7 @@ export const ReportingSummaryQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   groupBy: ReportingGroupBySchema.default("customer"),
+  customerId: IdSchema.optional(),
 });
 export type ReportingSummaryQuery = z.infer<typeof ReportingSummaryQuerySchema>;
 
@@ -642,6 +643,7 @@ export const ReportingOperationsQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   groupBy: ReportingOperationsGroupBySchema.default("warehouse"),
+  customerId: IdSchema.optional(),
 });
 export type ReportingOperationsQuery = z.infer<typeof ReportingOperationsQuerySchema>;
 
@@ -669,6 +671,7 @@ export const ReportingKpiQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   groupBy: ReportingOperationsGroupBySchema.default("warehouse"),
+  customerId: IdSchema.optional(),
 });
 export type ReportingKpiQuery = z.infer<typeof ReportingKpiQuerySchema>;
 

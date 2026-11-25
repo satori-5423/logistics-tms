@@ -154,6 +154,32 @@ describeWithDb("ReportService", () => {
     });
   });
 
+  it("filters reports to one customer", async () => {
+    const summary = await service.summary(tenantId, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      groupBy: "customer",
+      customerId,
+    });
+    expect(summary.map((row) => row.key)).toEqual([customerId]);
+
+    const operations = await service.operations(tenantId, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      groupBy: "customer",
+      customerId,
+    });
+    expect(operations.map((row) => row.key)).toEqual([customerId]);
+
+    const kpi = await service.kpi(tenantId, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+      groupBy: "customer",
+      customerId,
+    });
+    expect(kpi.map((row) => row.key)).toEqual([customerId]);
+  });
+
   it("reports OTIF and perfect order rates using the promised delivery date", async () => {
     const rows = await service.kpi(tenantId, {
       from: "2026-12-01",

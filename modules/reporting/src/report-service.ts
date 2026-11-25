@@ -67,9 +67,10 @@ export class ReportService {
         where o.tenant_id = $1
           and o.created_at >= $2::timestamptz
           and o.created_at < $3::timestamptz
+          and ($4::uuid is null or o.customer_id = $4)
         group by 1, coalesce(r.currency, 'CNY')
         order by 1`,
-      [tenantId, start, end],
+      [tenantId, start, end, query.customerId ?? null],
     );
     return rows.map((row) => ({
       key: String(row.key),
@@ -107,9 +108,10 @@ export class ReportService {
         where o.tenant_id = $1
           and o.created_at >= $2::timestamptz
           and o.created_at < $3::timestamptz
+          and ($4::uuid is null or o.customer_id = $4)
         group by 1
         order by 1`,
-      [tenantId, start, end],
+      [tenantId, start, end, query.customerId ?? null],
     );
     return rows.map((row) => ({
       key: String(row.key),
@@ -155,9 +157,10 @@ export class ReportService {
         where o.tenant_id = $1
           and o.created_at >= $2::timestamptz
           and o.created_at < $3::timestamptz
+          and ($4::uuid is null or o.customer_id = $4)
         group by 1
         order by 1`,
-      [tenantId, start, end],
+      [tenantId, start, end, query.customerId ?? null],
     );
     return rows.map((row) => {
       const promised = Number(row.promised_delivered_count);

@@ -1080,6 +1080,29 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         submitDraft: (id: string) =>
           post<Order>(`/api/v1/customer/orders/${encodeURIComponent(id)}/submit`),
       },
+      reports: {
+        summary: (query: { from: string; to: string; groupBy?: ReportingGroupBy }) => {
+          const params = new URLSearchParams({ from: query.from, to: query.to });
+          if (query.groupBy) params.set("groupBy", query.groupBy);
+          return get<ReportingSummary>(`/api/v1/customer/reports/summary?${params.toString()}`);
+        },
+        operations: (query: {
+          from: string;
+          to: string;
+          groupBy?: ReportingOperationsGroupBy;
+        }) => {
+          const params = new URLSearchParams({ from: query.from, to: query.to });
+          if (query.groupBy) params.set("groupBy", query.groupBy);
+          return get<ReportingOperations>(
+            `/api/v1/customer/reports/operations?${params.toString()}`,
+          );
+        },
+        kpi: (query: { from: string; to: string; groupBy?: ReportingOperationsGroupBy }) => {
+          const params = new URLSearchParams({ from: query.from, to: query.to });
+          if (query.groupBy) params.set("groupBy", query.groupBy);
+          return get<ReportingKpi>(`/api/v1/customer/reports/kpi?${params.toString()}`);
+        },
+      },
       appointments: {
         list: (query: { from?: string; to?: string; warehouseId?: string } = {}) => {
           const params = new URLSearchParams();
