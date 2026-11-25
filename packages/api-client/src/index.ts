@@ -8,6 +8,7 @@ import type {
   CreateStatementInput,
   CreateTrackingEventInput,
   Customer,
+  FreightQuote,
   Invoice,
   InvoiceDetail,
   Item,
@@ -1034,6 +1035,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           post<Order>("/api/v1/customer/orders", input),
         createDraft: (input: Omit<CreateOrderInput, "customerId">) =>
           post<Order>("/api/v1/customer/orders/drafts", input),
+        preview: (input: Omit<CreateOrderInput, "customerId">) =>
+          post<FreightQuote>("/api/v1/customer/orders/preview", input),
         updateDraft: (
           id: string,
           input: {
