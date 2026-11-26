@@ -32,7 +32,8 @@
       "summary": "汇总",
       "operations": "运营",
       "kpi": "KPI",
-      "warehouseFlow": "仓库流量"
+      "warehouseFlow": "仓库流量",
+      "carrierScorecards": "承运商评分"
     },
     "groupWarehouse": "仓库",
     "shippedCount": "已发货",
@@ -65,6 +66,23 @@
     "units": "数量",
     "averageDays": "平均停留天数",
     "warehouseFlowTable": "仓库流量",
-    "warehouseDwellTable": "仓库停留"
+    "warehouseDwellTable": "仓库停留",
+    "carrier": "承运商",
+    "carrierScorecardTotal": "运单数",
+    "carrierScorecardDelivered": "已送达",
+    "carrierScorecardExceptions": "异常数",
+    "carrierScorecardAverageTransit": "平均在途时长",
+    "carrierScorecardHours": "{{hours}} 小时",
+    "contractNo": "合同号",
+    "contractValidTo": "有效期至",
+    "contractStatus": "合同状态",
+    "contractActive": "有效",
+    "contractInactive": "已过期",
+    "contractNone": "无合同",
+    "carrierScorecardsEmpty": "暂无启用的承运商",
+    "carrierScorecardsEmptyHint": "请先在主数据中添加或启用承运商。",
+    "carrierScorecardLoadFailed": "{{count}} 个承运商评分加载失败。",
+    "carrierScorecardUnavailable": "加载失败",
+    "carrierScorecardNoPermission": "查看承运商评分需要 mdm:read 和 transport:read 权限。"
   }
 }

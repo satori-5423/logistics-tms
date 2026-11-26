@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
+import ReportingCarrierScorecardsPanel from "../features/reporting/ReportingCarrierScorecardsPanel.tsx";
 import ReportingKpiPanel from "../features/reporting/ReportingKpiPanel.tsx";
 import ReportingOperationsPanel from "../features/reporting/ReportingOperationsPanel.tsx";
 import ReportingWarehouseFlowPanel from "../features/reporting/ReportingWarehouseFlowPanel.tsx";
@@ -36,7 +37,7 @@ import {
   type SavedViewTab,
 } from "../features/reporting/saved-views.ts";
 
-type ReportingTab = SavedViewTab | "warehouseFlow";
+type ReportingTab = SavedViewTab | "warehouseFlow" | "carrierScorecards";
 
 export default function ReportingPage() {
   const { t } = useTranslation();
@@ -68,7 +69,7 @@ export default function ReportingPage() {
     setView(next);
     setApplied(null);
     setRevision((value) => value + 1);
-    if (next !== "warehouseFlow") {
+    if (next === "summary" || next === "operations" || next === "kpi") {
       setCurrent({
         tab: next,
         ...defaultReportingPeriod(),
@@ -119,7 +120,7 @@ export default function ReportingPage() {
 
   return (
     <Page title={t("reporting.title")} subtitle={t("reporting.subtitle")}>
-      {view === "warehouseFlow" ? null : (
+      {view === "warehouseFlow" || view === "carrierScorecards" ? null : (
         <Card sx={{ p: 2, minWidth: 0, maxWidth: "100%" }}>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
@@ -155,6 +156,9 @@ export default function ReportingPage() {
         {hasPermission(principal, "warehouse:read") ? (
           <Tab value="warehouseFlow" label={t("reporting.tabs.warehouseFlow")} />
         ) : null}
+        {hasPermission(principal, "mdm:read") && hasPermission(principal, "transport:read") ? (
+          <Tab value="carrierScorecards" label={t("reporting.tabs.carrierScorecards")} />
+        ) : null}
       </Tabs>
       {view === "summary" ? (
         <ReportingPanel
@@ -174,6 +178,8 @@ export default function ReportingPage() {
           initial={applied?.tab === "kpi" ? applied : undefined}
           onViewChange={kpiChange}
         />
+      ) : view === "carrierScorecards" ? (
+        <ReportingCarrierScorecardsPanel />
       ) : (
         <ReportingWarehouseFlowPanel />
       )}

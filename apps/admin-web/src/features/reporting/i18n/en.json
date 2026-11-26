@@ -32,7 +32,8 @@
       "summary": "Summary",
       "operations": "Operations",
       "kpi": "KPI",
-      "warehouseFlow": "Warehouse flow"
+      "warehouseFlow": "Warehouse flow",
+      "carrierScorecards": "Carrier scorecards"
     },
     "groupWarehouse": "Warehouse",
     "shippedCount": "Shipped",
@@ -65,6 +66,23 @@
     "units": "Units",
     "averageDays": "Average days",
     "warehouseFlowTable": "Warehouse flow",
-    "warehouseDwellTable": "Warehouse dwell"
+    "warehouseDwellTable": "Warehouse dwell",
+    "carrier": "Carrier",
+    "carrierScorecardTotal": "Waybills",
+    "carrierScorecardDelivered": "Delivered",
+    "carrierScorecardExceptions": "Exceptions",
+    "carrierScorecardAverageTransit": "Avg. transit",
+    "carrierScorecardHours": "{{hours}} h",
+    "contractNo": "Contract No.",
+    "contractValidTo": "Valid to",
+    "contractStatus": "Contract status",
+    "contractActive": "Active",
+    "contractInactive": "Expired",
+    "contractNone": "None",
+    "carrierScorecardsEmpty": "No active carriers",
+    "carrierScorecardsEmptyHint": "Add or activate carriers in master data to see their scorecards.",
+    "carrierScorecardLoadFailed": "Could not load {{count}} carrier scorecards.",
+    "carrierScorecardUnavailable": "Unavailable",
+    "carrierScorecardNoPermission": "You need the mdm:read and transport:read permissions to view carrier scorecards."
   }
 }

@@ -32,7 +32,8 @@
       "summary": "サマリー",
       "operations": "運用",
       "kpi": "KPI",
-      "warehouseFlow": "倉庫フロー"
+      "warehouseFlow": "倉庫フロー",
+      "carrierScorecards": "運送会社スコアカード"
     },
     "groupWarehouse": "倉庫",
     "shippedCount": "出荷済み",
@@ -65,6 +66,23 @@
     "units": "数量",
     "averageDays": "平均滞留日数",
     "warehouseFlowTable": "倉庫フロー",
-    "warehouseDwellTable": "倉庫滞留"
+    "warehouseDwellTable": "倉庫滞留",
+    "carrier": "運送会社",
+    "carrierScorecardTotal": "運送状数",
+    "carrierScorecardDelivered": "配達済み",
+    "carrierScorecardExceptions": "異常数",
+    "carrierScorecardAverageTransit": "平均輸送時間",
+    "carrierScorecardHours": "{{hours}} 時間",
+    "contractNo": "契約番号",
+    "contractValidTo": "有効期限",
+    "contractStatus": "契約状態",
+    "contractActive": "有効",
+    "contractInactive": "期限切れ",
+    "contractNone": "契約なし",
+    "carrierScorecardsEmpty": "有効な運送会社がありません",
+    "carrierScorecardsEmptyHint": "マスタで運送会社を追加または有効化してください。",
+    "carrierScorecardLoadFailed": "{{count}} 件の運送会社スコアカードを読み込めませんでした。",
+    "carrierScorecardUnavailable": "取得失敗",
+    "carrierScorecardNoPermission": "運送会社スコアカードの表示には mdm:read と transport:read 権限が必要です。"
   }
 }
