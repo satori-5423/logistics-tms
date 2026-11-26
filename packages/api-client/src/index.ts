@@ -513,11 +513,18 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     return text;
   }
 
-  async function requestBlob(path: string): Promise<Blob> {
+  async function requestBlob(
+    path: string,
+    options: { method?: string; body?: unknown } = {},
+  ): Promise<Blob> {
     const token = getToken?.() ?? null;
     const response = await fetch(`${baseUrl}${path}`, {
-      method: "GET",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      method: options.method ?? "GET",
+      headers: {
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     });
     if (!response.ok) {
       const text = await response.text();
@@ -1075,6 +1082,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           post<FreightQuote>("/api/v1/customer/orders/preview", input),
         source: (input: { lines: OrderLineInput[] }) =>
           post<{ items: WarehouseSourcingItem[] }>("/api/v1/customer/orders/source", input),
+        quotePdf: (input: Omit<CreateOrderInput, "customerId">) =>
+          requestBlob("/api/v1/customer/quotes/pdf", { method: "POST", body: input }),
         updateDraft: (
           id: string,
           input: {
