@@ -104,6 +104,26 @@ order response.
 The batch response is `{ "allocated": [...orders], "skipped": [{ "id",
 "reference", "reason" }] }`.
 
+## Multi-warehouse sourcing
+
+Staff with `orders:read`, and bound customer accounts, can ask which active
+warehouses can fill a set of lines:
+
+- `POST /api/v1/orders/source`
+- `POST /api/v1/customer/orders/source`
+
+Both take `{ "lines": [{ "itemId", "quantity", "batch?", "expiryDate?" }] }`
+with 1 to 500 lines. Lines with the same `itemId` and `batch` are summed before
+the stock check, so duplicate rows cannot each claim the full available stock.
+The response is `{ "items": [{ "warehouse", "available", "shortages" }] }`,
+where `warehouse` is the active warehouse record and `shortages` is the stock
+port result.
+
+Items are sorted with fully available warehouses first, then by the total
+shortage quantity ascending, then by warehouse name. Inactive warehouses are
+excluded. If the mdm port does not expose `listWarehouses`, the endpoint
+returns `422 UNPROCESSABLE`.
+
 ## Customer self-service
 
 Customer portal accounts (`roles` containing `customer` and a bound

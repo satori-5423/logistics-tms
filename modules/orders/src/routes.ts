@@ -9,6 +9,7 @@ import type {
   ModuleContext,
   Order,
   OrderLine,
+  OrderLineInput,
   Principal,
   Warehouse,
 } from "@logistics/contracts";
@@ -18,6 +19,7 @@ import {
   DateOnlySchema,
   EventPayloads,
   formatReference,
+  OrderLineInputSchema,
   PageQuerySchema,
 } from "@logistics/contracts";
 import {
@@ -98,6 +100,10 @@ const UpdateOrderPriorityBody = z.object({
 
 const AllocateBatchBody = z.object({
   limit: z.number().int().positive().max(500).optional(),
+});
+
+const SourceOrdersBody = z.object({
+  lines: z.array(OrderLineInputSchema).min(1).max(500),
 });
 
 const CadenceSchema = z.enum(["DAILY", "WEEKLY", "MONTHLY"]);
@@ -580,6 +586,58 @@ async function allocateCreatedOrder(
   const hydrated = await loadOrderById(ctx, tenantId, order.id);
   if (!hydrated) throw new AppError("INTERNAL", "allocated order could not be loaded");
   return hydrated;
+}
+
+function aggregateSourceLines(lines: OrderLineInput[]): OrderLineInput[] {
+  const aggregated = new Map<string, OrderLineInput>();
+  for (const line of lines) {
+    const key = `${line.itemId}|${line.batch ?? ""}`;
+    const existing = aggregated.get(key);
+    if (existing) {
+      existing.quantity += line.quantity;
+    } else {
+      aggregated.set(key, { ...line });
+    }
+  }
+  return [...aggregated.values()];
+}
+
+async function sourceWarehouses(ctx: ModuleContext, tenantId: string, lines: OrderLineInput[]) {
+  const listWarehouses = ctx.ports.mdm.listWarehouses;
+  if (!listWarehouses) {
+    throw new AppError("UNPROCESSABLE", "warehouse sourcing is unavailable");
+  }
+
+  const warehouses = (await listWarehouses(tenantId)).filter((warehouse) => warehouse.active);
+  const aggregatedLines = aggregateSourceLines(lines);
+  const items = [];
+  for (const warehouse of warehouses) {
+    const check = await ctx.ports.stock.checkAvailability(tenantId, warehouse.id, aggregatedLines);
+    const shortageTotal = check.shortages.reduce(
+      (total, shortage) => total + Math.max(0, shortage.requested - shortage.available),
+      0,
+    );
+    items.push({
+      warehouse,
+      available: check.ok,
+      shortages: check.shortages,
+      shortageTotal,
+    });
+  }
+
+  items.sort((left, right) => {
+    if (left.available !== right.available) return left.available ? -1 : 1;
+    if (left.shortageTotal !== right.shortageTotal) return left.shortageTotal - right.shortageTotal;
+    return left.warehouse.name.localeCompare(right.warehouse.name);
+  });
+
+  return {
+    items: items.map((item) => ({
+      warehouse: item.warehouse,
+      available: item.available,
+      shortages: item.shortages,
+    })),
+  };
 }
 
 async function createCustomerDraft(
@@ -1164,6 +1222,18 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     if (!row) throw new AppError("NOT_FOUND", "order not found");
     const [order] = await hydrate([row], principal.tenantId);
     return order;
+  });
+
+  app.post("/api/v1/orders/source", { preHandler: [requirePermission("orders:read")] }, async (request) => {
+    const tenantId = principalOf(request).tenantId;
+    const body = parseBody(SourceOrdersBody, request.body);
+    return sourceWarehouses(ctx, tenantId, body.lines);
+  });
+
+  app.post("/api/v1/customer/orders/source", { preHandler: [requireAuth()] }, async (request) => {
+    const { principal } = requireCustomerPrincipal(request);
+    const body = parseBody(SourceOrdersBody, request.body);
+    return sourceWarehouses(ctx, principal.tenantId, body.lines);
   });
 
   app.post("/api/v1/customer/orders/drafts", { preHandler: [requireAuth()] }, async (request, reply) => {
