@@ -60,6 +60,10 @@ The create/draft dialog also shows an estimated freight preview from
 `api.customer.orders.preview`. Requests are debounced by 500 ms and stale responses are
 dropped, and preview failures never block creating or saving a draft.
 
+While lines are complete, the dialog also checks multi-warehouse availability with
+`api.customer.orders.source`, lists up to three suggestions with shortage summaries and lets
+the customer apply a suggested warehouse with one click.
+
 ## Dock appointments
 
 `/appointments` lists the customer's dock bookings from `api.customer.appointments.list`.

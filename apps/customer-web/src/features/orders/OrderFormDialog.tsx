@@ -16,7 +16,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { CreateOrderInput, FreightQuote, Order } from "@logistics/contracts";
+import type { CreateOrderInput, FreightQuote, Order, OrderLineInput } from "@logistics/contracts";
+import type { WarehouseSourcingItem } from "@logistics/api-client";
 import { useToast } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
@@ -34,6 +35,8 @@ import {
   type OrderDraftIssues,
 } from "./order-form.ts";
 import { createPreviewScheduler, type PreviewScheduler } from "./preview-scheduler.ts";
+import SourcingSuggestions, { type SourcingStatus } from "./SourcingSuggestions.tsx";
+import { sourcingRequest } from "./sourcing.ts";
 
 export interface OrderFormDialogProps {
   /** Existing draft to edit; omit to create a new order. */
@@ -52,8 +55,10 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
   const [error, setError] = useState<unknown>(null);
   const [quote, setQuote] = useState<FreightQuote | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [sourcingStatus, setSourcingStatus] = useState<SourcingStatus>("idle");
+  const [sourcingItems, setSourcingItems] = useState<WarehouseSourcingItem[]>([]);
 
-  const previewInput = useMemo(() => orderPreviewInput(form), [form]);
+  const previewInput = useMemo(() => orderPreviewInput(form), [form.warehouseId, form.lines]);
   const previewScheduler = useRef<PreviewScheduler<Omit<CreateOrderInput, "customerId">> | null>(
     null,
   );
@@ -84,6 +89,36 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
     scheduler.schedule(previewInput);
     return () => scheduler.cancel();
   }, [previewInput]);
+
+  const sourcingInput = useMemo(() => sourcingRequest(form), [form.lines]);
+  const sourcingScheduler = useRef<PreviewScheduler<{ lines: OrderLineInput[] }> | null>(null);
+  if (!sourcingScheduler.current) {
+    sourcingScheduler.current = createPreviewScheduler({
+      delay: 500,
+      run: (input) => api.customer.orders.source(input),
+      onLoading: () => setSourcingStatus("loading"),
+      onResult: (result) => {
+        setSourcingItems(result.items);
+        setSourcingStatus("ready");
+      },
+      onError: () => {
+        setSourcingItems([]);
+        setSourcingStatus("error");
+      },
+    });
+  }
+
+  useEffect(() => {
+    const scheduler = sourcingScheduler.current!;
+    if (!sourcingInput) {
+      scheduler.cancel();
+      setSourcingItems([]);
+      setSourcingStatus("idle");
+      return;
+    }
+    scheduler.schedule(sourcingInput);
+    return () => scheduler.cancel();
+  }, [sourcingInput]);
 
   const catalog = useQuery({
     queryKey: ["customer-catalog"],
@@ -255,6 +290,13 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
                     {t("actions.addLine")}
                   </Button>
                 </Stack>
+
+                <SourcingSuggestions
+                  status={sourcingStatus}
+                  items={sourcingItems}
+                  selectedWarehouseId={form.warehouseId}
+                  onUse={(warehouseId) => setField("warehouseId", warehouseId)}
+                />
 
                 <TextField
                   type="date"
