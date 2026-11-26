@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -19,11 +17,11 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { CreateOrderInput, FreightQuote, Order } from "@logistics/contracts";
-import { formatMoney } from "@logistics/i18n";
 import { useToast } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { draftSavedToast } from "./draft-notice.ts";
+import FreightPreview from "./FreightPreview.tsx";
 import {
   EMPTY_ORDER_DRAFT,
   orderCreateInput,
@@ -45,7 +43,7 @@ export interface OrderFormDialogProps {
 }
 
 export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDialogProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { api } = useAuth();
   const { showToast } = useToast();
   const [form, setForm] = useState<OrderDraft>(() => (draft ? orderToDraft(draft) : EMPTY_ORDER_DRAFT));
@@ -279,43 +277,7 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
                   fullWidth
                 />
 
-                <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
-                  <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1}
-                    justifyContent="space-between"
-                    alignItems={{ xs: "flex-start", sm: "center" }}
-                    flexWrap="wrap"
-                    useFlexGap
-                  >
-                    <Typography variant="subtitle2">{t("orders.form.estimatedFreight")}</Typography>
-                    {previewStatus === "loading" ? (
-                      <Typography variant="body2" color="text.secondary">
-                        {t("orders.form.previewLoading")}
-                      </Typography>
-                    ) : previewStatus === "error" ? (
-                      <Typography variant="body2" color="text.secondary">
-                        {t("orders.form.previewUnavailable")}
-                      </Typography>
-                    ) : quote ? (
-                      <Stack direction="row" spacing={1} alignItems="baseline" flexWrap="wrap" useFlexGap>
-                        <Typography variant="h6">
-                          {formatMoney(quote.amount, { locale: i18n.language })}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {t(`orders.form.previewBasis.${quote.basis}`)} / {quote.billableQuantity}
-                        </Typography>
-                        {quote.minimumApplied ? (
-                          <Chip size="small" label={t("orders.form.previewMinimumApplied")} />
-                        ) : null}
-                      </Stack>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        -
-                      </Typography>
-                    )}
-                  </Stack>
-                </Box>
+                <FreightPreview status={previewStatus} quote={quote} />
               </>
             )}
             {error ? <ErrorBlock error={error} /> : null}
