@@ -79,7 +79,9 @@
       "manage": "Manage",
       "warehouseRequired": "Warehouse is required",
       "codeRequired": "Code is required",
-      "nameRequired": "Name is required"
+      "nameRequired": "Name is required",
+      "manageFor": "Manage location {{code}}",
+      "manageHint": "Jump to the Locations section to edit zone/capacity or archive."
     },
     "asns": {
       "title": "Inbound / ASN",

@@ -79,7 +79,9 @@
       "manage": "管理",
       "warehouseRequired": "倉庫を選択してください",
       "codeRequired": "コードは必須です",
-      "nameRequired": "名前は必須です"
+      "nameRequired": "名前は必須です",
+      "manageFor": "ロケーション {{code}} を管理",
+      "manageHint": "ロケーションセクションへ移動し、ゾーン・容量の編集やアーカイブを行います。"
     },
     "asns": {
       "title": "入荷 / ASN",

@@ -4,10 +4,36 @@ import type { Stock } from "@logistics/contracts";
 /** Anchor used by the stock table to jump to the location management section. */
 export const LOCATIONS_SECTION_ID = "stock-locations";
 
-/** Scrolls from the stock table to the Locations card. */
-export function scrollToLocations(): void {
-  if (typeof document === "undefined") return;
-  document.getElementById(LOCATIONS_SECTION_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+/**
+ * Scrolls from the stock table to the Locations card, focuses it for keyboard
+ * users and falls back to an instant jump when smooth scrolling is unavailable.
+ */
+export function scrollToLocations(): boolean {
+  if (typeof document === "undefined") return false;
+  const section = document.getElementById(LOCATIONS_SECTION_ID);
+  if (!section) return false;
+  try {
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch {
+    section.scrollIntoView(true);
+  }
+  section.focus({ preventScroll: true });
+  return true;
+}
+
+/** Outline used to make the jump target obvious for a moment. */
+export function locationsCardSx(highlighted: boolean) {
+  return {
+    scrollMarginTop: 16,
+    ...(highlighted
+      ? {
+          outline: "2px solid",
+          outlineColor: "primary.main",
+          boxShadow: 6,
+          transition: "box-shadow 200ms ease",
+        }
+      : {}),
+  };
 }
 
 export interface LocationDraft {

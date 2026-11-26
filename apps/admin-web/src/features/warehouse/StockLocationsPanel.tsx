@@ -28,6 +28,7 @@ import {
   canArchiveLocation,
   LOCATIONS_SECTION_ID,
   locationDraftErrors,
+  locationsCardSx,
   locationsForWarehouse,
   parseCapacityInput,
   stockUnitsByLocation,
@@ -40,6 +41,8 @@ export interface StockLocationsPanelProps {
   warehouseId: string;
   loading: boolean;
   error: unknown;
+  /** Momentary outline after the stock grid jumps to this section. */
+  highlighted?: boolean;
 }
 
 export default function StockLocationsPanel({
@@ -48,6 +51,7 @@ export default function StockLocationsPanel({
   warehouseId,
   loading,
   error,
+  highlighted = false,
 }: StockLocationsPanelProps) {
   const { t } = useTranslation();
   const { api, principal } = useAuth();
@@ -134,7 +138,12 @@ export default function StockLocationsPanel({
 
   return (
     <>
-      <Card id={LOCATIONS_SECTION_ID}>
+      <Card
+        id={LOCATIONS_SECTION_ID}
+        tabIndex={-1}
+        data-highlighted={highlighted ? "true" : undefined}
+        sx={locationsCardSx(highlighted)}
+      >
         <CardContent>
           <Stack
             direction="row"

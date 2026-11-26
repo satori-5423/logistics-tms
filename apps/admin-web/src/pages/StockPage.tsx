@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -47,6 +47,8 @@ export default function StockPage() {
   const [filterWarehouseId, setFilterWarehouseId] = useState("");
   const [filterLocationId, setFilterLocationId] = useState("");
   const [assignTarget, setAssignTarget] = useState<Stock | null>(null);
+  const [locationsHighlighted, setLocationsHighlighted] = useState(false);
+  const locationsHighlightTimer = useRef<number | null>(null);
 
   const stock = useQuery({
     queryKey: ["stock", filterWarehouseId, filterLocationId],
@@ -57,6 +59,27 @@ export default function StockPage() {
   const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: () => api.mdm.listWarehouses() });
   const locations = useQuery({ queryKey: ["locations"], queryFn: () => api.locations.list() });
   const items = useQuery({ queryKey: ["items"], queryFn: () => api.mdm.listItems() });
+
+  useEffect(
+    () => () => {
+      if (locationsHighlightTimer.current !== null) {
+        window.clearTimeout(locationsHighlightTimer.current);
+      }
+    },
+    [],
+  );
+
+  function manageLocations() {
+    scrollToLocations();
+    setLocationsHighlighted(true);
+    if (locationsHighlightTimer.current !== null) {
+      window.clearTimeout(locationsHighlightTimer.current);
+    }
+    locationsHighlightTimer.current = window.setTimeout(
+      () => setLocationsHighlighted(false),
+      2200,
+    );
+  }
 
   const allLocations = locations.data?.items ?? [];
   const filterLocations = activeLocations(
@@ -89,16 +112,25 @@ export default function StockPage() {
       headerName: t("warehouse.locations.column"),
       width: 210,
       sortable: false,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <Typography variant="body2">
-            {locationCode(params.row.locationId, allLocations) ?? t("warehouse.locations.none")}
-          </Typography>
-          <Button size="small" onClick={() => scrollToLocations()}>
-            {t("warehouse.locations.manage")}
-          </Button>
-        </Stack>
-      ),
+      renderCell: (params) => {
+        const code = locationCode(params.row.locationId, allLocations) ?? t("warehouse.locations.none");
+        return (
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <Typography variant="body2">{code}</Typography>
+            <Button
+              size="small"
+              aria-label={t("warehouse.locations.manageFor", { code })}
+              title={t("warehouse.locations.manageHint")}
+              onClick={(event) => {
+                event.stopPropagation();
+                manageLocations();
+              }}
+            >
+              {t("warehouse.locations.manage")}
+            </Button>
+          </Stack>
+        );
+      },
     },
     ...(canWrite
       ? [
@@ -190,6 +222,7 @@ export default function StockPage() {
         warehouseId={filterWarehouseId}
         loading={locations.isLoading}
         error={locations.error}
+        highlighted={locationsHighlighted}
       />
 
       <PutawayPanel

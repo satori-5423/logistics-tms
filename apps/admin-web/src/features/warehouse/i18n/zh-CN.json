@@ -79,7 +79,9 @@
       "manage": "管理",
       "warehouseRequired": "请选择仓库",
       "codeRequired": "请填写库位编码",
-      "nameRequired": "请填写库位名称"
+      "nameRequired": "请填写库位名称",
+      "manageFor": "管理库位 {{code}}",
+      "manageHint": "跳转到库位区块，编辑库区/容量或归档。"
     },
     "asns": {
       "title": "入库 / ASN",

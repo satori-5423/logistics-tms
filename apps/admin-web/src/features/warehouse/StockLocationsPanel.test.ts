@@ -32,7 +32,7 @@ vi.mock("@mui/icons-material/Add", () => ({ default: () => null }));
 
 vi.mock("@mui/material", async () => {
   const { createElement: h, forwardRef } = await import("react");
-  type Props = { children?: Parameters<typeof h>[2]; open?: boolean; label?: unknown; id?: string };
+  type Props = { children?: Parameters<typeof h>[2]; open?: boolean; label?: unknown; id?: string; tabIndex?: number; "data-highlighted"?: string };
   const withTag = (tag: string) => (props: Props) => h(tag, null, props.children);
   const Button = forwardRef((props: Props, _ref) => h("button", null, props.children));
   Button.displayName = "Button";
@@ -41,7 +41,12 @@ vi.mock("@mui/material", async () => {
   return {
     Alert: withTag("div"),
     Button,
-    Card: (props: Props) => h("div", { id: props.id }, props.children),
+    Card: (props: Props) =>
+      h(
+        "div",
+        { id: props.id, tabIndex: props.tabIndex, "data-highlighted": props["data-highlighted"] },
+        props.children,
+      ),
     CardContent: withTag("div"),
     Chip,
     Dialog,
@@ -123,6 +128,23 @@ describe("StockLocationsPanel", () => {
     expect(html).not.toContain("warehouse.locations.new");
     expect(html).not.toContain(">warehouse.locations.archive<");
     expect(html).not.toContain(">warehouse.locations.edit<");
+  });
+
+  it("marks the card as focusable and highlighted after a jump", () => {
+    state.permissions = ["warehouse:read"];
+    const html = renderToStaticMarkup(
+      createElement(StockLocationsPanel, {
+        locations,
+        warehouses,
+        warehouseId: "",
+        loading: false,
+        error: null,
+        highlighted: true,
+      }),
+    );
+    expect(html).toContain('id="stock-locations"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toContain('data-highlighted="true"');
   });
 
   it("shows the empty state", () => {

@@ -7,6 +7,7 @@ import {
   locationCode,
   isLocationDraftValid,
   LOCATIONS_SECTION_ID,
+  locationsCardSx,
   locationDraftErrors,
   locationsForWarehouse,
   parseCapacityInput,
@@ -124,19 +125,47 @@ describe("location draft validation", () => {
 });
 
 describe("scrollToLocations", () => {
-  it("scrolls the locations section into view", () => {
+  it("scrolls and focuses the locations section", () => {
     const scrollIntoView = vi.fn();
-    const getElementById = vi.fn(() => ({ scrollIntoView }));
+    const focus = vi.fn();
+    const getElementById = vi.fn(() => ({ scrollIntoView, focus }));
     vi.stubGlobal("document", { getElementById });
-    scrollToLocations();
+    expect(scrollToLocations()).toBe(true);
     expect(getElementById).toHaveBeenCalledWith(LOCATIONS_SECTION_ID);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     vi.unstubAllGlobals();
   });
 
-  it("does nothing without a document", () => {
-    vi.stubGlobal("document", undefined);
-    expect(() => scrollToLocations()).not.toThrow();
+  it("falls back to instant scrolling when smooth scrolling throws", () => {
+    const scrollIntoView = vi.fn((argument: unknown) => {
+      if (typeof argument === "object") throw new Error("unsupported");
+    });
+    vi.stubGlobal("document", { getElementById: () => ({ scrollIntoView, focus: vi.fn() }) });
+    expect(scrollToLocations()).toBe(true);
+    expect(scrollIntoView).toHaveBeenLastCalledWith(true);
     vi.unstubAllGlobals();
+  });
+
+  it("reports missing targets and documents", () => {
+    vi.stubGlobal("document", { getElementById: () => null });
+    expect(scrollToLocations()).toBe(false);
+    vi.stubGlobal("document", undefined);
+    expect(scrollToLocations()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("locationsCardSx", () => {
+  it("keeps a scroll offset without an outline by default", () => {
+    expect(locationsCardSx(false)).toEqual({ scrollMarginTop: 16 });
+  });
+
+  it("outlines the card while highlighted", () => {
+    const sx = locationsCardSx(true) as Record<string, unknown>;
+    expect(sx.scrollMarginTop).toBe(16);
+    expect(sx.outline).toBe("2px solid");
+    expect(sx.outlineColor).toBe("primary.main");
+    expect(sx.boxShadow).toBe(6);
   });
 });
