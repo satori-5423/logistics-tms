@@ -58,7 +58,9 @@ rejected draft shows the staff note returned in `approvalNote`.
 
 The create/draft dialog also shows an estimated freight preview from
 `api.customer.orders.preview`. Requests are debounced by 500 ms and stale responses are
-dropped, and preview failures never block creating or saving a draft.
+dropped, and preview failures never block creating or saving a draft. Once the preview input is
+valid, `Download quote` fetches a PDF from `api.customer.orders.quotePdf` named
+`freight-quote-YYYY-MM-DD.pdf`.
 
 While lines are complete, the dialog also checks multi-warehouse availability with
 `api.customer.orders.source`, lists up to three suggestions with shortage summaries and lets

@@ -1,4 +1,4 @@
-import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { FreightQuote } from "@logistics/contracts";
 import { formatMoney } from "@logistics/i18n";
@@ -8,12 +8,23 @@ export type FreightPreviewStatus = "idle" | "loading" | "ready" | "error";
 export interface FreightPreviewProps {
   status: FreightPreviewStatus;
   quote: FreightQuote | null;
+  canDownloadQuote: boolean;
+  downloadQuotePending: boolean;
+  downloadQuoteError: boolean;
+  onDownloadQuote: () => void;
 }
 
 const TITLE_ID = "order-freight-preview-label";
 
 /** Estimated freight block; the live region only carries settled results. */
-export default function FreightPreview({ status, quote }: FreightPreviewProps) {
+export default function FreightPreview({
+  status,
+  quote,
+  canDownloadQuote,
+  downloadQuotePending,
+  downloadQuoteError,
+  onDownloadQuote,
+}: FreightPreviewProps) {
   const { t, i18n } = useTranslation();
 
   return (
@@ -66,7 +77,22 @@ export default function FreightPreview({ status, quote }: FreightPreviewProps) {
             </Stack>
           ) : null}
         </Box>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={!canDownloadQuote || downloadQuotePending}
+          onClick={onDownloadQuote}
+        >
+          {downloadQuotePending
+            ? t("orders.form.downloadQuoteLoading")
+            : t("orders.form.downloadQuote")}
+        </Button>
       </Stack>
+      {downloadQuoteError ? (
+        <Typography variant="caption" color="error" sx={{ mt: 1, display: "block" }}>
+          {t("orders.form.downloadQuoteFailed")}
+        </Typography>
+      ) : null}
     </Box>
   );
 }

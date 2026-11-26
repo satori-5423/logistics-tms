@@ -39,6 +39,9 @@
       "previewLoading": "正在计算...",
       "previewUnavailable": "暂时无法预览价格",
       "previewMinimumApplied": "已应用最低收费",
+      "downloadQuote": "下载报价单",
+      "downloadQuoteLoading": "正在准备...",
+      "downloadQuoteFailed": "报价单下载失败。",
       "previewBasis": {
         "WEIGHT": "按重量",
         "VOLUME": "按体积",

@@ -39,6 +39,9 @@
       "previewLoading": "計算中...",
       "previewUnavailable": "運賃を計算できません",
       "previewMinimumApplied": "最低料金を適用",
+      "downloadQuote": "見積書をダウンロード",
+      "downloadQuoteLoading": "準備中...",
+      "downloadQuoteFailed": "見積書をダウンロードできませんでした。",
       "previewBasis": {
         "WEIGHT": "重量基準",
         "VOLUME": "容積基準",

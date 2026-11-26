@@ -23,6 +23,8 @@ import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { draftSavedToast } from "./draft-notice.ts";
 import FreightPreview from "./FreightPreview.tsx";
+import { quotePdfFilename } from "./quote-pdf.ts";
+import { downloadBlob } from "../tracking/download.ts";
 import {
   EMPTY_ORDER_DRAFT,
   orderCreateInput,
@@ -55,6 +57,8 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
   const [error, setError] = useState<unknown>(null);
   const [quote, setQuote] = useState<FreightQuote | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [downloadingQuote, setDownloadingQuote] = useState(false);
+  const [downloadQuoteError, setDownloadQuoteError] = useState(false);
   const [sourcingStatus, setSourcingStatus] = useState<SourcingStatus>("idle");
   const [sourcingItems, setSourcingItems] = useState<WarehouseSourcingItem[]>([]);
 
@@ -86,6 +90,7 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
       setPreviewStatus("idle");
       return;
     }
+    setDownloadQuoteError(false);
     scheduler.schedule(previewInput);
     return () => scheduler.cancel();
   }, [previewInput]);
@@ -119,6 +124,20 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
     scheduler.schedule(sourcingInput);
     return () => scheduler.cancel();
   }, [sourcingInput]);
+
+  async function downloadQuote() {
+    if (!previewInput || downloadingQuote) return;
+    setDownloadingQuote(true);
+    setDownloadQuoteError(false);
+    try {
+      const blob = await api.customer.orders.quotePdf(previewInput);
+      downloadBlob(quotePdfFilename(), blob);
+    } catch {
+      setDownloadQuoteError(true);
+    } finally {
+      setDownloadingQuote(false);
+    }
+  }
 
   const catalog = useQuery({
     queryKey: ["customer-catalog"],
@@ -319,7 +338,14 @@ export default function OrderFormDialog({ draft, onClose, onSaved }: OrderFormDi
                   fullWidth
                 />
 
-                <FreightPreview status={previewStatus} quote={quote} />
+                <FreightPreview
+                  status={previewStatus}
+                  quote={quote}
+                  canDownloadQuote={previewInput !== null}
+                  downloadQuotePending={downloadingQuote}
+                  downloadQuoteError={downloadQuoteError}
+                  onDownloadQuote={() => void downloadQuote()}
+                />
               </>
             )}
             {error ? <ErrorBlock error={error} /> : null}

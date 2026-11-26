@@ -18,6 +18,9 @@ void i18n.use(initReactI18next).init({
             previewLoading: "Calculating estimate...",
             previewUnavailable: "Price preview unavailable",
             previewMinimumApplied: "Minimum charge applied",
+            downloadQuote: "Download quote",
+            downloadQuoteLoading: "Preparing...",
+            downloadQuoteFailed: "Could not download the quote.",
             previewBasis: { FLAT: "flat rate" },
           },
         },
@@ -38,10 +41,25 @@ const quote: FreightQuote = {
   amount: { amount: 12345, currency: "CNY" },
 };
 
-function render(status: "idle" | "loading" | "ready" | "error", value: FreightQuote | null): string {
+function render(
+  status: "idle" | "loading" | "ready" | "error",
+  value: FreightQuote | null,
+  overrides: {
+    canDownloadQuote?: boolean;
+    downloadQuotePending?: boolean;
+    downloadQuoteError?: boolean;
+  } = {},
+): string {
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <FreightPreview status={status} quote={value} />
+      <FreightPreview
+        status={status}
+        quote={value}
+        canDownloadQuote={overrides.canDownloadQuote ?? true}
+        downloadQuotePending={overrides.downloadQuotePending ?? false}
+        downloadQuoteError={overrides.downloadQuoteError ?? false}
+        onDownloadQuote={() => undefined}
+      />
     </I18nextProvider>,
   );
 }
@@ -62,6 +80,16 @@ describe("FreightPreview", () => {
     expect(html).toContain("Calculating estimate...");
     expect(html).toContain('aria-hidden="true"');
     expect(html).not.toContain("CN\u00a5123.45");
+  });
+
+  it("offers the quote download and reflects its state", () => {
+    const ready = render("ready", quote);
+    expect(ready).toContain("Download quote");
+    expect(render("ready", quote, { canDownloadQuote: false })).toContain('disabled=""');
+    expect(render("ready", quote, { downloadQuotePending: true })).toContain("Preparing...");
+    expect(render("ready", quote, { downloadQuoteError: true })).toContain(
+      "Could not download the quote.",
+    );
   });
 
   it("keeps the failure message readable inside the live region", () => {

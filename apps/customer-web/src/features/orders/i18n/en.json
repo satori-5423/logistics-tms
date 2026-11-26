@@ -39,6 +39,9 @@
       "previewLoading": "Calculating estimate...",
       "previewUnavailable": "Price preview unavailable",
       "previewMinimumApplied": "Minimum charge applied",
+      "downloadQuote": "Download quote",
+      "downloadQuoteLoading": "Preparing...",
+      "downloadQuoteFailed": "Could not download the quote.",
       "previewBasis": {
         "WEIGHT": "by weight",
         "VOLUME": "by volume",
