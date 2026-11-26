@@ -14,6 +14,7 @@ import type {
   Item,
   Money,
   Order,
+  OrderLineInput,
   OrderStatus,
   Page,
   Pod,
@@ -29,6 +30,7 @@ import type {
   StatementDetail,
   Shipment,
   Stock,
+  StockShortage,
   TrackingEvent,
   Waybill,
   Warehouse,
@@ -70,6 +72,12 @@ export interface OrderTimelineEntry {
   status: OrderStatus;
   lineCount: number;
   waybillNo: string | null;
+}
+
+export interface WarehouseSourcingItem {
+  warehouse: Warehouse;
+  available: boolean;
+  shortages: StockShortage[];
 }
 
 /** Platform dependency health snapshot. */
@@ -761,6 +769,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           `/api/v1/orders/${encodeURIComponent(id)}/split`,
           input,
         ),
+      source: (input: { lines: OrderLineInput[] }) =>
+        post<{ items: WarehouseSourcingItem[] }>("/api/v1/orders/source", input),
       allocate: (id: string) => post<Order>(`/api/v1/orders/${id}/allocate`),
       ship: (id: string) => post<Order>(`/api/v1/orders/${id}/ship`),
       cancel: (id: string) => post<{ ok: boolean }>(`/api/v1/orders/${id}/cancel`),
@@ -1063,6 +1073,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           post<Order>("/api/v1/customer/orders/drafts", input),
         preview: (input: Omit<CreateOrderInput, "customerId">) =>
           post<FreightQuote>("/api/v1/customer/orders/preview", input),
+        source: (input: { lines: OrderLineInput[] }) =>
+          post<{ items: WarehouseSourcingItem[] }>("/api/v1/customer/orders/source", input),
         updateDraft: (
           id: string,
           input: {
