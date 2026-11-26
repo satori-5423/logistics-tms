@@ -28,6 +28,7 @@
     "avgShipHours": "平均发货时长（小时）",
     "avgDeliveryHours": "平均送达时长（小时）",
     "empty": "该时段暂无数据",
+    "unrouted": "未发运",
     "invalidFrom": "请输入有效的开始日期。",
     "invalidTo": "请输入有效的结束日期。",
     "invalidRange": "结束日期必须不早于开始日期。"

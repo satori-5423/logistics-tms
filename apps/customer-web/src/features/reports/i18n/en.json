@@ -28,6 +28,7 @@
     "avgShipHours": "Avg ship (h)",
     "avgDeliveryHours": "Avg delivery (h)",
     "empty": "No data for this period",
+    "unrouted": "Not shipped",
     "invalidFrom": "Enter a valid start date.",
     "invalidTo": "Enter a valid end date.",
     "invalidRange": "The end date must be on or after the start date."

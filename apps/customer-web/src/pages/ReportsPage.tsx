@@ -170,7 +170,7 @@ export default function ReportsPage() {
                   value={formatRevenue(totals.revenue, totals.currency, i18n.language)}
                 />
               </Stack>
-              <SummaryTable rows={summaryRows} locale={i18n.language} />
+              <SummaryTable rows={summaryRows} locale={i18n.language} group={summaryGroup} />
             </Stack>
           )}
         </CardContent>

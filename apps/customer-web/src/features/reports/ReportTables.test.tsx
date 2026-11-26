@@ -24,6 +24,7 @@ void i18n.use(initReactI18next).init({
           exceptionRate: "Exception rate",
           avgShipHours: "Avg ship (h)",
           avgDeliveryHours: "Avg delivery (h)",
+          unrouted: "Not shipped",
         },
       },
     },
@@ -40,6 +41,7 @@ describe("ReportTables", () => {
     const html = render(
       <SummaryTable
         locale="en"
+        group="day"
         rows={[
           {
             key: "2026-12-01",
@@ -55,6 +57,28 @@ describe("ReportTables", () => {
     );
     expect(html).toContain("2026-12-01");
     expect(html).toContain("CN\u00a5123.45");
+  });
+
+  it("maps the unrouted placeholder in route grouping", () => {
+    const html = render(
+      <SummaryTable
+        locale="en"
+        group="route"
+        rows={[
+          {
+            key: "unrouted",
+            label: "? -> ?",
+            orderCount: 2,
+            deliveredCount: 0,
+            cancelledCount: 0,
+            revenueAmount: 0,
+            currency: "CNY",
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain("Not shipped");
+    expect(html).not.toContain("? -> ?");
   });
 
   it("renders KPI percentages and dashes for missing rates", () => {

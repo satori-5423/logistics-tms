@@ -3,6 +3,7 @@ import {
   defaultReportPeriod,
   formatHours,
   formatPercent,
+  isUnroutedRouteLabel,
   validateReportRange,
 } from "./report.ts";
 
@@ -33,5 +34,17 @@ describe("formatters", () => {
     expect(formatPercent(null, "en")).toBe("-");
     expect(formatHours(4.567, "en")).toBe("4.6");
     expect(formatHours(null, "en")).toBe("-");
+  });
+});
+
+describe("isUnroutedRouteLabel", () => {
+  it("detects the placeholder route label with optional padding", () => {
+    expect(isUnroutedRouteLabel("? -> ?")).toBe(true);
+    expect(isUnroutedRouteLabel("  ? -> ? ")).toBe(true);
+  });
+
+  it("keeps real routes", () => {
+    expect(isUnroutedRouteLabel("Shanghai -> Tokyo")).toBe(false);
+    expect(isUnroutedRouteLabel("? -> Tokyo")).toBe(false);
   });
 });

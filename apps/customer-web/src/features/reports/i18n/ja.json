@@ -28,6 +28,7 @@
     "avgShipHours": "平均発送時間（h）",
     "avgDeliveryHours": "平均配達時間（h）",
     "empty": "この期間のデータはありません",
+    "unrouted": "未出荷",
     "invalidFrom": "有効な開始日を入力してください。",
     "invalidTo": "有効な終了日を入力してください。",
     "invalidRange": "終了日は開始日以降にしてください。"

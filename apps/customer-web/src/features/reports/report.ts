@@ -50,3 +50,8 @@ export function formatPercent(rate: number | null, locale: string): string {
 export function formatHours(hours: number | null, locale: string): string {
   return hours === null ? "-" : formatNumber(hours, { locale, maximumFractionDigits: 1 });
 }
+
+/** Route rows for orders without both city ends use a stable placeholder label. */
+export function isUnroutedRouteLabel(label: string): boolean {
+  return label.trim() === "? -> ?";
+}

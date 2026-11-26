@@ -14,13 +14,21 @@ import type {
   ReportingOperationsRow,
   ReportingSummaryRow,
 } from "@logistics/contracts";
-import { formatHours, formatPercent, formatRevenue } from "./report.ts";
+import { formatHours, formatPercent, formatRevenue, isUnroutedRouteLabel, type SummaryGroup } from "./report.ts";
 
 function ScrollTable({ children }: { children: ReactNode }) {
   return <Box sx={{ overflowX: "auto" }}>{children}</Box>;
 }
 
-export function SummaryTable({ rows, locale }: { rows: ReportingSummaryRow[]; locale: string }) {
+export function SummaryTable({
+  rows,
+  locale,
+  group,
+}: {
+  rows: ReportingSummaryRow[];
+  locale: string;
+  group: SummaryGroup;
+}) {
   const { t } = useTranslation();
   return (
     <ScrollTable>
@@ -37,7 +45,11 @@ export function SummaryTable({ rows, locale }: { rows: ReportingSummaryRow[]; lo
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.key}>
-              <TableCell>{row.label}</TableCell>
+              <TableCell>
+                {group === "route" && isUnroutedRouteLabel(row.label)
+                  ? t("reports.unrouted")
+                  : row.label}
+              </TableCell>
               <TableCell align="right">{row.orderCount}</TableCell>
               <TableCell align="right">{row.deliveredCount}</TableCell>
               <TableCell align="right">{row.cancelledCount}</TableCell>
