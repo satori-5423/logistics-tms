@@ -185,6 +185,12 @@ another id. It calls the same `ChargePreviewService.previewDraft`, returns a
 bound customer receive `403`; unknown warehouses or items return `404`; no
 matching rate falls back to the flat fee.
 
+`POST /api/v1/customer/quotes/pdf` takes the same draft body and calls
+`previewDraft` for the logged-in customer, then returns an A4 PDF attachment.
+The PDF shows the customer name, generation time, a seven-day validity date,
+the quoted amount and currency, basis, billable quantity and the minimum-charge
+flag. It is a non-binding estimate; the endpoint writes nothing to the database.
+
 ## Carrier reconciliation
 
 `GET /api/v1/billing/carrier-reconciliation?from=&to=&carrierId=` is a
@@ -447,6 +453,7 @@ revenue is zero).
 | POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
 | POST | `/api/v1/customer/orders/preview` | bound customer account | Customer draft order price preview |
+| POST | `/api/v1/customer/quotes/pdf` | bound customer account | Customer freight quote PDF |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
 | GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
 | GET | `/api/v1/billing/budgets` | `billing:read` | List budgets |
@@ -529,6 +536,9 @@ statement generation/locking and invoicing are staff-only.
   input, fallback, 404, permissions and no-write assertions.
 - `src/customer-order-preview.integration.test.ts`: customer draft preview,
   forced customer, flat fallback, validation, permissions and no side effects.
+- `src/quote-pdf.test.ts`: quote PDF validity, metadata and non-Latin-1 names.
+- `src/customer-quote-pdf.integration.test.ts`: PDF headers, preview amount,
+  forced customer, flat fallback, validation and no side effects.
 - `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
   statements without invoices, default date and permissions.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,

@@ -86,6 +86,7 @@ export {
 } from "./statement-schedule.ts";
 export { invoiceCsv, statementCsv } from "./statement-csv.ts";
 export { invoicePdf, latin1Text } from "./invoice-pdf.ts";
+export { quotePdf, type QuotePdfInput } from "./quote-pdf.ts";
 export {
   TaxService,
   type CreateTaxRateInput,

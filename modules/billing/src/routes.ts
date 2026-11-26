@@ -45,6 +45,7 @@ import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
 import { invoiceCsv, csvLanguage, statementCsv } from "./statement-csv.ts";
 import { invoicePdf } from "./invoice-pdf.ts";
+import { quotePdf } from "./quote-pdf.ts";
 import { StatementService } from "./statement-service.ts";
 import { StatementScheduleService } from "./statement-schedule-service.ts";
 import { SurchargeService } from "./surcharge-service.ts";
@@ -597,6 +598,36 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const customerId = requireCustomer(request);
       const input = parseBody(CustomerOrderPreviewInput, request.body);
       return previews.previewDraft(tenantId, { ...input, customerId });
+    },
+  );
+
+  app.post(
+    "/api/v1/customer/quotes/pdf",
+    { preHandler: [requireAuth()] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const customerId = requireCustomer(request);
+      const input = parseBody(CustomerOrderPreviewInput, request.body);
+      const quote = await previews.previewDraft(tenantId, { ...input, customerId });
+      const customer = await ctx.ports.mdm.getCustomer(tenantId, customerId);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+
+      const generatedAt = ctx.clock.now();
+      const validUntil = new Date(generatedAt.getTime() + 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const pdf = await quotePdf({
+        quote,
+        customerName: customer.name,
+        generatedAt: generatedAt.toISOString(),
+        validUntil,
+      });
+      reply.header("Content-Type", "application/pdf");
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="freight-quote-${generatedAt.toISOString().slice(0, 10)}.pdf"`,
+      );
+      return reply.send(Buffer.from(pdf));
     },
   );
 
