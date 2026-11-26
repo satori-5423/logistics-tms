@@ -431,6 +431,14 @@ export class MdmRepository {
     return rows[0] ? mapWarehouse(rows[0]) : null;
   }
 
+  async listWarehouses(tenantId: string): Promise<Warehouse[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.warehouse where tenant_id = $1 order by created_at asc limit 200`,
+      [tenantId],
+    );
+    return rows.map(mapWarehouse);
+  }
+
   async getCarrier(tenantId: string, id: string): Promise<Carrier | null> {
     const { rows } = await this.db.query(
       `select * from mdm.carrier where tenant_id = $1 and id = $2`,

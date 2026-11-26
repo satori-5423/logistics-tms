@@ -12,6 +12,7 @@ export const mdmModule: AppModule = {
     const port: MdmPort = {
       getCustomer: (tenantId, id) => repository.getCustomer(tenantId, id),
       getWarehouse: (tenantId, id) => repository.getWarehouse(tenantId, id),
+      listWarehouses: (tenantId) => repository.listWarehouses(tenantId),
       getItem: (tenantId, id) => repository.getItem(tenantId, id),
       getItemBySku: (tenantId, sku) => repository.getItemBySku(tenantId, sku),
       getDefaultCarrier: (tenantId) => repository.getDefaultCarrier(tenantId),
