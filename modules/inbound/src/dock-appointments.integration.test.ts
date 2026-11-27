@@ -170,7 +170,8 @@ describe.skipIf(!databaseReady)("dock appointments", () => {
     const warehouseId = randomUUID();
     const app = await buildApp(tenantId);
     try {
-      expect((await createAppointment(app, slot(warehouseId))).statusCode).toBe(201);
+      const first = await createAppointment(app, slot(warehouseId));
+      expect(first.statusCode).toBe(201);
 
       const overlapping = await createAppointment(
         app,
@@ -181,6 +182,9 @@ describe.skipIf(!databaseReady)("dock appointments", () => {
       );
       expect(overlapping.statusCode).toBe(409);
       expect(overlapping.json().error.code).toBe("CONFLICT");
+      expect(overlapping.json().error.details).toMatchObject({ reason: "dock_overlap" });
+      expect(overlapping.json().error.details).not.toHaveProperty("appointmentId");
+      expect(JSON.stringify(overlapping.json())).not.toContain(first.json().id);
 
       const touching = await createAppointment(
         app,

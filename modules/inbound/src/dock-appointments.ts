@@ -125,17 +125,20 @@ export class DockAppointmentService {
       await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
         `${tenantId}:${input.warehouseId}:${input.dockCode}`,
       ]);
-      const conflict = await client.query<{ id: string }>(
-        `select id from inbound.dock_appointment
+      const conflict = await client.query(
+        `select 1 from inbound.dock_appointment
           where tenant_id = $1 and warehouse_id = $2 and dock_code = $3
             and status = 'BOOKED'
             and starts_at < $5 and ends_at > $4
           limit 1`,
         [tenantId, input.warehouseId, input.dockCode, input.startsAt, input.endsAt],
       );
-      if (conflict.rows[0]) {
+      if (conflict.rows.length > 0) {
         throw new AppError("CONFLICT", "dock is already booked for this time range", {
-          appointmentId: conflict.rows[0].id,
+          reason: "dock_overlap",
+          dockCode: input.dockCode,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
         });
       }
       const { rows } = await client.query<DockAppointmentRow>(

@@ -342,16 +342,19 @@ describe.skipIf(!databaseReady)("customer dock appointments", () => {
       customerId: other.customers.a,
     });
     try {
-      expect((await customerCreate(appA, slot(fixture.warehouseId))).statusCode).toBe(201);
-      expect(
-        (await customerCreate(
-          appB,
-          slot(fixture.warehouseId, {
-            startsAt: "2026-12-13T09:30:00.000Z",
-            endsAt: "2026-12-13T10:30:00.000Z",
-          }),
-        )).statusCode,
-      ).toBe(409);
+      const first = await customerCreate(appA, slot(fixture.warehouseId));
+      expect(first.statusCode).toBe(201);
+      const conflict = await customerCreate(
+        appB,
+        slot(fixture.warehouseId, {
+          startsAt: "2026-12-13T09:30:00.000Z",
+          endsAt: "2026-12-13T10:30:00.000Z",
+        }),
+      );
+      expect(conflict.statusCode).toBe(409);
+      expect(conflict.json().error.details).toMatchObject({ reason: "dock_overlap" });
+      expect(conflict.json().error.details).not.toHaveProperty("appointmentId");
+      expect(JSON.stringify(conflict.json())).not.toContain(first.json().id);
       expect(
         (await customerCreate(
           appB,
