@@ -58,6 +58,7 @@
     "pendingTitle": "Account pending review",
     "pendingBody": "Your account has been created. Our staff will link it to your company shortly.",
     "loginFailed": "Invalid username or password",
+    "tooManyAttempts": "Too many sign-in attempts. Please wait before trying again.",
     "registerFailed": "Registration failed",
     "haveAccount": "Already have an account?",
     "noAccount": "No account yet?"

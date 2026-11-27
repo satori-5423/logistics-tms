@@ -58,6 +58,7 @@
     "pendingTitle": "账号待审核",
     "pendingBody": "账号已创建，工作人员会尽快将其关联到你的公司。",
     "loginFailed": "用户名或密码错误",
+    "tooManyAttempts": "登录尝试次数过多，请稍后再试。",
     "registerFailed": "注册失败",
     "haveAccount": "已有账号？",
     "noAccount": "还没有账号？"

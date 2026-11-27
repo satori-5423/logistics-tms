@@ -58,6 +58,7 @@
     "pendingTitle": "アカウント審査中",
     "pendingBody": "アカウントを作成しました。担当者がまもなく会社情報に紐付けます。",
     "loginFailed": "ユーザー名またはパスワードが正しくありません。",
+    "tooManyAttempts": "ログイン試行回数が多すぎます。しばらくしてから再度お試しください。",
     "registerFailed": "登録に失敗しました",
     "haveAccount": "アカウントをお持ちですか？",
     "noAccount": "アカウントをお持ちでないですか？"
