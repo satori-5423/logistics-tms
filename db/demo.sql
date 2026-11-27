@@ -140,4 +140,73 @@ values
    'dddddddd-0000-4000-8000-000000000002', 'ffffffff-0000-4000-8000-000000000001', '', 200)
 on conflict (tenant_id, warehouse_id, item_id, batch) do nothing;
 
+-- Stable demo orders for the console and the browser E2E suite. Orders are
+-- skipped when the reference already exists (older local databases may hold
+-- the same references with different ids); dependent rows are inserted only
+-- when the fixed-id order was created by this seed.
+insert into orders.sales_order
+  (id, tenant_id, reference, customer_id, warehouse_id, status, requested_date,
+   remark, waybill_no, priority)
+values
+  ('11111111-0000-4000-8000-000000000001',
+   '00000000-0000-0000-0000-000000000001', 'ORD-2026-000001',
+   'cccccccc-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000001',
+   'CREATED', current_date + 3, 'Demo order waiting for allocation', null, 20),
+  ('11111111-0000-4000-8000-000000000002',
+   '00000000-0000-0000-0000-000000000001', 'ORD-2026-000002',
+   'cccccccc-0000-4000-8000-000000000002', 'dddddddd-0000-4000-8000-000000000002',
+   'ALLOCATED', current_date + 2, 'Demo order ready to ship', null, 50),
+  ('11111111-0000-4000-8000-000000000003',
+   '00000000-0000-0000-0000-000000000001', 'ORD-2026-000003',
+   'cccccccc-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000001',
+   'DELIVERED', current_date - 2, 'Demo delivered order', 'WB-2026-000001', 0)
+on conflict do nothing;
+
+insert into orders.sales_order_line (id, order_id, item_id, item_name, quantity, batch)
+select '22222222-0000-4000-8000-000000000001',
+       '11111111-0000-4000-8000-000000000001',
+       'ffffffff-0000-4000-8000-000000000001', 'Wireless Mouse', 10, null
+ where exists (
+   select 1 from orders.sales_order
+    where id = '11111111-0000-4000-8000-000000000001'
+ )
+on conflict (id) do nothing;
+
+insert into orders.sales_order_line (id, order_id, item_id, item_name, quantity, batch)
+select '22222222-0000-4000-8000-000000000002',
+       '11111111-0000-4000-8000-000000000002',
+       'ffffffff-0000-4000-8000-000000000002', 'Mechanical Keyboard', 5, null
+ where exists (
+   select 1 from orders.sales_order
+    where id = '11111111-0000-4000-8000-000000000002'
+ )
+on conflict (id) do nothing;
+
+insert into orders.sales_order_line (id, order_id, item_id, item_name, quantity, batch)
+select '22222222-0000-4000-8000-000000000003',
+       '11111111-0000-4000-8000-000000000003',
+       'ffffffff-0000-4000-8000-000000000005', 'USB-C Cable 2m', 20, null
+ where exists (
+   select 1 from orders.sales_order
+    where id = '11111111-0000-4000-8000-000000000003'
+ )
+on conflict (id) do nothing;
+
+insert into transport.waybill
+  (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
+   status, origin_city, destination_city, estimated_delivery,
+   selection_strategy, selection_reason)
+select '33333333-0000-4000-8000-000000000001',
+       '00000000-0000-0000-0000-000000000001', 'WB-2026-000001',
+       '11111111-0000-4000-8000-000000000003',
+       'cccccccc-0000-4000-8000-000000000001',
+       'eeeeeeee-0000-4000-8000-000000000001', 'SF Express',
+       'DELIVERED', 'Shanghai', 'Beijing', current_date - 2,
+       'CALLER', 'demo seed'
+ where exists (
+   select 1 from orders.sales_order
+    where id = '11111111-0000-4000-8000-000000000003'
+ )
+on conflict do nothing;
+
 commit;

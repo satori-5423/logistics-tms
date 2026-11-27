@@ -61,6 +61,16 @@ The `migrate` service applies all `modules/*/db/migrations/*.sql` files and then
 loads the demo dataset from [`db/demo.sql`](db/demo.sql). The same dataset is
 used by `npm run db:seed`.
 
+The browser smoke tests (`npm run test:e2e`) assume the freshly seeded stack,
+because they look for the seeded order and waybill numbers on the first page.
+Run them against a clean database:
+
+```sh
+docker compose down -v
+docker compose up -d --build
+nix develop -c npm run test:e2e
+```
+
 ## Quick start
 
 ```sh
