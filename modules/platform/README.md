@@ -145,19 +145,20 @@ high-cardinality ids, `http_request_duration_seconds` histogram buckets, `outbox
 ### Feature flags
 
 `GET /api/v1/feature-flags` returns effective values for the caller's tenant: a tenant override wins over the global
-value, and a key with neither resolves to `false`. `PUT /api/v1/feature-flags/:key` (`platform:admin`) upserts a global
-flag when `tenantId` is omitted or a tenant override when supplied; the body is `{ enabled, description?, tenantId? }`.
-`DELETE /api/v1/feature-flags/:key` (`platform:admin`) removes a tenant override when `?tenantId=` is supplied,
-otherwise the global row. Mutations write `feature_flag.set` / `feature_flag.delete` audit entries.
+value, and a key with neither resolves to `false`. Global flags are deployment configuration maintained through
+SQL/seed. `PUT /api/v1/feature-flags/:key` (`platform:admin`) upserts a tenant override for the caller; the optional
+`tenantId` must be omitted or equal the caller's tenant, otherwise the request returns `403`.
+`DELETE /api/v1/feature-flags/:key` (`platform:admin`) removes the caller's tenant override only; global rows cannot be
+changed over HTTP. Mutations write `feature_flag.set` / `feature_flag.delete` audit entries.
 
 ### Tenant quotas
 
-`platform:admin` accounts manage per-tenant caps with `GET/PUT /api/v1/platform/tenant-quota` (optional `tenantId`,
-defaulting to the caller's tenant). The body accepts `maxStorageBytes` and `maxRequestsPerMinute`; null or a missing row
-means unlimited. File uploads check the tenant's current `platform.file_object.size_bytes` total and return
-`413 QUOTA_EXCEEDED` when the new file would exceed the storage cap. The API request limiter prefers the tenant's
-`maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches the resolved limit for 30 seconds; quota updates
-invalidate that cache.
+`platform:admin` accounts manage their tenant's caps with `GET/PUT /api/v1/platform/tenant-quota`. An optional
+`tenantId` must be omitted or equal the caller's tenant; another tenant returns `403`. The body accepts
+`maxStorageBytes` and `maxRequestsPerMinute`; null or a missing row means unlimited. File uploads check the tenant's
+current `platform.file_object.size_bytes` total and return `413 QUOTA_EXCEEDED` when the new file would exceed the
+storage cap. The API request limiter prefers the tenant's `maxRequestsPerMinute` over `RATE_LIMIT_PER_MINUTE` and caches
+the resolved limit for 30 seconds; quota updates invalidate that cache.
 
 ### Tenant settings
 

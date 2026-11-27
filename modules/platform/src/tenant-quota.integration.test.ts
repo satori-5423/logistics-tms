@@ -199,7 +199,27 @@ describeWithDb("tenant quotas", () => {
       url: `/api/v1/platform/tenant-quota?tenantId=${randomUUID()}`,
       headers: auth(adminAToken),
     });
-    expect(unknown.statusCode).toBe(404);
+    expect(unknown.statusCode).toBe(403);
+
+    const otherTenant = await app.inject({
+      method: "GET",
+      url: `/api/v1/platform/tenant-quota?tenantId=${tenantB}`,
+      headers: auth(adminAToken),
+    });
+    expect(otherTenant.statusCode).toBe(403);
+
+    const crossTenantWrite = await app.inject({
+      method: "PUT",
+      url: "/api/v1/platform/tenant-quota",
+      headers: auth(adminAToken),
+      payload: { tenantId: tenantB, maxRequestsPerMinute: 7 },
+    });
+    expect(crossTenantWrite.statusCode).toBe(403);
+    const tenantBQuota = await pool.query(
+      `select 1 from platform.tenant_quota where tenant_id = $1`,
+      [tenantB],
+    );
+    expect(tenantBQuota.rowCount).toBe(0);
 
     await expect(
       files.save({

@@ -44,21 +44,27 @@ function pickValue(camel: number | null | undefined, snake: number | null | unde
   return null;
 }
 
+function assertOwnTenant(
+  principalTenantId: string,
+  ...requested: Array<string | undefined>
+): void {
+  for (const tenantId of requested) {
+    if (tenantId && tenantId !== principalTenantId) {
+      throw new AppError("FORBIDDEN", "cannot manage another tenant's quota");
+    }
+  }
+}
+
 /** Tenant storage and request quotas. Missing rows or null values are unlimited. */
 export function registerTenantQuotaRoutes(app: FastifyInstance, ctx: ModuleContext): void {
-  async function ensureTenant(tenantId: string): Promise<void> {
-    const { rowCount } = await ctx.db.query(`select 1 from platform.tenant where id = $1`, [tenantId]);
-    if (!rowCount) throw new AppError("NOT_FOUND", "tenant not found");
-  }
-
   app.get(
     "/api/v1/platform/tenant-quota",
     { preHandler: [requirePermission("platform:admin")] },
     async (request) => {
       const principal = principalOf(request);
       const query = parseQuery(TenantTargetQuery, request.query);
-      const tenantId = query.tenantId ?? principal.tenantId;
-      await ensureTenant(tenantId);
+      assertOwnTenant(principal.tenantId, query.tenantId);
+      const tenantId = principal.tenantId;
 
       const { rows } = await ctx.db.query<TenantQuotaRow>(
         `select tenant_id, max_storage_bytes, max_requests_per_minute, updated_at
@@ -85,8 +91,8 @@ export function registerTenantQuotaRoutes(app: FastifyInstance, ctx: ModuleConte
       const principal = principalOf(request);
       const query = parseQuery(TenantTargetQuery, request.query);
       const input = parseBody(TenantQuotaInput, request.body);
-      const tenantId = query.tenantId ?? input.tenantId ?? principal.tenantId;
-      await ensureTenant(tenantId);
+      assertOwnTenant(principal.tenantId, query.tenantId, input.tenantId);
+      const tenantId = principal.tenantId;
 
       const maxStorageBytes = pickValue(input.maxStorageBytes, input.max_storage_bytes);
       const maxRequestsPerMinute = pickValue(

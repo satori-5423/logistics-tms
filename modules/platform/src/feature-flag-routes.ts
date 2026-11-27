@@ -41,6 +41,17 @@ function mapFlag(row: FeatureFlagRow) {
   };
 }
 
+/**
+ * Global flags are deployment configuration and are not writable over HTTP.
+ * A tenant admin may only address its own tenant.
+ */
+function mutationTenantId(principalTenantId: string, requested: string | undefined): string {
+  if (requested && requested !== principalTenantId) {
+    throw new AppError("FORBIDDEN", "cannot manage another tenant's feature flags");
+  }
+  return principalTenantId;
+}
+
 function deleteTenantId(request: { query: unknown; body: unknown }): string | undefined {
   const query = FlagDeleteQuery.safeParse(request.query ?? {});
   if (!query.success) {
@@ -54,7 +65,7 @@ function deleteTenantId(request: { query: unknown; body: unknown }): string | un
   return undefined;
 }
 
-/** Feature flags with global defaults and per-tenant overrides. */
+/** Feature flags with deployment-managed globals and per-tenant overrides. */
 export function registerFeatureFlagRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   app.get(
     "/api/v1/feature-flags",
@@ -64,7 +75,9 @@ export function registerFeatureFlagRoutes(app: FastifyInstance, ctx: ModuleConte
       const { rows } = await ctx.db.query<FeatureFlagRow>(
         `select key, tenant_id, enabled, description, updated_at
            from platform.feature_flag
+          where tenant_id is null or tenant_id = $1
           order by key asc`,
+        [principal.tenantId],
       );
       const keys = new Set(rows.map((row) => row.key));
       const items = [...keys].sort().map((key) => {
@@ -93,40 +106,27 @@ export function registerFeatureFlagRoutes(app: FastifyInstance, ctx: ModuleConte
         throw new AppError("VALIDATION_FAILED", "invalid feature flag key", params.error.issues);
       }
       const input = parseBody(FlagInput, request.body);
-      const tenantId = input.tenantId ?? null;
-      if (tenantId) {
-        const { rowCount } = await ctx.db.query(
-          `select 1 from platform.tenant where id = $1`,
-          [tenantId],
-        );
-        if (!rowCount) throw new AppError("NOT_FOUND", "tenant not found");
-      }
+      const tenantId = mutationTenantId(principal.tenantId, input.tenantId);
 
-      const { rows } = tenantId
-        ? await ctx.db.query<FeatureFlagRow>(
-            `insert into platform.feature_flag
-               (id, tenant_id, key, enabled, description, updated_by, updated_at)
-             values ($1, $2, $3, $4, $5, $6, now())
-             on conflict (tenant_id, key) where tenant_id is not null
-             do update set enabled = excluded.enabled,
-                           description = excluded.description,
-                           updated_by = excluded.updated_by,
-                           updated_at = now()
-             returning key, tenant_id, enabled, description, updated_at`,
-            [randomUUID(), tenantId, params.data.key, input.enabled, input.description ?? null, principal.userId],
-          )
-        : await ctx.db.query<FeatureFlagRow>(
-            `insert into platform.feature_flag
-               (id, tenant_id, key, enabled, description, updated_by, updated_at)
-             values ($1, null, $2, $3, $4, $5, now())
-             on conflict (key) where tenant_id is null
-             do update set enabled = excluded.enabled,
-                           description = excluded.description,
-                           updated_by = excluded.updated_by,
-                           updated_at = now()
-             returning key, tenant_id, enabled, description, updated_at`,
-            [randomUUID(), params.data.key, input.enabled, input.description ?? null, principal.userId],
-          );
+      const { rows } = await ctx.db.query<FeatureFlagRow>(
+        `insert into platform.feature_flag
+           (id, tenant_id, key, enabled, description, updated_by, updated_at)
+         values ($1, $2, $3, $4, $5, $6, now())
+         on conflict (tenant_id, key) where tenant_id is not null
+         do update set enabled = excluded.enabled,
+                       description = excluded.description,
+                       updated_by = excluded.updated_by,
+                       updated_at = now()
+         returning key, tenant_id, enabled, description, updated_at`,
+        [
+          randomUUID(),
+          tenantId,
+          params.data.key,
+          input.enabled,
+          input.description ?? null,
+          principal.userId,
+        ],
+      );
 
       const flag = mapFlag(rows[0]!);
       await ctx.ports.audit.record({
@@ -155,16 +155,13 @@ export function registerFeatureFlagRoutes(app: FastifyInstance, ctx: ModuleConte
       if (!params.success) {
         throw new AppError("VALIDATION_FAILED", "invalid feature flag key", params.error.issues);
       }
-      const tenantId = deleteTenantId(request);
-      const { rowCount } = tenantId
-        ? await ctx.db.query(
-            `delete from platform.feature_flag where tenant_id = $1 and key = $2 returning id`,
-            [tenantId, params.data.key],
-          )
-        : await ctx.db.query(
-            `delete from platform.feature_flag where tenant_id is null and key = $1 returning id`,
-            [params.data.key],
-          );
+      const tenantId = mutationTenantId(principal.tenantId, deleteTenantId(request));
+      const { rowCount } = await ctx.db.query(
+        `delete from platform.feature_flag
+          where tenant_id = $1 and key = $2
+          returning id`,
+        [tenantId, params.data.key],
+      );
       if (!rowCount) throw new AppError("NOT_FOUND", "feature flag not found");
 
       await ctx.ports.audit.record({

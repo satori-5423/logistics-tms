@@ -77,10 +77,10 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
 | GET | `/api/v1/audit/export` | `platform:admin`, caller tenant only, max 10000 rows |
-| PUT | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
-| DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, global or specified tenant |
-| GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
-| PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller or specified tenant |
+| PUT | `/api/v1/feature-flags/:key` | `platform:admin`, caller tenant only; globals are SQL/seed managed |
+| DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, caller tenant only; globals are SQL/seed managed |
+| GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller tenant only |
+| PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
 | PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
@@ -225,6 +225,24 @@ Rate limits are in-process sliding windows. Auth throttling returns
   waybill and 404 for a missing waybill, leaking waybill existence.
 
 Neither module is modified here; they are assigned to their owners.
+
+## 2026-12-13 re-audit
+
+Scope: platform JWT configuration, refresh-session binding, feature flags and
+tenant quotas.
+
+- F1: `loadConfigFromEnv` now refuses to start in `NODE_ENV=production` when
+  `JWT_SECRET` is missing, equals the public development default, or is shorter
+  than 32 characters. Development and test keep the default.
+- F2: access tokens are bound to the refresh-token family's `user_id` and
+  `tenant_id` as well as its `family_id`, so a token with a stolen family id but
+  another subject is rejected.
+- F3: HTTP feature-flag and tenant-quota mutations are limited to the caller's
+  tenant. Passing another `tenantId` returns `403`. Global feature flags are
+  deployment configuration maintained through SQL/seed and cannot be written or
+  deleted over HTTP.
+- F4: `GET /api/v1/feature-flags` reads only global rows and the caller's tenant
+  rows, so keys that exist only for another tenant are not exposed.
 
 ## Residual risks
 

@@ -151,7 +151,22 @@ describeWithDb("feature flags", () => {
     }>;
   }
 
-  it("resolves global values, tenant overrides and missing values as false", async () => {
+  async function upsertGlobal(key: string, enabled: boolean, description: string) {
+    await pool.query(
+      `insert into platform.feature_flag
+         (id, tenant_id, key, enabled, description, updated_at)
+       values (gen_random_uuid(), null, $1, $2, $3, now())
+       on conflict (key) where tenant_id is null
+       do update set enabled = excluded.enabled,
+                     description = excluded.description,
+                     updated_at = now()`,
+      [key, enabled, description],
+    );
+  }
+
+  it("resolves deployment globals and writes only tenant overrides", async () => {
+    await upsertGlobal(alpha, true, "global alpha");
+
     const betaFlag = await app.inject({
       method: "PUT",
       url: `/api/v1/feature-flags/${beta}`,
@@ -159,20 +174,11 @@ describeWithDb("feature flags", () => {
       payload: { enabled: true, description: "tenant B only", tenantId: tenantB },
     });
     expect(betaFlag.statusCode).toBe(200);
+    expect(betaFlag.json()).toMatchObject({ key: beta, tenantId: tenantB, enabled: true });
 
-    const defaults = await list(staffAToken);
-    expect(defaults).toContainEqual({ key: beta, enabled: false, description: null });
-
-    const global = await app.inject({
-      method: "PUT",
-      url: `/api/v1/feature-flags/${alpha}`,
-      headers: auth(adminAToken),
-      payload: { enabled: true, description: "global alpha" },
-    });
-    expect(global.statusCode).toBe(200);
-    expect(global.json()).toMatchObject({ key: alpha, tenantId: null, enabled: true });
-
-    expect((await list(staffAToken)).find((item) => item.key === alpha)).toMatchObject({
+    const tenantAView = await list(staffAToken);
+    expect(tenantAView.find((item) => item.key === beta)).toBeUndefined();
+    expect(tenantAView.find((item) => item.key === alpha)).toMatchObject({
       key: alpha,
       enabled: true,
       description: "global alpha",
@@ -182,7 +188,7 @@ describeWithDb("feature flags", () => {
       method: "PUT",
       url: `/api/v1/feature-flags/${alpha}`,
       headers: auth(adminAToken),
-      payload: { enabled: false, description: "tenant A off", tenantId: tenantA },
+      payload: { enabled: false, description: "tenant A off" },
     });
     expect(override.statusCode).toBe(200);
     expect(override.json()).toMatchObject({ key: alpha, tenantId: tenantA, enabled: false });
@@ -199,26 +205,52 @@ describeWithDb("feature flags", () => {
     });
   });
 
-  it("deletes tenant overrides and global values", async () => {
-    const deleteOverride = await app.inject({
+  it("deletes only tenant overrides and never global flags", async () => {
+    await upsertGlobal(alpha, true, "global alpha");
+    const createOverride = await app.inject({
+      method: "PUT",
+      url: `/api/v1/feature-flags/${alpha}`,
+      headers: auth(adminAToken),
+      payload: { enabled: false, description: "tenant A off" },
+    });
+    expect(createOverride.statusCode).toBe(200);
+
+    const deleteOwn = await app.inject({
       method: "DELETE",
-      url: `/api/v1/feature-flags/${alpha}?tenantId=${tenantA}`,
+      url: `/api/v1/feature-flags/${alpha}`,
       headers: auth(adminAToken),
     });
-    expect(deleteOverride.statusCode).toBe(200);
+    expect(deleteOwn.statusCode).toBe(200);
     expect((await list(staffAToken)).find((item) => item.key === alpha)).toMatchObject({
       key: alpha,
       enabled: true,
       description: "global alpha",
     });
 
-    const deleteGlobal = await app.inject({
-      method: "DELETE",
+    await app.inject({
+      method: "PUT",
       url: `/api/v1/feature-flags/${alpha}`,
       headers: auth(adminAToken),
+      payload: { enabled: false, description: "tenant A off" },
     });
-    expect(deleteGlobal.statusCode).toBe(200);
-    expect((await list(staffAToken)).some((item) => item.key === alpha)).toBe(false);
+    const crossTenant = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/feature-flags/${alpha}?tenantId=${tenantB}`,
+      headers: auth(adminAToken),
+    });
+    expect(crossTenant.statusCode).toBe(403);
+    expect((await list(staffAToken)).find((item) => item.key === alpha)).toMatchObject({
+      key: alpha,
+      enabled: false,
+      description: "tenant A off",
+    });
+
+    const deleteWithOwnTenant = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/feature-flags/${alpha}?tenantId=${tenantA}`,
+      headers: auth(adminAToken),
+    });
+    expect(deleteWithOwnTenant.statusCode).toBe(200);
 
     const missing = await app.inject({
       method: "DELETE",
@@ -226,6 +258,11 @@ describeWithDb("feature flags", () => {
       headers: auth(adminAToken),
     });
     expect(missing.statusCode).toBe(404);
+    expect((await list(staffAToken)).find((item) => item.key === alpha)).toMatchObject({
+      key: alpha,
+      enabled: true,
+      description: "global alpha",
+    });
   });
 
   it("requires authentication and platform admin for mutations", async () => {
@@ -249,13 +286,18 @@ describeWithDb("feature flags", () => {
     });
     expect(staffDelete.statusCode).toBe(403);
 
-    const unknownTenant = await app.inject({
-      method: "PUT",
-      url: `/api/v1/feature-flags/${alpha}`,
-      headers: auth(adminAToken),
-      payload: { enabled: true, tenantId: randomUUID() },
-    });
-    expect(unknownTenant.statusCode).toBe(404);
+    for (const payload of [
+      { enabled: true, tenantId: randomUUID() },
+      { enabled: true, tenantId: tenantB },
+    ]) {
+      const crossTenant = await app.inject({
+        method: "PUT",
+        url: `/api/v1/feature-flags/${alpha}`,
+        headers: auth(adminAToken),
+        payload,
+      });
+      expect(crossTenant.statusCode).toBe(403);
+    }
   });
 
   it("writes feature flag audit entries", async () => {

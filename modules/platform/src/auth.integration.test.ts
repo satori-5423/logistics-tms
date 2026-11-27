@@ -34,6 +34,7 @@ describeWithDb("auth refresh and password reset", () => {
   let service: PlatformService;
   let app: FastifyInstance;
   let user: UserRow;
+  let otherUser: UserRow;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -51,6 +52,13 @@ describeWithDb("auth refresh and password reset", () => {
       tenantId,
       username,
       email,
+      password: PASSWORD,
+      roles: ["staff"],
+    });
+    otherUser = await service.createUser({
+      tenantId,
+      username: `${username}-other`,
+      email: `${username}-other@example.test`,
       password: PASSWORD,
       roles: ["staff"],
     });
@@ -124,6 +132,27 @@ describeWithDb("auth refresh and password reset", () => {
     expect(body.token).toBeTypeOf("string");
     expect(body.refreshToken).toBeTypeOf("string");
     expect(body.refreshToken).not.toBe(body.token);
+  });
+
+  it("rejects an access token whose subject does not own the session family", async () => {
+    const session = await login();
+    expect(session.response.statusCode).toBe(200);
+
+    const { rows } = await pool.query<{ family_id: string }>(
+      `select family_id
+         from platform.refresh_token
+        where user_id = $1 and revoked_at is null
+        order by issued_at desc
+        limit 1`,
+      [user.id],
+    );
+    const familyId = rows[0]!.family_id;
+    const forged = await service.issueToken(
+      { id: otherUser.id, tenantId, roles: otherUser.roles },
+      familyId,
+    );
+    expect(await service.authenticate(forged)).toBeNull();
+    expect((await service.authenticate(session.body.token))?.userId).toBe(user.id);
   });
 
   it("rotates a refresh token and revokes the family when an old one is reused", async () => {

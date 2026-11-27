@@ -195,7 +195,10 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
         and exists (
           select 1
             from platform.refresh_token t
-           where t.family_id = $3 and t.revoked_at is null
+           where t.family_id = $3
+             and t.user_id = $2
+             and t.tenant_id = $1
+             and t.revoked_at is null
         )`;
     }
     const { rows } = await queryDb.query(
