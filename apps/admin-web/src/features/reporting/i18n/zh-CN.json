@@ -63,6 +63,7 @@
     "inbound": "入库",
     "outbound": "出库",
     "net": "净变化",
+    "total": "合计",
     "units": "数量",
     "averageDays": "平均停留天数",
     "warehouseFlowTable": "仓库流量",

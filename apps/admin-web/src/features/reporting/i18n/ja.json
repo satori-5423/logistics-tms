@@ -63,6 +63,7 @@
     "inbound": "入庫",
     "outbound": "出庫",
     "net": "純増減",
+    "total": "合計",
     "units": "数量",
     "averageDays": "平均滞留日数",
     "warehouseFlowTable": "倉庫フロー",

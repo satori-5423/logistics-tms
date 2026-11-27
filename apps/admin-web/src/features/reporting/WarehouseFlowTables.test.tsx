@@ -35,6 +35,7 @@ describe("WarehouseFlowTables", () => {
     );
     expect(html).toContain("reporting.warehouseFlowTable");
     expect(html).toContain("reporting.warehouseDwellTable");
+    expect(html).toContain("reporting.total");
     expect(html).toContain("Shanghai");
     expect(html).toContain("2.35");
   });

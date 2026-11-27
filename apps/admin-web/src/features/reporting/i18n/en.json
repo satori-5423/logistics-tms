@@ -63,6 +63,7 @@
     "inbound": "Inbound",
     "outbound": "Outbound",
     "net": "Net",
+    "total": "Total",
     "units": "Units",
     "averageDays": "Average days",
     "warehouseFlowTable": "Warehouse flow",
