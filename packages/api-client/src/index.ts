@@ -132,6 +132,17 @@ export interface TrackingAlert {
   hours: number;
 }
 
+export interface TemperatureAlert {
+  id: string;
+  waybillNo: string;
+  celsius: number;
+  recordedAt: string;
+  location: string | null;
+  direction: "HIGH" | "LOW";
+  minC: number;
+  maxC: number;
+}
+
 export interface CustomerTeamUser {
   id: string;
   username: string;
@@ -988,6 +999,16 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         }
         const suffix = params.toString() ? `?${params.toString()}` : "";
         return get<{ items: TrackingAlert[] }>(`/api/v1/tracking/alerts${suffix}`);
+      },
+      temperatureAlerts: (query: { from?: string; to?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(query)) {
+          if (value !== undefined) params.set(key, value);
+        }
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: TemperatureAlert[] }>(
+          `/api/v1/tracking/temperature-alerts${suffix}`,
+        );
       },
       scorecard: (carrierId: string, query: { from?: string; to?: string } = {}) => {
         const params = new URLSearchParams();
