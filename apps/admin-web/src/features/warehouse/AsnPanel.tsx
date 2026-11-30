@@ -16,15 +16,17 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { AsnStatus } from "@logistics/api-client";
+import type { AsnStatus, CreateAsnInput } from "@logistics/api-client";
 import type { Warehouse } from "@logistics/contracts";
 import { formatDateTime } from "@logistics/i18n";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
 import { canReceiveAsn, findScannableLine, parseReceiveQuantity } from "./asns.ts";
+import CreateAsnDialog from "./CreateAsnDialog.tsx";
 
 const STATUS_COLOR: Record<AsnStatus, "default" | "warning" | "success"> = {
   EXPECTED: "default",
@@ -60,6 +62,7 @@ export default function AsnPanel({ warehouses }: AsnPanelProps) {
   const [filterWarehouseId, setFilterWarehouseId] = useState("");
   const [filterStatus, setFilterStatus] = useState<AsnStatus | "">("");
   const [receiveId, setReceiveId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [scan, setScan] = useState("");
   const [scanError, setScanError] = useState<"notFound" | "full" | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -81,7 +84,7 @@ export default function AsnPanel({ warehouses }: AsnPanelProps) {
   const items = useQuery({
     queryKey: ["items", "asn-scan"],
     queryFn: () => api.mdm.listItems({ page: 1, pageSize: 200 }),
-    enabled: receiveId !== null,
+    enabled: receiveId !== null || createOpen,
   });
 
   const warehouseNames = useMemo(() => {
@@ -113,6 +116,15 @@ export default function AsnPanel({ warehouses }: AsnPanelProps) {
   const invalidLines = (detail.data?.lines ?? []).filter((line) => {
     const raw = (drafts[line.id] ?? "").trim();
     return raw !== "" && parseReceiveQuantity(raw, line.remainingQuantity) === null;
+  });
+
+  const create = useMutation({
+    mutationFn: (input: CreateAsnInput) => api.inbound.asns.create(input),
+    onSuccess: async () => {
+      setCreateOpen(false);
+      setNotice("warehouse.asns.createdNotice");
+      await queryClient.invalidateQueries({ queryKey: ["asns"] });
+    },
   });
 
   const receive = useMutation({
@@ -158,7 +170,28 @@ export default function AsnPanel({ warehouses }: AsnPanelProps) {
       <Card>
         <CardContent>
           <Stack spacing={1.5}>
-            <Typography variant="subtitle2">{t("warehouse.asns.title")}</Typography>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              spacing={1}
+              flexWrap="wrap"
+              useFlexGap
+            >
+              <Typography variant="subtitle2">{t("warehouse.asns.title")}</Typography>
+              {canWrite ? (
+                <Button
+                  size="small"
+                  startIcon={<AddIcon />}
+                  onClick={() => {
+                    create.reset();
+                    setCreateOpen(true);
+                  }}
+                >
+                  {t("warehouse.asns.new")}
+                </Button>
+              ) : null}
+            </Stack>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
               <TextField
                 select
@@ -348,6 +381,16 @@ export default function AsnPanel({ warehouses }: AsnPanelProps) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <CreateAsnDialog
+        open={createOpen}
+        warehouses={warehouses}
+        items={items.data?.items ?? []}
+        pending={create.isPending}
+        error={createOpen ? create.error : undefined}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={(input) => create.mutate(input)}
+      />
 
       <Snackbar
         open={notice !== null}

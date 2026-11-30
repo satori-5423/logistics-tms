@@ -103,6 +103,7 @@ describe("AsnPanel", () => {
     expect(html).toContain("warehouse.asns.status.EXPECTED");
     expect(html).toContain("warehouse.asns.progress:3,10");
     expect(html).toContain("warehouse.asns.receive");
+    expect(html).toContain("warehouse.asns.new");
   });
 
   it("hides the receive action for received ASNs", () => {
@@ -114,11 +115,13 @@ describe("AsnPanel", () => {
     expect(html).not.toContain(">warehouse.asns.receive<");
   });
 
-  it("hides the receive action for read-only staff", () => {
+  it("hides write actions for read-only staff", () => {
     state.permissions = ["warehouse:read"];
     state.error = null;
     state.asns = [summary({})];
-    expect(render()).not.toContain(">warehouse.asns.receive<");
+    const html = render();
+    expect(html).not.toContain(">warehouse.asns.receive<");
+    expect(html).not.toContain(">warehouse.asns.new<");
   });
 
   it("shows the empty state", () => {
