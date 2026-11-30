@@ -31,6 +31,11 @@ function renderSelect(element: ReactElement): string {
   );
 }
 
+function inputByLabel(html: string, label: string): string {
+  const inputs = html.match(/<input\b[^>]*>/g) ?? [];
+  return inputs.find((input) => input.includes(`aria-label="${label}"`)) ?? "";
+}
+
 describe("getTimezoneOptions", () => {
   it("returns sorted unique IANA zones with UTC", () => {
     const options = getTimezoneOptions();
@@ -77,22 +82,24 @@ describe("createTimezoneChangeHandler", () => {
 describe("TimezoneSelect", () => {
   it("renders the current value, label and accessible name", () => {
     const html = renderSelect(<TimezoneSelect value="Asia/Shanghai" onChange={() => undefined} />);
-    expect(html).toContain("Asia/Shanghai");
+    const input = inputByLabel(html, "Time zone");
+    expect(input).toContain('value="Asia/Shanghai"');
     expect(html).toContain("Time zone");
-    expect(html).toContain('aria-label="Time zone"');
     expect(html).toContain('role="combobox"');
   });
 
   it("keeps an alias value visible when it is not in the supported list", () => {
     const html = renderSelect(<TimezoneSelect value="Asia/Calcutta" onChange={() => undefined} />);
-    expect(html).toContain("Asia/Calcutta");
+    const input = inputByLabel(html, "Time zone");
+    expect(input).toContain('value="Asia/Calcutta"');
+    expect(ensureTimezoneOption(["UTC"], "Asia/Calcutta")[0]).toBe("Asia/Calcutta");
   });
 
   it("supports a custom accessible label and disabled state", () => {
     const html = renderSelect(
       <TimezoneSelect value="" onChange={() => undefined} ariaLabel="Timezone selector" disabled />,
     );
-    expect(html).toContain('aria-label="Timezone selector"');
+    expect(inputByLabel(html, "Timezone selector")).not.toBe("");
     expect(html).toMatch(/disabled/);
   });
 });
