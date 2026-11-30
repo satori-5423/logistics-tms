@@ -2,8 +2,17 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "@logistics/api-client";
 import { LanguageSwitcher } from "@logistics/ui-kit";
 import { InternalAccessDeniedError, useAuth } from "../auth.tsx";
+
+type Translate = (key: string) => string;
+
+export function loginErrorMessage(error: unknown, t: Translate): string {
+  if (error instanceof InternalAccessDeniedError) return t("common.noPermission");
+  if (error instanceof ApiError && error.status === 403) return t("auth.tooManyAttempts");
+  return t("auth.loginFailed");
+}
 
 function resetTokenFromLocation(): string | null {
   if (typeof window === "undefined") return null;
@@ -57,7 +66,7 @@ export default function LoginPage() {
     try {
       await login(username, password);
     } catch (error) {
-      setError(error instanceof InternalAccessDeniedError ? t("common.noPermission") : t("auth.loginFailed"));
+      setError(loginErrorMessage(error, t));
     } finally {
       setBusy(false);
     }
