@@ -16,6 +16,7 @@ import {
   authRateLimitConfigFromEnv,
   createAuthRateLimiters,
   loginRateLimitKey,
+  passwordResetRateLimitKey,
 } from "./auth-rate-limit.ts";
 import { AUDIT_EXPORT_MAX_ROWS, auditCsv, type AuditExportItem } from "./audit-export.ts";
 import { createApiKey, listApiKeys, revokeApiKey } from "./api-key-store.ts";
@@ -100,6 +101,14 @@ export function registerPlatformRoutes(
   const loginIpLimiter = deps.rateLimiters?.loginIp ?? defaults.loginIp;
   const loginAccountLimiter = deps.rateLimiters?.loginAccount ?? defaults.loginAccount;
   const registerLimiter = deps.rateLimiters?.register ?? defaults.register;
+  const refreshIpLimiter = deps.rateLimiters?.refreshIp ?? defaults.refreshIp;
+  const logoutIpLimiter = deps.rateLimiters?.logoutIp ?? defaults.logoutIp;
+  const passwordResetIpLimiter =
+    deps.rateLimiters?.passwordResetIp ?? defaults.passwordResetIp;
+  const passwordResetEmailLimiter =
+    deps.rateLimiters?.passwordResetEmail ?? defaults.passwordResetEmail;
+  const passwordResetConfirmIpLimiter =
+    deps.rateLimiters?.passwordResetConfirmIp ?? defaults.passwordResetConfirmIp;
 
   app.post("/api/v1/auth/register", async (request, reply) => {
     assertAuthRateLimit(request, reply, registerLimiter.check(request.ip), "registration");
@@ -265,7 +274,8 @@ export function registerPlatformRoutes(
     },
   );
 
-  app.post("/api/v1/auth/refresh", async (request) => {
+  app.post("/api/v1/auth/refresh", async (request, reply) => {
+    assertAuthRateLimit(request, reply, refreshIpLimiter.check(request.ip), "refresh");
     const input = parseBody(RefreshTokenInputSchema, request.body);
     const session = await service.rotateRefreshToken(input.refreshToken, userAgentOf(request));
     if (!session) throw new AppError("UNAUTHORIZED", "invalid or expired refresh token");
@@ -277,6 +287,7 @@ export function registerPlatformRoutes(
   });
 
   app.post("/api/v1/auth/logout", async (request, reply) => {
+    assertAuthRateLimit(request, reply, logoutIpLimiter.check(request.ip), "logout");
     const input = parseBody(RefreshTokenInputSchema, request.body);
     await service.revokeRefreshToken(input.refreshToken);
     reply.code(204);
@@ -284,7 +295,19 @@ export function registerPlatformRoutes(
   });
 
   app.post("/api/v1/auth/password-reset/request", async (request, reply) => {
+    assertAuthRateLimit(
+      request,
+      reply,
+      passwordResetIpLimiter.check(request.ip),
+      "password reset",
+    );
     const input = parseBody(PasswordResetRequestInputSchema, request.body);
+    assertAuthRateLimit(
+      request,
+      reply,
+      passwordResetEmailLimiter.check(passwordResetRateLimitKey(input.email)),
+      "password reset",
+    );
     const reset = await service.requestPasswordReset(ctx.config.defaultTenantId, input.email);
     if (reset && ctx.config.nodeEnv !== "production") {
       const resetUrl = `/login?resetToken=${encodeURIComponent(reset.token)}`;
@@ -303,7 +326,13 @@ export function registerPlatformRoutes(
     return { ok: true };
   });
 
-  app.post("/api/v1/auth/password-reset/confirm", async (request) => {
+  app.post("/api/v1/auth/password-reset/confirm", async (request, reply) => {
+    assertAuthRateLimit(
+      request,
+      reply,
+      passwordResetConfirmIpLimiter.check(request.ip),
+      "password reset confirmation",
+    );
     const input = parseBody(PasswordResetConfirmInputSchema, request.body);
     const result = await service.resetPassword(input.token, input.password);
     if (!result) throw new AppError("UNAUTHORIZED", "invalid or expired password reset token");

@@ -32,10 +32,10 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/public/tracking/:waybillNo` | Public, per-IP sliding window, uniform 404 |
 | POST | `/api/v1/auth/register` | Public, per-IP registration limit |
 | POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits, 5-failure 15-minute lockout, TOTP when enabled |
-| POST | `/api/v1/auth/refresh` | Public, opaque rotating refresh token |
-| POST | `/api/v1/auth/logout` | Public, refresh token family revocation |
-| POST | `/api/v1/auth/password-reset/request` | Public, always 202, hashed single-use token |
-| POST | `/api/v1/auth/password-reset/confirm` | Public, hashed single-use token |
+| POST | `/api/v1/auth/refresh` | Public, opaque rotating refresh token, per-IP window |
+| POST | `/api/v1/auth/logout` | Public, refresh token family revocation, per-IP window |
+| POST | `/api/v1/auth/password-reset/request` | Public, always 202, per-IP and per-email windows, hashed single-use token |
+| POST | `/api/v1/auth/password-reset/confirm` | Public, per-IP window, hashed single-use token |
 
 ### Authenticated, tenant scoped
 
@@ -243,6 +243,9 @@ tenant quotas.
   deleted over HTTP.
 - F4: `GET /api/v1/feature-flags` reads only global rows and the caller's tenant
   rows, so keys that exist only for another tenant are not exposed.
+- F8: refresh, logout and password-reset confirmation now have per-IP sliding
+  windows; password-reset requests have per-IP and per-normalized-email windows.
+  Exceeding a window returns `403 FORBIDDEN` with `Retry-After`.
 
 ## Residual risks
 
@@ -260,9 +263,9 @@ tenant quotas.
   every transient pending event.
 - The limiter keys on `request.ip`; deployments behind a proxy must configure
   Fastify `trustProxy` correctly.
-- Password reset requests are not rate limited yet. They always return 202 and
-  only log the development token, but a shared email provider will need its own
-  throttle.
+- Password reset requests always return 202 and only log the development token.
+  Per-IP and per-email windows bound abuse, but a shared email provider will
+  still need its own throttle and delivery monitoring.
 - Account lockout can be used to deny a known account for 15 minutes. The rate
   limits, uniform login errors and `auth.lockout` audit trail bound and expose
   that abuse; a successful login or password reset clears the lock.

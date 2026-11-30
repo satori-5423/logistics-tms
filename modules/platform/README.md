@@ -17,8 +17,10 @@ All endpoints are under `POST /api/v1/auth` unless noted.
 | `/password-reset/confirm` | `token, password` | `200 { ok: true }` |
 | `/me` | - | `200 { principal, customer }` |
 
-Login is limited per client IP and per account; registration is limited per client IP. The full route audit, guard
-matrix and residual risks are in [SECURITY.md](./SECURITY.md).
+Login is limited per client IP and per account; registration, refresh, logout and password-reset confirmation are
+limited per client IP; password-reset requests are limited per client IP and per normalized email. Throttled auth
+requests return `403 FORBIDDEN` with `Retry-After`. The full route audit, guard matrix and residual risks are in
+[SECURITY.md](./SECURITY.md).
 
 ### API rate limiting
 
