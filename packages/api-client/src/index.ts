@@ -413,6 +413,41 @@ export interface CreateIndexRateInput {
   percentBp: number;
 }
 
+export interface Budget {
+  id: string;
+  periodFrom: string;
+  periodTo: string;
+  currency: string;
+  amount: Money;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface CreateBudgetInput {
+  periodFrom: string;
+  periodTo: string;
+  currency: string;
+  amount: Money;
+  note?: string | null;
+}
+
+export type UpdateBudgetInput = Partial<CreateBudgetInput>;
+
+export interface BudgetVarianceRow {
+  currency: string;
+  budget: Money;
+  revenue: Money;
+  cost: Money;
+  difference: Money;
+  utilization: number | null;
+}
+
+export interface BudgetVarianceReport {
+  from: string | null;
+  to: string | null;
+  rows: BudgetVarianceRow[];
+}
+
 export type CarrierSettlementStatus = "PENDING" | "APPROVED" | "PAID" | "DISPUTED";export interface CarrierCostSettlement {
   costId: string;
   orderId: string;
@@ -655,6 +690,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       },
       bindCustomer: (userId: string, input: { customerId: string }) =>
         post<{ ok: boolean }>(`/api/v1/platform/users/${encodeURIComponent(userId)}/bind-customer`, input),
+      setUserRoles: (userId: string, roles: string[]) =>
+        post<{ ok: boolean }>(`/api/v1/platform/users/${encodeURIComponent(userId)}/roles`, { roles }),
       listAuditLogs: (query: {
         action?: string;
         entity?: string;
@@ -1183,6 +1220,22 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<IndexRate>("/api/v1/billing/index-rates", input),
     },
     billing: {
+      budgets: {
+        list: () => get<{ items: Budget[] }>("/api/v1/billing/budgets"),
+        create: (input: CreateBudgetInput) => post<Budget>("/api/v1/billing/budgets", input),
+        update: (id: string, input: UpdateBudgetInput) =>
+          request<Budget>("PATCH", `/api/v1/billing/budgets/${encodeURIComponent(id)}`, input),
+        remove: (id: string) =>
+          request<{ ok: true }>("DELETE", `/api/v1/billing/budgets/${encodeURIComponent(id)}`),
+        variance: (query: { from?: string; to?: string } = {}) => {
+          const params = new URLSearchParams();
+          for (const [key, value] of Object.entries(query)) {
+            if (value !== undefined) params.set(key, value);
+          }
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<BudgetVarianceReport>(`/api/v1/billing/budget-vs-actual${suffix}`);
+        },
+      },
       carrierSettlements: {
         list: (query: { status?: CarrierSettlementStatus; carrierId?: string; from?: string; to?: string; limit?: number } = {}) => {
           const params = new URLSearchParams();
