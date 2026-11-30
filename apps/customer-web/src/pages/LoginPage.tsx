@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
 import { resetTokenFromLocation } from "../features/auth/reset.ts";
+import { loginErrorKey } from "../features/auth/login-error.ts";
 import AuthFrame from "./AuthFrame.tsx";
 import ResetPasswordPage from "./ResetPasswordPage.tsx";
 
@@ -23,8 +24,8 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(username, password);
-    } catch {
-      setError(t("auth.loginFailed"));
+    } catch (value) {
+      setError(t(loginErrorKey(value)));
     } finally {
       setBusy(false);
     }
