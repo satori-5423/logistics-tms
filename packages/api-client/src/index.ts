@@ -429,7 +429,8 @@ export interface Budget {
   periodFrom: string;
   periodTo: string;
   currency: string;
-  amount: Money;
+  /** Amount in minor units of the currency (for example cents). */
+  amount: number;
   note: string | null;
   createdAt: string;
 }
@@ -438,7 +439,8 @@ export interface CreateBudgetInput {
   periodFrom: string;
   periodTo: string;
   currency: string;
-  amount: Money;
+  /** Amount in minor units of the currency (for example cents). */
+  amount: number;
   note?: string | null;
 }
 
@@ -446,10 +448,11 @@ export type UpdateBudgetInput = Partial<CreateBudgetInput>;
 
 export interface BudgetVarianceRow {
   currency: string;
-  budget: Money;
-  revenue: Money;
-  cost: Money;
-  difference: Money;
+  /** Amounts in minor units of the currency (for example cents). */
+  budget: number;
+  revenue: number;
+  cost: number;
+  difference: number;
   utilization: number | null;
 }
 
