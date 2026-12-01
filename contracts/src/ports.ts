@@ -98,6 +98,12 @@ export interface TransportPort {
   getByWaybillNoAnyTenant(waybillNo: string): Promise<Waybill | null>;
 }
 
+/** Outstanding receivables for one customer, grouped by currency (minor units). */
+export interface CustomerOutstanding {
+  currency: string;
+  amount: number;
+}
+
 /** Billing port implemented by the billing module. */
 export interface BillingPort {
   createCharge(input: {
@@ -112,11 +118,21 @@ export interface BillingPort {
     carrierId?: string | null;
     carrierName?: string | null;
   }): Promise<void>;
+  /** Optional credit check input; absent means the module cannot enforce credit. */
+  customerOutstanding?(tenantId: string, customerId: string): Promise<CustomerOutstanding[]>;
+}
+
+/** Configured credit limit for a customer (minor units of `currency`). */
+export interface CustomerCredit {
+  limit: number;
+  currency: string;
 }
 
 /** Master data port implemented by the mdm module. */
 export interface MdmPort {
   getCustomer(tenantId: string, customerId: string): Promise<Customer | null>;
+  /** Optional credit lookup used by order submission; absent means no limit. */
+  getCustomerCredit?(tenantId: string, customerId: string): Promise<CustomerCredit | null>;
   getWarehouse(tenantId: string, warehouseId: string): Promise<Warehouse | null>;
   /** Optional bulk lookup used by sourcing and other cross-warehouse flows. */
   listWarehouses?(tenantId: string): Promise<Warehouse[]>;
