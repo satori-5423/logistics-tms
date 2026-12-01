@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { BillingPort, Charge, Db, EventBus, RateBasis } from "@logistics/contracts";
+import type {
+  BillingPort,
+  Charge,
+  CustomerOutstanding,
+  Db,
+  EventBus,
+  RateBasis,
+} from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { addRevenue } from "./margin-ledger.ts";
@@ -142,6 +149,23 @@ export class BillingService implements BillingPort {
         },
       });
     });
+  }
+
+  async customerOutstanding(
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerOutstanding[]> {
+    const { rows } = await this.db.query<{ currency: string; amount: string | number }>(
+      `select currency, sum(total_amount)::bigint as amount
+         from billing.invoice
+        where tenant_id = $1
+          and customer_id = $2
+          and status = 'ISSUED'
+        group by currency
+        order by currency`,
+      [tenantId, customerId],
+    );
+    return rows.map((row) => ({ currency: row.currency, amount: Number(row.amount) }));
   }
 
   async list(tenantId: string): Promise<Charge[]> {

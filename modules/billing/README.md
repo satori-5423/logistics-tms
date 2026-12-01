@@ -346,6 +346,18 @@ invoice) up to `asOf`, inclusive:
 The response also reports `netDays: 30` and amounts in minor currency units.
 Future-dated documents are excluded; `asOf` defaults to the current date.
 
+## Customer outstanding
+
+`GET /api/v1/billing/customers/:customerId/outstanding` returns issued invoice
+totals grouped by currency as `{ items: [{ currency, amount }] }`, using minor
+units. Until a payment ledger exists, every `ISSUED` invoice is treated as
+outstanding; there is no netting against credit notes. The route requires
+`billing:read` and is tenant-scoped.
+
+The same aggregate is exposed as the optional
+`BillingPort.customerOutstanding(tenantId, customerId)` port so order credit
+checks can read it without calling HTTP.
+
 ## Tax rates
 
 Tax rates are tenant-scoped, named uniquely, and hold a rate in basis points
@@ -455,6 +467,7 @@ revenue is zero).
 | POST | `/api/v1/customer/orders/preview` | bound customer account | Customer draft order price preview |
 | POST | `/api/v1/customer/quotes/pdf` | bound customer account | Customer freight quote PDF |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
+| GET | `/api/v1/billing/customers/:customerId/outstanding` | `billing:read` | Issued invoice totals by currency for one customer |
 | GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
 | GET | `/api/v1/billing/budgets` | `billing:read` | List budgets |
 | POST | `/api/v1/billing/budgets` | `billing:write` | Create a budget |
@@ -541,6 +554,8 @@ statement generation/locking and invoicing are staff-only.
   forced customer, flat fallback, validation and no side effects.
 - `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
   statements without invoices, default date and permissions.
+- `src/customer-outstanding.integration.test.ts`: per-currency invoice totals,
+  tenant/customer isolation, empty results and route permissions.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
   currency, validation, 404 and permissions.
 - `src/surcharge-routes.integration.test.ts`: rule create/list/archive,

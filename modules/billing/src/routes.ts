@@ -52,6 +52,7 @@ import { SurchargeService } from "./surcharge-service.ts";
 import { TaxService } from "./tax-service.ts";
 
 const IdParams = z.object({ id: IdSchema });
+const CustomerParams = z.object({ customerId: CustomerIdSchema });
 
 const StatementListQuery = z.object({
   customerId: IdSchema.optional(),
@@ -638,6 +639,22 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const query = parseQuery(AgingQuery, request.query);
       const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
       return aging.report(tenantOf(request), asOf);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/customers/:customerId/outstanding",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const params = CustomerParams.safeParse(request.params);
+      if (!params.success) {
+        throw new AppError("VALIDATION_FAILED", "invalid path parameters", params.error.issues);
+      }
+      const items = await (ctx.ports.billing as BillingService).customerOutstanding(
+        tenantOf(request),
+        params.data.customerId,
+      );
+      return { items };
     },
   );
 
