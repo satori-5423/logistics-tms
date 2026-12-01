@@ -111,8 +111,12 @@ be a non-negative integer or `null`; clearing is done by sending `creditLimit: n
 `GET /api/v1/mdm/customers/:id/credit-limit` returns `{ creditLimit, currency }`.
 `PATCH` accepts `{ creditLimit, currency? }`; when `currency` is omitted the stored
 currency is kept. Updates write an audit entry with action
-`customer.credit_limit.update`. Credit checks during order placement are handled
-separately in the orders module.
+`customer.credit_limit.update`.
+
+`MdmPort.getCustomerCredit(tenantId, customerId)` returns `{ limit, currency }` for a
+configured limit, or `null` when the customer has no limit set. The lookup is
+tenant-scoped, so a customer from another tenant returns `null`. Credit checks during
+order placement are handled separately in the orders module.
 
 ## Customer contacts
 
@@ -342,7 +346,7 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `src/schemas.test.ts` covers update, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation, and duplicate-customer detection/tenant isolation.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

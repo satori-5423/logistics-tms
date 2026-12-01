@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { AuditPort, ModuleContext, Principal } from "@logistics/contracts";
+import type { AuditPort, MdmPort, ModuleContext, Principal } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
+import { mdmModule } from "./module.ts";
 import { registerMdmRoutes } from "./routes.ts";
 
 type AuditRecord = Parameters<AuditPort["record"]>[0];
@@ -2870,5 +2871,44 @@ describeWithDb("mdm update and archive routes", () => {
       headers: { "x-test-roles": "customer" },
     });
     expect(unbound.statusCode).toBe(403);
+  });
+
+  it("exposes customer credit through the module port", async () => {
+    const base = {
+      db: pool,
+      events: { publish: async () => undefined },
+      clock: { now: () => new Date() },
+      config: {
+        nodeEnv: "test",
+        apiPort: 0,
+        databaseUrl,
+        jwtSecret: "test",
+        defaultTenantId: tenantId,
+        defaultTenantSlug: "test",
+        corsOrigins: [],
+        publicTrackingEnabled: false,
+      },
+    };
+    const port = mdmModule.createPorts?.(base, {})?.mdm as MdmPort | undefined;
+    expect(port?.getCustomerCredit).toBeTypeOf("function");
+
+    const customerId = await seedCustomer();
+    expect(await port!.getCustomerCredit!(tenantId, customerId)).toBeNull();
+
+    await pool.query(
+      `update mdm.customer set credit_limit = 500000, credit_currency = 'USD' where id = $1`,
+      [customerId],
+    );
+    expect(await port!.getCustomerCredit!(tenantId, customerId)).toEqual({
+      limit: 500000,
+      currency: "USD",
+    });
+
+    const otherCustomer = await seedCustomer({ tenant: otherTenantId });
+    await pool.query(
+      `update mdm.customer set credit_limit = 999, credit_currency = 'CNY' where id = $1`,
+      [otherCustomer],
+    );
+    expect(await port!.getCustomerCredit!(tenantId, otherCustomer)).toBeNull();
   });
 });

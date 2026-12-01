@@ -11,6 +11,7 @@ export const mdmModule: AppModule = {
     const repository = new MdmRepository(base.db);
     const port: MdmPort = {
       getCustomer: (tenantId, id) => repository.getCustomer(tenantId, id),
+      getCustomerCredit: (tenantId, id) => repository.getCustomerCredit(tenantId, id),
       getWarehouse: (tenantId, id) => repository.getWarehouse(tenantId, id),
       listWarehouses: (tenantId) => repository.listWarehouses(tenantId),
       getItem: (tenantId, id) => repository.getItem(tenantId, id),

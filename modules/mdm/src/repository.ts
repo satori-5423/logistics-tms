@@ -5,6 +5,7 @@ import type {
   CarrierRateQuery,
   CarrierRateQuote,
   Customer,
+  CustomerCredit,
   Item,
   Warehouse,
 } from "@logistics/contracts";
@@ -405,6 +406,15 @@ export class MdmRepository {
       [tenantId, customerId],
     );
     return rows[0] ? mapCustomerCreditLimit(rows[0]) : null;
+  }
+
+  async getCustomerCredit(
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerCredit | null> {
+    const credit = await this.getCustomerCreditLimit(tenantId, customerId);
+    if (!credit || credit.creditLimit === null) return null;
+    return { limit: credit.creditLimit, currency: credit.currency };
   }
 
   async updateCustomerCreditLimit(
