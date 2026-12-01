@@ -108,6 +108,27 @@
     "alertLastLocation": "Last location",
     "alertSince": "Since",
     "alertHours": "Duration",
-    "alertHoursValue": "{{value}} h"
+    "alertHoursValue": "{{value}} h",
+    "temperatureAlerts": "Cold-chain temperature alerts",
+    "temperatureAlertDirection": "Direction",
+    "temperatureAlertCelsius": "Measured",
+    "temperatureAlertThreshold": "Threshold",
+    "temperatureAlertRecordedAt": "Recorded at",
+    "temperatureAlertLocation": "Location",
+    "temperatureDirection": {
+      "HIGH": "High",
+      "LOW": "Low"
+    },
+    "temperatureAlertsFrom": "From",
+    "temperatureAlertsTo": "To",
+    "temperatureAlertsSearch": "Search",
+    "temperatureAlertsReset": "Reset",
+    "temperatureAlertsEmpty": "No temperature alerts",
+    "temperatureAlertsEmptyHint": "No cold-chain readings breached the threshold for this period.",
+    "temperatureAlertsFromInvalid": "Enter a valid start date.",
+    "temperatureAlertsToInvalid": "Enter a valid end date.",
+    "temperatureAlertsRangeInvalid": "The end date must not be before the start date.",
+    "temperatureCelsiusValue": "{{value}} °C",
+    "temperatureRangeValue": "{{min}} - {{max}} °C"
   }
 }

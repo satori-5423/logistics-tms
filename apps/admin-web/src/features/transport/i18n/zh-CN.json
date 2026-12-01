@@ -108,6 +108,27 @@
     "alertLastLocation": "最后地点",
     "alertSince": "起始时间",
     "alertHours": "持续时长",
-    "alertHoursValue": "{{value}} 小时"
+    "alertHoursValue": "{{value}} 小时",
+    "temperatureAlerts": "冷链温度告警",
+    "temperatureAlertDirection": "方向",
+    "temperatureAlertCelsius": "实测温度",
+    "temperatureAlertThreshold": "阈值区间",
+    "temperatureAlertRecordedAt": "记录时间",
+    "temperatureAlertLocation": "位置",
+    "temperatureDirection": {
+      "HIGH": "偏高",
+      "LOW": "偏低"
+    },
+    "temperatureAlertsFrom": "开始日期",
+    "temperatureAlertsTo": "结束日期",
+    "temperatureAlertsSearch": "查询",
+    "temperatureAlertsReset": "重置",
+    "temperatureAlertsEmpty": "暂无温度告警",
+    "temperatureAlertsEmptyHint": "该期间没有超出阈值的冷链读数。",
+    "temperatureAlertsFromInvalid": "请输入有效的开始日期。",
+    "temperatureAlertsToInvalid": "请输入有效的结束日期。",
+    "temperatureAlertsRangeInvalid": "结束日期不能早于开始日期。",
+    "temperatureCelsiusValue": "{{value}} °C",
+    "temperatureRangeValue": "{{min}} - {{max}} °C"
   }
 }

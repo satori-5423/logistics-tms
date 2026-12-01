@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, Card, Stack, TextField } from "@mui/material";
+import { Alert, Button, Card, Stack, TextField, Typography } from "@mui/material";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
@@ -7,6 +7,7 @@ import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import AlertsTable from "./AlertsTable.tsx";
 import { isForbidden } from "./errors.ts";
+import TemperatureAlertsPanel from "./TemperatureAlertsPanel.tsx";
 
 interface AlertFilters {
   staleHours?: number;
@@ -95,6 +96,11 @@ export default function WaybillAlertsPanel({ onOpen }: { onOpen: (waybillNo: str
       ) : (
         <AlertsTable alerts={rows} onOpen={onOpen} />
       )}
+
+      <Typography variant="subtitle2" sx={{ pt: 1 }}>
+        {t("transport.temperatureAlerts")}
+      </Typography>
+      <TemperatureAlertsPanel onOpen={onOpen} />
     </Stack>
   );
 }

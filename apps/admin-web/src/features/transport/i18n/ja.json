@@ -108,6 +108,27 @@
     "alertLastLocation": "最終地点",
     "alertSince": "開始日時",
     "alertHours": "継続時間",
-    "alertHoursValue": "{{value}} 時間"
+    "alertHoursValue": "{{value}} 時間",
+    "temperatureAlerts": "コールドチェーン温度アラート",
+    "temperatureAlertDirection": "方向",
+    "temperatureAlertCelsius": "実測温度",
+    "temperatureAlertThreshold": "しきい値範囲",
+    "temperatureAlertRecordedAt": "記録日時",
+    "temperatureAlertLocation": "場所",
+    "temperatureDirection": {
+      "HIGH": "高温",
+      "LOW": "低温"
+    },
+    "temperatureAlertsFrom": "開始日",
+    "temperatureAlertsTo": "終了日",
+    "temperatureAlertsSearch": "検索",
+    "temperatureAlertsReset": "リセット",
+    "temperatureAlertsEmpty": "温度アラートがありません",
+    "temperatureAlertsEmptyHint": "この期間にしきい値を超えたコールドチェーン測定値はありません。",
+    "temperatureAlertsFromInvalid": "有効な開始日を入力してください。",
+    "temperatureAlertsToInvalid": "有効な終了日を入力してください。",
+    "temperatureAlertsRangeInvalid": "終了日は開始日より前にできません。",
+    "temperatureCelsiusValue": "{{value}} °C",
+    "temperatureRangeValue": "{{min}} - {{max}} °C"
   }
 }
