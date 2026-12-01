@@ -210,6 +210,41 @@
     "locale": "既定の言語",
     "save": "設定を保存",
     "saved": "設定を保存しました",
-    "nameRequired": "テナント名は必須です"
+    "nameRequired": "テナント名は必須です",
+    "users": {
+      "title": "ユーザーとロール",
+      "subtitle": "テナントのアカウント、ロール、顧客紐付け",
+      "searchPlaceholder": "ユーザー名またはメールで検索",
+      "search": "検索",
+      "filterStatus": "ステータス",
+      "statusFilter": {
+        "all": "すべて",
+        "active": "有効",
+        "pending": "保留中"
+      },
+      "active": "有効",
+      "inactive": "無効",
+      "noRoles": "ロールなし",
+      "customer": "顧客",
+      "notBound": "未紐付け",
+      "customerStatusLabel": "顧客ステータス",
+      "customerStatus": {
+        "active": "有効",
+        "pending": "保留中",
+        "none": "なし"
+      },
+      "editRoles": "ロール編集",
+      "bindCustomer": "顧客を紐付け",
+      "changeCustomer": "顧客を変更",
+      "roleDialogTitle": "{{username}} のロール",
+      "roleHint": "少なくとも1つのロールを選択してください。顧客/パートナーのロールは保持されます。",
+      "keepRoles": "保持されるロール: {{roles}}",
+      "bindDialogTitle": "{{username}} の顧客紐付け",
+      "bindHint": "選択した顧客に対してアカウントが有効になります。",
+      "rolesSaved": "ロールを更新しました",
+      "customerBound": "顧客を紐付けました",
+      "empty": "条件に一致するユーザーがいません。",
+      "selfRolesHint": "自分のロールは編集できません。"
+    }
   }
 }

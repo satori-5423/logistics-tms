@@ -210,6 +210,41 @@
     "locale": "Default language",
     "save": "Save settings",
     "saved": "Settings saved",
-    "nameRequired": "Tenant name is required"
+    "nameRequired": "Tenant name is required",
+    "users": {
+      "title": "Users & roles",
+      "subtitle": "Tenant accounts, roles and customer binding",
+      "searchPlaceholder": "Search username or email",
+      "search": "Search",
+      "filterStatus": "Status",
+      "statusFilter": {
+        "all": "All statuses",
+        "active": "Active",
+        "pending": "Pending"
+      },
+      "active": "Active",
+      "inactive": "Inactive",
+      "noRoles": "No roles",
+      "customer": "Customer",
+      "notBound": "Not bound",
+      "customerStatusLabel": "Customer status",
+      "customerStatus": {
+        "active": "Active",
+        "pending": "Pending",
+        "none": "None"
+      },
+      "editRoles": "Edit roles",
+      "bindCustomer": "Bind customer",
+      "changeCustomer": "Change customer",
+      "roleDialogTitle": "Roles for {{username}}",
+      "roleHint": "Select at least one role. Customer and partner roles are kept.",
+      "keepRoles": "Kept roles: {{roles}}",
+      "bindDialogTitle": "Bind customer for {{username}}",
+      "bindHint": "The account stays active for the selected customer.",
+      "rolesSaved": "Roles updated",
+      "customerBound": "Customer bound",
+      "empty": "No users match the filters.",
+      "selfRolesHint": "You cannot edit your own roles."
+    }
   }
 }

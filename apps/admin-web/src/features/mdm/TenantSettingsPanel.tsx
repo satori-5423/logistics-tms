@@ -7,6 +7,7 @@ import { TimezoneSelect } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
+import UserRolesPanel from "./UserRolesPanel.tsx";
 import {
   buildTenantUpdate,
   isTenantFormValid,
@@ -127,6 +128,8 @@ export default function TenantSettingsPanel() {
           </Stack>
         </CardContent>
       </Card>
+
+      <UserRolesPanel />
 
       <Snackbar
         open={notice !== null}

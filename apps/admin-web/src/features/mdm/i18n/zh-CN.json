@@ -210,6 +210,41 @@
     "locale": "默认语言",
     "save": "保存设置",
     "saved": "设置已保存",
-    "nameRequired": "请填写租户名称"
+    "nameRequired": "请填写租户名称",
+    "users": {
+      "title": "用户与角色",
+      "subtitle": "租户账号、角色与客户绑定",
+      "searchPlaceholder": "搜索用户名或邮箱",
+      "search": "搜索",
+      "filterStatus": "状态",
+      "statusFilter": {
+        "all": "全部状态",
+        "active": "启用",
+        "pending": "待激活"
+      },
+      "active": "启用",
+      "inactive": "停用",
+      "noRoles": "无角色",
+      "customer": "客户",
+      "notBound": "未绑定",
+      "customerStatusLabel": "客户状态",
+      "customerStatus": {
+        "active": "启用",
+        "pending": "待激活",
+        "none": "无"
+      },
+      "editRoles": "编辑角色",
+      "bindCustomer": "绑定客户",
+      "changeCustomer": "更换客户",
+      "roleDialogTitle": "{{username}} 的角色",
+      "roleHint": "至少选择一个角色；客户/合作伙伴角色会保留。",
+      "keepRoles": "保留角色：{{roles}}",
+      "bindDialogTitle": "为 {{username}} 绑定客户",
+      "bindHint": "绑定后账号对所选客户生效。",
+      "rolesSaved": "角色已更新",
+      "customerBound": "客户已绑定",
+      "empty": "没有匹配的用户。",
+      "selfRolesHint": "不能编辑自己的角色。"
+    }
   }
 }

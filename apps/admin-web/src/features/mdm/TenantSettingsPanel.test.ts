@@ -30,6 +30,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
 }));
 
+vi.mock("./UserRolesPanel.tsx", () => ({ default: () => null }));
+
 vi.mock("@logistics/i18n", () => ({
   SUPPORTED_LANGUAGES: [
     { code: "en", label: "English" },
