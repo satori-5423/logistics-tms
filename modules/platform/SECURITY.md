@@ -243,6 +243,9 @@ tenant quotas.
   deleted over HTTP.
 - F4: `GET /api/v1/feature-flags` reads only global rows and the caller's tenant
   rows, so keys that exist only for another tenant are not exposed.
+- F5: `/api/v1/platform/health` filters outbox and file counters by the caller's
+  tenant. `/metrics` intentionally remains process-wide; restrict it to internal
+  scraping or the reverse-proxy network.
 - F8: refresh, logout and password-reset confirmation now have per-IP sliding
   windows; password-reset requests have per-IP and per-normalized-email windows.
   Exceeding a window returns `403 FORBIDDEN` with `Retry-After`.
@@ -309,5 +312,6 @@ tenant quotas.
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
 - `/metrics` is intentionally unauthenticated and outside the `/api/v1/` rate
-  limiter so Prometheus can scrape it; production deployments must restrict the
-  endpoint at the network or reverse-proxy layer.
+  limiter so Prometheus can scrape it. It reports process-wide counters, not
+  per-tenant values; production deployments must restrict the endpoint to the
+  internal network or reverse-proxy layer.

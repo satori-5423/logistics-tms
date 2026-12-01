@@ -17,8 +17,11 @@ const PASSWORD = "Secret#2026";
 
 describeWithDb("platform health", () => {
   const tenantId = randomUUID();
+  const tenantB = randomUUID();
   const fileId = randomUUID();
+  const fileBId = randomUUID();
   const outboxId = randomUUID();
+  const outboxBId = randomUUID();
   const config: AppConfig = {
     nodeEnv: "test",
     apiPort: 0,
@@ -35,8 +38,10 @@ describeWithDb("platform health", () => {
   let app: FastifyInstance;
   let badApp: FastifyInstance;
   let admin: UserRow;
+  let adminB: UserRow;
   let staff: UserRow;
   let adminToken: string;
+  let adminBToken: string;
   let staffToken: string;
 
   beforeAll(async () => {
@@ -50,19 +55,40 @@ describeWithDb("platform health", () => {
       `health-${tenantId.slice(0, 8)}`,
       "Health test",
     ]);
+    await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
+      tenantB,
+      `health-b-${tenantB.slice(0, 8)}`,
+      "Health test B",
+    ]);
 
     service = createPlatformService(pool, config);
-    admin = await createUser("admin", ["admin"]);
-    staff = await createUser("staff", ["staff"]);
+    admin = await createUser(tenantId, "admin", ["admin"]);
+    adminB = await createUser(tenantB, "admin-b", ["admin"]);
+    staff = await createUser(tenantId, "staff", ["staff"]);
     adminToken = await tokenFor(admin);
+    adminBToken = await tokenFor(adminB);
     staffToken = await tokenFor(staff);
 
-    await pool.query(`delete from platform.outbox`);
+    await pool.query(`delete from platform.outbox where tenant_id = any($1::uuid[])`, [
+      [tenantId, tenantB],
+    ]);
     await pool.query(
       `insert into platform.file_object
          (id, tenant_id, filename, content_type, size_bytes, storage_path)
        values ($1, $2, $3, $4, $5, $6)`,
       [fileId, tenantId, "health.txt", "text/plain", 123, `/tmp/${fileId}`],
+    );
+    await pool.query(
+      `insert into platform.file_object
+         (id, tenant_id, filename, content_type, size_bytes, storage_path)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [fileBId, tenantB, "health-b.txt", "text/plain", 999, `/tmp/${fileBId}`],
+    );
+    await pool.query(
+      `insert into platform.outbox
+         (id, tenant_id, name, version, payload, occurred_at)
+       values ($1, $2, $3, 1, '{}'::jsonb, now() - interval '1 hour')`,
+      [outboxBId, tenantB, "health.b"],
     );
 
     app = buildApp(pool);
@@ -78,11 +104,17 @@ describeWithDb("platform health", () => {
   afterAll(async () => {
     await app?.close();
     await badApp?.close();
-    await pool?.query(`delete from platform.outbox where id = $1`, [outboxId]);
-    await pool?.query(`delete from platform.file_object where id = $1`, [fileId]);
-    await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
+    await pool?.query(`delete from platform.outbox where tenant_id = any($1::uuid[])`, [
+      [tenantId, tenantB],
+    ]);
+    await pool?.query(`delete from platform.file_object where id = any($1::uuid[])`, [
+      [fileId, fileBId],
+    ]);
+    for (const targetTenantId of [tenantId, tenantB]) {
+      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [targetTenantId]);
+      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [targetTenantId]);
+      await pool?.query(`delete from platform.tenant where id = $1`, [targetTenantId]);
+    }
     await pool?.end();
   });
 
@@ -117,10 +149,14 @@ describeWithDb("platform health", () => {
     return instance;
   }
 
-  async function createUser(prefix: string, roles: Array<"admin" | "staff">): Promise<UserRow> {
+  async function createUser(
+    targetTenantId: string,
+    prefix: string,
+    roles: Array<"admin" | "staff">,
+  ): Promise<UserRow> {
     const suffix = randomUUID().slice(0, 8);
     return service.createUser({
-      tenantId,
+      tenantId: targetTenantId,
       username: `${prefix}-${suffix}`,
       email: `${prefix}-${suffix}@example.test`,
       password: PASSWORD,
@@ -157,8 +193,38 @@ describeWithDb("platform health", () => {
       issues: [],
     });
     const body = response.json() as { storage: { usedBytes: number; fileCount: number } };
-    expect(body.storage.usedBytes).toBeGreaterThanOrEqual(123);
-    expect(body.storage.fileCount).toBeGreaterThanOrEqual(1);
+    expect(body.storage).toEqual({ usedBytes: 123, fileCount: 1 });
+  });
+
+  it("isolates health counters between tenants", async () => {
+    const tenantAHealth = await app.inject({
+      method: "GET",
+      url: "/api/v1/platform/health",
+      headers: auth(adminToken),
+    });
+    expect(tenantAHealth.statusCode).toBe(200);
+    expect(tenantAHealth.json()).toMatchObject({
+      outbox: { pending: 0, oldestAgeSeconds: 0 },
+      storage: { usedBytes: 123, fileCount: 1 },
+    });
+
+    const tenantBHealth = await app.inject({
+      method: "GET",
+      url: "/api/v1/platform/health",
+      headers: auth(adminBToken),
+    });
+    expect(tenantBHealth.statusCode).toBe(200);
+    const body = tenantBHealth.json() as {
+      status: string;
+      outbox: { pending: number; oldestAgeSeconds: number };
+      storage: { usedBytes: number; fileCount: number };
+      issues: string[];
+    };
+    expect(body.outbox.pending).toBe(1);
+    expect(body.outbox.oldestAgeSeconds).toBeGreaterThanOrEqual(3_600);
+    expect(body.storage).toEqual({ usedBytes: 999, fileCount: 1 });
+    expect(body.status).toBe("degraded");
+    expect(body.issues).toContain("outbox");
   });
 
   it("marks outbox backlog as degraded", async () => {
@@ -181,8 +247,9 @@ describeWithDb("platform health", () => {
       issues: string[];
     };
     expect(body.status).toBe("degraded");
-    expect(body.outbox.pending).toBeGreaterThanOrEqual(1);
+    expect(body.outbox.pending).toBe(1);
     expect(body.outbox.oldestAgeSeconds).toBeGreaterThanOrEqual(300);
+    expect(body.outbox.oldestAgeSeconds).toBeLessThan(1_800);
     expect(body.issues).toContain("outbox");
 
     await pool.query(`delete from platform.outbox where id = $1`, [outboxId]);

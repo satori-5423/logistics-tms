@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Db, ModuleContext } from "@logistics/contracts";
-import { requirePermission } from "./http.ts";
+import { principalOf, requirePermission } from "./http.ts";
 
 export interface HealthRouteOptions {
   uptimeSeconds?: () => number;
@@ -27,7 +27,8 @@ export function registerHealthRoutes(
   app.get(
     "/api/v1/platform/health",
     { preHandler: [requirePermission("platform:admin")] },
-    async (_request, reply) => {
+    async (request, reply) => {
+      const tenantId = principalOf(request).tenantId;
       const started = performance.now();
       let databaseOk = false;
       try {
@@ -53,7 +54,7 @@ export function registerHealthRoutes(
       const issues: string[] = [];
       let outbox: OutboxHealth = { pending: 0, oldestAgeSeconds: 0 };
       try {
-        outbox = await loadOutboxHealth(ctx.db);
+        outbox = await loadOutboxHealth(ctx.db, tenantId);
         if ((outbox.pending ?? 0) > 0) issues.push("outbox");
       } catch {
         outbox = { pending: null, oldestAgeSeconds: null };
@@ -62,7 +63,7 @@ export function registerHealthRoutes(
 
       let storage: StorageHealth = { usedBytes: 0, fileCount: 0 };
       try {
-        storage = await loadStorageHealth(ctx.db);
+        storage = await loadStorageHealth(ctx.db, tenantId);
       } catch {
         storage = { usedBytes: null, fileCount: null };
         issues.push("storage");
@@ -80,12 +81,13 @@ export function registerHealthRoutes(
   );
 }
 
-async function loadOutboxHealth(db: Db): Promise<OutboxHealth> {
+async function loadOutboxHealth(db: Db, tenantId: string): Promise<OutboxHealth> {
   const { rows } = await db.query<{ pending: number | string; oldest_age_seconds: number | string }>(
     `select count(*)::int as pending,
             coalesce(extract(epoch from (now() - min(occurred_at))), 0)::bigint as oldest_age_seconds
        from platform.outbox
-      where processed_at is null`,
+      where processed_at is null and tenant_id = $1`,
+    [tenantId],
   );
   const row = rows[0];
   return {
@@ -94,11 +96,13 @@ async function loadOutboxHealth(db: Db): Promise<OutboxHealth> {
   };
 }
 
-async function loadStorageHealth(db: Db): Promise<StorageHealth> {
+async function loadStorageHealth(db: Db, tenantId: string): Promise<StorageHealth> {
   const { rows } = await db.query<{ used_bytes: number | string; file_count: number | string }>(
     `select coalesce(sum(size_bytes), 0)::bigint as used_bytes,
             count(*)::int as file_count
-       from platform.file_object`,
+       from platform.file_object
+      where tenant_id = $1`,
+    [tenantId],
   );
   const row = rows[0];
   return {

@@ -141,7 +141,7 @@ preference is false. Preferences are per user, not per tenant.
 
 `GET /metrics` returns Prometheus text (`text/plain; version=0.0.4`) and is not authenticated or covered by the
 `/api/v1/` rate limiter. It exports `http_requests_total{method,route,status}` using Fastify route patterns to avoid
-high-cardinality ids, `http_request_duration_seconds` histogram buckets, `outbox_pending` gauge, and
+high-cardinality ids, `http_request_duration_seconds` histogram buckets, the process-wide `outbox_pending` gauge, and
 `process_uptime_seconds`. Restrict access at the network/proxy layer in production.
 
 ### Feature flags
@@ -199,9 +199,9 @@ ids as idempotent.
 ### System health
 
 `GET /api/v1/platform/health` (`platform:admin`) reports database latency, unprocessed outbox count and oldest age,
-file storage bytes/count, and process uptime. Any pending outbox event marks the report `degraded`; a failed outbox or
-storage query also degrades it while returning `200`. A failed `select 1` returns `503` with `status: "unhealthy"`.
-Each report includes an `issues` array naming failed or degraded components.
+file storage bytes/count for the caller's tenant, and process uptime. Any pending outbox event marks the report
+`degraded`; a failed outbox or storage query also degrades it while returning `200`. A failed `select 1` returns `503`
+with `status: "unhealthy"`. Each report includes an `issues` array naming failed or degraded components.
 
 ## Persistence
 
