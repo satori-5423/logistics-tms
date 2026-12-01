@@ -1,5 +1,7 @@
 export { transportModule, default } from "./module.ts";
 export { WaybillService, buildCandidates, mapWaybill } from "./waybill-service.ts";
+export { AssignDriverInputSchema, mapDriverWaybill } from "./waybill-service.ts";
+export type { AssignDriverInput, DriverWaybill } from "./waybill-service.ts";
 export {
   CarrierScorecardQuerySchema,
   CarrierScorecardService,

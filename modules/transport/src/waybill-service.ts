@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type {
   Carrier,
   CarrierRateQuote,
@@ -12,6 +13,29 @@ import type {
 import { AppError, EventPayloads, formatReference } from "@logistics/contracts";
 import type { CarrierCandidate, CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
 import { selectCarrier } from "./carrier-selection.ts";
+
+/**
+ * Driver assignment input. The Waybill DTO stays unchanged, so assignment is
+ * written through its own patch route and the driver app has a dedicated read
+ * model instead of widening the shared contract.
+ */
+export const AssignDriverInputSchema = z.object({
+  driverUserId: z.string().uuid().nullable(),
+});
+export type AssignDriverInput = z.infer<typeof AssignDriverInputSchema>;
+
+/** Read model of the driver app: only the fields a driver needs. */
+export interface DriverWaybill {
+  id: string;
+  waybillNo: string;
+  orderId: string;
+  customerId: string;
+  status: Waybill["status"];
+  originCity: string;
+  destinationCity: string;
+  estimatedDelivery: string | null;
+  createdAt: string;
+}
 
 interface WaybillRow {
   id: string;
@@ -65,6 +89,20 @@ export function mapWaybill(row: WaybillRow): Waybill {
     customerId: row.customer_id,
     carrierId: row.carrier_id,
     carrierName: row.carrier_name,
+    status: row.status,
+    originCity: row.origin_city,
+    destinationCity: row.destination_city,
+    estimatedDelivery: dateOnly(row.estimated_delivery),
+    createdAt: iso(row.created_at),
+  };
+}
+
+export function mapDriverWaybill(row: WaybillRow): DriverWaybill {
+  return {
+    id: row.id,
+    waybillNo: row.waybill_no,
+    orderId: row.order_id,
+    customerId: row.customer_id,
     status: row.status,
     originCity: row.origin_city,
     destinationCity: row.destination_city,
@@ -271,6 +309,32 @@ export class WaybillService implements TransportPort {
       [tenantId],
     );
     return rows.map(mapWaybill);
+  }
+
+  /**
+   * Assigns or clears the driver of a waybill. Returns null when the waybill
+   * does not exist in the tenant, so the route can answer 404.
+   */
+  async assignDriver(tenantId: string, waybillId: string, driverUserId: string | null): Promise<Waybill | null> {
+    const { rows } = await this.db.query<WaybillRow>(
+      `update transport.waybill
+          set driver_user_id = $3
+        where tenant_id = $1 and id = $2
+        returning *`,
+      [tenantId, waybillId, driverUserId],
+    );
+    return rows[0] ? mapWaybill(rows[0]) : null;
+  }
+
+  /** Waybills assigned to one driver inside the caller's tenant. */
+  async listForDriver(tenantId: string, driverUserId: string): Promise<DriverWaybill[]> {
+    const { rows } = await this.db.query<WaybillRow>(
+      `select * from transport.waybill
+        where tenant_id = $1 and driver_user_id = $2
+        order by created_at desc`,
+      [tenantId, driverUserId],
+    );
+    return rows.map(mapDriverWaybill);
   }
 
   async getPolicy(tenantId: string): Promise<CarrierPolicy | null> {

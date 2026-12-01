@@ -229,9 +229,32 @@ Upload the binary through `POST /api/v1/files` first, then attach it:
 Every route resolves the waybill in the caller's tenant first, so an unknown
 waybill, a malformed document id or another tenant's document is `NOT_FOUND`.
 
+## Driver assignment
+
+`transport.waybill.driver_user_id` (nullable, indexed with `tenant_id`) records
+the driver responsible for a waybill. The shared `Waybill` DTO stays unchanged,
+so assignment has its own patch route and the driver app has a dedicated read
+model.
+
+- `PATCH /api/v1/waybills/:id/driver` (`transport:write`) takes
+  `{ "driverUserId": "<uuid>" | null }` and returns the updated waybill in the
+  normal `Waybill` shape (which intentionally has no driver field). Clearing the
+  assignment uses `null`. Unknown, malformed and other tenants' waybill ids are
+  `NOT_FOUND`. The driver user id is stored as given; user existence is owned by
+  the platform module.
+- `GET /api/v1/driver/waybills` (`driver:read`) returns `{ items }` with the
+  waybills assigned to the signed in user inside their tenant, newest first.
+  Each item has `id`, `waybillNo`, `orderId`, `customerId`, `status`,
+  `originCity`, `destinationCity`, `estimatedDelivery` and `createdAt`.
+
+The `driver` role only grants `driver:read` / `driver:write`, so drivers cannot
+call the generic waybill endpoints (`transport:read` / `transport:write`).
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
+- `PATCH /api/v1/waybills/:id/driver` (`transport:write`)
+- `GET /api/v1/driver/waybills` (`driver:read`)
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
 - `GET /api/v1/transport/delivery-windows/late` (`transport:read`)
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`

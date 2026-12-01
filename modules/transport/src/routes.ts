@@ -20,6 +20,7 @@ import {
   PickupProofService,
 } from "./pickup-proof.ts";
 import { CreateCustomsDocumentInputSchema, CustomsDocumentService } from "./customs-documents.ts";
+import { AssignDriverInputSchema } from "./waybill-service.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -60,6 +61,29 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
     const items = await service.list(tenantOf(request));
     return { items };
   });
+
+  app.patch(
+    "/api/v1/waybills/:id/driver",
+    { preHandler: [requirePermission("transport:write")] },
+    async (request) => {
+      const params = request.params as { id: string };
+      const tenantId = tenantOf(request);
+      if (!IdSchema.safeParse(params.id).success) throw new AppError("NOT_FOUND", "waybill not found");
+      const input = parseBody(AssignDriverInputSchema, request.body);
+      const waybill = await service.assignDriver(tenantId, params.id, input.driverUserId);
+      if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+      return waybill;
+    },
+  );
+
+  app.get(
+    "/api/v1/driver/waybills",
+    { preHandler: [requirePermission("driver:read")] },
+    async (request) => {
+      const principal = principalOf(request);
+      return { items: await service.listForDriver(principal.tenantId, principal.userId) };
+    },
+  );
 
   app.get(
     "/api/v1/waybills/:waybillNo",
