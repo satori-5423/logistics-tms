@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import AgingPanel from "../features/billing/AgingPanel.tsx";
+import BudgetsPanel from "../features/billing/BudgetsPanel.tsx";
 import CarrierSettlementsPanel from "../features/billing/CarrierSettlementsPanel.tsx";
 import RateCardsPanel from "../features/billing/RateCardsPanel.tsx";
 import SurchargesPanel from "../features/billing/SurchargesPanel.tsx";
@@ -11,7 +12,7 @@ import ChargesPanel from "../features/billing/ChargesPanel.tsx";
 import InvoicesPanel from "../features/billing/InvoicesPanel.tsx";
 import StatementsPanel from "../features/billing/StatementsPanel.tsx";
 
-type BillingTab = "charges" | "statements" | "invoices" | "aging" | "rateCards" | "surcharges" | "carrierCosts";
+type BillingTab = "charges" | "statements" | "invoices" | "aging" | "rateCards" | "surcharges" | "carrierCosts" | "budgets";
 
 export default function ChargesPage() {
   const { t } = useTranslation();
@@ -41,6 +42,7 @@ export default function ChargesPage() {
         <Tab value="rateCards" label={t("billing.tabs.rateCards")} />
         <Tab value="surcharges" label={t("billing.tabs.surcharges")} />
         <Tab value="carrierCosts" label={t("billing.tabs.carrierCosts")} />
+        <Tab value="budgets" label={t("billing.tabs.budgets")} />
       </Tabs>
       {tab === "charges" ? <ChargesPanel /> : null}
       {tab === "statements" ? <StatementsPanel /> : null}
@@ -49,6 +51,7 @@ export default function ChargesPage() {
       {tab === "rateCards" ? <RateCardsPanel /> : null}
       {tab === "surcharges" ? <SurchargesPanel /> : null}
       {tab === "carrierCosts" ? <CarrierSettlementsPanel /> : null}
+      {tab === "budgets" ? <BudgetsPanel /> : null}
     </Page>
   );
 }

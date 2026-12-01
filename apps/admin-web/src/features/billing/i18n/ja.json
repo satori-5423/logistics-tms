@@ -25,7 +25,8 @@
       "aging": "売掛金齢",
       "rateCards": "運賃カード",
       "surcharges": "割増",
-      "carrierCosts": "運送会社費用"
+      "carrierCosts": "運送会社費用",
+      "budgets": "予算"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -76,7 +77,12 @@
       "indexPeriod": "有効な日付（YYYY-MM-DD）を入力してください。",
       "indexPercent": "0 から 100 の割合を入力してください。",
       "settlementRange": "終了日は開始日より前にできません。",
-      "surchargeNote": "備考を入力してください。"
+      "surchargeNote": "備考を入力してください。",
+      "budgetAmount": "0 より大きい金額を入力してください。",
+      "budgetConflict": "この期間と通貨の予算は既に存在します。",
+      "fromInvalid": "有効な開始日を入力してください。",
+      "toInvalid": "有効な終了日を入力してください。",
+      "rangeInvalid": "終了日は開始日より前にできません。"
     },
     "statementNo": "請求明細書番号",
     "asOf": "基準日",
@@ -189,6 +195,27 @@
     "surchargeArchived": "割増をアーカイブしました",
     "openRules": "ルール",
     "rateBasisLabel": "運賃基準",
-    "surchargePercentModeLabel": "割合モード"
+    "surchargePercentModeLabel": "割合モード",
+    "budgets": "予算",
+    "budgetVariance": "予算対実績",
+    "newBudget": "予算を作成",
+    "editBudget": "予算を編集",
+    "deleteBudget": "予算を削除",
+    "deleteBudgetConfirm": "{{period}}（{{currency}}）の予算を削除しますか？",
+    "budgetAmount": "予算額",
+    "budgetNote": "メモ",
+    "budgetFrom": "開始日",
+    "budgetTo": "終了日",
+    "budgetSearch": "検索",
+    "budgetReset": "リセット",
+    "budget": "予算",
+    "budgetActualRevenue": "収益",
+    "budgetActualCost": "コスト",
+    "budgetDifference": "差額",
+    "budgetUtilization": "使用率",
+    "budgetEmpty": "予算がありません",
+    "budgetEmptyHint": "予算を作成して計画支出と実際の運送コストを比較します。",
+    "budgetVarianceEmpty": "この期間の予算または実績がありません。",
+    "readOnlyBudgets": "予算の管理には billing:write 権限が必要です。"
   }
 }

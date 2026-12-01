@@ -25,7 +25,8 @@
       "aging": "账龄",
       "rateCards": "运价卡",
       "surcharges": "附加费",
-      "carrierCosts": "承运商费用"
+      "carrierCosts": "承运商费用",
+      "budgets": "预算"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -76,7 +77,12 @@
       "indexPeriod": "请输入有效日期（YYYY-MM-DD）。",
       "indexPercent": "请输入 0 到 100 之间的百分比。",
       "settlementRange": "结束日期不能早于开始日期。",
-      "surchargeNote": "请输入备注。"
+      "surchargeNote": "请输入备注。",
+      "budgetAmount": "请输入大于 0 的金额。",
+      "budgetConflict": "该期间和币种已存在预算。",
+      "fromInvalid": "请输入有效的开始日期。",
+      "toInvalid": "请输入有效的结束日期。",
+      "rangeInvalid": "结束日期不能早于开始日期。"
     },
     "statementNo": "对账单编号",
     "asOf": "截止日期",
@@ -189,6 +195,27 @@
     "surchargeArchived": "附加费已归档",
     "openRules": "规则",
     "rateBasisLabel": "计费依据",
-    "surchargePercentModeLabel": "百分比模式"
+    "surchargePercentModeLabel": "百分比模式",
+    "budgets": "预算",
+    "budgetVariance": "预算 vs 实际",
+    "newBudget": "新建预算",
+    "editBudget": "编辑预算",
+    "deleteBudget": "删除预算",
+    "deleteBudgetConfirm": "确定删除 {{period}}（{{currency}}）的预算？",
+    "budgetAmount": "预算金额",
+    "budgetNote": "备注",
+    "budgetFrom": "开始日期",
+    "budgetTo": "结束日期",
+    "budgetSearch": "查询",
+    "budgetReset": "重置",
+    "budget": "预算",
+    "budgetActualRevenue": "收入",
+    "budgetActualCost": "成本",
+    "budgetDifference": "差额",
+    "budgetUtilization": "使用率",
+    "budgetEmpty": "暂无预算",
+    "budgetEmptyHint": "创建预算以对比计划支出与实际承运商成本。",
+    "budgetVarianceEmpty": "该期间暂无预算或实际数据。",
+    "readOnlyBudgets": "管理预算需要 billing:write 权限。"
   }
 }
