@@ -137,12 +137,16 @@ describeWithDb("customer order drafts and approval", () => {
       ports: {
         mdm: {
           getCustomer: async (_tenantId: string, id: string) => customers.get(id) ?? null,
+          getCustomerCredit: async () => ({ limit: 100, currency: "CNY" }),
           getWarehouse: async (_tenantId: string, id: string) => warehouses.get(id) ?? null,
           getItem: async (_tenantId: string, id: string) => items.get(id) ?? null,
           customerNames: async (_tenantId: string, ids: string[]) =>
             new Map(ids.map((id) => [id, customers.get(id)?.name ?? id])),
           warehouseNames: async (_tenantId: string, ids: string[]) =>
             new Map(ids.map((id) => [id, warehouses.get(id)?.name ?? id])),
+        },
+        billing: {
+          customerOutstanding: async () => [{ currency: "CNY", amount: 200 }],
         },
         reference: {
           next: async () => {

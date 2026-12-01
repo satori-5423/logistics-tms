@@ -146,9 +146,17 @@ Customer portal accounts (`roles` containing `customer` and a bound
 - `PATCH /api/v1/customer/orders/:id/draft` edits the caller's `DRAFT` order.
   It can replace the warehouse, requested date, remark and the whole line set.
   Any supplied lines replace the existing lines. No events are published.
-- `POST /api/v1/customer/orders/:id/submit` moves `DRAFT` to
-  `PENDING_APPROVAL`; submitting an already pending or non-draft order returns
-  `409 CONFLICT`.
+- `POST /api/v1/customer/orders/:id/submit` has three outcomes:
+  - no usable credit limit (`getCustomerCredit` missing, null or `limit <= 0`),
+    a missing outstanding port, or no same-currency outstanding rows moves the
+    order to `PENDING_APPROVAL`, preserving the original approval behavior;
+  - a positive limit with a same-currency outstanding balance below it moves
+    the order to `CREATED`, publishes `order.created` and writes a revision;
+  - a same-currency outstanding balance at or above the limit moves the order
+    to `PENDING_APPROVAL` and writes an `order.submit` audit entry with
+    `credit_limit_exceeded` and the limit, outstanding amount and currency.
+
+  Submitting an already pending or non-draft order returns `409 CONFLICT`.
 
 Staff with `orders:write` can decide pending orders:
 

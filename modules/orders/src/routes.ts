@@ -640,6 +640,45 @@ async function sourceWarehouses(ctx: ModuleContext, tenantId: string, lines: Ord
   };
 }
 
+interface CreditHold {
+  limit: number;
+  outstanding: number;
+  currency: string;
+}
+
+type CreditDecision =
+  | { kind: "created" }
+  | { kind: "approval" }
+  | { kind: "exceeded"; hold: CreditHold };
+
+async function creditDecisionFor(
+  ctx: ModuleContext,
+  tenantId: string,
+  customerId: string,
+): Promise<CreditDecision> {
+  const getCredit = ctx.ports.mdm.getCustomerCredit;
+  if (!getCredit) return { kind: "approval" };
+  const credit = await getCredit(tenantId, customerId);
+  if (!credit || credit.limit <= 0) return { kind: "approval" };
+
+  const getOutstanding = ctx.ports.billing?.customerOutstanding;
+  if (!getOutstanding) return { kind: "approval" };
+  const outstanding = await getOutstanding(tenantId, customerId);
+  if (outstanding.length === 0) return { kind: "created" };
+
+  const sameCurrency = outstanding.filter((row) => row.currency === credit.currency);
+  if (sameCurrency.length === 0) return { kind: "approval" };
+
+  const amount = sameCurrency.reduce((total, row) => total + row.amount, 0);
+  if (amount >= credit.limit) {
+    return {
+      kind: "exceeded",
+      hold: { limit: credit.limit, outstanding: amount, currency: credit.currency },
+    };
+  }
+  return { kind: "created" };
+}
+
 async function createCustomerDraft(
   ctx: ModuleContext,
   tenantId: string,
@@ -1267,14 +1306,61 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     if (order.status !== "DRAFT") {
       throw new AppError("CONFLICT", `cannot submit order in status ${order.status}`);
     }
+
+    const creditDecision = await creditDecisionFor(ctx, principal.tenantId, order.customer_id);
+    if (creditDecision.kind !== "created") {
+      const updated = await db.query<OrderRow>(
+        `update orders.sales_order
+            set status = 'PENDING_APPROVAL', approval_note = null, updated_at = now()
+          where tenant_id = $1 and id = $2 and customer_id = $3 and status = 'DRAFT'
+          returning *`,
+        [principal.tenantId, order.id, customerId],
+      );
+      if (updated.rowCount === 0) throw new AppError("CONFLICT", "order was modified concurrently");
+      if (creditDecision.kind === "exceeded") {
+        await ctx.ports.audit.record({
+          tenantId: principal.tenantId,
+          actorUserId: principal.userId,
+          action: "order.submit",
+          entity: "order",
+          entityId: order.id,
+          data: {
+            reason: "credit_limit_exceeded",
+            limit: creditDecision.hold.limit,
+            outstanding: creditDecision.hold.outstanding,
+            currency: creditDecision.hold.currency,
+          },
+        });
+      }
+      const [hydrated] = await hydrate([updated.rows[0]!], principal.tenantId);
+      return hydrated;
+    }
+
     const updated = await db.query<OrderRow>(
       `update orders.sales_order
-          set status = 'PENDING_APPROVAL', approval_note = null, updated_at = now()
+          set status = 'CREATED', approval_note = null, updated_at = now()
         where tenant_id = $1 and id = $2 and customer_id = $3 and status = 'DRAFT'
         returning *`,
       [principal.tenantId, order.id, customerId],
     );
     if (updated.rowCount === 0) throw new AppError("CONFLICT", "order was modified concurrently");
+
+    const { rows: countRows } = await db.query<{ total: number }>(
+      `select count(*)::int as total from orders.sales_order_line where order_id = $1`,
+      [order.id],
+    );
+    await ctx.events.publish(db, {
+      name: "order.created",
+      tenantId: principal.tenantId,
+      payload: EventPayloads["order.created"].parse({
+        orderId: order.id,
+        reference: order.reference,
+        customerId: order.customer_id,
+        warehouseId: order.warehouse_id,
+        lineCount: Number(countRows[0]?.total ?? 0),
+      }),
+    });
+    await recordOrderRevision(ctx, principal.tenantId, order.id, principal.userId);
     const [hydrated] = await hydrate([updated.rows[0]!], principal.tenantId);
     return hydrated;
   });
