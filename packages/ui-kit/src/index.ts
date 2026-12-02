@@ -45,6 +45,8 @@ export type { RouteMapLabels, RouteMapProps } from "./RouteMap.tsx";
 export { projectRoute, isValidRoutePoint, unwrapLongitudes } from "./routeMap.ts";
 export type { RouteMapCoordinate, ProjectedRoutePoint, RouteMapProjection } from "./routeMap.ts";
 export { default as LanguageSwitcher } from "./LanguageSwitcher.tsx";
+export { LoadingBlock, ErrorBlock } from "./feedback.tsx";
+export * from "./auth/index.ts";
 export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardInput, DashboardSummary } from "./dashboard.ts";
 export { withRefreshRetry } from "./apiRetry.ts";

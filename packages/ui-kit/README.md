@@ -124,6 +124,21 @@ admin shell uses that slot for feature-owned cards such as the getting-started c
 same call. The refresh callback must use an unwrapped client to avoid recursion. The admin auth provider uses it for
 access-token renewal, logout revocation and the password reset endpoints exposed by `@logistics/api-client`.
 
+## Shared auth core
+
+`createAuthCore` builds an app-scoped `AuthProvider` / `useAuth` pair around `@logistics/api-client`. It handles:
+
+- prefixed token storage (`<prefix>.token`, `<prefix>.refreshToken`; admin keeps `logistics.admin.*`),
+- `me()` bootstrap where only `401`/`403` clears the session, while network/5xx keeps the token,
+- single-flight refresh wired through `withRefreshRetry`,
+- login/register/logout and password reset helpers,
+- configurable principal validation (`isInternalPrincipal`, `isDriverPrincipal`, `allowAnyPrincipal`),
+- public-path guards (`isPublicAuthPath`, `shouldRedirectToLogin`).
+
+The admin console creates its core in `apps/admin-web/src/auth.tsx`; customer and driver apps can migrate with their own
+storage prefix, validator and public auth paths. `LoadingBlock` and `ErrorBlock` are exported from the same package so
+pages no longer need local copies.
+
 ## Locale resources
 
 `ui-kit/i18n/{en,zh-CN,ja}.json` holds shell and dashboard strings. `main.tsx` merges `uiKitResources` into the feature
