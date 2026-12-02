@@ -12,6 +12,9 @@ permissions:
   - action: edit
     resource: "apps/customer-web/*"
     effect: allow
+  - action: edit
+    resource: "apps/driver-web/*"
+    effect: allow
   - action: question
     resource: "*"
     effect: deny
@@ -30,6 +33,7 @@ Customer portal: registration, login, my orders, order tracking and the public t
 You may edit only:
 
 - `apps/customer-web/*`
+- `apps/driver-web/*`
 
 Read first: `docs/architecture.md`, `docs/workflow.md`, `docs/adr/0005-frontend-composition.md`,
 `packages/api-client/src/index.ts`, and the feature you are changing.
