@@ -23,8 +23,10 @@ src/
 
 ## Behaviour
 
-- Login calls `auth.login` and rejects principals without the `driver` role, revoking the new
-  refresh token and showing a localized access error.
+- `auth.tsx` builds the session provider from the shared `createAuthCore` in `@logistics/ui-kit`
+  with `storagePrefix: "logistics.driver"` and the `isDriverPrincipal` validator. Login rejects
+  principals without the `driver` role, revoking the new refresh token and showing a localized
+  access error.
 - Tokens live under `logistics.driver.*`; reloads restore the session through `/auth/me`, and
   the first `401` refreshes once with `withRefreshRetry`. Only a 401/403 from `/auth/me` clears
   the session; network or 5xx failures keep the stored tokens.

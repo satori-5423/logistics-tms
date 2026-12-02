@@ -3,7 +3,7 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, use
 import { AppBar, Box, Button, Stack, Toolbar, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { AppShell, LanguageSwitcher, type NavItem } from "@logistics/ui-kit";
-import { useAuth } from "./auth.tsx";
+import { isPublicAuthPath, shouldRedirectToLogin, useAuth } from "./auth.tsx";
 import { LoadingBlock } from "./components.tsx";
 import { shouldUsePublicLayout } from "./features/navigation/layout.ts";
 import LoginPage from "./pages/LoginPage.tsx";
@@ -27,8 +27,6 @@ type NavTarget =
   | "/billing"
   | "/track"
   | "/account";
-
-const AUTH_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
 function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -59,7 +57,7 @@ function Shell() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isTrackPage = pathname.startsWith("/track");
-  const isAuthPage = AUTH_PATHS.has(pathname);
+  const isAuthPage = isPublicAuthPath(pathname);
   const showPublicLayout = shouldUsePublicLayout(pathname, Boolean(principal));
 
   useEffect(() => {
@@ -68,7 +66,7 @@ function Shell() {
       void navigate({ to: "/orders" });
       return;
     }
-    if (!principal && !isTrackPage && !isAuthPage) {
+    if (!isTrackPage && shouldRedirectToLogin(ready, principal, pathname)) {
       void navigate({ to: "/login", replace: true });
     }
   }, [isAuthPage, isTrackPage, navigate, pathname, principal, ready]);

@@ -39,12 +39,15 @@ user-visible string must come from `t()`.
 
 ## Session handling
 
-`auth.tsx` keeps `logistics.customer.token` and `logistics.customer.refreshToken` in
-`localStorage`, separate from the admin console keys. API calls are wrapped with
-`withRefreshRetry`: the first `401` triggers one single-flight `auth.refresh`, the rotated tokens
-are persisted and the original request is replayed. If the refresh fails, the session is cleared
-and the shell routes the visitor back to `/login`. Signing out clears storage first and then
-revokes the refresh token with `auth.logout(refreshToken)`.
+`auth.tsx` builds the session provider from the shared `createAuthCore` in `@logistics/ui-kit`
+with `storagePrefix: "logistics.customer"`, so `logistics.customer.token` and
+`logistics.customer.refreshToken` live in `localStorage`, separate from the other apps. API
+calls are wrapped with `withRefreshRetry`: the first `401` triggers one single-flight
+`auth.refresh`, the rotated tokens are persisted and the original request is replayed. A
+bootstrap `/auth/me` failure only clears the session on `401`/`403`; network and `5xx` errors
+keep the stored tokens. When the refresh fails, the session is cleared and the shell routes the
+visitor back to `/login`. Signing out clears storage first and then revokes the refresh token with
+`auth.logout(refreshToken)`.
 
 Password reset links may use either `/reset-password?token=...` or the development convenience
 `/login?resetToken=...`; both are read by `features/auth/reset.ts`.
