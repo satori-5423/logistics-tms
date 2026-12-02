@@ -19,10 +19,20 @@ function draft(overrides: Partial<StatementDraft> = {}): StatementDraft {
 }
 
 describe("formatMoney", () => {
-  it("formats minor units with the currency code", () => {
+  it("formats two-decimal currencies with the currency code", () => {
     expect(formatMoney({ amount: 123456, currency: "CNY" })).toBe("1234.56 CNY");
     expect(formatMoney({ amount: 0, currency: "USD" })).toBe("0.00 USD");
     expect(formatMoney({ amount: -500, currency: "EUR" })).toBe("-5.00 EUR");
+  });
+
+  it("uses the currency's fraction digits", () => {
+    expect(formatMoney({ amount: 5000, currency: "JPY" })).toBe("5000 JPY");
+    expect(formatMoney({ amount: 125000, currency: "KWD" })).toBe("125.000 KWD");
+  });
+
+  it("keeps the sign for negative amounts in any precision", () => {
+    expect(formatMoney({ amount: -5000, currency: "JPY" })).toBe("-5000 JPY");
+    expect(formatMoney({ amount: -125500, currency: "KWD" })).toBe("-125.500 KWD");
   });
 });
 
