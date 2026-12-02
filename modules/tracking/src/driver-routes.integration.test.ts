@@ -160,6 +160,10 @@ describeWithDb("driver tracking routes", () => {
     return app.inject({ method: "POST", url: `/api/v1/driver/waybills/${no}/events`, payload });
   }
 
+  async function getDetail(no = waybillNo) {
+    return app.inject({ method: "GET", url: `/api/v1/driver/waybills/${no}` });
+  }
+
   async function uploadPod(no = waybillNo, query = "") {
     const body = multipartBody("pod.jpg", "image/jpeg", "fake-jpeg-bytes");
     return app.inject({
@@ -181,6 +185,40 @@ describeWithDb("driver tracking routes", () => {
     );
     return { events: events.rows[0]!.count, pods: pods.rows[0]!.count };
   }
+
+  it("returns the assigned waybill with chronological events and PODs", async () => {
+    await postEvent(waybillNo, { status: "IN_TRANSIT", occurredAt: "2026-12-13T08:00:00.000Z" });
+    await postEvent(waybillNo, { status: "OUT_FOR_DELIVERY", occurredAt: "2026-12-13T09:30:00.000Z" });
+    const pod = await uploadPod(waybillNo, "?kind=PHOTO&note=left at door");
+    expect(pod.statusCode).toBe(201);
+
+    const response = await getDetail();
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      waybill: Record<string, unknown>;
+      events: Array<{ status: string; occurredAt: string }>;
+      pods: Array<{ fileId: string; kind: string; note: string | null }>;
+    };
+    expect(body.waybill).toEqual({
+      id: waybill.id,
+      waybillNo,
+      orderId: waybill.orderId,
+      customerId: waybill.customerId,
+      status: waybill.status,
+      originCity: "Shanghai",
+      destinationCity: "Osaka",
+      estimatedDelivery: null,
+      createdAt: waybill.createdAt,
+    });
+    expect(body.events.map((event) => event.status)).toEqual(["IN_TRANSIT", "OUT_FOR_DELIVERY"]);
+    expect(body.events.map((event) => event.occurredAt)).toEqual([
+      "2026-12-13T08:00:00.000Z",
+      "2026-12-13T09:30:00.000Z",
+    ]);
+    expect(body.pods).toHaveLength(1);
+    expect(body.pods[0]).toMatchObject({ kind: "PHOTO", note: "left at door" });
+    expect(body.pods[0]).not.toHaveProperty("data");
+  });
 
   it("lets the assigned driver report events", async () => {
     const response = await postEvent(waybillNo, { status: "IN_TRANSIT", location: "Osaka" });
@@ -214,6 +252,7 @@ describeWithDb("driver tracking routes", () => {
 
   it("hides waybills assigned to another driver", async () => {
     principal = { ...principal, userId: randomUUID() };
+    expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
     expect((await uploadPod()).statusCode).toBe(404);
     expect(await counts()).toEqual({ events: 0, pods: 0 });
@@ -222,10 +261,12 @@ describeWithDb("driver tracking routes", () => {
 
   it("hides unassigned and unknown waybills", async () => {
     assignments.delete(key(tenantId, waybillNo));
+    expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
     expect((await uploadPod()).statusCode).toBe(404);
 
     assignments.set(key(tenantId, "WB-UNKNOWN"), driverUserId);
+    expect((await getDetail("WB-UNKNOWN")).statusCode).toBe(404);
     expect((await postEvent("WB-UNKNOWN")).statusCode).toBe(404);
     expect((await uploadPod("WB-UNKNOWN")).statusCode).toBe(404);
     expect(await counts()).toEqual({ events: 0, pods: 0 });
@@ -235,6 +276,7 @@ describeWithDb("driver tracking routes", () => {
     assignments.delete(key(tenantId, waybillNo));
     assignments.set(key(otherTenantId, waybillNo), driverUserId);
 
+    expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
     expect((await uploadPod()).statusCode).toBe(404);
     expect(await counts()).toEqual({ events: 0, pods: 0 });
@@ -244,15 +286,20 @@ describeWithDb("driver tracking routes", () => {
     await app.close();
     await buildApp({ withDriverPort: false });
 
+    expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
     expect((await uploadPod()).statusCode).toBe(404);
     expect(await counts()).toEqual({ events: 0, pods: 0 });
   });
 
-  it("requires driver:write", async () => {
+  it("requires driver:write for writes and driver:read for the detail", async () => {
     principal = { ...principal, permissions: ["driver:read"] };
+    expect((await getDetail()).statusCode).toBe(200);
     expect((await postEvent()).statusCode).toBe(403);
     expect((await uploadPod()).statusCode).toBe(403);
+
+    principal = { ...principal, permissions: [] };
+    expect((await getDetail()).statusCode).toBe(403);
   });
 
   it("keeps uniform 404 before body validation", async () => {

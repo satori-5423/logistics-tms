@@ -30,10 +30,15 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo/temperatures` - readings newest first (`tracking:read`).
 - `GET /api/v1/tracking/temperature-alerts?from=&to=` - readings outside the policy with direction
   `HIGH`/`LOW` (`tracking:read`).
+- `GET /api/v1/driver/waybills/:waybillNo` - driver waybill detail with chronological events and PODs
+  (`driver:read`).
 - `POST /api/v1/driver/waybills/:waybillNo/events` - driver timeline event, body without `waybillNo`
   (`driver:write`).
 - `POST /api/v1/driver/waybills/:waybillNo/pods` - driver POD capture, multipart field `file`
   (`driver:write`).
+- The detail endpoint returns `{ waybill, events, pods }` with a project subset of the waybill fields
+  (`id`, `waybillNo`, `orderId`, `customerId`, `status`, `originCity`, `destinationCity`, `estimatedDelivery`,
+  `createdAt`), events in chronological order and POD records without file bytes.
 - `GET /api/v1/tracking/:waybillNo/delivery-attempts` - last mile attempts, newest first (`tracking:read`).
 - `POST /api/v1/tracking/:waybillNo/delivery-attempts` - record an attempt, body
   `{ outcome, attemptedAt?, reason?, note? }` (`tracking:write`).

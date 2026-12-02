@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { ModuleContext } from "@logistics/contracts";
+import type { ModuleContext, Waybill } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
@@ -14,12 +14,12 @@ function driverWaybillNotFound(): AppError {
   return new AppError("NOT_FOUND", "waybill not found");
 }
 
-async function assertAssignedDriver(
+async function assignedWaybill(
   ctx: ModuleContext,
   tenantId: string,
   waybillNo: string,
   driverUserId: string,
-): Promise<void> {
+): Promise<Waybill> {
   if (!ctx.ports.transport.getDriverUserId) throw driverWaybillNotFound();
   const assigned = await ctx.ports.transport.getDriverUserId(tenantId, waybillNo);
   if (!assigned || assigned !== driverUserId) throw driverWaybillNotFound();
@@ -27,10 +27,42 @@ async function assertAssignedDriver(
   // if it reports an assignment by coincidence.
   const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, waybillNo);
   if (!waybill) throw driverWaybillNotFound();
+  return waybill;
 }
 
 export function registerDriverRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.tracking as TrackingService;
+
+  app.get(
+    "/api/v1/driver/waybills/:waybillNo",
+    { preHandler: [requirePermission("driver:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const principal = principalOf(request);
+      const params = request.params as { waybillNo: string };
+
+      const waybill = await assignedWaybill(ctx, tenantId, params.waybillNo, principal.userId);
+      // listEvents is newest first; drivers read the timeline chronologically.
+      const events = (await service.listEvents(tenantId, params.waybillNo)).slice().reverse();
+      const pods = await service.listPods(tenantId, params.waybillNo);
+
+      return {
+        waybill: {
+          id: waybill.id,
+          waybillNo: waybill.waybillNo,
+          orderId: waybill.orderId,
+          customerId: waybill.customerId,
+          status: waybill.status,
+          originCity: waybill.originCity,
+          destinationCity: waybill.destinationCity,
+          estimatedDelivery: waybill.estimatedDelivery,
+          createdAt: waybill.createdAt,
+        },
+        events,
+        pods,
+      };
+    },
+  );
 
   app.post(
     "/api/v1/driver/waybills/:waybillNo/events",
@@ -40,7 +72,7 @@ export function registerDriverRoutes(app: FastifyInstance, ctx: ModuleContext): 
       const principal = principalOf(request);
       const params = request.params as { waybillNo: string };
 
-      await assertAssignedDriver(ctx, tenantId, params.waybillNo, principal.userId);
+      await assignedWaybill(ctx, tenantId, params.waybillNo, principal.userId);
 
       const input = parseBody(DriverTrackingEventInputSchema, request.body);
       const event = await service.appendEvent(tenantId, {
@@ -66,7 +98,7 @@ export function registerDriverRoutes(app: FastifyInstance, ctx: ModuleContext): 
       const params = request.params as { waybillNo: string };
       const query = parseQuery(CreatePodQuerySchema, request.query);
 
-      await assertAssignedDriver(ctx, tenantId, params.waybillNo, principal.userId);
+      await assignedWaybill(ctx, tenantId, params.waybillNo, principal.userId);
 
       const file = await request.file();
       if (!file) throw new AppError("VALIDATION_FAILED", "multipart field 'file' is required");
