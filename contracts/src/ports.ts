@@ -96,6 +96,8 @@ export interface TransportPort {
   updateStatus(tenantId: string, waybillNo: string, status: Waybill["status"]): Promise<void>;
   getByWaybillNo(tenantId: string, waybillNo: string): Promise<Waybill | null>;
   getByWaybillNoAnyTenant(waybillNo: string): Promise<Waybill | null>;
+  /** Optional driver lookup used by driver-scoped tracking routes. */
+  getDriverUserId?(tenantId: string, waybillNo: string): Promise<string | null>;
 }
 
 /** Outstanding receivables for one customer, grouped by currency (minor units). */
