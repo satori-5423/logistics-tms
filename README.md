@@ -83,6 +83,7 @@ npm run dev:api        # http://127.0.0.1:18082
 npm run dev:worker     # outbox consumer
 npm run dev:admin      # http://127.0.0.1:18080
 npm run dev:customer   # http://127.0.0.1:18081
+npm run dev:driver     # http://127.0.0.1:18083
 ```
 
 `npm run check` runs typecheck, module boundary check, i18n parity and unit tests.
@@ -96,6 +97,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 | `warehouse` | `Warehouse#2026` | warehouse |
 | `finance` | `Finance#2026` | finance |
 | `customer` | `Customer#2026` | customer (bound to Aurora Retail) |
+| `driver` | `Driver#2026` | driver (assigned to `WB-2026-000001`) |
 
 The customer portal also allows self registration. A new account starts in `pending` state and cannot see business
 data until staff binds it to a customer record.

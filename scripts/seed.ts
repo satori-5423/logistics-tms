@@ -35,6 +35,7 @@ async function main(): Promise<void> {
   console.log("  warehouse warehouse / Warehouse#2026");
   console.log("  finance   finance / Finance#2026");
   console.log("  customer  customer / Customer#2026");
+  console.log("  driver    driver / Driver#2026");
 }
 
 main()

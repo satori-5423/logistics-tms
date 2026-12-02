@@ -42,7 +42,11 @@ values
   ('aaaaaaaa-0000-4000-8000-000000000005',
    '00000000-0000-0000-0000-000000000001', 'customer', 'customer@logistics.example',
    'scrypt$16384$8$1$H1eIRyiSDf990MmDj0cKBg==$QQm4MsLiFcnZfKUXFkkQoh8FHTJCnHD7wlFOyg41FTGxBW1AtzVDPUjhLNZZVb14Ed5zLGAJiFJ9g8wk+6oHSQ==',
-   'cccccccc-0000-4000-8000-000000000001', 'active')
+   'cccccccc-0000-4000-8000-000000000001', 'active'),
+  ('aaaaaaaa-0000-4000-8000-000000000006',
+   '00000000-0000-0000-0000-000000000001', 'driver', 'driver@logistics.example',
+   'scrypt$16384$8$1$/c/x6ry6H3CgXmAh8/icdw==$wEjdLaLQOzKPCdMYABW6DwSErhTgM3gyRQ6Fo/lItY0SWY8wfcxo1T10+GyTMIS+NOQzDgtURBdIyQLsWta9CA==',
+   null, 'none')
 on conflict (id) do nothing;
 
 insert into platform.user_role (user_id, role)
@@ -51,9 +55,9 @@ values
   ('aaaaaaaa-0000-4000-8000-000000000002', 'staff'),
   ('aaaaaaaa-0000-4000-8000-000000000003', 'warehouse'),
   ('aaaaaaaa-0000-4000-8000-000000000004', 'finance'),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 'customer')
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'customer'),
+  ('aaaaaaaa-0000-4000-8000-000000000006', 'driver')
 on conflict do nothing;
-
 -- The demo customer owns its team and can manage sub-users.
 update platform.app_user
    set customer_admin = true
@@ -208,5 +212,12 @@ select '33333333-0000-4000-8000-000000000001',
     where id = '11111111-0000-4000-8000-000000000003'
  )
 on conflict do nothing;
+
+-- Give the demo driver one assigned waybill so the driver PWA lists a task.
+update transport.waybill
+   set driver_user_id = 'aaaaaaaa-0000-4000-8000-000000000006'
+ where tenant_id = '00000000-0000-0000-0000-000000000001'
+   and waybill_no = 'WB-2026-000001'
+   and driver_user_id is null;
 
 commit;
