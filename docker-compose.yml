@@ -8,7 +8,7 @@ x-app: &app
   environment: &app-env
     DATABASE_URL: postgres://logistics_app:logistics_dev_pw@db:5432/logistics
     JWT_SECRET: dev-only-change-me-0123456789abcdef0123456789abcdef
-    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:18080,http://localhost:18081,http://127.0.0.1:18080,http://127.0.0.1:18081}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:18080,http://localhost:18081,http://localhost:18083,http://127.0.0.1:18080,http://127.0.0.1:18081,http://127.0.0.1:18083}
     UPLOAD_DIR: /app/var/uploads
     MAX_UPLOAD_BYTES: 10485760
     PUBLIC_TRACKING_ENABLED: "true"
@@ -70,6 +70,7 @@ services:
     ports:
       - "${ADMIN_PORT:-18080}:80"
       - "${CUSTOMER_PORT:-18081}:81"
+      - "${DRIVER_PORT:-18083}:82"
     depends_on:
       - api
     restart: unless-stopped

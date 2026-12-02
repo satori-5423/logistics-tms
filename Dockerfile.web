@@ -8,11 +8,13 @@ COPY . .
 RUN npm ci
 RUN npm -w @logistics/admin-web run build
 RUN npm -w @logistics/customer-web run build
+RUN npm -w @logistics/driver-web run build
 
 FROM nginx:1.27-alpine
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/admin-web/dist /usr/share/nginx/admin
 COPY --from=build /app/apps/customer-web/dist /usr/share/nginx/customer
+COPY --from=build /app/apps/driver-web/dist /usr/share/nginx/driver
 
-EXPOSE 80 81
+EXPOSE 80 81 82

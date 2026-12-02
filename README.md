@@ -54,6 +54,7 @@ docker compose up --build
 
 - admin console: http://localhost:18080
 - customer portal: http://localhost:18081
+- driver PWA: http://localhost:18083
 - API: http://localhost:18082
 - `docker compose down -v` removes the database and uploads volumes
 
