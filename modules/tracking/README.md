@@ -30,6 +30,10 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo/temperatures` - readings newest first (`tracking:read`).
 - `GET /api/v1/tracking/temperature-alerts?from=&to=` - readings outside the policy with direction
   `HIGH`/`LOW` (`tracking:read`).
+- `POST /api/v1/driver/waybills/:waybillNo/events` - driver timeline event, body without `waybillNo`
+  (`driver:write`).
+- `POST /api/v1/driver/waybills/:waybillNo/pods` - driver POD capture, multipart field `file`
+  (`driver:write`).
 - `GET /api/v1/tracking/:waybillNo/delivery-attempts` - last mile attempts, newest first (`tracking:read`).
 - `POST /api/v1/tracking/:waybillNo/delivery-attempts` - record an attempt, body
   `{ outcome, attemptedAt?, reason?, note? }` (`tracking:write`).
@@ -94,6 +98,20 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
 is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
+
+## Driver endpoints
+
+Driver routes are scoped by the transport assignment rather than by the waybill tenant alone:
+
+- `assertAssignedDriver` requires the optional `TransportPort.getDriverUserId` capability and checks that it returns
+  the caller `userId`; the waybill is then re-read through `TransportPort.getByWaybillNo` for defence in depth.
+- Unknown waybills, unassigned waybills, waybills assigned to another driver, cross-tenant waybills and a transport
+  port without driver lookup all return the same `404 NOT_FOUND` (`waybill not found`). Body validation happens after
+  the assignment check, so a foreign driver cannot probe waybill existence with malformed payloads.
+- `POST /api/v1/driver/waybills/:waybillNo/events` reuses `appendEvent`, so POD policy, timeline updates and
+  `shipment.delivered` behave like the staff route. A `waybillNo` in the body is ignored.
+- `POST /api/v1/driver/waybills/:waybillNo/pods` reuses the POD storage path through the files port with the same
+  query parameters (`kind`, `note`, `receivedBy`, `capturedAt`) and records `uploadedBy` as the driver.
 
 ## Cold chain temperatures
 

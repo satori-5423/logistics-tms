@@ -35,6 +35,7 @@ export {
   CreateGeofenceInputSchema,
   CreatePodQuerySchema,
   DeliveryAttemptOutcomeSchema,
+  DriverTrackingEventInputSchema,
   ExceptionActionSchema,
   ExceptionListQuerySchema,
   ExceptionStatusSchema,

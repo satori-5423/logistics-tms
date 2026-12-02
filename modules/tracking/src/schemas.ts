@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TimestampSchema } from "@logistics/contracts";
+import { CreateTrackingEventInputSchema, TimestampSchema } from "@logistics/contracts";
 
 /**
  * Request validation that is private to the tracking module. Shared payloads
@@ -141,3 +141,9 @@ export type TemperatureAlertsQuery = z.infer<typeof TemperatureAlertsQuerySchema
 
 export const TemperatureDirectionSchema = z.enum(["HIGH", "LOW"]);
 export type TemperatureDirection = z.infer<typeof TemperatureDirectionSchema>;
+
+/* ------------------------------------------------------------------ driver */
+
+/** Driver event bodies omit waybillNo; the path parameter is authoritative. */
+export const DriverTrackingEventInputSchema = CreateTrackingEventInputSchema.omit({ waybillNo: true });
+export type DriverTrackingEventInput = z.infer<typeof DriverTrackingEventInputSchema>;
