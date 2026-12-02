@@ -165,6 +165,10 @@
     {
       "path": "apps/customer-web/",
       "owner": "logistics-agent-ui-customer"
+    },
+    {
+      "path": "apps/driver-web/",
+      "owner": "logistics-agent-ui-customer"
     }
   ]
 }
