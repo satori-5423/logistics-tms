@@ -22,6 +22,27 @@
       "DOCUMENT": "Document"
     },
     "receivedBy": "Received by",
-    "capturedAt": "Captured"
+    "capturedAt": "Captured",
+    "eventReport": "Report event",
+    "eventReportTitle": "Report event",
+    "eventStatus": "Status",
+    "eventLocation": "Location",
+    "eventNote": "Note",
+    "eventOccurredAt": "Occurred at",
+    "eventOccurredAtInvalid": "Choose a valid occurrence time.",
+    "eventLocationTooLong": "Location must be 200 characters or fewer.",
+    "eventNoteTooLong": "Note must be 1000 characters or fewer.",
+    "eventReported": "Event reported.",
+    "podCapture": "Capture POD",
+    "podCaptureTitle": "Capture proof of delivery",
+    "podChooseFile": "Choose file",
+    "podKind": "Type",
+    "podNote": "Note",
+    "podReceivedBy": "Received by",
+    "podFileRequired": "Choose a file.",
+    "podFileType": "Use an image or PDF.",
+    "podFileTooLarge": "File must be 10 MB or smaller.",
+    "podCaptured": "Proof of delivery uploaded.",
+    "saving": "Saving..."
   }
 }

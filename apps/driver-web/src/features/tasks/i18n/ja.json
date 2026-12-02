@@ -22,6 +22,27 @@
       "DOCUMENT": "書類"
     },
     "receivedBy": "受領者",
-    "capturedAt": "受領日時"
+    "capturedAt": "受領日時",
+    "eventReport": "イベントを報告",
+    "eventReportTitle": "イベント報告",
+    "eventStatus": "ステータス",
+    "eventLocation": "場所",
+    "eventNote": "備考",
+    "eventOccurredAt": "発生日時",
+    "eventOccurredAtInvalid": "有効な発生日時を選択してください。",
+    "eventLocationTooLong": "場所は 200 文字以内で入力してください。",
+    "eventNoteTooLong": "備考は 1000 文字以内で入力してください。",
+    "eventReported": "イベントを報告しました。",
+    "podCapture": "受領証明を撮影",
+    "podCaptureTitle": "受領証明をアップロード",
+    "podChooseFile": "ファイルを選択",
+    "podKind": "種類",
+    "podNote": "備考",
+    "podReceivedBy": "受領者",
+    "podFileRequired": "ファイルを選択してください。",
+    "podFileType": "画像または PDF を使用してください。",
+    "podFileTooLarge": "ファイルは 10 MB 以下にしてください。",
+    "podCaptured": "受領証明をアップロードしました。",
+    "saving": "保存中..."
   }
 }

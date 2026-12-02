@@ -31,7 +31,9 @@ src/
 - Unauthenticated visits to protected URLs are replaced with `/login` once bootstrap finishes.
 - The task list uses `api.driver.waybills()` with a refresh button and pull-to-refresh on touch.
 - Task details use `api.driver.waybill(waybillNo)` and show the chronological timeline plus POD
-  metadata (kind, note, receiver, capture time). Uploads and offline queues are later phases.
+  metadata (kind, note, receiver, capture time). Drivers can report status events with
+  `api.driver.addEvent` and capture a POD photo/PDF with `api.driver.uploadPod`; both refresh the
+  detail and show a success notice. Offline queues are a later phase.
 - All strings are translated in `features/*/i18n/{en,zh-CN,ja}.json`; layouts target a 390px
   viewport first.
 

@@ -1,17 +1,24 @@
-import { Box, Button, Card, CardContent, Chip, Divider, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Alert, Box, Button, Card, CardContent, Chip, Divider, Stack, Typography } from "@mui/material";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { formatDate, formatDateTime } from "@logistics/i18n";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../components.tsx";
+import EventReportDialog from "../features/tasks/EventReportDialog.tsx";
+import PodCaptureDialog from "../features/tasks/PodCaptureDialog.tsx";
 
 export default function TaskDetailPage() {
   const { t, i18n } = useTranslation();
   const { api } = useAuth();
   const navigate = useNavigate();
   const { waybillNo } = useParams({ from: "/tasks/$waybillNo" });
+  const queryClient = useQueryClient();
+  const [reporting, setReporting] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const detail = useQuery({
     queryKey: ["driver", "waybill", waybillNo],
@@ -27,8 +34,23 @@ export default function TaskDetailPage() {
   return (
     <Page
       title={`${t("tasks.detailTitle")} ${waybill.waybillNo}`}
-      actions={<Button onClick={() => void navigate({ to: "/tasks" })}>{t("actions.back")}</Button>}
+      actions={
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button variant="outlined" onClick={() => setReporting(true)}>
+            {t("tasks.eventReport")}
+          </Button>
+          <Button variant="contained" onClick={() => setCapturing(true)}>
+            {t("tasks.podCapture")}
+          </Button>
+          <Button onClick={() => void navigate({ to: "/tasks" })}>{t("actions.back")}</Button>
+        </Stack>
+      }
     >
+      {notice ? (
+        <Alert severity="success" onClose={() => setNotice(null)}>
+          {t(notice)}
+        </Alert>
+      ) : null}
       <Card>
         <CardContent>
           <Stack spacing={1.5}>
@@ -126,6 +148,30 @@ export default function TaskDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {reporting ? (
+        <EventReportDialog
+          waybillNo={waybillNo}
+          onClose={() => setReporting(false)}
+          onReported={() => {
+            setReporting(false);
+            setNotice("tasks.eventReported");
+            void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+          }}
+        />
+      ) : null}
+
+      {capturing ? (
+        <PodCaptureDialog
+          waybillNo={waybillNo}
+          onClose={() => setCapturing(false)}
+          onCaptured={() => {
+            setCapturing(false);
+            setNotice("tasks.podCaptured");
+            void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

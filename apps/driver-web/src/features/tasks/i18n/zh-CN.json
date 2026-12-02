@@ -22,6 +22,27 @@
       "DOCUMENT": "文件"
     },
     "receivedBy": "签收人",
-    "capturedAt": "签收时间"
+    "capturedAt": "签收时间",
+    "eventReport": "上报事件",
+    "eventReportTitle": "上报事件",
+    "eventStatus": "状态",
+    "eventLocation": "地点",
+    "eventNote": "备注",
+    "eventOccurredAt": "发生时间",
+    "eventOccurredAtInvalid": "请选择有效的发生时间。",
+    "eventLocationTooLong": "地点不能超过 200 个字符。",
+    "eventNoteTooLong": "备注不能超过 1000 个字符。",
+    "eventReported": "事件已上报。",
+    "podCapture": "拍摄签收凭证",
+    "podCaptureTitle": "上传签收凭证",
+    "podChooseFile": "选择文件",
+    "podKind": "类型",
+    "podNote": "备注",
+    "podReceivedBy": "签收人",
+    "podFileRequired": "请选择文件。",
+    "podFileType": "请使用图片或 PDF。",
+    "podFileTooLarge": "文件不能超过 10 MB。",
+    "podCaptured": "签收凭证已上传。",
+    "saving": "保存中..."
   }
 }
