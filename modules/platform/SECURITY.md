@@ -59,6 +59,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/customer/users` | `auth`, bound customer admin, caller customer only |
 | PATCH | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
 | DELETE | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
+| GET | `/api/v1/driver-users` | `transport:write`, caller tenant only, active driver-role users |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |

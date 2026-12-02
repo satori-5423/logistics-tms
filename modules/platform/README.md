@@ -118,6 +118,13 @@ any change that would leave no active customer admin return `409`. Customer API 
 they are not backed by a `platform.app_user` row. Mutations write `customer_user.create`, `customer_user.update` and
 `customer_user.deactivate` audit entries.
 
+### Driver users
+
+`GET /api/v1/driver-users` (`transport:write`) returns the active users with the `driver` role in the caller's tenant as
+`{ items: [{ id, username, email }] }`, sorted by username. It is used by dispatch to assign a driver to a waybill and
+never returns password hashes or other sensitive fields. Inactive users, non-driver users and other tenants are
+excluded.
+
 ### In-app notifications
 
 `GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH
