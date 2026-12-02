@@ -143,6 +143,30 @@ export interface TemperatureAlert {
   maxC: number;
 }
 
+export interface DriverUser {
+  id: string;
+  username: string;
+  email: string;
+}
+
+export interface DriverWaybill {
+  id: string;
+  waybillNo: string;
+  orderId: string;
+  customerId: string;
+  status: string;
+  originCity: string;
+  destinationCity: string;
+  estimatedDelivery: string | null;
+  createdAt: string;
+}
+
+export interface DriverWaybillDetail {
+  waybill: DriverWaybill;
+  events: TrackingEvent[];
+  pods: Pod[];
+}
+
 export interface CustomerTeamUser {
   id: string;
   username: string;
@@ -989,6 +1013,58 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     waybills: {
       list: () => get<{ items: Waybill[] }>("/api/v1/waybills"),
       get: (waybillNo: string) => get<Waybill>(`/api/v1/waybills/${waybillNo}`),
+      getDriver: (waybillNo: string) =>
+        get<{ driverUserId: string | null }>(
+          `/api/v1/waybills/${encodeURIComponent(waybillNo)}/driver`,
+        ),
+      assignDriver: (waybillId: string, driverUserId: string | null) =>
+        request<Waybill>("PATCH", `/api/v1/waybills/${encodeURIComponent(waybillId)}/driver`, {
+          driverUserId,
+        }),
+    },
+    driverUsers: () => get<{ items: DriverUser[] }>("/api/v1/driver-users"),
+    driver: {
+      waybills: () => get<{ items: DriverWaybill[] }>("/api/v1/driver/waybills"),
+      waybill: (waybillNo: string) =>
+        get<DriverWaybillDetail>(`/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}`),
+      addEvent: (waybillNo: string, input: Omit<CreateTrackingEventInput, "waybillNo">) =>
+        post<TrackingEvent>(
+          `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/events`,
+          input,
+        ),
+      uploadPod: async (
+        waybillNo: string,
+        input: {
+          file: Blob;
+          filename?: string;
+          kind?: Pod["kind"];
+          note?: string;
+          receivedBy?: string;
+          capturedAt?: string;
+        },
+      ) => {
+        const params = new URLSearchParams();
+        if (input.kind) params.set("kind", input.kind);
+        if (input.note) params.set("note", input.note);
+        if (input.receivedBy) params.set("receivedBy", input.receivedBy);
+        if (input.capturedAt) params.set("capturedAt", input.capturedAt);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        const form = new FormData();
+        form.append("file", input.file, input.filename ?? "pod");
+        const token = getToken?.() ?? null;
+        const response = await fetch(
+          `${baseUrl}/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/pods${suffix}`,
+          {
+            method: "POST",
+            body: form,
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+        );
+        const text = await response.text();
+        const parsed = text ? (JSON.parse(text) as unknown) : null;
+        if (!response.ok) throw new ApiError(response.status, parsed as ApiErrorBody | null);
+        return parsed as Pod;
+      },
     },
     tracking: {
       get: (waybillNo: string) =>
