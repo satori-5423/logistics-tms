@@ -1,0 +1,27 @@
+{
+  "nav": {
+    "tasks": "タスク"
+  },
+  "tasks": {
+    "title": "担当タスク",
+    "subtitle": "あなたに割り当てられた送り状",
+    "route": "経路",
+    "estimated": "配達予定日",
+    "noEstimated": "未設定",
+    "refresh": "更新",
+    "pullToRefresh": "引っ張って更新",
+    "empty": "割り当てられた送り状はありません",
+    "detailTitle": "送り状",
+    "events": "タイムライン",
+    "noEvents": "追跡イベントはまだありません",
+    "pods": "受領証明",
+    "noPods": "受領証明はまだアップロードされていません",
+    "podKind": {
+      "PHOTO": "写真",
+      "SIGNATURE": "署名",
+      "DOCUMENT": "書類"
+    },
+    "receivedBy": "受領者",
+    "capturedAt": "受領日時"
+  }
+}

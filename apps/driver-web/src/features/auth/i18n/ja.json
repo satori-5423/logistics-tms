@@ -1,0 +1,9 @@
+{
+  "app": {
+    "driver": "ドライバーポータル"
+  },
+  "auth": {
+    "driverSubtitle": "ドライバーアカウントでログインしてください",
+    "driverRoleRequired": "このアカウントにはドライバー権限がありません。"
+  }
+}

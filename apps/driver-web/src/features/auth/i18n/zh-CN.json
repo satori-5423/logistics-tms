@@ -1,0 +1,9 @@
+{
+  "app": {
+    "driver": "司机工作台"
+  },
+  "auth": {
+    "driverSubtitle": "请使用司机账号登录",
+    "driverRoleRequired": "该账号没有司机权限。"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "nav": {
+    "tasks": "Tasks"
+  },
+  "tasks": {
+    "title": "My tasks",
+    "subtitle": "Waybills assigned to you",
+    "route": "Route",
+    "estimated": "Estimated delivery",
+    "noEstimated": "Not set",
+    "refresh": "Refresh",
+    "pullToRefresh": "Pull to refresh",
+    "empty": "No assigned waybills",
+    "detailTitle": "Waybill",
+    "events": "Timeline",
+    "noEvents": "No tracking events yet",
+    "pods": "Proof of delivery",
+    "noPods": "No proof of delivery uploaded yet",
+    "podKind": {
+      "PHOTO": "Photo",
+      "SIGNATURE": "Signature",
+      "DOCUMENT": "Document"
+    },
+    "receivedBy": "Received by",
+    "capturedAt": "Captured"
+  }
+}

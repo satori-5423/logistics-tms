@@ -1,0 +1,9 @@
+{
+  "app": {
+    "driver": "Logistics Driver"
+  },
+  "auth": {
+    "driverSubtitle": "Sign in with your driver account",
+    "driverRoleRequired": "This account does not have driver access."
+  }
+}

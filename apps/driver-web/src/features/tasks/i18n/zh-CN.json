@@ -1,0 +1,27 @@
+{
+  "nav": {
+    "tasks": "任务"
+  },
+  "tasks": {
+    "title": "我的任务",
+    "subtitle": "分配给您的运单",
+    "route": "线路",
+    "estimated": "预计送达",
+    "noEstimated": "未设置",
+    "refresh": "刷新",
+    "pullToRefresh": "下拉刷新",
+    "empty": "暂无分配运单",
+    "detailTitle": "运单",
+    "events": "物流轨迹",
+    "noEvents": "暂无物流轨迹",
+    "pods": "签收凭证",
+    "noPods": "暂未上传签收凭证",
+    "podKind": {
+      "PHOTO": "照片",
+      "SIGNATURE": "签名",
+      "DOCUMENT": "文件"
+    },
+    "receivedBy": "签收人",
+    "capturedAt": "签收时间"
+  }
+}
