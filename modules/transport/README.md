@@ -250,6 +250,12 @@ model.
 The `driver` role only grants `driver:read` / `driver:write`, so drivers cannot
 call the generic waybill endpoints (`transport:read` / `transport:write`).
 
+The port also answers driver lookups for other modules:
+`TransportPort.getDriverUserId(tenantId, waybillNo)` returns the assigned driver
+user id or `null`. It is tenant scoped, so an unknown waybill and another
+tenant's waybill both return `null`; driver-scoped tracking routes use it to
+authorize a driver without widening the `Waybill` DTO.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`

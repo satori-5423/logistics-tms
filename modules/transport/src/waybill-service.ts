@@ -326,6 +326,19 @@ export class WaybillService implements TransportPort {
     return rows[0] ? mapWaybill(rows[0]) : null;
   }
 
+  /**
+   * Driver lookup for driver-scoped tracking routes. The lookup is tenant
+   * scoped, so an unknown waybill and another tenant's waybill both return
+   * null instead of leaking the assignment.
+   */
+  async getDriverUserId(tenantId: string, waybillNo: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ driver_user_id: string | null }>(
+      `select driver_user_id from transport.waybill where tenant_id = $1 and waybill_no = $2`,
+      [tenantId, waybillNo],
+    );
+    return rows[0]?.driver_user_id ?? null;
+  }
+
   /** Waybills assigned to one driver inside the caller's tenant. */
   async listForDriver(tenantId: string, driverUserId: string): Promise<DriverWaybill[]> {
     const { rows } = await this.db.query<WaybillRow>(
