@@ -1,18 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ModuleContext, Permission, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import type { Permission, Principal } from "@logistics/contracts";
+import {
+  createTestPool,
+  createTransportTestApp,
+  deleteTransportTenantData,
+  describeWithDb,
+  insertWaybillRow,
+  prepareTransportDatabase,
+} from "./test-support.ts";
 import { WaybillService } from "./waybill-service.ts";
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
 
 describeWithDb("driver assignment", () => {
   const tenantId = randomUUID();
@@ -27,57 +26,33 @@ describeWithDb("driver assignment", () => {
     permissions: [],
   };
 
-  let pool: pg.Pool;
+  let pool: Pool;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTransportDatabase(pool);
   });
 
   beforeEach(async () => {
     permissions = ["transport:read", "transport:write"];
     userId = driverUserId;
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = { ...principal, userId, permissions };
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({
-          error: { code: rawError.code, message: rawError.message, details: rawError.details },
-        });
-        return;
-      }
-      const status = (rawError as { statusCode?: number }).statusCode ?? 500;
-      reply.status(status).send({ error: { code: "INTERNAL", message: (rawError as Error).message } });
-    });
     const waybills = new WaybillService(
       pool,
       { next: async () => 1 },
       { publish: async () => undefined },
       {} as never,
     );
-    registerTransportRoutes(app, {
-      db: pool,
-      events: { publish: async () => undefined },
-      ports: {
-        transport: waybills,
-        tracking: { appendEvent: async () => ({}), listEvents: async () => [] },
-        mdm: {},
-        files: {},
-        audit: { record: async () => undefined },
-      },
-    } as unknown as ModuleContext);
-    await app.ready();
+    app = await createTransportTestApp({
+      pool,
+      getPrincipal: () => ({ ...principal, userId, permissions }),
+      ports: { transport: waybills },
+    });
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from transport.waybill where tenant_id = $1`, [tenantId]);
+    await deleteTransportTenantData(pool, tenantId);
   });
 
   afterAll(async () => {
@@ -87,28 +62,12 @@ describeWithDb("driver assignment", () => {
   async function insertWaybill(
     options: { status?: string; createdAt?: string; assignedTo?: string | null; scopeTenantId?: string } = {},
   ): Promise<{ id: string; waybillNo: string }> {
-    const id = randomUUID();
-    const waybillNo = `WB-DRV-${randomUUID().slice(0, 10)}`;
-    await pool.query(
-      `insert into transport.waybill
-         (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery, driver_user_id,
-          selection_strategy, selection_reason, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 'Shanghai', 'Ningbo', null, $9, 'CALLER', 'test', $10)`,
-      [
-        id,
-        options.scopeTenantId ?? tenantId,
-        waybillNo,
-        randomUUID(),
-        randomUUID(),
-        randomUUID(),
-        "Carrier",
-        options.status ?? "CREATED",
-        options.assignedTo ?? null,
-        options.createdAt ?? new Date().toISOString(),
-      ],
-    );
-    return { id, waybillNo };
+    return insertWaybillRow(pool, options.scopeTenantId ?? tenantId, {
+      waybillNo: `WB-DRV-${randomUUID().slice(0, 10)}`,
+      status: options.status,
+      createdAt: options.createdAt,
+      driverUserId: options.assignedTo ?? null,
+    });
   }
 
   it("assigns and clears the driver and returns the unchanged waybill", async () => {

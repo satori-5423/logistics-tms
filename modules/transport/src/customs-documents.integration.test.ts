@@ -1,24 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type {
-  FilePort,
-  ModuleContext,
-  Permission,
-  Principal,
-  StoredFile,
-  TransportPort,
-} from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import type { Permission, Principal } from "@logistics/contracts";
+import {
+  createTestFileStore,
+  createTestPool,
+  createTransportTestApp,
+  createWaybillLookup,
+  deleteTransportTenantData,
+  describeWithDb,
+  insertWaybillRow,
+  prepareTransportDatabase,
+  registerTestFile,
+} from "./test-support.ts";
+import type { TestFileStore } from "./test-support.ts";
 
 describeWithDb("waybill customs documents", () => {
   const tenantId = randomUUID();
@@ -31,73 +27,29 @@ describeWithDb("waybill customs documents", () => {
     permissions: [],
   };
 
-  let pool: pg.Pool;
+  let pool: Pool;
   let app: FastifyInstance;
-  let files: Map<string, { tenantId: string; file: StoredFile }>;
+  let fileStore: TestFileStore;
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTransportDatabase(pool);
   });
 
   beforeEach(async () => {
     permissions = ["transport:read", "transport:write"];
-    files = new Map();
+    fileStore = createTestFileStore();
 
-    const transportPort = {
-      getByWaybillNo: async (scopeTenantId: string, waybillNo: string) => {
-        const { rows } = await pool.query(
-          `select id from transport.waybill where tenant_id = $1 and waybill_no = $2`,
-          [scopeTenantId, waybillNo],
-        );
-        return rows[0] ? { waybillNo } : null;
-      },
-    } as unknown as TransportPort;
-    const filePort: FilePort = {
-      save: async () => {
-        throw new Error("customs documents must not save files");
-      },
-      get: async (scopeTenantId, fileId) => {
-        const entry = files.get(fileId);
-        return entry && entry.tenantId === scopeTenantId ? entry.file : null;
-      },
-    };
-
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = { ...principal, permissions };
+    app = await createTransportTestApp({
+      pool,
+      getPrincipal: () => ({ ...principal, permissions }),
+      ports: { transport: createWaybillLookup(pool), files: fileStore.port },
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({
-          error: { code: rawError.code, message: rawError.message, details: rawError.details },
-        });
-        return;
-      }
-      const status = (rawError as { statusCode?: number }).statusCode ?? 500;
-      reply.status(status).send({ error: { code: "INTERNAL", message: (rawError as Error).message } });
-    });
-    registerTransportRoutes(app, {
-      db: pool,
-      events: { publish: async () => undefined },
-      ports: {
-        transport: transportPort,
-        tracking: { appendEvent: async () => ({}), listEvents: async () => [] },
-        mdm: {},
-        files: filePort,
-        audit: { record: async () => undefined },
-      },
-    } as unknown as ModuleContext);
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from transport.customs_document where tenant_id = $1`, [tenantId]);
-    await pool.query(`delete from transport.waybill where tenant_id = $1`, [tenantId]);
+    await deleteTransportTenantData(pool, tenantId);
   });
 
   afterAll(async () => {
@@ -105,33 +57,16 @@ describeWithDb("waybill customs documents", () => {
   });
 
   async function insertWaybill(scopeTenantId = tenantId, waybillNo = `WB-CD-${randomUUID().slice(0, 10)}`): Promise<string> {
-    await pool.query(
-      `insert into transport.waybill
-         (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery,
-          selection_strategy, selection_reason)
-       values ($1, $2, $3, $4, $5, $6, $7, 'CREATED', 'Shanghai', 'Ningbo', null, 'CALLER', 'test')`,
-      [randomUUID(), scopeTenantId, waybillNo, randomUUID(), randomUUID(), randomUUID(), "Carrier"],
-    );
-    return waybillNo;
+    const row = await insertWaybillRow(pool, scopeTenantId, { waybillNo });
+    return row.waybillNo;
   }
 
   function registerFile(scopeTenantId = tenantId): string {
-    const fileId = randomUUID();
-    files.set(fileId, {
-      tenantId: scopeTenantId,
-      file: {
-        meta: {
-          id: fileId,
-          filename: "declaration.pdf",
-          contentType: "application/pdf",
-          sizeBytes: 42,
-          createdAt: new Date().toISOString(),
-        },
-        data: new Uint8Array([1, 2, 3]),
-      },
+    return registerTestFile(fileStore, scopeTenantId, {
+      filename: "declaration.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 42,
     });
-    return fileId;
   }
 
   function documentsUrl(waybillNo: string, suffix = ""): string {

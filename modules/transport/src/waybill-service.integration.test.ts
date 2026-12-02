@@ -1,24 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type {
   Carrier,
   CarrierRateQuote,
   DomainEventInput,
   MdmPort,
-  ModuleContext,
   Principal,
 } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
+import {
+  createTestPool,
+  createTransportTestApp,
+  deleteTransportTenantData,
+  describeWithDb,
+  prepareTransportDatabase,
+} from "./test-support.ts";
 import { WaybillService } from "./waybill-service.ts";
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
 
 const defaultCarrier: Carrier = {
   id: randomUUID(),
@@ -38,7 +36,7 @@ describeWithDb("transport carrier policy and selection", () => {
     permissions: ["transport:read", "transport:write"],
   };
 
-  let pool: pg.Pool;
+  let pool: Pool;
   let app: FastifyInstance;
   let published: DomainEventInput[];
   let sequence: number;
@@ -47,10 +45,8 @@ describeWithDb("transport carrier policy and selection", () => {
   let quoteLanes: { originCity: string; destinationCity: string }[];
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTransportDatabase(pool);
   });
 
   beforeEach(async () => {
@@ -81,30 +77,16 @@ describeWithDb("transport carrier policy and selection", () => {
       mdm,
     );
 
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { status?: number; details?: unknown };
-      const status = error.status ?? 500;
-      reply.status(status).send({
-        error: { code: status === 400 ? "VALIDATION_FAILED" : "INTERNAL", message: error.message, details: error.details },
-      });
-    });
-    registerTransportRoutes(app, {
-      db: pool,
-      events: { publish: async () => undefined },
+    app = await createTransportTestApp({
+      pool,
+      getPrincipal: () => principal,
       ports: { transport: service },
-    } as unknown as ModuleContext);
-    await app.ready();
+    });
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from transport.waybill where tenant_id = $1`, [tenantId]);
-    await pool.query(`delete from transport.carrier_policy where tenant_id = $1`, [tenantId]);
+    await deleteTransportTenantData(pool, tenantId);
   });
 
   afterAll(async () => {

@@ -1,7 +1,8 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ModuleContext, Permission, Principal } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
+import type { Permission, Principal } from "@logistics/contracts";
+import { createTransportTestApp } from "./test-support.ts";
 
 describe("POST /api/v1/transport/load-plans/evaluate", () => {
   let app: FastifyInstance;
@@ -16,18 +17,10 @@ describe("POST /api/v1/transport/load-plans/evaluate", () => {
 
   beforeEach(async () => {
     permissions = ["transport:read"];
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = { ...principal, permissions };
+    app = await createTransportTestApp({
+      pool: {} as Pool,
+      getPrincipal: () => ({ ...principal, permissions }),
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { status?: number; code?: string };
-      const status = error.status ?? 500;
-      reply.status(status).send({ error: { code: error.code ?? "INTERNAL", message: error.message } });
-    });
-    registerTransportRoutes(app, { db: {}, events: {}, ports: {} } as unknown as ModuleContext);
-    await app.ready();
   });
 
   afterEach(async () => {

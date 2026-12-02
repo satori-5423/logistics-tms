@@ -1,25 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import type {
   Carrier,
   CarrierContract,
   MdmPort,
-  ModuleContext,
   Permission,
   Principal,
   TrackingEvent,
   TrackingPort,
 } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import {
+  createTestPool,
+  createTransportTestApp,
+  deleteTransportTenantData,
+  describeWithDb,
+  insertWaybillRow,
+  prepareTransportDatabase,
+} from "./test-support.ts";
 
 const carrier: Carrier = {
   id: randomUUID(),
@@ -40,7 +39,7 @@ describeWithDb("carrier scorecard route", () => {
     permissions: [],
   };
 
-  let pool: pg.Pool;
+  let pool: Pool;
   let app: FastifyInstance;
   let events: Map<string, TrackingEvent[]>;
   let trackingCalls: string[];
@@ -48,10 +47,8 @@ describeWithDb("carrier scorecard route", () => {
   let contractCalls: (string | undefined)[];
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTransportDatabase(pool);
   });
 
   beforeEach(async () => {
@@ -90,29 +87,16 @@ describeWithDb("carrier scorecard route", () => {
       warehouseNames: async () => new Map(),
     };
 
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = { ...principal, permissions };
+    app = await createTransportTestApp({
+      pool,
+      getPrincipal: () => ({ ...principal, permissions }),
+      ports: { tracking, mdm },
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { status?: number; details?: unknown };
-      const status = error.status ?? 500;
-      reply.status(status).send({
-        error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message: error.message, details: error.details },
-      });
-    });
-    registerTransportRoutes(app, {
-      db: pool,
-      events: { publish: async () => undefined },
-      ports: { transport: {}, tracking, mdm },
-    } as unknown as ModuleContext);
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from transport.waybill where tenant_id = $1`, [tenantId]);
+    await deleteTransportTenantData(pool, tenantId);
   });
 
   afterAll(async () => {
@@ -124,26 +108,14 @@ describeWithDb("carrier scorecard route", () => {
     status: string;
     createdAt: string;
   }): Promise<string> {
-    const waybillNo = `WB-T-${randomUUID().slice(0, 12)}`;
-    await pool.query(
-      `insert into transport.waybill
-         (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery,
-          selection_strategy, selection_reason, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 'Shanghai', 'Beijing', null, 'CALLER', 'test', $9)`,
-      [
-        randomUUID(),
-        tenantId,
-        waybillNo,
-        randomUUID(),
-        randomUUID(),
-        input.carrierId,
-        "Scorecard Carrier",
-        input.status,
-        input.createdAt,
-      ],
-    );
-    return waybillNo;
+    const row = await insertWaybillRow(pool, tenantId, {
+      carrierId: input.carrierId,
+      carrierName: "Scorecard Carrier",
+      status: input.status,
+      createdAt: input.createdAt,
+      destinationCity: "Beijing",
+    });
+    return row.waybillNo;
   }
 
   function event(waybillNo: string, status: string, occurredAt: string): TrackingEvent {

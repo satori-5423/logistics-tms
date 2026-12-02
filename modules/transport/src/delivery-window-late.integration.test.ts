@@ -1,17 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ModuleContext, Permission, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerTransportRoutes } from "./routes.ts";
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import type { Permission, Principal } from "@logistics/contracts";
+import {
+  createTestPool,
+  createTransportTestApp,
+  deleteTransportTenantData,
+  describeWithDb,
+  insertWaybillRow,
+  prepareTransportDatabase,
+} from "./test-support.ts";
 
 describeWithDb("late delivery window report", () => {
   const tenantId = randomUUID();
@@ -24,51 +23,25 @@ describeWithDb("late delivery window report", () => {
     permissions: [],
   };
 
-  let pool: pg.Pool;
+  let pool: Pool;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTransportDatabase(pool);
   });
 
   beforeEach(async () => {
     permissions = ["transport:read"];
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = { ...principal, permissions };
+    app = await createTransportTestApp({
+      pool,
+      getPrincipal: () => ({ ...principal, permissions }),
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({
-          error: { code: rawError.code, message: rawError.message, details: rawError.details },
-        });
-        return;
-      }
-      const status = (rawError as { statusCode?: number }).statusCode ?? 500;
-      reply.status(status).send({ error: { code: "INTERNAL", message: (rawError as Error).message } });
-    });
-    registerTransportRoutes(app, {
-      db: pool,
-      events: { publish: async () => undefined },
-      ports: {
-        transport: {},
-        tracking: { appendEvent: async () => ({}), listEvents: async () => [] },
-        mdm: {},
-        files: {},
-        audit: { record: async () => undefined },
-      },
-    } as unknown as ModuleContext);
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from transport.delivery_window where tenant_id = $1`, [tenantId]);
-    await pool.query(`delete from transport.waybill where tenant_id = $1`, [tenantId]);
+    await deleteTransportTenantData(pool, tenantId);
   });
 
   afterAll(async () => {
@@ -76,16 +49,11 @@ describeWithDb("late delivery window report", () => {
   });
 
   async function insertWaybill(status: string, scopeTenantId = tenantId): Promise<string> {
-    const waybillNo = `WB-LATE-${randomUUID().slice(0, 10)}`;
-    await pool.query(
-      `insert into transport.waybill
-         (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery,
-          selection_strategy, selection_reason)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 'Shanghai', 'Ningbo', null, 'CALLER', 'test')`,
-      [randomUUID(), scopeTenantId, waybillNo, randomUUID(), randomUUID(), randomUUID(), "Carrier", status],
-    );
-    return waybillNo;
+    const row = await insertWaybillRow(pool, scopeTenantId, {
+      waybillNo: `WB-LATE-${randomUUID().slice(0, 10)}`,
+      status,
+    });
+    return row.waybillNo;
   }
 
   async function insertWindow(
