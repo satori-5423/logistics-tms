@@ -13,7 +13,7 @@ import {
   type DashboardLabels,
   type NavItem,
 } from "@logistics/ui-kit";
-import { hasPermission, useAuth } from "./auth.tsx";
+import { hasPermission, isPublicAuthPath, shouldRedirectToLogin, useAuth } from "./auth.tsx";
 import { ErrorBlock, LoadingBlock } from "./components.tsx";
 import LoginPage, { ForgotPasswordPage, ResetPasswordPage } from "./pages/LoginPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
@@ -68,8 +68,13 @@ function Shell() {
   const { principal, ready, logout } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isPublicAuth =
-    pathname === "/login" || pathname === "/forgot-password" || pathname === "/reset-password";
+  const isPublicAuth = isPublicAuthPath(pathname);
+
+  useEffect(() => {
+    if (shouldRedirectToLogin(ready, principal, pathname)) {
+      void navigate({ to: "/login", replace: true });
+    }
+  }, [navigate, pathname, principal, ready]);
 
   useEffect(() => {
     if (ready && principal && isPublicAuth) void navigate({ to: "/dashboard" });
@@ -77,6 +82,7 @@ function Shell() {
 
   if (!ready) return <LoadingBlock height={400} />;
   if (!principal) {
+    if (!isPublicAuth) return <LoadingBlock height={400} />;
     if (pathname === "/forgot-password") return <ForgotPasswordPage />;
     if (pathname === "/reset-password") return <ResetPasswordPage />;
     return <LoginPage />;

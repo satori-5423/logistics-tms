@@ -8,12 +8,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createApiClient, type ApiClient, type Principal } from "@logistics/api-client";
+import { createApiClient, ApiError, type ApiClient, type Principal } from "@logistics/api-client";
 import { withRefreshRetry } from "@logistics/ui-kit";
 
 const TOKEN_KEY = "logistics.admin.token";
 const REFRESH_TOKEN_KEY = "logistics.admin.refreshToken";
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:18082";
+const PUBLIC_AUTH_PATHS = new Set(["/login", "/forgot-password", "/reset-password"]);
 
 const SESSION_BOOTSTRAP_ACTIONS = new Set([
   "login",
@@ -40,6 +41,25 @@ export class InternalAccessDeniedError extends Error {
 /** The internal console is for staff roles only; customer portal accounts are rejected. */
 export function isInternalPrincipal(principal: Principal): boolean {
   return principal.roles.some((role) => role !== "customer");
+}
+
+/** True only for paths that render an auth page while unauthenticated. */
+export function isPublicAuthPath(pathname: string): boolean {
+  return PUBLIC_AUTH_PATHS.has(pathname);
+}
+
+/** A protected URL with no principal must be sent to /login. */
+export function shouldRedirectToLogin(
+  ready: boolean,
+  principal: Principal | null,
+  pathname: string,
+): boolean {
+  return ready && principal === null && !isPublicAuthPath(pathname);
+}
+
+/** Only an expired/forbidden session should be cleared; network/5xx failures must not log the user out. */
+export function shouldClearSessionOnAuthError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }
 
 interface AuthContextValue {
@@ -78,13 +98,22 @@ function removeStored(key: string): void {
   }
 }
 
+/** Reads the persisted session once during provider startup. */
+export function readStoredSession(): { token: string | null; refreshToken: string | null } {
+  return {
+    token: readStored(TOKEN_KEY),
+    refreshToken: readStored(REFRESH_TOKEN_KEY),
+  };
+}
+
 function shouldRetry(path: readonly string[]): boolean {
   return !(path[0] === "auth" && SESSION_BOOTSTRAP_ACTIONS.has(path[1] ?? ""));
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => readStored(TOKEN_KEY));
-  const [refreshToken, setRefreshToken] = useState<string | null>(() => readStored(REFRESH_TOKEN_KEY));
+  const [initialSession] = useState(readStoredSession);
+  const [token, setToken] = useState<string | null>(initialSession.token);
+  const [refreshToken, setRefreshToken] = useState<string | null>(initialSession.refreshToken);
   const [principal, setPrincipal] = useState<Principal | null>(null);
   const [ready, setReady] = useState(false);
   const tokenRef = useRef(token);
@@ -156,8 +185,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           else clearSession();
         }
       })
-      .catch(() => {
-        if (!cancelled) clearSession();
+      .catch((error) => {
+        if (!cancelled && shouldClearSessionOnAuthError(error)) clearSession();
       })
       .finally(() => {
         if (!cancelled) setReady(true);
