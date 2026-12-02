@@ -246,6 +246,10 @@ model.
   waybills assigned to the signed in user inside their tenant, newest first.
   Each item has `id`, `waybillNo`, `orderId`, `customerId`, `status`,
   `originCity`, `destinationCity`, `estimatedDelivery` and `createdAt`.
+- `GET /api/v1/waybills/:waybillNo/driver` (`transport:read`) returns
+  `{ "driverUserId": "<uuid>" | null }` for one waybill, so a details screen can
+  show or reset the current driver. Unknown and other tenants' waybills are
+  `NOT_FOUND`.
 
 The `driver` role only grants `driver:read` / `driver:write`, so drivers cannot
 call the generic waybill endpoints (`transport:read` / `transport:write`).
@@ -260,6 +264,7 @@ authorize a driver without widening the `Waybill` DTO.
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
 - `PATCH /api/v1/waybills/:id/driver` (`transport:write`)
+- `GET /api/v1/waybills/:waybillNo/driver` (`transport:read`)
 - `GET /api/v1/driver/waybills` (`driver:read`)
 - `GET|POST /api/v1/waybills/:waybillNo/delivery-windows`, `DELETE .../:id`
 - `GET /api/v1/transport/delivery-windows/late` (`transport:read`)

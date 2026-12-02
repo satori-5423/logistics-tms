@@ -86,6 +86,17 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
   );
 
   app.get(
+    "/api/v1/waybills/:waybillNo/driver",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const params = request.params as { waybillNo: string };
+      const tenantId = tenantOf(request);
+      await requireWaybill(tenantId, params.waybillNo);
+      return { driverUserId: await service.getDriverUserId(tenantId, params.waybillNo) };
+    },
+  );
+
+  app.get(
     "/api/v1/waybills/:waybillNo",
     { preHandler: [requirePermission("transport:read")] },
     async (request) => {

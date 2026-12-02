@@ -223,6 +223,38 @@ describeWithDb("driver assignment", () => {
     await pool.query(`delete from transport.waybill where tenant_id = $1`, [otherTenantId]);
   });
 
+  it("reads the assigned driver for one waybill", async () => {
+    const assigned = await insertWaybill({ assignedTo: driverUserId });
+    const unassigned = await insertWaybill({ assignedTo: null });
+
+    const withDriver = await app.inject({ method: "GET", url: `/api/v1/waybills/${assigned.waybillNo}/driver` });
+    expect(withDriver.statusCode).toBe(200);
+    expect(withDriver.json()).toEqual({ driverUserId });
+
+    const withoutDriver = await app.inject({ method: "GET", url: `/api/v1/waybills/${unassigned.waybillNo}/driver` });
+    expect(withoutDriver.statusCode).toBe(200);
+    expect(withoutDriver.json()).toEqual({ driverUserId: null });
+  });
+
+  it("returns 404 for an unknown or other tenant waybill driver", async () => {
+    const unknown = await app.inject({ method: "GET", url: "/api/v1/waybills/WB-MISSING/driver" });
+    expect(unknown.statusCode).toBe(404);
+
+    const otherTenantId = randomUUID();
+    const other = await insertWaybill({ scopeTenantId: otherTenantId, assignedTo: driverUserId });
+    const crossTenant = await app.inject({ method: "GET", url: `/api/v1/waybills/${other.waybillNo}/driver` });
+    expect(crossTenant.statusCode).toBe(404);
+
+    await pool.query(`delete from transport.waybill where tenant_id = $1`, [otherTenantId]);
+  });
+
+  it("requires transport:read to read the assigned driver", async () => {
+    const waybill = await insertWaybill({ assignedTo: driverUserId });
+    permissions = ["driver:read"];
+    const response = await app.inject({ method: "GET", url: `/api/v1/waybills/${waybill.waybillNo}/driver` });
+    expect(response.statusCode).toBe(403);
+  });
+
   it("returns an empty list when nothing is assigned", async () => {
     permissions = ["driver:read"];
     const response = await app.inject({ method: "GET", url: "/api/v1/driver/waybills" });
