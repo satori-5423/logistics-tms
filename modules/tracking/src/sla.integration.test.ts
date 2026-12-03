@@ -1,36 +1,34 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal, Waybill } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { TrackingService } from "./tracking-service.ts";
-import { registerTrackingRoutes } from "./routes.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
+import type { FastifyInstance } from "fastify";
+import type pg from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import type { Principal, Waybill } from "@logistics/contracts";
+import {
+  createFakeTransport,
+  createTestPool,
+  createTrackingContext,
+  createTrackingTestApp,
+  deleteTrackingTenantData,
+  describeWithDb,
+  prepareTrackingDatabase,
+  sampleWaybill,
+  waybillKey,
+} from "./test-support.ts";
 
 describeWithDb("waybill SLA report", () => {
   const tenantId = randomUUID();
   const otherTenantId = randomUUID();
   const waybillNo = "WB-SLA-1";
 
-  let pool: Pool;
+  let pool: pg.Pool;
   let app: FastifyInstance;
   let principal: Principal;
   let waybill: Waybill;
   let now: Date;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTrackingDatabase(pool);
   });
 
   afterAll(async () => {
@@ -39,7 +37,7 @@ describeWithDb("waybill SLA report", () => {
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from tracking.event where tenant_id = $1`, [tenantId]);
+    await deleteTrackingTenantData(pool, [tenantId]);
   });
 
   beforeEach(async () => {
@@ -51,72 +49,11 @@ describeWithDb("waybill SLA report", () => {
       roles: ["warehouse"],
       permissions: ["tracking:read"],
     };
-    waybill = {
-      id: randomUUID(),
-      tenantId,
-      waybillNo,
-      orderId: randomUUID(),
-      customerId: randomUUID(),
-      carrierId: randomUUID(),
-      carrierName: "demo carrier",
-      status: "IN_TRANSIT",
-      originCity: "Shanghai",
-      destinationCity: "Osaka",
-      estimatedDelivery: "2026-12-15",
-      createdAt: new Date().toISOString(),
-    };
-
-    const transport = {
-      getByWaybillNo: async (tenant: string, no: string) =>
-        tenant === waybill.tenantId && no === waybillNo ? waybill : null,
-      getByWaybillNoAnyTenant: async (no: string) => (no === waybillNo ? waybill : null),
-      updateStatus: async () => undefined,
-      createWaybill: async () => {
-        throw new AppError("INTERNAL", "not used in tracking tests");
-      },
-    };
-
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => now },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
-      ports: {
-        transport,
-        tracking: new TrackingService(
-          pool,
-          transport as never,
-          { publish: async () => undefined },
-          { now: () => now },
-        ),
-        files: { save: async () => ({}) as never, get: async () => null },
-      },
-    } as unknown as ModuleContext;
-
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({ error: { code: rawError.code, message: rawError.message } });
-        return;
-      }
-      const error = rawError as Error & { statusCode?: number };
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    registerTrackingRoutes(app, ctx);
-    await app.ready();
+    waybill = sampleWaybill(tenantId, waybillNo, { estimatedDelivery: "2026-12-15" });
+    const waybills = new Map([[waybillKey(tenantId, waybillNo), waybill]]);
+    const transport = createFakeTransport(waybills);
+    const ctx = createTrackingContext({ pool, tenantId, transport, clock: { now: () => now } });
+    app = await createTrackingTestApp({ ctx, getPrincipal: () => principal });
   });
 
   async function insertDelivered(occurredAt: string): Promise<void> {

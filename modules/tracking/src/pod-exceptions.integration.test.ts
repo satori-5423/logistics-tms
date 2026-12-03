@@ -1,85 +1,48 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import multipart from "@fastify/multipart";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileObject, ModuleContext, Principal, Waybill } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { TrackingService } from "./tracking-service.ts";
-import { registerTrackingRoutes } from "./routes.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-
-interface MultipartBody {
-  payload: Buffer;
-  headers: Record<string, string>;
-}
-
-function multipartBody(filename: string, contentType: string, data: string): MultipartBody {
-  const boundary = "tracking-test-boundary";
-  const payload = Buffer.from(
-    [
-      `--${boundary}`,
-      `Content-Disposition: form-data; name="file"; filename="${filename}"`,
-      `Content-Type: ${contentType}`,
-      "",
-      data,
-      `--${boundary}--`,
-      "",
-    ].join("\r\n"),
-  );
-  return {
-    payload,
-    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
-  };
-}
+import type { FastifyInstance } from "fastify";
+import type pg from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { FileObject, FilePort, Principal, Waybill } from "@logistics/contracts";
+import {
+  createAuditCapture,
+  createFakeTransport,
+  createTestPool,
+  createTrackingContext,
+  createTrackingTestApp,
+  deleteTrackingTenantData,
+  describeWithDb,
+  multipartBody,
+  prepareTrackingDatabase,
+  sampleWaybill,
+  waybillKey,
+} from "./test-support.ts";
 
 describeWithDb("tracking POD and exception workflow", () => {
   const tenantId = randomUUID();
   const otherTenantId = randomUUID();
   const waybillNo = "WB-POD-1";
 
-  let pool: Pool;
+  let pool: pg.Pool;
   let app: FastifyInstance;
   let principal: Principal;
   let waybills: Map<string, Waybill>;
   let orderCustomers: Map<string, string>;
   let auditEntries: Array<Record<string, unknown>>;
-  let saveFile: ReturnType<typeof vi.fn>;
-
-  const waybillKey = (tenant: string, no: string): string => `${tenant}:${no}`;
+  let saveFile: ReturnType<typeof vi.fn<FilePort["save"]>>;
 
   function seedWaybill(tenant: string, no: string): Waybill {
-    const waybill: Waybill = {
-      id: randomUUID(),
-      tenantId: tenant,
-      waybillNo: no,
-      orderId: randomUUID(),
-      customerId: randomUUID(),
-      carrierId: randomUUID(),
-      carrierName: "demo carrier",
+    const waybill = sampleWaybill(tenant, no, {
       status: "OUT_FOR_DELIVERY",
-      originCity: "Shanghai",
-      destinationCity: "Osaka",
       estimatedDelivery: "2026-12-12",
-      createdAt: new Date().toISOString(),
-    };
+    });
     waybills.set(waybillKey(tenant, no), waybill);
     orderCustomers.set(waybill.orderId, waybill.customerId);
     return waybill;
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTrackingDatabase(pool);
   });
 
   afterAll(async () => {
@@ -88,13 +51,7 @@ describeWithDb("tracking POD and exception workflow", () => {
 
   afterEach(async () => {
     await app.close();
-    for (const tenant of [tenantId, otherTenantId]) {
-      await pool.query(`delete from tracking.exception_action where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.exception where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.pod where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.pod_policy where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.event where tenant_id = $1`, [tenant]);
-    }
+    await deleteTrackingTenantData(pool, [tenantId, otherTenantId]);
   });
 
   beforeEach(async () => {
@@ -107,11 +64,10 @@ describeWithDb("tracking POD and exception workflow", () => {
     };
     waybills = new Map();
     orderCustomers = new Map();
-    auditEntries = [];
     seedWaybill(tenantId, waybillNo);
 
     const storedFiles = new Map<string, { meta: FileObject; data: Uint8Array }>();
-    saveFile = vi.fn(async (input: { filename: string; contentType: string; data: Uint8Array }) => {
+    saveFile = vi.fn<FilePort["save"]>(async (input) => {
       const meta = {
         id: randomUUID(),
         filename: input.filename,
@@ -123,68 +79,24 @@ describeWithDb("tracking POD and exception workflow", () => {
       return meta;
     });
 
-    const transport = {
-      getByWaybillNo: async (tenant: string, no: string) => waybills.get(waybillKey(tenant, no)) ?? null,
-      getByWaybillNoAnyTenant: async (no: string) =>
-        [...waybills.values()].find((candidate) => candidate.waybillNo === no) ?? null,
-      updateStatus: async (tenant: string, no: string, status: Waybill["status"]) => {
-        const waybill = waybills.get(waybillKey(tenant, no));
-        if (waybill) waybill.status = status;
+    const transport = createFakeTransport(waybills);
+    const audit = createAuditCapture();
+    auditEntries = audit.entries;
+    const ctx = createTrackingContext({
+      pool,
+      tenantId,
+      transport,
+      orders: {
+        getOrderCustomer: async (_tenant, orderId) => orderCustomers.get(orderId) ?? null,
+        getShipmentMetrics: async () => null,
       },
-      createWaybill: async () => {
-        throw new AppError("INTERNAL", "not used in tracking tests");
+      audit: audit.port,
+      files: {
+        save: saveFile,
+        get: async (_tenant, fileId) => storedFiles.get(fileId) ?? null,
       },
-    };
-
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
-      ports: {
-        transport,
-        tracking: new TrackingService(pool, transport as never, { publish: async () => undefined }),
-        orders: {
-          getOrderCustomer: async (_tenant: string, orderId: string) => orderCustomers.get(orderId) ?? null,
-          getShipmentMetrics: async () => null,
-        },
-        audit: {
-          record: async (entry: Record<string, unknown>) => {
-            auditEntries.push(entry);
-          },
-        },
-        files: {
-          save: saveFile,
-          get: async (_tenant: string, fileId: string) => storedFiles.get(fileId) ?? null,
-        },
-      },
-    } as unknown as ModuleContext;
-
-    app = Fastify();
-    await app.register(multipart, { limits: { fileSize: 1024 * 1024, files: 1 } });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({ error: { code: rawError.code, message: rawError.message } });
-        return;
-      }
-      const error = rawError as Error & { statusCode?: number };
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    registerTrackingRoutes(app, ctx);
-    await app.ready();
+    app = await createTrackingTestApp({ ctx, getPrincipal: () => principal, multipart: true });
   });
 
   async function uploadPod(no = waybillNo, query = ""): Promise<ReturnType<FastifyInstance["inject"]>> {

@@ -1,20 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal, Waybill } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import type { FastifyInstance } from "fastify";
+import type pg from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import type { Principal, Waybill } from "@logistics/contracts";
 import { distanceMeters } from "./geo.ts";
-import { TrackingService } from "./tracking-service.ts";
-import { registerTrackingRoutes } from "./routes.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
+import {
+  createFakeTransport,
+  createTestPool,
+  createTrackingContext,
+  createTrackingTestApp,
+  deleteTrackingTenantData,
+  describeWithDb,
+  prepareTrackingDatabase,
+  sampleWaybill,
+  waybillKey,
+} from "./test-support.ts";
 
 const CENTER = { latitude: 31.2304, longitude: 121.4737 };
 
@@ -24,37 +24,20 @@ describeWithDb("geofence detection", () => {
   const waybillNo = "WB-GEO-1";
   const otherWaybillNo = "WB-GEO-2";
 
-  let pool: Pool;
+  let pool: pg.Pool;
   let app: FastifyInstance;
   let principal: Principal;
   let waybills: Map<string, Waybill>;
 
-  const key = (tenant: string, no: string): string => `${tenant}:${no}`;
-
   function seedWaybill(tenant: string, no: string): Waybill {
-    const waybill: Waybill = {
-      id: randomUUID(),
-      tenantId: tenant,
-      waybillNo: no,
-      orderId: randomUUID(),
-      customerId: randomUUID(),
-      carrierId: randomUUID(),
-      carrierName: "demo carrier",
-      status: "IN_TRANSIT",
-      originCity: "Shanghai",
-      destinationCity: "Osaka",
-      estimatedDelivery: null,
-      createdAt: new Date().toISOString(),
-    };
-    waybills.set(key(tenant, no), waybill);
+    const waybill = sampleWaybill(tenant, no);
+    waybills.set(waybillKey(tenant, no), waybill);
     return waybill;
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTrackingDatabase(pool);
   });
 
   afterAll(async () => {
@@ -63,10 +46,7 @@ describeWithDb("geofence detection", () => {
 
   afterEach(async () => {
     await app.close();
-    for (const tenant of [tenantId, otherTenantId]) {
-      await pool.query(`delete from tracking.geofence where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.geofence_event where tenant_id = $1`, [tenant]);
-    }
+    await deleteTrackingTenantData(pool, [tenantId, otherTenantId]);
   });
 
   beforeEach(async () => {
@@ -81,52 +61,9 @@ describeWithDb("geofence detection", () => {
     seedWaybill(tenantId, waybillNo);
     seedWaybill(otherTenantId, otherWaybillNo);
 
-    const transport = {
-      getByWaybillNo: async (tenant: string, no: string) => waybills.get(key(tenant, no)) ?? null,
-      getByWaybillNoAnyTenant: async (no: string) =>
-        [...waybills.values()].find((candidate) => candidate.waybillNo === no) ?? null,
-      updateStatus: async () => undefined,
-      createWaybill: async () => {
-        throw new AppError("INTERNAL", "not used in tracking tests");
-      },
-    };
-
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
-      ports: {
-        transport,
-        tracking: new TrackingService(pool, transport as never, { publish: async () => undefined }),
-        files: { save: async () => ({}) as never, get: async () => null },
-      },
-    } as unknown as ModuleContext;
-
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({ error: { code: rawError.code, message: rawError.message } });
-        return;
-      }
-      const error = rawError as Error & { statusCode?: number };
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    registerTrackingRoutes(app, ctx);
-    await app.ready();
+    const transport = createFakeTransport(waybills);
+    const ctx = createTrackingContext({ pool, tenantId, transport });
+    app = await createTrackingTestApp({ ctx, getPrincipal: () => principal });
   });
 
   async function createFence(overrides: Partial<{ name: string; latitude: number; longitude: number; radiusM: number }> = {}) {

@@ -1,36 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import multipart from "@fastify/multipart";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileObject, ModuleContext, Principal, Waybill } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { TrackingService } from "./tracking-service.ts";
-import { registerTrackingRoutes } from "./routes.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
-
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-
-function multipartBody(filename: string, contentType: string, data: string) {
-  const boundary = "driver-test-boundary";
-  const payload = Buffer.from(
-    [
-      `--${boundary}`,
-      `Content-Disposition: form-data; name="file"; filename="${filename}"`,
-      `Content-Type: ${contentType}`,
-      "",
-      data,
-      `--${boundary}--`,
-      "",
-    ].join("\r\n"),
-  );
-  return { payload, headers: { "content-type": `multipart/form-data; boundary=${boundary}` } };
-}
+import type { FastifyInstance } from "fastify";
+import type pg from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { FileObject, FilePort, Principal, Waybill } from "@logistics/contracts";
+import {
+  createFakeTransport,
+  createTestPool,
+  createTrackingContext,
+  createTrackingTestApp,
+  deleteTrackingTenantData,
+  describeWithDb,
+  multipartBody,
+  prepareTrackingDatabase,
+  sampleWaybill,
+  waybillKey,
+} from "./test-support.ts";
 
 describeWithDb("driver tracking routes", () => {
   const tenantId = randomUUID();
@@ -38,20 +22,17 @@ describeWithDb("driver tracking routes", () => {
   const waybillNo = "WB-DRIVER-1";
   const driverUserId = randomUUID();
 
-  let pool: Pool;
+  let pool: pg.Pool;
   let app: FastifyInstance;
   let principal: Principal;
   let waybill: Waybill;
+  let waybills: Map<string, Waybill>;
   let assignments: Map<string, string>;
-  let saveFile: ReturnType<typeof vi.fn>;
-
-  const key = (tenant: string, no: string): string => `${tenant}:${no}`;
+  let saveFile: ReturnType<typeof vi.fn<FilePort["save"]>>;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await prepareTrackingDatabase(pool);
   });
 
   afterAll(async () => {
@@ -60,15 +41,12 @@ describeWithDb("driver tracking routes", () => {
 
   afterEach(async () => {
     await app.close();
-    for (const tenant of [tenantId, otherTenantId]) {
-      await pool.query(`delete from tracking.pod where tenant_id = $1`, [tenant]);
-      await pool.query(`delete from tracking.event where tenant_id = $1`, [tenant]);
-    }
+    await deleteTrackingTenantData(pool, [tenantId, otherTenantId]);
   });
 
   beforeEach(async () => {
     assignments = new Map();
-    assignments.set(key(tenantId, waybillNo), driverUserId);
+    assignments.set(waybillKey(tenantId, waybillNo), driverUserId);
     principal = {
       userId: driverUserId,
       tenantId,
@@ -76,21 +54,9 @@ describeWithDb("driver tracking routes", () => {
       roles: ["driver"],
       permissions: ["driver:read", "driver:write"],
     };
-    waybill = {
-      id: randomUUID(),
-      tenantId,
-      waybillNo,
-      orderId: randomUUID(),
-      customerId: randomUUID(),
-      carrierId: randomUUID(),
-      carrierName: "demo carrier",
-      status: "OUT_FOR_DELIVERY",
-      originCity: "Shanghai",
-      destinationCity: "Osaka",
-      estimatedDelivery: null,
-      createdAt: new Date().toISOString(),
-    };
-    saveFile = vi.fn(async (input: { filename: string; contentType: string; data: Uint8Array }) => {
+    waybill = sampleWaybill(tenantId, waybillNo, { status: "OUT_FOR_DELIVERY" });
+    waybills = new Map([[waybillKey(tenantId, waybillNo), waybill]]);
+    saveFile = vi.fn<FilePort["save"]>(async (input) => {
       return {
         id: randomUUID(),
         filename: input.filename,
@@ -104,56 +70,21 @@ describeWithDb("driver tracking routes", () => {
 
   async function buildApp(options: { withDriverPort?: boolean } = {}): Promise<void> {
     const withDriverPort = options.withDriverPort ?? true;
-    const transport: Record<string, unknown> = {
-      getByWaybillNo: async (tenant: string, no: string) =>
-        tenant === waybill.tenantId && no === waybillNo ? waybill : null,
-      getByWaybillNoAnyTenant: async (no: string) => (no === waybillNo ? waybill : null),
-      updateStatus: async () => undefined,
-      createWaybill: async () => {
-        throw new AppError("INTERNAL", "not used in tracking tests");
-      },
-    };
-    if (withDriverPort) {
-      transport["getDriverUserId"] = async (tenant: string, no: string) => assignments.get(key(tenant, no)) ?? null;
-    }
-
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
-      ports: {
-        transport,
-        tracking: new TrackingService(pool, transport as never, { publish: async () => undefined }),
-        files: { save: saveFile, get: async () => null },
-      },
-    } as unknown as ModuleContext;
-
-    app = Fastify();
-    await app.register(multipart, { limits: { fileSize: 1024 * 1024, files: 1 } });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
+    const transport = createFakeTransport(
+      waybills,
+      withDriverPort
+        ? {
+            getDriverUserId: async (tenant: string, no: string) => assignments.get(waybillKey(tenant, no)) ?? null,
+          }
+        : {},
+    );
+    const ctx = createTrackingContext({
+      pool,
+      tenantId,
+      transport,
+      files: { save: saveFile, get: async () => null },
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      if (rawError instanceof AppError) {
-        reply.status(rawError.status).send({ error: { code: rawError.code, message: rawError.message } });
-        return;
-      }
-      const error = rawError as Error & { statusCode?: number };
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    registerTrackingRoutes(app, ctx);
-    await app.ready();
+    app = await createTrackingTestApp({ ctx, getPrincipal: () => principal, multipart: true });
   }
 
   async function postEvent(no = waybillNo, payload: Record<string, unknown> = { status: "IN_TRANSIT" }) {
@@ -260,12 +191,12 @@ describeWithDb("driver tracking routes", () => {
   });
 
   it("hides unassigned and unknown waybills", async () => {
-    assignments.delete(key(tenantId, waybillNo));
+    assignments.delete(waybillKey(tenantId, waybillNo));
     expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
     expect((await uploadPod()).statusCode).toBe(404);
 
-    assignments.set(key(tenantId, "WB-UNKNOWN"), driverUserId);
+    assignments.set(waybillKey(tenantId, "WB-UNKNOWN"), driverUserId);
     expect((await getDetail("WB-UNKNOWN")).statusCode).toBe(404);
     expect((await postEvent("WB-UNKNOWN")).statusCode).toBe(404);
     expect((await uploadPod("WB-UNKNOWN")).statusCode).toBe(404);
@@ -273,8 +204,8 @@ describeWithDb("driver tracking routes", () => {
   });
 
   it("does not leak assignments from another tenant", async () => {
-    assignments.delete(key(tenantId, waybillNo));
-    assignments.set(key(otherTenantId, waybillNo), driverUserId);
+    assignments.delete(waybillKey(tenantId, waybillNo));
+    assignments.set(waybillKey(otherTenantId, waybillNo), driverUserId);
 
     expect((await getDetail()).statusCode).toBe(404);
     expect((await postEvent()).statusCode).toBe(404);
