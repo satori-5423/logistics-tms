@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Pod } from "@logistics/contracts";
 import { useAuth } from "../../auth.tsx";
-import { downloadBlob } from "./download.ts";
+import { downloadBlob } from "@logistics/ui-kit";
 import { podDownloadFilename } from "./pod.ts";
 import PodListCard from "./PodListCard.tsx";
 

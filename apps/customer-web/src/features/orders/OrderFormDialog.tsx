@@ -18,13 +18,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { CreateOrderInput, FreightQuote, Order, OrderLineInput } from "@logistics/contracts";
 import type { WarehouseSourcingItem } from "@logistics/api-client";
-import { useToast } from "@logistics/ui-kit";
+import { downloadBlob, useToast } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { draftSavedToast } from "./draft-notice.ts";
 import FreightPreview from "./FreightPreview.tsx";
 import { quotePdfFilename } from "./quote-pdf.ts";
-import { downloadBlob } from "../tracking/download.ts";
 import {
   EMPTY_ORDER_DRAFT,
   orderCreateInput,
