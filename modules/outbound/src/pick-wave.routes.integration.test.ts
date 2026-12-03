@@ -1,43 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type {
-  AppConfig,
-  ModuleContext,
-  Permission,
-  Ports,
-  Principal,
-  Shipment,
-} from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOutboundRoutes } from "./routes.ts";
+import type { ModuleContext, Permission, Ports, Principal, Shipment } from "@logistics/contracts";
 import { ShipmentService } from "./shipment-service.ts";
+import {
+  createOutboundTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOutboundDatabase,
+  type OutboundTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOutboundDatabase(pool);
 
 const tenantId = randomUUID();
 const otherTenantId = randomUUID();
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const now = "2026-12-09T00:00:00.000Z";
 const warehouseId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const otherWarehouseId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const permissions: Permission[] = ["warehouse:read", "warehouse:write"];
-
-const config: AppConfig = {
-  nodeEnv: "test",
-  apiPort: 0,
-  databaseUrl,
-  jwtSecret: "test-secret",
-  defaultTenantId: tenantId,
-  defaultTenantSlug: "demo",
-  corsOrigins: [],
-  publicTrackingEnabled: false,
-};
 
 interface AuditEntry {
   action: string;
@@ -45,50 +27,11 @@ interface AuditEntry {
   entityId?: string;
 }
 
-describeWithDb("pick wave HTTP integration", () => {
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-  let pool: Pool;
+describe.skipIf(!databaseReady)("pick wave HTTP integration", () => {
   let service: ShipmentService;
-  let app: FastifyInstance;
+  let ctx: ModuleContext;
+  let app: OutboundTestApp;
   let audits: AuditEntry[];
-
-  function buildApp(principal: Principal): FastifyInstance {
-    const audit = {
-      record: async (input: { action: string; entity: string; entityId?: string }) => {
-        audits.push({ action: input.action, entity: input.entity, entityId: input.entityId });
-      },
-    } as unknown as Ports["audit"];
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date(now) },
-      config,
-      ports: { outbound: service, audit } as unknown as Ports,
-    } satisfies ModuleContext;
-
-    const instance = Fastify({ logger: false });
-    instance.decorateRequest("principal", null);
-    instance.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    instance.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.status(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      const status = (error as { statusCode?: number }).statusCode ?? 500;
-      reply.status(status).send({
-        error: {
-          code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL",
-          message: error instanceof Error ? error.message : "unknown error",
-        },
-      });
-    });
-    registerOutboundRoutes(instance, ctx);
-    return instance;
-  }
 
   async function seedShipment(
     tenant: string,
@@ -108,12 +51,18 @@ describeWithDb("pick wave HTTP integration", () => {
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl, max: 4 });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
     service = new ShipmentService(pool);
     audits = [];
+    const audit = {
+      record: async (input: { action: string; entity: string; entityId?: string }) => {
+        audits.push({ action: input.action, entity: input.entity, entityId: input.entityId });
+      },
+    } as unknown as Ports["audit"];
+    ctx = createTestContext({
+      db: pool,
+      defaultTenantId: tenantId,
+      ports: { outbound: service, audit },
+    });
     const principal: Principal = {
       userId,
       tenantId,
@@ -121,17 +70,11 @@ describeWithDb("pick wave HTTP integration", () => {
       roles: ["warehouse"],
       permissions,
     };
-    app = buildApp(principal);
-    await app.ready();
+    app = await createOutboundTestApp(ctx, principal);
   });
 
   afterAll(async () => {
-    await pool.query(`delete from outbound.pick_wave where tenant_id = any($1::uuid[])`, [
-      [tenantId, otherTenantId],
-    ]);
-    await pool.query(`delete from outbound.shipment where tenant_id = any($1::uuid[])`, [
-      [tenantId, otherTenantId],
-    ]);
+    await deleteTenantData(pool, [tenantId, otherTenantId]);
     await app.close();
     await pool.end();
   });
@@ -363,14 +306,13 @@ describeWithDb("pick wave HTTP integration", () => {
   });
 
   it("requires warehouse:write for wave mutations", async () => {
-    const readOnly = buildApp({
+    const readOnly = await createOutboundTestApp(ctx, {
       userId,
       tenantId,
       username: "warehouse-reader",
       roles: ["warehouse"],
       permissions: ["warehouse:read"],
     });
-    await readOnly.ready();
     try {
       const response = await readOnly.inject({
         method: "POST",

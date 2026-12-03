@@ -211,9 +211,11 @@ handler is idempotent.
   line lock, handover JSON/CSV and `404` responses.
 - `src/pick-wave.routes.integration.test.ts` - wave creation, aggregated pick
   list, active-occupation conflict, cancel/reuse, validation, state machine and
-  permission checks against Postgres. The integration tests apply the module
-  migrations, use a random tenant and clean up afterwards; they are skipped when
-  `DATABASE_URL` is unset.
+  permission checks against Postgres.
+- Integration tests share `src/test-database.ts`: advisory-locked module
+  migrations, tenant-scoped cleanup, a standard context and the Fastify app
+  factory. They use a random tenant per file and are skipped when Postgres is
+  unreachable.
 
 ## Non-goals
 

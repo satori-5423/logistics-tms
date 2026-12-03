@@ -1,10 +1,6 @@
-import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import type {
-  AppConfig,
   Customer,
-  Db,
-  ModuleContext,
   OutboundPort,
   Permission,
   Ports,
@@ -15,8 +11,7 @@ import type {
   ShipmentLineQuantityInput,
   Warehouse,
 } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOutboundRoutes } from "./routes.ts";
+import { createOutboundTestApp, createTestContext } from "./test-database.ts";
 
 const tenantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -136,18 +131,12 @@ function createPort(): { port: OutboundPort; calls: Calls } {
   return { port, calls };
 }
 
-const config: AppConfig = {
-  nodeEnv: "test",
-  apiPort: 0,
-  databaseUrl: "",
-  jwtSecret: "test-secret",
-  defaultTenantId: tenantId,
-  defaultTenantSlug: "demo",
-  corsOrigins: [],
-  publicTrackingEnabled: false,
-};
+function principalWith(permissions: Permission[]): Principal {
+  return { userId, tenantId, username: "warehouse-user", roles: ["warehouse"], permissions };
+}
 
-function createContext(port: OutboundPort): ModuleContext {
+async function buildApp(permissions: Permission[] = ["warehouse:read", "warehouse:write"]) {
+  const { port, calls } = createPort();
   const orders = {
     getOrderCustomer: async () => customerId,
     getShipmentMetrics: async () => null,
@@ -156,43 +145,11 @@ function createContext(port: OutboundPort): ModuleContext {
     getCustomer: async () => customer,
     getWarehouse: async () => warehouse,
   } as unknown as Ports["mdm"];
-
-  return {
-    db: {} as Db,
-    events: { publish: async () => undefined },
-    clock: { now: () => new Date(now) },
-    config,
-    ports: { outbound: port, orders, mdm } as unknown as Ports,
-  };
-}
-
-function principalWith(permissions: Permission[]): Principal {
-  return { userId, tenantId, username: "warehouse-user", roles: ["warehouse"], permissions };
-}
-
-async function buildApp(permissions: Permission[] = ["warehouse:read", "warehouse:write"]) {
-  const { port, calls } = createPort();
-  const app = Fastify({ logger: false });
-  app.decorateRequest("principal", null);
-  const principal = principalWith(permissions);
-  app.addHook("onRequest", async (request) => {
-    request.principal = principal;
+  const ctx = createTestContext({
+    defaultTenantId: tenantId,
+    ports: { outbound: port, orders, mdm },
   });
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
-      reply.status(error.status).send({
-        error: { code: error.code, message: error.message, details: error.details },
-      });
-      return;
-    }
-    const status = (error as { statusCode?: number }).statusCode ?? 500;
-    const message = error instanceof Error ? error.message : "unknown error";
-    reply.status(status).send({
-      error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message },
-    });
-  });
-  registerOutboundRoutes(app, createContext(port));
-  await app.ready();
+  const app = await createOutboundTestApp(ctx, principalWith(permissions));
   return { app, calls };
 }
 

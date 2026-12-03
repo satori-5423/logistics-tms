@@ -1,26 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type {
-  AppConfig,
-  Customer,
-  ModuleContext,
-  Permission,
-  Ports,
-  Principal,
-  ShipmentDetail,
-  Warehouse,
-} from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOutboundRoutes } from "./routes.ts";
+import type { Customer, Permission, Ports, Principal, ShipmentDetail, Warehouse } from "@logistics/contracts";
 import { ShipmentService } from "./shipment-service.ts";
+import {
+  createOutboundTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOutboundDatabase,
+  type OutboundTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOutboundDatabase(pool);
 
 const tenantId = randomUUID();
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -50,31 +42,19 @@ const warehouse: Warehouse = {
   createdAt: now,
 };
 
-const config: AppConfig = {
-  nodeEnv: "test",
-  apiPort: 0,
-  databaseUrl,
-  jwtSecret: "test-secret",
-  defaultTenantId: tenantId,
-  defaultTenantSlug: "demo",
-  corsOrigins: [],
-  publicTrackingEnabled: false,
-};
-
-describeWithDb("outbound HTTP integration", () => {
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-  let pool: Pool;
+describe.skipIf(!databaseReady)("outbound HTTP integration", () => {
   let service: ShipmentService;
-  let app: FastifyInstance;
+  let app: OutboundTestApp;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl, max: 4 });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
     service = new ShipmentService(pool);
-
-    const principal: Principal = { userId, tenantId, username: "warehouse-user", roles: ["warehouse"], permissions };
+    const principal: Principal = {
+      userId,
+      tenantId,
+      username: "warehouse-user",
+      roles: ["warehouse"],
+      permissions,
+    };
     const orders = {
       getOrderCustomer: async () => customerId,
       getShipmentMetrics: async () => null,
@@ -83,37 +63,16 @@ describeWithDb("outbound HTTP integration", () => {
       getCustomer: async () => customer,
       getWarehouse: async () => warehouse,
     } as unknown as Ports["mdm"];
-    const ctx = {
+    const ctx = createTestContext({
       db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date(now) },
-      config,
-      ports: { outbound: service, orders, mdm } as unknown as Ports,
-    } satisfies ModuleContext;
-
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
+      defaultTenantId: tenantId,
+      ports: { outbound: service, orders, mdm },
     });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.status(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      const status = (error as { statusCode?: number }).statusCode ?? 500;
-      reply.status(status).send({
-        error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message: error instanceof Error ? error.message : "unknown error" },
-      });
-    });
-    registerOutboundRoutes(app, ctx);
-    await app.ready();
+    app = await createOutboundTestApp(ctx, principal);
   });
 
   afterAll(async () => {
-    await pool.query(`delete from outbound.shipment where tenant_id = $1`, [tenantId]);
+    await deleteTenantData(pool, [tenantId]);
     await app.close();
     await pool.end();
   });

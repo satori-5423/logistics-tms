@@ -1,31 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { AppError } from "@logistics/contracts";
 import { ShipmentService } from "./shipment-service.ts";
+import { createTestPool, deleteTenantData, prepareOutboundDatabase } from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOutboundDatabase(pool);
+const tenantId = randomUUID();
+const service = new ShipmentService(pool);
 
-describeWithDb("shipment lines", () => {
-  const tenantId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-  let pool: Pool;
-  let service: ShipmentService;
-
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    service = new ShipmentService(pool);
-  });
-
+describe.skipIf(!databaseReady)("shipment lines", () => {
   afterAll(async () => {
-    await pool.query(`delete from outbound.shipment where tenant_id = $1`, [tenantId]);
+    await deleteTenantData(pool, [tenantId]);
     await pool.end();
   });
 
