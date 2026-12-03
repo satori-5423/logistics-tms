@@ -1,48 +1,43 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MdmRepository } from "./repository.ts";
+import { createMdmTestEnv, insertMdmRow } from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
+const env = await createMdmTestEnv();
+const { pool, tenantId } = env;
+const repository = new MdmRepository(pool);
 
-describeWithDb("MdmRepository.getActiveCarrierContract", () => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 2 });
-  const repository = new MdmRepository(pool);
-  const tenantId = randomUUID();
+describe.skipIf(!env.databaseReady)("MdmRepository.getActiveCarrierContract", () => {
   const carrierId = randomUUID();
   const archivedId = randomUUID();
   const earlyId = randomUUID();
   const laterId = randomUUID();
 
   beforeAll(async () => {
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    await pool.query(
-      `insert into mdm.carrier (id, tenant_id, code, name) values ($1, $2, 'CT-TEST', 'Contract carrier')`,
-      [carrierId, tenantId],
-    );
+    await insertMdmRow(pool, "carrier", {
+      id: carrierId,
+      tenant_id: tenantId,
+      code: "CT-TEST",
+      name: "Contract carrier",
+    });
     const insert = (id: string, validFrom: string, validTo: string, archived: boolean) =>
-      pool.query(
-        `insert into mdm.carrier_contract
-           (id, tenant_id, carrier_id, contract_no, valid_from, valid_to, archived_at)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, tenantId, carrierId, `CT-${id.slice(0, 8)}`, validFrom, validTo, archived ? new Date() : null],
-      );
+      insertMdmRow(pool, "carrier_contract", {
+        id,
+        tenant_id: tenantId,
+        carrier_id: carrierId,
+        contract_no: `CT-${id.slice(0, 8)}`,
+        valid_from: validFrom,
+        valid_to: validTo,
+        archived_at: archived ? new Date() : null,
+      });
     await insert(earlyId, "2026-01-01", "2026-12-31", false);
     await insert(laterId, "2026-06-01", "2026-12-31", false);
     await insert(archivedId, "2026-01-01", "2027-12-31", true);
   });
 
   afterAll(async () => {
-    await pool.query("delete from mdm.carrier_contract where tenant_id = $1", [tenantId]);
-    await pool.query("delete from mdm.carrier where tenant_id = $1", [tenantId]);
-    await pool.end();
+    await env.cleanup();
+    await env.dispose();
   });
 
   it("returns the latest valid contract and ignores archived or out-of-range ones", async () => {
