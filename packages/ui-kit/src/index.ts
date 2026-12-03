@@ -46,6 +46,8 @@ export { projectRoute, isValidRoutePoint, unwrapLongitudes } from "./routeMap.ts
 export type { RouteMapCoordinate, ProjectedRoutePoint, RouteMapProjection } from "./routeMap.ts";
 export { default as LanguageSwitcher } from "./LanguageSwitcher.tsx";
 export { LoadingBlock, ErrorBlock } from "./feedback.tsx";
+export { downloadBlob } from "./download.ts";
+export { escapeCsvCell } from "./csv.ts";
 export * from "./auth/index.ts";
 export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardInput, DashboardSummary } from "./dashboard.ts";

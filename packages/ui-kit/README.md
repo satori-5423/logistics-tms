@@ -124,6 +124,15 @@ admin shell uses that slot for feature-owned cards such as the getting-started c
 same call. The refresh callback must use an unwrapped client to avoid recursion. The admin auth provider uses it for
 access-token renewal, logout revocation and the password reset endpoints exposed by `@logistics/api-client`.
 
+## Shared download and CSV helpers
+
+- `downloadBlob(filename, blob)` creates a temporary object URL and anchor, clicks it, removes the anchor and revokes
+  the URL on the next tick.
+- `escapeCsvCell(value)` converts to text (null/undefined become empty), prefixes a leading `=`, `+`, `-` or `@` with
+  `'` to neutralise spreadsheet formula injection, then quotes cells containing commas, quotes or line breaks.
+- Both are exported from `@logistics/ui-kit` for app-level migrations; existing app copies are intentionally unchanged
+  in this pass.
+
 ## Shared auth core
 
 `createAuthCore` builds an app-scoped `AuthProvider` / `useAuth` pair around `@logistics/api-client`. It handles:
