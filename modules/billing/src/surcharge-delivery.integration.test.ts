@@ -1,20 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { AnyDomainEvent, DomainEventInput, ModuleContext, Waybill } from "@logistics/contracts";
-import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { BillingService } from "./billing-service.ts";
 import { billingModule } from "./module.ts";
 import { SurchargeService, type SurchargeRule } from "./surcharge-service.ts";
+import { createBillingTestContext, createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenantId = randomUUID();
 const otherTenant = randomUUID();
 const emptyTenant = randomUUID();
@@ -26,25 +17,7 @@ const orderB = randomUUID();
 let fuelRule: SurchargeRule;
 let remoteRule: SurchargeRule;
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing surcharge delivery tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 const surcharges = new SurchargeService(pool);
 
 function waybill(waybillNo: string, orderId: string, customerId: string): Waybill {
@@ -85,27 +58,10 @@ function deliveredEvent(input: {
 }
 
 function makeContext(events: DomainEventInput[]): ModuleContext {
-  const bus = {
-    publish: async (_db: unknown, event: DomainEventInput) => {
-      events.push(event);
-    },
-  };
-  return {
-    db: pool,
-    events: bus,
-    clock: { now: () => new Date("2026-12-09T10:00:00.000Z") },
-    config: {
-      nodeEnv: "test",
-      apiPort: 0,
-      databaseUrl: connectionString,
-      jwtSecret: "test",
-      defaultTenantId: tenantId,
-      defaultTenantSlug: "test",
-      corsOrigins: [],
-      publicTrackingEnabled: true,
-    },
+  return createBillingTestContext(pool, {
+    tenantId,
+    publishedEvents: events,
     ports: {
-      billing: new BillingService(pool, bus),
       orders: {
         getShipmentMetrics: async (_tenant: string, orderId: string) =>
           orderId === orderA || orderId === orderB
@@ -122,7 +78,7 @@ function makeContext(events: DomainEventInput[]): ModuleContext {
               : null,
       },
     },
-  } as unknown as ModuleContext;
+  });
 }
 
 beforeAll(async () => {
@@ -167,19 +123,13 @@ beforeAll(async () => {
 
 afterEach(async () => {
   if (!databaseReady) return;
-  await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [
-    [tenantId, otherTenant, emptyTenant],
-  ]);
-  await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [
-    [tenantId, otherTenant, emptyTenant],
-  ]);
+  await deleteBillingTenantRows(pool, "margin_daily", [tenantId, otherTenant, emptyTenant]);
+  await deleteBillingTenantRows(pool, "charge", [tenantId, otherTenant, emptyTenant]);
 });
 
 afterAll(async () => {
   if (databaseReady) {
-    await pool.query("delete from billing.surcharge_rule where tenant_id = any($1::uuid[])", [
-      [tenantId, otherTenant, emptyTenant],
-    ]);
+    await deleteBillingTenantRows(pool, "surcharge_rule", [tenantId, otherTenant, emptyTenant]);
   }
   await pool.end();
 });

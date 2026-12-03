@@ -1,21 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
+import type { Principal } from "@logistics/contracts";
+import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BillingService } from "./billing-service.ts";
-import { registerBillingRoutes } from "./routes.ts";
+import { createBillingTestApp, createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenantId = randomUUID();
 const customerId = randomUUID();
 let app: FastifyInstance;
@@ -36,64 +25,13 @@ const viewer: Principal = {
   permissions: [],
 };
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing budget tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 
 function makeApp(principal: Principal): FastifyInstance {
-  const instance = Fastify();
-  instance.decorateRequest("principal", null);
-  instance.addHook("onRequest", async (request) => {
-    request.principal = principal;
+  return createBillingTestApp(pool, principal, {
+    tenantId,
+    clock: () => new Date("2026-12-11T10:00:00.000Z"),
   });
-  instance.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-      return;
-    }
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
-
-  const ctx = {
-    db: pool,
-    events: { publish: async () => undefined },
-    clock: { now: () => new Date("2026-12-11T10:00:00.000Z") },
-    config: {
-      nodeEnv: "test",
-      apiPort: 0,
-      databaseUrl: connectionString,
-      jwtSecret: "test",
-      defaultTenantId: tenantId,
-      defaultTenantSlug: "test",
-      corsOrigins: [],
-      publicTrackingEnabled: true,
-    },
-    ports: {
-      billing: new BillingService(pool, { publish: async () => undefined }),
-      reference: { next: async () => 1 },
-      audit: { record: async () => undefined },
-    },
-  } as unknown as ModuleContext;
-
-  registerBillingRoutes(instance, ctx);
-  return instance;
 }
 
 async function insertCharge(input: {
@@ -149,9 +87,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   if (databaseReady) {
-    await pool.query("delete from billing.budget where tenant_id = $1", [tenantId]);
-    await pool.query("delete from billing.carrier_cost where tenant_id = $1", [tenantId]);
-    await pool.query("delete from billing.charge where tenant_id = $1", [tenantId]);
+    await deleteBillingTenantRows(pool, "budget", tenantId);
+    await deleteBillingTenantRows(pool, "carrier_cost", tenantId);
+    await deleteBillingTenantRows(pool, "charge", tenantId);
   }
   await pool.end();
 });
@@ -310,9 +248,9 @@ describe.skipIf(!databaseReady)("billing budgets", () => {
   });
 
   it("returns an empty summary and validates its date range", async () => {
-    await pool.query("delete from billing.budget where tenant_id = $1", [tenantId]);
-    await pool.query("delete from billing.carrier_cost where tenant_id = $1", [tenantId]);
-    await pool.query("delete from billing.charge where tenant_id = $1", [tenantId]);
+    await deleteBillingTenantRows(pool, "budget", tenantId);
+    await deleteBillingTenantRows(pool, "carrier_cost", tenantId);
+    await deleteBillingTenantRows(pool, "charge", tenantId);
 
     const empty = await app.inject({
       method: "GET",

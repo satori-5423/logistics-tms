@@ -1,21 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import Fastify, { type FastifyInstance } from "fastify";
-import pg from "pg";
+import type { Principal } from "@logistics/contracts";
+import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BillingService } from "./billing-service.ts";
-import { registerBillingRoutes } from "./routes.ts";
+import { createBillingTestApp, createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenantId = randomUUID();
 const otherTenantId = randomUUID();
 const customerId = randomUUID();
@@ -47,68 +36,14 @@ const outsider: Principal = {
   permissions: [],
 };
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing dunning tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 
 function makeApp(principal: Principal): FastifyInstance {
-  const instance = Fastify();
-  instance.decorateRequest("principal", null);
-  instance.addHook("onRequest", async (request) => {
-    request.principal = principal;
+  return createBillingTestApp(pool, principal, {
+    tenantId,
+    clock: () => new Date("2026-12-31T10:00:00.000Z"),
+    auditActions,
   });
-  instance.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-      return;
-    }
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
-
-  const ctx = {
-    db: pool,
-    events: { publish: async () => undefined },
-    clock: { now: () => new Date("2026-12-31T10:00:00.000Z") },
-    config: {
-      nodeEnv: "test",
-      apiPort: 0,
-      databaseUrl: connectionString,
-      jwtSecret: "test",
-      defaultTenantId: tenantId,
-      defaultTenantSlug: "test",
-      corsOrigins: [],
-      publicTrackingEnabled: true,
-    },
-    ports: {
-      billing: new BillingService(pool, { publish: async () => undefined }),
-      reference: { next: async () => 1 },
-      audit: {
-        record: async (input: { action: string }) => {
-          auditActions.push(input.action);
-        },
-      },
-    },
-  } as unknown as ModuleContext;
-
-  registerBillingRoutes(instance, ctx);
-  return instance;
 }
 
 async function insertInvoice(tenant: string, issuedOn: string): Promise<string> {
@@ -173,12 +108,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   if (databaseReady) {
-    await pool.query("delete from billing.dunning_policy where tenant_id = any($1)", [
-      [tenantId, otherTenantId],
-    ]);
-    await pool.query("delete from billing.statement where tenant_id = any($1)", [
-      [tenantId, otherTenantId],
-    ]);
+    await deleteBillingTenantRows(pool, "dunning_policy", [tenantId, otherTenantId]);
+    await deleteBillingTenantRows(pool, "statement", [tenantId, otherTenantId]);
   }
   await pool.end();
 });
@@ -345,12 +276,8 @@ describe.skipIf(!databaseReady)("billing dunning", () => {
   });
 
   it("scopes policies and invoices to the tenant", async () => {
-    await pool.query("delete from billing.dunning_policy where tenant_id = any($1)", [
-      [tenantId, otherTenantId],
-    ]);
-    await pool.query("delete from billing.statement where tenant_id = any($1)", [
-      [tenantId, otherTenantId],
-    ]);
+    await deleteBillingTenantRows(pool, "dunning_policy", [tenantId, otherTenantId]);
+    await deleteBillingTenantRows(pool, "statement", [tenantId, otherTenantId]);
     const own = await insertInvoice(tenantId, "2026-11-01");
     const foreign = await insertInvoice(otherTenantId, "2026-10-01");
 

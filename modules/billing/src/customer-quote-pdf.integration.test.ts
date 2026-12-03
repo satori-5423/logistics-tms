@@ -1,25 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { DomainEventInput, ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { DomainEventInput, Principal } from "@logistics/contracts";
+import type { FastifyInstance } from "fastify";
 import { PDFDocument } from "pdf-lib";
-import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BillingService } from "./billing-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
-import { registerBillingRoutes } from "./routes.ts";
+import { createBillingTestApp, createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenantA = randomUUID();
 const tenantB = randomUUID();
 const customerA = randomUUID();
@@ -41,68 +30,15 @@ const customers = new Map<string, { id: string; name: string }>([
   [customerB, { id: customerB, name: "Northwind Foods" }],
 ]);
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing quote pdf tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 const rates = new RateService(new RateRepository(pool));
 
 function makeApp(principal: Principal): FastifyInstance {
-  const instance = Fastify();
-  instance.decorateRequest("principal", null);
-  instance.addHook("onRequest", async (request) => {
-    request.principal = principal;
-  });
-  instance.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-      return;
-    }
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
-
-  const ctx = {
-    db: pool,
-    events: {
-      publish: async (_db: unknown, event: DomainEventInput) => {
-        events.push(event);
-      },
-    },
-    clock: { now: () => new Date("2026-12-10T10:00:00.000Z") },
-    config: {
-      nodeEnv: "test",
-      apiPort: 0,
-      databaseUrl: connectionString,
-      jwtSecret: "test",
-      defaultTenantId: tenantA,
-      defaultTenantSlug: "test",
-      corsOrigins: [],
-      publicTrackingEnabled: true,
-    },
+  return createBillingTestApp(pool, principal, {
+    tenantId: tenantA,
+    clock: () => new Date("2026-12-10T10:00:00.000Z"),
+    publishedEvents: events,
     ports: {
-      billing: new BillingService(pool, {
-        publish: async (_db: unknown, event: DomainEventInput) => {
-          events.push(event);
-        },
-      }),
-      reference: { next: async () => 1 },
-      audit: { record: async () => undefined },
       mdm: {
         getCustomer: async (_tenant: string, id: string) => customers.get(id) ?? null,
         getWarehouse: async (_tenant: string, id: string) => warehouses.get(id) ?? null,
@@ -115,10 +51,7 @@ function makeApp(principal: Principal): FastifyInstance {
       transport: { getByWaybillNo: async () => null },
       outbound: { list: async () => [] },
     },
-  } as unknown as ModuleContext;
-
-  registerBillingRoutes(instance, ctx);
-  return instance;
+  });
 }
 
 function customerPrincipal(tenant: string, customerId: string): Principal {
@@ -151,15 +84,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (databaseReady) {
-    await pool.query("delete from billing.rate_card where tenant_id = any($1)", [
-      [tenantA, tenantB],
-    ]);
-    await pool.query("delete from billing.charge where tenant_id = any($1)", [
-      [tenantA, tenantB],
-    ]);
-    await pool.query("delete from billing.margin_daily where tenant_id = any($1)", [
-      [tenantA, tenantB],
-    ]);
+    await deleteBillingTenantRows(pool, "rate_card", [tenantA, tenantB]);
+    await deleteBillingTenantRows(pool, "charge", [tenantA, tenantB]);
+    await deleteBillingTenantRows(pool, "margin_daily", [tenantA, tenantB]);
   }
   await pool.end();
 });

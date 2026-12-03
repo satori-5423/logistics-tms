@@ -1,20 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Money } from "@logistics/contracts";
-import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { BillingService } from "./billing-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
+import { createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenants: string[] = [];
 
 function newTenant(): string {
@@ -27,34 +19,16 @@ function money(amount: number, currency = "CNY"): Money {
   return { amount, currency };
 }
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing rate-card integration tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 const repository = new RateRepository(pool);
 const rates = new RateService(repository);
 const billing = new BillingService(pool, { publish: async () => undefined });
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
-    await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.rate_card where tenant_id = any($1::uuid[])", [tenants]);
+    await deleteBillingTenantRows(pool, "margin_daily", tenants);
+    await deleteBillingTenantRows(pool, "charge", tenants);
+    await deleteBillingTenantRows(pool, "rate_card", tenants);
   }
   await pool.end();
 });

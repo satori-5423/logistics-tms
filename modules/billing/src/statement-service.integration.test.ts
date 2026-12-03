@@ -1,20 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Clock, ReferencePort } from "@logistics/contracts";
 import { OutboxEventBus } from "@logistics/module-platform";
-import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { StatementService } from "./statement-service.ts";
+import { createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const platformMigrationsDir = fileURLToPath(new URL("../../platform/db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenants: string[] = [];
 
 function newTenant(): string {
@@ -23,30 +14,7 @@ function newTenant(): string {
   return tenantId;
 }
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    for (const file of readdirSync(platformMigrationsDir)
-      .filter((name) => name.endsWith(".sql"))
-      .sort()) {
-      await client.query(readFileSync(join(platformMigrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing statement integration tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool, { includePlatform: true });
 let invoiceSequence = 0;
 const reference: ReferencePort = {
   next: async () => {
@@ -60,10 +28,10 @@ const service = new StatementService(pool, reference, clock);
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
     await pool.query("delete from platform.outbox where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.invoice where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.statement where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [tenants]);
+    await deleteBillingTenantRows(pool, "margin_daily", tenants);
+    await deleteBillingTenantRows(pool, "invoice", tenants);
+    await deleteBillingTenantRows(pool, "statement", tenants);
+    await deleteBillingTenantRows(pool, "charge", tenants);
   }
   await pool.end();
 });

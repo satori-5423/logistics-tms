@@ -1,17 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { StatementService } from "./statement-service.ts";
+import { createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 4 });
+const pool = createTestPool();
 const tenants: string[] = [];
 const service = new StatementService(
   pool,
@@ -19,25 +11,7 @@ const service = new StatementService(
   { now: () => new Date("2026-12-15T10:00:00.000Z") },
 );
 
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing invoice tax tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareBillingDatabase(pool);
 
 function newTenant(): string {
   const tenantId = randomUUID();
@@ -101,8 +75,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (databaseReady) {
-    await pool.query("delete from billing.statement where tenant_id = any($1)", [tenants]);
-    await pool.query("delete from billing.tax_rate where tenant_id = any($1)", [tenants]);
+    await deleteBillingTenantRows(pool, "statement", tenants);
+    await deleteBillingTenantRows(pool, "tax_rate", tenants);
   }
   await pool.end();
 });

@@ -1,25 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { BillingService } from "./billing-service.ts";
-import { registerBillingRoutes } from "./routes.ts";
+import type { FastifyInstance } from "fastify";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Principal } from "@logistics/contracts";
+import { createBillingTestApp, createTestPool, deleteBillingTenantRows, prepareBillingDatabase } from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareBillingDatabase(pool);
 
-describeWithDb("billing charge scoping", () => {
+describe.skipIf(!databaseReady)("billing charge scoping", () => {
   const tenantId = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
-  let pool: Pool;
   let app: FastifyInstance;
   let principal: Principal;
 
@@ -40,54 +32,21 @@ describeWithDb("billing charge scoping", () => {
     permissions: ["billing:read", "billing:write"],
   };
 
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-  });
-
   afterAll(async () => {
     await pool.end();
   });
 
   afterEach(async () => {
     await app.close();
-    await pool.query(`delete from billing.charge where tenant_id = $1`, [tenantId]);
+    await deleteBillingTenantRows(pool, "charge", tenantId);
   });
 
   async function buildApp(as: Principal): Promise<void> {
     principal = as;
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
+    app = createBillingTestApp(pool, principal, {
+      tenantId,
+      clock: () => new Date(),
     });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    const ctx = {
-      db: pool,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
-      ports: { billing: new BillingService(pool, { publish: async () => undefined }) },
-    } as unknown as ModuleContext;
-    registerBillingRoutes(app, ctx);
     await app.ready();
   }
 
