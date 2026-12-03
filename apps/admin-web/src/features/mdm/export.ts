@@ -1,18 +1,9 @@
-/** Cells that start with these characters can be interpreted as formulas by spreadsheets. */
-const FORMULA_PREFIX = /^[=+\-@]/;
+import { escapeCsvCell } from "@logistics/ui-kit";
 
+export { escapeCsvCell };
+
+/** Cell values accepted by the CSV helpers. */
 export type CsvCell = string | number | boolean | null | undefined;
-
-/**
- * Escapes one CSV cell and neutralises formula injection: a leading `=`, `+`,
- * `-` or `@` is prefixed with `'`, then the usual comma/quote/newline quoting
- * is applied.
- */
-export function escapeCsvCell(value: CsvCell): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  const guarded = FORMULA_PREFIX.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
-}
 
 /** Builds a CRLF-terminated CSV document, the format spreadsheets expect. */
 export function toCsv(headers: readonly string[], rows: readonly (readonly CsvCell[])[]): string {
