@@ -260,6 +260,27 @@ user id or `null`. It is tenant scoped, so an unknown waybill and another
 tenant's waybill both return `null`; driver-scoped tracking routes use it to
 authorize a driver without widening the `Waybill` DTO.
 
+## Consolidation planning
+
+`POST /api/v1/transport/consolidation-plan` (`transport:read`) suggests how to
+combine waybills into vehicle loads. It is pure computation: nothing is
+persisted and no map or external service is involved.
+
+- Request: `capacity` (at least one of `maxWeightKg`, `maxVolumeM3`, `maxPieces`,
+  all non-negative) and `waybills` (1..200, unique trimmed `waybillNo`) with
+  `destinationCity`, optional `readyAt`, `weightKg`, `volumeM3` and `pieces`.
+- Only waybills with the same trimmed `destinationCity` share a load. Per
+  destination they are processed by `readyAt` ascending (a missing `readyAt`
+  counts as ready first), ties by `waybillNo`, and packed first-fit: append to
+  the first existing load that still fits according to the load-plan capacity
+  rules, otherwise open a new load. A total exactly at a limit fits.
+- A waybill that alone exceeds the capacity is listed in `unassigned` with
+  `reason: "capacity"` and does not block the others.
+- Response: `loads` sorted by `destinationCity` (loads of one city keep their
+  first-fit creation order), each with `waybills` sorted by `waybillNo`,
+  `totals` and `utilization` from the load-plan rules; `unassigned` sorted by
+  `waybillNo`.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
@@ -271,6 +292,7 @@ authorize a driver without widening the `Waybill` DTO.
 - `GET|POST /api/v1/waybills/:waybillNo/stops`, `PATCH .../:stopId/status`, `DELETE .../:stopId`
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)
+- `POST /api/v1/transport/consolidation-plan` (`transport:read`)
 - `GET|POST /api/v1/transport/waybills/:waybillNo/pickup-proof`, `POST .../pickup-code`
 - `GET|POST /api/v1/transport/waybills/:waybillNo/customs-documents`, `DELETE .../:id`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)

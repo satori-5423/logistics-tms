@@ -84,8 +84,8 @@ export function createWaybillLookup(pool: pg.Pool): TransportPort {
 
 export interface TransportTestAppOptions {
   pool: pg.Pool;
-  /** Principal resolved per request, so tests can vary permissions. */
-  getPrincipal: () => Principal;
+  /** Principal resolved per request; return null to simulate an anonymous caller. */
+  getPrincipal: () => Principal | null;
   /** Port overrides; the rest get inert defaults. */
   ports?: Partial<Ports>;
 }

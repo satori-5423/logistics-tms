@@ -6,7 +6,7 @@ import { z } from "zod";
  * involved, so the endpoint is deterministic and cheap to test.
  */
 
-const CapacitySchema = z
+export const LoadCapacitySchema = z
   .object({
     maxWeightKg: z.number().nonnegative().optional(),
     maxVolumeM3: z.number().nonnegative().optional(),
@@ -26,7 +26,7 @@ const LoadItemSchema = z.object({
 
 export const EvaluateLoadPlanInputSchema = z
   .object({
-    capacity: CapacitySchema,
+    capacity: LoadCapacitySchema,
     items: z.array(LoadItemSchema).min(1).max(500),
   })
   .superRefine((value, ctx) => {
@@ -44,19 +44,31 @@ export const EvaluateLoadPlanInputSchema = z
   });
 
 export type EvaluateLoadPlanInput = z.infer<typeof EvaluateLoadPlanInputSchema>;
-export type LoadCapacity = z.infer<typeof CapacitySchema>;
+export type LoadCapacity = z.infer<typeof LoadCapacitySchema>;
 export type LoadItem = z.infer<typeof LoadItemSchema>;
 
 export const LOAD_DIMENSIONS = ["weightKg", "volumeM3", "pieces"] as const;
 export type LoadDimension = (typeof LOAD_DIMENSIONS)[number];
 
+export interface LoadPlanTotals {
+  weightKg: number;
+  volumeM3: number;
+  pieces: number;
+}
+
+/**
+ * `total / limit`, rounded to 4 decimals. `null` when the limit is absent or
+ * zero, because the ratio is undefined there.
+ */
+export interface LoadPlanUtilization {
+  weightKg: number | null;
+  volumeM3: number | null;
+  pieces: number | null;
+}
+
 export interface LoadPlanEvaluation {
-  totals: { weightKg: number; volumeM3: number; pieces: number };
-  /**
-   * `total / limit`, rounded to 4 decimals. `null` when the limit is absent or
-   * zero, because the ratio is undefined there.
-   */
-  utilization: { weightKg: number | null; volumeM3: number | null; pieces: number | null };
+  totals: LoadPlanTotals;
+  utilization: LoadPlanUtilization;
   feasible: boolean;
   /** Dimensions whose total exceeds the limit, in a fixed order. */
   exceeded: LoadDimension[];

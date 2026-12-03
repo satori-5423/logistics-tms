@@ -55,6 +55,7 @@ export type {
 export {
   EvaluateLoadPlanInputSchema,
   LOAD_DIMENSIONS,
+  LoadCapacitySchema,
   evaluateLoadPlan,
 } from "./load-plan.ts";
 export type {
@@ -63,7 +64,22 @@ export type {
   LoadDimension,
   LoadItem,
   LoadPlanEvaluation,
+  LoadPlanTotals,
+  LoadPlanUtilization,
 } from "./load-plan.ts";
+export {
+  ConsolidationPlanInputSchema,
+  ConsolidationWaybillSchema,
+  planConsolidation,
+} from "./consolidation-plan.ts";
+export type {
+  ConsolidationLoad,
+  ConsolidationPlan,
+  ConsolidationPlanInput,
+  ConsolidationWaybill,
+  ConsolidationWaybillInput,
+  UnassignedWaybill,
+} from "./consolidation-plan.ts";
 export {
   CreatePickupProofInputSchema,
   PICKUP_CODE_TTL_MINUTES,
