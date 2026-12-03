@@ -11,10 +11,10 @@ import {
 } from "@mui/material";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "@logistics/ui-kit";
+import { downloadBlob, EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import { downloadBlob, reportingPdfFilename } from "./download.ts";
+import { reportingPdfFilename } from "./download.ts";
 import KpiTable from "./KpiTable.tsx";
 import {
   defaultReportingPeriod,

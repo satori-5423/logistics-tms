@@ -21,7 +21,7 @@ import {
 } from "@mui/material";
 import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "@logistics/ui-kit";
+import { downloadBlob, EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
 import {
@@ -43,7 +43,6 @@ import {
   entityLabelKey,
   uniqueEntityIds,
 } from "./labels.ts";
-import { downloadBlob } from "./download.ts";
 import {
   auditCsv,
   auditJson,

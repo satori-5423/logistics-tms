@@ -14,10 +14,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PodKindSchema, type Pod, type PodKind } from "@logistics/contracts";
-import { EmptyState } from "@logistics/ui-kit";
+import { downloadBlob, EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
-import { downloadBlob } from "./download.ts";
 import { isForbidden } from "./errors.ts";
 import { podDownloadFilename } from "./pod.ts";
 

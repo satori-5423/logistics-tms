@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AuditLogEntry } from "@logistics/api-client";
+import { escapeCsvCell } from "@logistics/ui-kit";
 import {
   auditCsv,
   auditJson,
   buildAuditExportRows,
-  escapeCsvCell,
   fetchAllAuditLogs,
   fetchAllCustomers,
 } from "./export.ts";

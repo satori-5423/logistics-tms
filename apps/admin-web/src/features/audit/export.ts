@@ -1,4 +1,5 @@
 import type { AuditLogEntry } from "@logistics/api-client";
+import { escapeCsvCell } from "@logistics/ui-kit";
 import { prettyJson } from "./audit.ts";
 
 export interface AuditExportRow {
@@ -30,14 +31,6 @@ export function buildAuditExportRows(
     actor: labels.actor(entry),
     data: entry.data,
   }));
-}
-
-const FORMULA_PREFIX = /^[=+\-@]/;
-
-export function escapeCsvCell(value: unknown): string {
-  let text = value === null || value === undefined ? "" : String(value);
-  if (FORMULA_PREFIX.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 export function auditCsv(rows: readonly AuditExportRow[], headers: readonly string[]): string {
