@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Principal } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
-describeWithDb("order split and merge", () => {
+describe.skipIf(!databaseReady)("order split and merge", () => {
   const tenantId = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
@@ -21,7 +22,6 @@ describeWithDb("order split and merge", () => {
   const itemA = randomUUID();
   const itemB = randomUUID();
   const itemC = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   const staff: Principal = {
     userId: randomUUID(),
@@ -31,64 +31,33 @@ describeWithDb("order split and merge", () => {
     permissions: ["orders:read", "orders:write"],
   };
 
-  let pool: Pool;
   let sequence = 0;
   let events: Array<{ name: string; tenantId: string; payload: unknown }> = [];
   let audits: Array<Record<string, unknown>> = [];
-  const apps: FastifyInstance[] = [];
-
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-  });
+  const apps: OrdersTestApp[] = [];
 
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
-    await pool.query(`delete from orders.sales_order where tenant_id = $1`, [tenantId]);
+    await deleteTenantData(pool, [tenantId]);
     events = [];
     audits = [];
     sequence = 0;
   });
 
   afterAll(async () => {
-    await pool.end();
+    if (databaseReady) await pool.end();
   });
 
-  async function buildApp(): Promise<FastifyInstance> {
-    const app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = staff;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-
-    const ctx = {
+  async function buildApp(): Promise<OrdersTestApp> {
+    const ctx = createTestContext({
       db: pool,
+      defaultTenantId: tenantId,
       events: {
-        publish: async (_db: unknown, event: { name: string; tenantId: string; payload: unknown }) => {
+        publish: async (_db, event) => {
           events.push(event);
         },
       },
       clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
       ports: {
         mdm: {
           customerNames: async (_tenantId: string, ids: string[]) => new Map(ids.map((id) => [id, "Customer"])),
@@ -106,10 +75,8 @@ describeWithDb("order split and merge", () => {
           },
         },
       },
-    } as unknown as ModuleContext;
-
-    registerOrderRoutes(app, ctx);
-    await app.ready();
+    });
+    const app = await createOrdersTestApp(ctx, staff);
     apps.push(app);
     return app;
   }

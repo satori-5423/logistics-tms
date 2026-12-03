@@ -1,27 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Customer, ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import type { Customer, Principal } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
 const now = "2026-12-09T00:00:00.000Z";
 
-describeWithDb("order list search", () => {
+describe.skipIf(!databaseReady)("order list search", () => {
   const tenantA = randomUUID();
   const tenantB = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
   const customerC = randomUUID();
   const warehouseId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   const customers = new Map<string, Customer>([
     [
@@ -53,15 +53,9 @@ describeWithDb("order list search", () => {
     permissions: ["orders:read", "orders:write"],
   };
 
-  let pool: Pool;
-  let app: FastifyInstance | undefined;
+  let app: OrdersTestApp | undefined;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-
     await insertOrder(tenantA, "ORD-SEARCH-001", customerA, "CREATED");
     await insertOrder(tenantA, "ORD-SEARCH-002", customerB, "SHIPPED");
     await insertOrder(tenantA, "ORD-OTHER-003", customerA, "CREATED");
@@ -76,8 +70,10 @@ describeWithDb("order list search", () => {
   });
 
   afterAll(async () => {
-    await pool.query(`delete from orders.sales_order where tenant_id in ($1, $2)`, [tenantA, tenantB]);
-    await pool.end();
+    if (databaseReady) {
+      await deleteTenantData(pool, [tenantA, tenantB]);
+      await pool.end();
+    }
   });
 
   async function insertOrder(tenantId: string, reference: string, customerId: string, status: string): Promise<void> {
@@ -89,35 +85,11 @@ describeWithDb("order list search", () => {
     );
   }
 
-  async function buildApp(as: Principal): Promise<FastifyInstance> {
-    const server = Fastify();
-    server.decorateRequest("principal", null);
-    server.addHook("onRequest", async (request) => {
-      request.principal = as;
-    });
-    server.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-
-    const ctx = {
+  async function buildApp(as: Principal): Promise<OrdersTestApp> {
+    const ctx = createTestContext({
       db: pool,
-      events: { publish: async () => undefined },
+      defaultTenantId: tenantA,
       clock: { now: () => new Date(now) },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantA,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
       ports: {
         mdm: {
           getCustomer: async (_tenantId: string, id: string) => customers.get(id) ?? null,
@@ -126,12 +98,9 @@ describeWithDb("order list search", () => {
           warehouseNames: async (_tenantId: string, ids: string[]) => new Map(ids.map((id) => [id, "Warehouse"])),
         },
       },
-    } as unknown as ModuleContext;
-
-    registerOrderRoutes(server, ctx);
-    await server.ready();
-    app = server;
-    return server;
+    });
+    app = await createOrdersTestApp(ctx, as);
+    return app;
   }
 
   it("matches order references inside the tenant", async () => {

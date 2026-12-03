@@ -1,28 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import type { Principal } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
-describeWithDb("order list customer filter", () => {
+describe.skipIf(!databaseReady)("order list customer filter", () => {
   const tenantId = randomUUID();
   const otherTenantId = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
   const otherCustomerId = randomUUID();
   const otherWarehouseId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
-  let pool: Pool;
-  let app: FastifyInstance;
+  let app: OrdersTestApp;
   let principal: Principal;
   let audits: Array<Record<string, unknown>> = [];
   let events: Array<{ name: string; payload: unknown }> = [];
@@ -52,10 +51,6 @@ describeWithDb("order list customer filter", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
     for (const customerId of [customerA, customerB]) {
       await pool.query(
         `insert into orders.sales_order
@@ -73,8 +68,10 @@ describeWithDb("order list customer filter", () => {
   });
 
   afterAll(async () => {
-    await pool.query(`delete from orders.sales_order where tenant_id in ($1, $2)`, [tenantId, otherTenantId]);
-    await pool.end();
+    if (databaseReady) {
+      await deleteTenantData(pool, [tenantId, otherTenantId]);
+      await pool.end();
+    }
   });
 
   afterEach(async () => {
@@ -86,37 +83,10 @@ describeWithDb("order list customer filter", () => {
 
   async function buildApp(as: Principal): Promise<void> {
     principal = as;
-    app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-    const ctx = {
+    const ctx = createTestContext({
       db: pool,
-      events: {
-        publish: async (_db: unknown, event: { name: string; payload: unknown }) => {
-          events.push(event);
-        },
-      },
-      clock: { now: () => new Date() },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
+      defaultTenantId: tenantId,
+      events: { publish: async (_db, event) => { events.push(event); } },
       ports: {
         mdm: {
           customerNames: async (mdmTenantId: string, ids: string[]) =>
@@ -135,9 +105,8 @@ describeWithDb("order list customer filter", () => {
           },
         },
       },
-    } as unknown as ModuleContext;
-    registerOrderRoutes(app, ctx);
-    await app.ready();
+    });
+    app = await createOrdersTestApp(ctx, principal);
   }
 
   async function insertOrder(status: string): Promise<string> {

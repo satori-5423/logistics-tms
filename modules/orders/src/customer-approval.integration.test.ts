@@ -1,20 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Customer, Item, ModuleContext, Principal, Warehouse } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Customer, Item, Principal, Warehouse } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
 const now = "2026-12-09T00:00:00.000Z";
 
-describeWithDb("customer order drafts and approval", () => {
+describe.skipIf(!databaseReady)("customer order drafts and approval", () => {
   const tenantA = randomUUID();
   const tenantB = randomUUID();
   const customerA = randomUUID();
@@ -23,7 +24,6 @@ describeWithDb("customer order drafts and approval", () => {
   const warehouseB = randomUUID();
   const itemA = randomUUID();
   const itemB = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   const customers = new Map<string, Customer>([
     [
@@ -75,65 +75,30 @@ describeWithDb("customer order drafts and approval", () => {
     permissions: ["orders:read", "orders:write"],
   };
 
-  let pool: Pool;
-  let app: FastifyInstance | undefined;
+  let app: OrdersTestApp | undefined;
   let sequence = 0;
   let events: Array<{ name: string; payload: unknown }> = [];
-
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-  });
 
   afterEach(async () => {
     if (app) {
       await app.close();
       app = undefined;
     }
-    await pool.query(`delete from orders.sales_order where tenant_id in ($1, $2)`, [tenantA, tenantB]);
+    await deleteTenantData(pool, [tenantA, tenantB]);
     sequence = 0;
     events = [];
   });
 
   afterAll(async () => {
-    await pool.end();
+    if (databaseReady) await pool.end();
   });
 
-  async function buildApp(as: Principal): Promise<FastifyInstance> {
-    const server = Fastify();
-    server.decorateRequest("principal", null);
-    server.addHook("onRequest", async (request) => {
-      request.principal = as;
-    });
-    server.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-
-    const ctx = {
+  async function buildApp(as: Principal): Promise<OrdersTestApp> {
+    const ctx = createTestContext({
       db: pool,
-      events: {
-        publish: async (_db: unknown, event: { name: string; payload: unknown }) => {
-          events.push(event);
-        },
-      },
+      defaultTenantId: tenantA,
+      events: { publish: async (_db, event) => { events.push(event); } },
       clock: { now: () => new Date(now) },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantA,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
       ports: {
         mdm: {
           getCustomer: async (_tenantId: string, id: string) => customers.get(id) ?? null,
@@ -162,12 +127,9 @@ describeWithDb("customer order drafts and approval", () => {
         },
         audit: { record: async () => undefined },
       },
-    } as unknown as ModuleContext;
-
-    registerOrderRoutes(server, ctx);
-    await server.ready();
-    app = server;
-    return server;
+    });
+    app = await createOrdersTestApp(ctx, as);
+    return app;
   }
 
   function draftBody(overrides: Record<string, unknown> = {}) {
@@ -180,7 +142,7 @@ describeWithDb("customer order drafts and approval", () => {
     };
   }
 
-  async function createDraft(server: FastifyInstance, overrides: Record<string, unknown> = {}): Promise<{
+  async function createDraft(server: OrdersTestApp, overrides: Record<string, unknown> = {}): Promise<{
     id: string;
     status: string;
     customerId: string;

@@ -1,26 +1,26 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Principal } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
 const now = "2026-12-09T00:00:00.000Z";
 
-describeWithDb("order creation idempotency", () => {
+describe.skipIf(!databaseReady)("order creation idempotency", () => {
   const tenantA = randomUUID();
   const tenantB = randomUUID();
   const customerId = randomUUID();
   const warehouseId = randomUUID();
   const itemId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   const staffA: Principal = {
     userId: randomUUID(),
@@ -37,10 +37,9 @@ describeWithDb("order creation idempotency", () => {
     permissions: ["orders:read", "orders:write"],
   };
 
-  let pool: Pool;
   let sequence = 0;
   let events: string[] = [];
-  const apps: FastifyInstance[] = [];
+  const apps: OrdersTestApp[] = [];
 
   const customer = {
     id: customerId,
@@ -72,23 +71,15 @@ describeWithDb("order creation idempotency", () => {
     expiryTracked: false,
   };
 
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-  });
-
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
-    await pool.query(`delete from orders.idempotency where tenant_id in ($1, $2)`, [tenantA, tenantB]);
-    await pool.query(`delete from orders.sales_order where tenant_id in ($1, $2)`, [tenantA, tenantB]);
+    await deleteTenantData(pool, [tenantA, tenantB]);
     sequence = 0;
     events = [];
   });
 
   afterAll(async () => {
-    await pool.end();
+    if (databaseReady) await pool.end();
   });
 
   function orderBody(quantity: number) {
@@ -99,40 +90,12 @@ describeWithDb("order creation idempotency", () => {
     };
   }
 
-  async function buildApp(initial: Principal) {
-    let principal = initial;
-    const app = Fastify();
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      request.principal = principal;
-    });
-    app.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-
-    const ctx = {
+  async function buildApp(initial: Principal): Promise<OrdersTestApp> {
+    const ctx = createTestContext({
       db: pool,
-      events: {
-        publish: async (_db: unknown, event: { name: string }) => {
-          events.push(event.name);
-        },
-      },
+      defaultTenantId: tenantA,
+      events: { publish: async (_db, event) => { events.push(event.name); } },
       clock: { now: () => new Date(now) },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantA,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
       ports: {
         mdm: {
           getCustomer: async () => customer,
@@ -151,21 +114,14 @@ describeWithDb("order creation idempotency", () => {
           },
         },
       },
-    } as unknown as ModuleContext;
-
-    registerOrderRoutes(app, ctx);
-    await app.ready();
+    });
+    const app = await createOrdersTestApp(ctx, initial);
     apps.push(app);
-    return {
-      app,
-      setPrincipal: (next: Principal) => {
-        principal = next;
-      },
-    };
+    return app;
   }
 
   it("replays the same key and request without inserting a duplicate", async () => {
-    const { app } = await buildApp(staffA);
+    const app = await buildApp(staffA);
     const headers = { "idempotency-key": "retry-1" };
 
     const first = await app.inject({ method: "POST", url: "/api/v1/orders", headers, payload: orderBody(2) });
@@ -190,7 +146,7 @@ describeWithDb("order creation idempotency", () => {
   });
 
   it("rejects the same key with a different request body", async () => {
-    const { app } = await buildApp(staffA);
+    const app = await buildApp(staffA);
     const headers = { "idempotency-key": "conflict-1" };
 
     const first = await app.inject({ method: "POST", url: "/api/v1/orders", headers, payload: orderBody(1) });
@@ -208,14 +164,14 @@ describeWithDb("order creation idempotency", () => {
   });
 
   it("scopes the same key to each tenant", async () => {
-    const { app, setPrincipal } = await buildApp(staffA);
+    const app = await buildApp(staffA);
     const headers = { "idempotency-key": "shared-key" };
 
     const first = await app.inject({ method: "POST", url: "/api/v1/orders", headers, payload: orderBody(1) });
     expect(first.statusCode).toBe(201);
     const firstId = (first.json() as { id: string }).id;
 
-    setPrincipal(staffB);
+    app.setPrincipal(staffB);
     const otherTenant = await app.inject({ method: "POST", url: "/api/v1/orders", headers, payload: orderBody(1) });
     expect(otherTenant.statusCode).toBe(201);
     expect((otherTenant.json() as { id: string }).id).not.toBe(firstId);
@@ -231,7 +187,7 @@ describeWithDb("order creation idempotency", () => {
   });
 
   it("keeps the existing behavior when no key is sent", async () => {
-    const { app } = await buildApp(staffA);
+    const app = await buildApp(staffA);
 
     const first = await app.inject({ method: "POST", url: "/api/v1/orders", payload: orderBody(1) });
     const second = await app.inject({ method: "POST", url: "/api/v1/orders", payload: orderBody(1) });
@@ -241,7 +197,7 @@ describeWithDb("order creation idempotency", () => {
   });
 
   it("rejects an idempotency key longer than 200 characters", async () => {
-    const { app } = await buildApp(staffA);
+    const app = await buildApp(staffA);
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/orders",

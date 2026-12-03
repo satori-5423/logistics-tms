@@ -1,31 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type {
-  Customer,
-  CustomerCredit,
-  CustomerOutstanding,
-  ModuleContext,
-  Principal,
-} from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Customer, CustomerCredit, CustomerOutstanding, Principal } from "@logistics/contracts";
+import {
+  createOrdersTestApp,
+  createTestContext,
+  createTestPool,
+  deleteTenantData,
+  prepareOrdersDatabase,
+  type OrdersTestApp,
+} from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
 const now = "2026-12-09T00:00:00.000Z";
 
-describeWithDb("customer credit limit on submit", () => {
+describe.skipIf(!databaseReady)("customer credit limit on submit", () => {
   const tenantId = randomUUID();
   const customerId = randomUUID();
   const warehouseId = randomUUID();
   const itemId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   const customer: Customer = {
     id: customerId,
@@ -73,8 +67,7 @@ describeWithDb("customer credit limit on submit", () => {
     permissions: ["orders:read", "orders:write"],
   };
 
-  let pool: Pool;
-  let app: FastifyInstance | undefined;
+  let app: OrdersTestApp | undefined;
   let sequence = 0;
   let events: Array<{ name: string; payload: unknown }> = [];
   let audits: Array<Record<string, unknown>> = [];
@@ -86,63 +79,29 @@ describeWithDb("customer credit limit on submit", () => {
     includeOutstanding?: boolean;
   }
 
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-  });
-
   afterEach(async () => {
     if (app) {
       await app.close();
       app = undefined;
     }
-    await pool.query(`delete from orders.sales_order where tenant_id = $1`, [tenantId]);
+    await deleteTenantData(pool, [tenantId]);
     sequence = 0;
     events = [];
     audits = [];
   });
 
   afterAll(async () => {
-    await pool.end();
+    if (databaseReady) await pool.end();
   });
 
-  async function buildApp(as: Principal, options: AppOptions = {}): Promise<FastifyInstance> {
+  async function buildApp(as: Principal, options: AppOptions = {}): Promise<OrdersTestApp> {
     const includeCredit = options.includeCredit ?? true;
     const includeOutstanding = options.includeOutstanding ?? true;
-    const server = Fastify();
-    server.decorateRequest("principal", null);
-    server.addHook("onRequest", async (request) => {
-      request.principal = as;
-    });
-    server.setErrorHandler((rawError, _request, reply) => {
-      const error = rawError as Error & { statusCode?: number };
-      if (error instanceof AppError) {
-        reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-        return;
-      }
-      reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-    });
-
-    const ctx = {
+    const ctx = createTestContext({
       db: pool,
-      events: {
-        publish: async (_db: unknown, event: { name: string; payload: unknown }) => {
-          events.push(event);
-        },
-      },
+      defaultTenantId: tenantId,
+      events: { publish: async (_db, event) => { events.push(event); } },
       clock: { now: () => new Date(now) },
-      config: {
-        nodeEnv: "test",
-        apiPort: 0,
-        databaseUrl,
-        jwtSecret: "test",
-        defaultTenantId: tenantId,
-        defaultTenantSlug: "test",
-        corsOrigins: [],
-        publicTrackingEnabled: true,
-      },
       ports: {
         mdm: {
           ...(includeCredit
@@ -169,15 +128,12 @@ describeWithDb("customer credit limit on submit", () => {
           },
         },
       },
-    } as unknown as ModuleContext;
-
-    registerOrderRoutes(server, ctx);
-    await server.ready();
-    app = server;
-    return server;
+    });
+    app = await createOrdersTestApp(ctx, as);
+    return app;
   }
 
-  async function createDraft(server: FastifyInstance): Promise<string> {
+  async function createDraft(server: OrdersTestApp): Promise<string> {
     const response = await server.inject({
       method: "POST",
       url: "/api/v1/customer/orders/drafts",
@@ -187,7 +143,7 @@ describeWithDb("customer credit limit on submit", () => {
     return (response.json() as { id: string }).id;
   }
 
-  async function submit(server: FastifyInstance, orderId: string) {
+  async function submit(server: OrdersTestApp, orderId: string) {
     return server.inject({ method: "POST", url: `/api/v1/customer/orders/${orderId}/submit` });
   }
 

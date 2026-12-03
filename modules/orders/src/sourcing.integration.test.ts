@@ -1,8 +1,6 @@
-import Fastify, { type FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
-import type { ModuleContext, Principal, Warehouse } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import type { Db, Principal, Warehouse } from "@logistics/contracts";
+import { createOrdersTestApp, createTestContext } from "./test-database.ts";
 
 const now = "2026-12-09T00:00:00.000Z";
 const tenantA = "11111111-1111-4111-8111-111111111111";
@@ -78,36 +76,12 @@ async function buildApp(
     listWarehouses?: boolean;
     stockByItem?: Map<string, number>;
   } = {},
-): Promise<FastifyInstance> {
-  const app = Fastify();
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = as;
-  });
-  app.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-      return;
-    }
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
-
+) {
   const availability = options.availability ?? new Map<string, Availability>();
-  const ctx = {
-    db: {} as unknown,
-    events: { publish: async () => undefined },
+  const ctx = createTestContext({
+    db: {} as Db,
+    defaultTenantId: tenantA,
     clock: { now: () => new Date(now) },
-    config: {
-      nodeEnv: "test",
-      apiPort: 0,
-      databaseUrl: "",
-      jwtSecret: "test",
-      defaultTenantId: tenantA,
-      defaultTenantSlug: "test",
-      corsOrigins: [],
-      publicTrackingEnabled: true,
-    },
     ports: {
       mdm: {
         ...(options.listWarehouses === false
@@ -136,11 +110,8 @@ async function buildApp(
         },
       },
     },
-  } as unknown as ModuleContext;
-
-  registerOrderRoutes(app, ctx);
-  await app.ready();
-  return app;
+  });
+  return createOrdersTestApp(ctx, as);
 }
 
 function lines() {

@@ -1,15 +1,6 @@
-import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import type {
-  AppConfig,
-  Db,
-  ModuleContext,
-  Permission,
-  Ports,
-  Principal,
-} from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
-import { registerOrderRoutes } from "./routes.ts";
+import type { Db, ModuleContext, Permission, Ports, Principal } from "@logistics/contracts";
+import { createOrdersTestApp, createTestContext } from "./test-database.ts";
 
 const tenantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -110,24 +101,13 @@ function createContext(state: FakeState): ModuleContext {
   } as unknown as Ports["reference"];
 
   const ports = { mdm, reference } as unknown as Ports;
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl: "",
-    jwtSecret: "test-secret",
-    defaultTenantId: tenantId,
-    defaultTenantSlug: "demo",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
-
-  return {
+  return createTestContext({
     db,
+    defaultTenantId: tenantId,
     events,
     clock: { now: () => new Date(now) },
-    config,
     ports,
-  };
+  });
 }
 
 function principalWith(permissions: Permission[]): Principal {
@@ -136,27 +116,10 @@ function principalWith(permissions: Permission[]): Principal {
 
 async function buildApp(options: { permissions?: Permission[]; state?: FakeState } = {}) {
   const state = options.state ?? createState();
-  const app = Fastify({ logger: false });
-  app.decorateRequest("principal", null);
-  const principal = principalWith(options.permissions ?? ["orders:read", "orders:write"]);
-  app.addHook("onRequest", async (request) => {
-    request.principal = principal;
-  });
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
-      reply.status(error.status).send({
-        error: { code: error.code, message: error.message, details: error.details },
-      });
-      return;
-    }
-    const status = (error as { statusCode?: number }).statusCode ?? 500;
-    const message = error instanceof Error ? error.message : "unknown error";
-    reply.status(status).send({
-      error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message },
-    });
-  });
-  registerOrderRoutes(app, createContext(state));
-  await app.ready();
+  const app = await createOrdersTestApp(
+    createContext(state),
+    principalWith(options.permissions ?? ["orders:read", "orders:write"]),
+  );
   return { app, state };
 }
 

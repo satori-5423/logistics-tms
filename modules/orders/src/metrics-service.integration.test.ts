@@ -1,18 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import type { MdmPort } from "@logistics/contracts";
 import { OrderMetricsService } from "./metrics-service.ts";
+import { createTestPool, deleteTenantData, prepareOrdersDatabase } from "./test-database.ts";
 
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+const pool = createTestPool();
+const databaseReady = await prepareOrdersDatabase(pool);
 
-describeWithDb("order shipment metrics", () => {
+describe.skipIf(!databaseReady)("order shipment metrics", () => {
   const tenantId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
   const heavyItem = randomUUID();
   const lightItem = randomUUID();
 
@@ -25,20 +21,13 @@ describeWithDb("order shipment metrics", () => {
           : null,
   } as unknown as MdmPort;
 
-  let pool: Pool;
-  let service: OrderMetricsService;
-
-  beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    service = new OrderMetricsService(pool, mdm);
-  });
+  const service = new OrderMetricsService(pool, mdm);
 
   afterAll(async () => {
-    await pool.query(`delete from orders.sales_order where tenant_id = $1`, [tenantId]);
-    await pool.end();
+    if (databaseReady) {
+      await deleteTenantData(pool, [tenantId]);
+      await pool.end();
+    }
   });
 
   async function createOrder(lines: Array<{ itemId: string; quantity: number }>): Promise<string> {
