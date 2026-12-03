@@ -1,21 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports, Waybill } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import type { FastifyInstance } from "fastify";
+import type { Pool } from "pg";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig, Ports, Waybill } from "@logistics/contracts";
 import { billingModule } from "@logistics/module-billing";
 import { ordersModule } from "@logistics/module-orders";
 import { trackingModule } from "@logistics/module-tracking";
 import { AuditService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
@@ -23,16 +17,7 @@ describeWithDb("partner API key tracking access", () => {
   const tenantA = randomUUID();
   const tenantB = randomUUID();
   const waybillNo = "WB-PARTNER-1";
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "partner-key-secret-0123456789abcdef",
-    defaultTenantId: tenantA,
-    defaultTenantSlug: "partner-key",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantA, defaultTenantSlug: "partner-key" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -42,13 +27,8 @@ describeWithDb("partner API key tracking access", () => {
   let waybill: Waybill;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const platformMigrations = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const directory of [platformMigrations, trackingModule.migrationsDir]) {
-      for (const file of readdirSync(directory).sort()) {
-        await pool.query(readFileSync(join(directory, file), "utf8"));
-      }
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool, [trackingModule.migrationsDir]);
     for (const [tenantId, slug] of [
       [tenantA, "partner-a"],
       [tenantB, "partner-b"],
@@ -105,24 +85,10 @@ describeWithDb("partner API key tracking access", () => {
       transport: transport as never,
     } as Partial<Ports>);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
-      ...base,
+    app = createTestApp({ service });
+    const ctx = createTestContext({
+      db: pool,
+      config,
       ports: {
         ...trackingPorts,
         transport,
@@ -143,7 +109,7 @@ describeWithDb("partner API key tracking access", () => {
         billing: {},
         audit: new AuditService(pool),
       },
-    } as unknown as ModuleContext;
+    });
     registerPlatformRoutes(app, ctx);
     trackingModule.registerRoutes(app, ctx);
     ordersModule.registerRoutes(app, ctx);
@@ -153,19 +119,12 @@ describeWithDb("partner API key tracking access", () => {
 
   afterAll(async () => {
     await app?.close();
-    for (const tenantId of [tenantA, tenantB]) {
-      await pool?.query(`delete from tracking.event where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.api_key where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
+    for (const targetTenantId of [tenantA, tenantB]) {
+      await pool?.query(`delete from tracking.event where tenant_id = $1`, [targetTenantId]);
     }
+    await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
   });
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
-  }
 
   async function createKey(roles: Array<"partner" | "customer">): Promise<{
     id: string;

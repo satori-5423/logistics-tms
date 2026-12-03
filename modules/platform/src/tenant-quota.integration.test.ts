@@ -1,37 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
-import { readdirSync, readFileSync } from "node:fs";
+
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { tmpdir } from "node:os";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig } from "@logistics/contracts";
+
 import { registerApiRateLimitHook } from "./api-rate-limit.ts";
 import { FileService } from "./file-service.ts";
 import { registerTenantQuotaRoutes } from "./tenant-quota-routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
 describeWithDb("tenant quotas", () => {
   const tenantA = randomUUID();
   const tenantB = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantA,
-    defaultTenantSlug: "quota",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantA, defaultTenantSlug: "quota" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -46,11 +35,8 @@ describeWithDb("tenant quotas", () => {
   let staffBToken: string;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     for (const [tenantId, slug] of [
       [tenantA, "quota-a"],
       [tenantB, "quota-b"],
@@ -72,34 +58,8 @@ describeWithDb("tenant quotas", () => {
     directory = await mkdtemp(join(tmpdir(), "logistics-quota-"));
     files = new FileService(pool, directory, 1024);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
-      db: pool,
-      config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      ports: {
-        mdm: { getCustomer: async () => null },
-        audit: {
-          record: async () => undefined,
-        },
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+    app = createTestApp({ service });
+    const ctx = createTestContext({ db: pool, config });
     registerApiRateLimitHook(app, { db: pool, limitPerMinute: 100, now: () => 0 });
     registerTenantQuotaRoutes(app, ctx);
     app.get("/api/v1/quota-test", async () => ({ ok: true }));
@@ -108,13 +68,7 @@ describeWithDb("tenant quotas", () => {
 
   afterAll(async () => {
     await app?.close();
-    for (const tenantId of [tenantA, tenantB]) {
-      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.file_object where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.tenant_quota where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
-    }
+    await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
     await rm(directory, { recursive: true, force: true });
   });
@@ -134,17 +88,8 @@ describeWithDb("tenant quotas", () => {
     });
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   it("reads defaults, writes quotas and enforces storage limits", async () => {

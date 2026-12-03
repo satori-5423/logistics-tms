@@ -1,20 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig } from "@logistics/contracts";
+
 import { parseApiKeyToken } from "./api-key.ts";
 import { AuditService } from "./ports.ts";
 import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
@@ -23,16 +19,7 @@ describeWithDb("platform API keys", () => {
   const tenantB = randomUUID();
   const customerAId = randomUUID();
   const customerBId = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantA,
-    defaultTenantSlug: "api-key",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantA, defaultTenantSlug: "api-key" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -51,11 +38,8 @@ describeWithDb("platform API keys", () => {
   let unboundCustomerToken: string;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     for (const [tenantId, slug] of [
       [tenantA, "api-key-a"],
       [tenantB, "api-key-b"],
@@ -128,35 +112,18 @@ describeWithDb("platform API keys", () => {
       ],
     ]);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
+    app = createTestApp({ service });
+    const ctx = createTestContext({
       db: pool,
       config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
       ports: {
         mdm: {
           getCustomer: async (tenantId: string, customerId: string) =>
             customers.get(tenantId)?.get(customerId) ?? null,
         },
         audit: new AuditService(pool),
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+      },
+    });
     registerPlatformRoutes(app, ctx);
     registerCustomerApiKeyRoutes(app, ctx);
     await app.ready();
@@ -164,12 +131,7 @@ describeWithDb("platform API keys", () => {
 
   afterAll(async () => {
     await app?.close();
-    for (const tenantId of [tenantA, tenantB]) {
-      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.api_key where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
-    }
+    await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
   });
 
@@ -188,17 +150,8 @@ describeWithDb("platform API keys", () => {
     });
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   async function createKey(token: string, payload: Record<string, unknown>) {

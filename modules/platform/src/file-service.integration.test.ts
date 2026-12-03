@@ -1,35 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
-import { readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { AppError } from "@logistics/contracts";
 import { FileService } from "./file-service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { cleanupPlatformTenants, createTestPool, describeWithDb, preparePlatformDatabase } from "./test-support.ts";
 
 describeWithDb("file service", () => {
   const tenantId = randomUUID();
-  const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
   let pool: Pool;
   let directory: string;
   let service: FileService;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     directory = await mkdtemp(join(tmpdir(), "logistics-files-"));
     service = new FileService(pool, directory, 8);
   });
 
   afterAll(async () => {
-    await pool.query(`delete from platform.file_object where tenant_id = $1`, [tenantId]);
+    await cleanupPlatformTenants(pool, [tenantId]);
     await pool.end();
     await rm(directory, { recursive: true, force: true });
   });

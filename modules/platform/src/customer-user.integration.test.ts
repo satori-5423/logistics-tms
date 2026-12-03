@@ -1,19 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import type { AppConfig } from "@logistics/contracts";
+
 import { createApiKey } from "./api-key-store.ts";
 import { registerCustomerUserRoutes } from "./customer-user-routes.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
@@ -35,16 +31,7 @@ describeWithDb("customer team users", () => {
   const customerA2 = randomUUID();
   const customerB = randomUUID();
   const customerC = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "customer-team-secret-0123456789abcdef",
-    defaultTenantId: tenantA,
-    defaultTenantSlug: "customer-team",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantA, defaultTenantSlug: "customer-team" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -62,11 +49,8 @@ describeWithDb("customer team users", () => {
   let audits: Array<Record<string, unknown>>;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     for (const [tenantId, slug] of [
       [tenantA, "customer-team-a"],
       [tenantB, "customer-team-b"],
@@ -92,37 +76,19 @@ describeWithDb("customer team users", () => {
     customerMemberAToken = await tokenFor(customerMemberA);
     customerSoloCToken = await tokenFor(customerSoloC);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
+    app = createTestApp({ service });
     audits = [];
-    const ctx = {
+    const ctx = createTestContext({
       db: pool,
       config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
       ports: {
-        mdm: { getCustomer: async () => null },
         audit: {
           record: async (entry: Record<string, unknown>) => {
             audits.push(entry);
           },
         },
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+      },
+    });
     registerPlatformRoutes(app, ctx);
     registerCustomerUserRoutes(app, ctx);
     await app.ready();
@@ -134,12 +100,7 @@ describeWithDb("customer team users", () => {
 
   afterAll(async () => {
     await app?.close();
-    for (const tenantId of [tenantA, tenantB, tenantC]) {
-      await pool?.query(`delete from platform.api_key where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-      await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
-    }
+    await cleanupPlatformTenants(pool, [tenantA, tenantB, tenantC]);
     await pool?.end();
   });
 
@@ -174,17 +135,8 @@ describeWithDb("customer team users", () => {
     return user;
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   async function createTeamUser(

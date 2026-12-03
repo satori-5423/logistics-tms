@@ -1,47 +1,24 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
-import type { AppConfig, Db, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import type { AppConfig, Db } from "@logistics/contracts";
 import type { AuthRateLimiters } from "./auth-rate-limit.ts";
 import { SlidingWindowRateLimiter } from "./rate-limit.ts";
 import { registerPlatformRoutes } from "./routes.ts";
+import { createTestApp, createTestConfig, createTestContext } from "./test-support.ts";
 
-const config: AppConfig = {
-  nodeEnv: "test",
-  apiPort: 0,
-  databaseUrl: "postgres://unused",
-  jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
+const config: AppConfig = createTestConfig({
   defaultTenantId: "00000000-0000-4000-8000-000000000001",
   defaultTenantSlug: "test",
-  corsOrigins: [],
-  publicTrackingEnabled: false,
-};
+  databaseUrl: "postgres://unused",
+});
 
 const db = {
   query: async () => ({ rows: [], rowCount: 0 }),
 } as unknown as Db;
 
 function appWithRateLimiters(overrides: Partial<AuthRateLimiters>): FastifyInstance {
-  const app = Fastify({ logger: false });
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
-      reply.code(error.status).send({
-        error: { code: error.code, message: error.message, details: error.details },
-      });
-      return;
-    }
-    reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-  });
-  const ctx = {
-    db,
-    config,
-    events: { publish: async () => undefined },
-    clock: { now: () => new Date() },
-    ports: {
-      mdm: { getCustomer: async () => null },
-      audit: { record: async () => undefined },
-    } as unknown as Ports,
-  } as unknown as ModuleContext;
+  const app = createTestApp();
+  const ctx = createTestContext({ db, config });
   registerPlatformRoutes(app, ctx, { rateLimiters: overrides });
   return app;
 }

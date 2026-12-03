@@ -1,35 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig } from "@logistics/contracts";
+
 import { AuditService } from "./ports.ts";
 import { SlidingWindowRateLimiter } from "./rate-limit.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
 import { generateTotpCode } from "./totp.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
 describeWithDb("TOTP two-factor authentication", () => {
   const tenantId = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantId,
-    defaultTenantSlug: "totp",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantId, defaultTenantSlug: "totp" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -42,11 +29,8 @@ describeWithDb("TOTP two-factor authentication", () => {
   let financeUser: UserRow;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
       tenantId,
       `totp-${tenantId.slice(0, 8)}`,
@@ -61,32 +45,8 @@ describeWithDb("TOTP two-factor authentication", () => {
     staffUser = await createUser("staff", ["staff"]);
     financeUser = await createUser("finance", ["finance"]);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
-      db: pool,
-      config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      ports: {
-        mdm: { getCustomer: async () => null },
-        audit: new AuditService(pool),
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+    app = createTestApp({ service });
+    const ctx = createTestContext({ db: pool, config, ports: { audit: new AuditService(pool) } });
 
     const highLimit = () => new SlidingWindowRateLimiter({ limit: 1_000, windowMs: 60_000 });
     registerPlatformRoutes(app, ctx, {
@@ -97,9 +57,7 @@ describeWithDb("TOTP two-factor authentication", () => {
 
   afterAll(async () => {
     await app?.close();
-    await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
+    await cleanupPlatformTenants(pool, [tenantId]);
     await pool?.end();
   });
 
@@ -117,17 +75,8 @@ describeWithDb("TOTP two-factor authentication", () => {
     });
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   async function enableTotp(user: UserRow): Promise<{ secret: string; token: string }> {

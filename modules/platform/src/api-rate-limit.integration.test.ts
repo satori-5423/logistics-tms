@@ -1,7 +1,8 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
 import type { Principal } from "@logistics/contracts";
 import { apiRateLimitPerMinuteFromEnv, registerApiRateLimitHook } from "./api-rate-limit.ts";
+import { authHeader as auth, createTestApp } from "./test-support.ts";
 
 function principal(userId: string): Principal {
   return {
@@ -20,8 +21,7 @@ interface BuildOptions {
 }
 
 async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
-  app.decorateRequest("principal", null);
+  const app = createTestApp();
   if (options.principalFor) {
     app.addHook("onRequest", async (request) => {
       const header = request.headers.authorization;
@@ -38,10 +38,6 @@ async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
   app.get("/health", async () => ({ ok: true }));
   await app.ready();
   return app;
-}
-
-function auth(value: string) {
-  return { authorization: `Bearer ${value}` };
 }
 
 describe("api token rate limiting", () => {

@@ -1,17 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, Db, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig, Db } from "@logistics/contracts";
+
 import { registerHealthRoutes } from "./health-routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
@@ -22,16 +18,7 @@ describeWithDb("platform health", () => {
   const fileBId = randomUUID();
   const outboxId = randomUUID();
   const outboxBId = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantId,
-    defaultTenantSlug: "health",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantId, defaultTenantSlug: "health" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -45,11 +32,8 @@ describeWithDb("platform health", () => {
   let staffToken: string;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
       tenantId,
       `health-${tenantId.slice(0, 8)}`,
@@ -104,47 +88,13 @@ describeWithDb("platform health", () => {
   afterAll(async () => {
     await app?.close();
     await badApp?.close();
-    await pool?.query(`delete from platform.outbox where tenant_id = any($1::uuid[])`, [
-      [tenantId, tenantB],
-    ]);
-    await pool?.query(`delete from platform.file_object where id = any($1::uuid[])`, [
-      [fileId, fileBId],
-    ]);
-    for (const targetTenantId of [tenantId, tenantB]) {
-      await pool?.query(`delete from platform.audit_log where tenant_id = $1`, [targetTenantId]);
-      await pool?.query(`delete from platform.app_user where tenant_id = $1`, [targetTenantId]);
-      await pool?.query(`delete from platform.tenant where id = $1`, [targetTenantId]);
-    }
+    await cleanupPlatformTenants(pool, [tenantId, tenantB]);
     await pool?.end();
   });
 
   function buildApp(db: Db): FastifyInstance {
-    const instance = Fastify({ logger: false });
-    instance.decorateRequest("principal", null);
-    instance.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    instance.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
-      db,
-      config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      ports: {
-        mdm: { getCustomer: async () => null },
-        audit: { record: async () => undefined },
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+    const instance = createTestApp({ service });
+    const ctx = createTestContext({ db, config });
     registerHealthRoutes(instance, ctx, { uptimeSeconds: () => 42 });
     return instance;
   }
@@ -164,17 +114,8 @@ describeWithDb("platform health", () => {
     });
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   it("reports healthy database, outbox and storage", async () => {

@@ -1,18 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AnyDomainEvent, AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AnyDomainEvent, AppConfig, ModuleContext } from "@logistics/contracts";
+
 import { createPlatformEventHandlers } from "./events.ts";
 import { registerNotificationRoutes } from "./notification-routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
@@ -21,16 +17,7 @@ describeWithDb("in-app notifications", () => {
   const customerA = randomUUID();
   const customerB = randomUUID();
   const orderCustomers = new Map<string, string>();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantId,
-    defaultTenantSlug: "notifications",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantId, defaultTenantSlug: "notifications" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -46,11 +33,8 @@ describeWithDb("in-app notifications", () => {
   let notificationContext: ModuleContext;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
       tenantId,
       `notifications-${tenantId.slice(0, 8)}`,
@@ -78,46 +62,25 @@ describeWithDb("in-app notifications", () => {
     a2Token = await tokenFor(a2);
     b1Token = await tokenFor(b1);
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
+    app = createTestApp({ service });
 
-    notificationContext = {
+    notificationContext = createTestContext({
       db: pool,
       config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
       ports: {
-        mdm: { getCustomer: async () => null },
         orders: {
           getOrderCustomer: async (_tenantId: string, orderId: string) =>
             orderCustomers.get(orderId) ?? null,
         },
-        audit: { record: async () => undefined },
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+      },
+    });
     registerNotificationRoutes(app, notificationContext);
     await app.ready();
   });
 
   afterAll(async () => {
     await app?.close();
-    await pool?.query(`delete from platform.notification where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
+    await cleanupPlatformTenants(pool, [tenantId]);
     await pool?.end();
   });
 
@@ -132,17 +95,8 @@ describeWithDb("in-app notifications", () => {
     });
   }
 
-  async function tokenFor(user: UserRow): Promise<string> {
-    const session = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
-    return session.token;
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
+  function tokenFor(user: UserRow): Promise<string> {
+    return issueTestToken(service, user);
   }
 
   function deliveredEvent(waybillNo: string): AnyDomainEvent {

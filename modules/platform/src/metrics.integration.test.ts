@@ -1,14 +1,14 @@
-import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import type { Db } from "@logistics/contracts";
 import { registerMetrics } from "./metrics.ts";
+import { createTestApp } from "./test-support.ts";
 
 describe("metrics endpoint", () => {
   it("records route patterns and renders Prometheus text without high-cardinality ids", async () => {
     const db = {
       query: async () => ({ rows: [{ count: "3" }], rowCount: 1 }),
     } as unknown as Db;
-    const app = Fastify({ logger: false });
+    const app = createTestApp();
     registerMetrics(app, db, { uptimeSeconds: () => 12.5 });
 
     app.get("/api/v1/items/:id", async (_request, reply) => {

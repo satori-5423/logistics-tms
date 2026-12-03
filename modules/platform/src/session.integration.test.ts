@@ -1,34 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { AppConfig } from "@logistics/contracts";
+
 import { SlidingWindowRateLimiter } from "./rate-limit.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
-
-const databaseUrl = process.env["DATABASE_URL"] ?? "";
-const describeWithDb = databaseUrl ? describe : describe.skip;
+import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, preparePlatformDatabase } from "./test-support.ts";
 
 const PASSWORD = "Secret#2026";
 
 describeWithDb("current-user sessions", () => {
   const tenantId = randomUUID();
-  const config: AppConfig = {
-    nodeEnv: "test",
-    apiPort: 0,
-    databaseUrl,
-    jwtSecret: "test-only-secret-0123456789abcdef0123456789abcdef",
-    defaultTenantId: tenantId,
-    defaultTenantSlug: "sessions",
-    corsOrigins: [],
-    publicTrackingEnabled: false,
-  };
+  const config: AppConfig = createTestConfig({ defaultTenantId: tenantId, defaultTenantSlug: "sessions" });
 
   let pool: Pool;
   let service: PlatformService;
@@ -37,11 +24,8 @@ describeWithDb("current-user sessions", () => {
   let otherUser: UserRow;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: databaseUrl });
-    const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-    for (const file of readdirSync(migrationsDir).sort()) {
-      await pool.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
+    pool = createTestPool();
+    await preparePlatformDatabase(pool);
     await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
       tenantId,
       `sessions-${tenantId.slice(0, 8)}`,
@@ -52,32 +36,8 @@ describeWithDb("current-user sessions", () => {
     user = await createUser("sessions-user");
     otherUser = await createUser("sessions-other");
 
-    app = Fastify({ logger: false });
-    app.decorateRequest("principal", null);
-    app.addHook("onRequest", async (request) => {
-      const header = request.headers.authorization;
-      if (!header || !header.startsWith("Bearer ")) return;
-      request.principal = await service.authenticate(header.slice("Bearer ".length));
-    });
-    app.setErrorHandler((error, _request, reply) => {
-      if (error instanceof AppError) {
-        reply.code(error.status).send({
-          error: { code: error.code, message: error.message, details: error.details },
-        });
-        return;
-      }
-      reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-    });
-    const ctx = {
-      db: pool,
-      config,
-      events: { publish: async () => undefined },
-      clock: { now: () => new Date() },
-      ports: {
-        mdm: { getCustomer: async () => null },
-        audit: { record: async () => undefined },
-      } as unknown as Ports,
-    } as unknown as ModuleContext;
+    app = createTestApp({ service });
+    const ctx = createTestContext({ db: pool, config });
 
     const highLimit = () => new SlidingWindowRateLimiter({ limit: 1000, windowMs: 60_000 });
     registerPlatformRoutes(app, ctx, {
@@ -89,8 +49,7 @@ describeWithDb("current-user sessions", () => {
 
   afterAll(async () => {
     await app?.close();
-    await pool?.query(`delete from platform.app_user where tenant_id = $1`, [tenantId]);
-    await pool?.query(`delete from platform.tenant where id = $1`, [tenantId]);
+    await cleanupPlatformTenants(pool, [tenantId]);
     await pool?.end();
   });
 
@@ -103,10 +62,6 @@ describeWithDb("current-user sessions", () => {
       password: PASSWORD,
       roles: ["staff"],
     });
-  }
-
-  function auth(token: string) {
-    return { authorization: `Bearer ${token}` };
   }
 
   async function me(token: string) {
