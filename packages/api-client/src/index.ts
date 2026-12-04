@@ -167,6 +167,29 @@ export interface DriverWaybillDetail {
   pods: Pod[];
 }
 
+export interface ChangeRequest {
+  id: string;
+  entityType: "customer" | "item" | "carrier";
+  entityId: string;
+  changes: Record<string, unknown>;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  proposedBy: string;
+  reviewedBy: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface DispatchMessage {
+  id: string;
+  waybillNo: string;
+  body: string;
+  fromDriver: boolean;
+  senderUserId: string;
+  senderUsername: string;
+  createdAt: string;
+}
+
 export interface CustomerTeamUser {
   id: string;
   username: string;
@@ -782,6 +805,24 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         ),
     },
     mdm: {
+      listChangeRequests: (query: { status?: string } = {}) => {
+        const params = new URLSearchParams();
+        if (query.status) params.set("status", query.status);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: ChangeRequest[] }>(`/api/v1/mdm/change-requests${suffix}`);
+      },
+      createChangeRequest: (input: {
+        entityType: ChangeRequest["entityType"];
+        entityId: string;
+        changes: Record<string, unknown>;
+      }) => post<ChangeRequest>("/api/v1/mdm/change-requests", input),
+      approveChangeRequest: (id: string) =>
+        post<ChangeRequest>(`/api/v1/mdm/change-requests/${encodeURIComponent(id)}/approve`),
+      rejectChangeRequest: (id: string, input: { note?: string | null } = {}) =>
+        post<ChangeRequest>(
+          `/api/v1/mdm/change-requests/${encodeURIComponent(id)}/reject`,
+          input,
+        ),
       listCustomers: (query: { page?: number; pageSize?: number; q?: string } = {}) => {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
@@ -1041,12 +1082,30 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         request<Waybill>("PATCH", `/api/v1/waybills/${encodeURIComponent(waybillId)}/driver`, {
           driverUserId,
         }),
+      listMessages: (waybillNo: string) =>
+        get<{ items: DispatchMessage[] }>(
+          `/api/v1/waybills/${encodeURIComponent(waybillNo)}/messages`,
+        ),
+      sendMessage: (waybillNo: string, body: string) =>
+        post<DispatchMessage>(
+          `/api/v1/waybills/${encodeURIComponent(waybillNo)}/messages`,
+          { body },
+        ),
     },
     driverUsers: () => get<{ items: DriverUser[] }>("/api/v1/driver-users"),
     driver: {
       waybills: () => get<{ items: DriverWaybill[] }>("/api/v1/driver/waybills"),
       waybill: (waybillNo: string) =>
         get<DriverWaybillDetail>(`/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}`),
+      messages: (waybillNo: string) =>
+        get<{ items: DispatchMessage[] }>(
+          `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/messages`,
+        ),
+      sendMessage: (waybillNo: string, body: string) =>
+        post<DispatchMessage>(
+          `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/messages`,
+          { body },
+        ),
       addEvent: (waybillNo: string, input: Omit<CreateTrackingEventInput, "waybillNo">) =>
         post<TrackingEvent>(
           `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/events`,
