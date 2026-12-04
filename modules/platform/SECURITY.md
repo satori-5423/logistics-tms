@@ -36,6 +36,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/auth/logout` | Public, refresh token family revocation, per-IP window |
 | POST | `/api/v1/auth/password-reset/request` | Public, always 202, per-IP and per-email windows, hashed single-use token |
 | POST | `/api/v1/auth/password-reset/confirm` | Public, per-IP window, hashed single-use token |
+| POST | `/api/v1/auth/accept-invite` | Public, registration per-IP window, hashed single-use invite token |
 
 ### Authenticated, tenant scoped
 
@@ -85,6 +86,9 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
 | PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
+| GET | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, tokens/hashes omitted |
+| POST | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, inviteUrl non-production only |
+| DELETE | `/api/v1/platform/invites/:id` | `platform:admin`, caller tenant only, pending invites only |
 | GET | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/webhooks` | `platform:admin`, caller tenant only, public target enforced at dispatch |
 | PATCH | `/api/v1/platform/webhooks/:id` | `platform:admin`, caller tenant only |
@@ -309,6 +313,10 @@ tenant quotas.
   no email invitation, email verification or MFA requirement yet, and the last
   active admin guard prevents accidentally locking a customer out of team
   management.
+- User invites store only a SHA-256 token hash, expire after 7 days and are
+  single-use; non-production create responses expose `inviteUrl` for manual
+  delivery because no email provider is wired yet. Production relies on the
+  future delivery integration to transport the raw token.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

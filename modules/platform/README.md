@@ -118,6 +118,24 @@ any change that would leave no active customer admin return `409`. Customer API 
 they are not backed by a `platform.app_user` row. Mutations write `customer_user.create`, `customer_user.update` and
 `customer_user.deactivate` audit entries.
 
+### User invitations
+
+`platform:admin` accounts create, list and revoke internal user invitations. `POST /api/v1/platform/invites` accepts
+`{ email, roles }` where `roles` is a non-empty subset of `staff`, `warehouse`, `finance`, `admin` and `driver`; the
+email is normalized to lower case and the invite expires after 7 days. The raw high-entropy token is returned only
+once, as an `inviteUrl` (`/accept-invite?token=...`) in non-production environments; production responses omit it
+until email delivery is wired. Only the SHA-256 hash of the token is stored in `platform.user_invite`.
+`GET /api/v1/platform/invites` returns the caller tenant's latest 100 invites with
+`id/email/roles/status/expiresAt/createdAt/acceptedAt`, where status is `PENDING`, `ACCEPTED`, `REVOKED` or
+`EXPIRED`, and never returns tokens or hashes. `DELETE /api/v1/platform/invites/:id` revokes a pending invite and
+returns `409` for already accepted, revoked or expired invites; unknown or cross-tenant ids return `404`.
+
+`POST /api/v1/auth/accept-invite` is public, shares the registration per-IP limiter, and accepts
+`{ token, username, password }`. It validates the hashed one-time token atomically inside a transaction, creates the
+user with the invited email and roles using the existing scrypt password hash, and marks the invite accepted.
+Invalid, expired, revoked or already-used tokens share one `400` response; username or email conflicts return `409`
+without consuming the invite. Mutations write `invite.create`, `invite.revoke` and `invite.accept` audit entries.
+
 ### Driver users
 
 `GET /api/v1/driver-users` (`transport:write`) returns the active users with the `driver` role in the caller's tenant as

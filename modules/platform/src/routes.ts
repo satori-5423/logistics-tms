@@ -23,6 +23,7 @@ import { createApiKey, listApiKeys, revokeApiKey } from "./api-key-store.ts";
 import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "./totp.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
+import { registerInviteRoutes } from "./invite-routes.ts";
 
 const AUDIT_EXPORT_V2_MAX_ROWS = 10_000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -109,6 +110,8 @@ export function registerPlatformRoutes(
     deps.rateLimiters?.passwordResetEmail ?? defaults.passwordResetEmail;
   const passwordResetConfirmIpLimiter =
     deps.rateLimiters?.passwordResetConfirmIp ?? defaults.passwordResetConfirmIp;
+
+  registerInviteRoutes(app, ctx, { registerLimiter });
 
   app.post("/api/v1/auth/register", async (request, reply) => {
     assertAuthRateLimit(request, reply, registerLimiter.check(request.ip), "registration");
