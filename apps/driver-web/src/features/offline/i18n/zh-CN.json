@@ -1,0 +1,16 @@
+{
+  "offline": {
+    "offline": "离线",
+    "pending": "待同步 {{count}} 条",
+    "offlineHint": "恢复网络后将自动同步已排队的变更。",
+    "pendingHint": "在线后会自动同步这些变更。",
+    "retryNow": "立即重试",
+    "syncing": "同步中...",
+    "retry": "重试",
+    "remove": "移除",
+    "dismiss": "关闭",
+    "failedItem": "{{waybillNo}}（{{error}}）",
+    "syncedToast": "已同步 {{count}} 条排队项。",
+    "queuedNotice": "已离线保存，稍后会自动同步。"
+  }
+}

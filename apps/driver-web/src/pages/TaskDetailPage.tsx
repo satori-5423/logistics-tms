@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Chip, Divider, Stack, Typography } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "@logistics/i18n";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../components.tsx";
+import { useOfflineQueue } from "../features/offline/OfflineQueueContext.tsx";
 import EventReportDialog from "../features/tasks/EventReportDialog.tsx";
 import PodCaptureDialog from "../features/tasks/PodCaptureDialog.tsx";
 
@@ -19,6 +20,11 @@ export default function TaskDetailPage() {
   const [reporting, setReporting] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const { pendingCount, offline, syncNow } = useOfflineQueue();
+
+  useEffect(() => {
+    if (!offline) void syncNow();
+  }, [offline, syncNow]);
 
   const detail = useQuery({
     queryKey: ["driver", "waybill", waybillNo],
@@ -35,7 +41,10 @@ export default function TaskDetailPage() {
     <Page
       title={`${t("tasks.detailTitle")} ${waybill.waybillNo}`}
       actions={
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+          {pendingCount > 0 ? (
+            <Chip size="small" color="warning" label={t("offline.pending", { count: pendingCount })} />
+          ) : null}
           <Button variant="outlined" onClick={() => setReporting(true)}>
             {t("tasks.eventReport")}
           </Button>
@@ -153,10 +162,12 @@ export default function TaskDetailPage() {
         <EventReportDialog
           waybillNo={waybillNo}
           onClose={() => setReporting(false)}
-          onReported={() => {
+          onReported={(result) => {
             setReporting(false);
-            setNotice("tasks.eventReported");
-            void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+            setNotice(result === "queued" ? "offline.queuedNotice" : "tasks.eventReported");
+            if (result === "sent") {
+              void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+            }
           }}
         />
       ) : null}
@@ -165,10 +176,12 @@ export default function TaskDetailPage() {
         <PodCaptureDialog
           waybillNo={waybillNo}
           onClose={() => setCapturing(false)}
-          onCaptured={() => {
+          onCaptured={(result) => {
             setCapturing(false);
-            setNotice("tasks.podCaptured");
-            void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+            setNotice(result === "queued" ? "offline.queuedNotice" : "tasks.podCaptured");
+            if (result === "sent") {
+              void queryClient.invalidateQueries({ queryKey: ["driver", "waybill", waybillNo] });
+            }
           }}
         />
       ) : null}

@@ -12,8 +12,11 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { TrackingEventStatus } from "@logistics/contracts";
-import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
+import {
+  useOfflineQueue,
+  type DeliveryResult,
+} from "../offline/OfflineQueueContext.tsx";
 import {
   EVENT_STATUSES,
   eventFormProblem,
@@ -25,12 +28,12 @@ import {
 export interface EventReportDialogProps {
   waybillNo: string;
   onClose: () => void;
-  onReported: () => void;
+  onReported: (result: DeliveryResult) => void;
 }
 
 export default function EventReportDialog({ waybillNo, onClose, onReported }: EventReportDialogProps) {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { submitEvent } = useOfflineQueue();
   const [form, setForm] = useState<EventForm>(() => initialEventForm());
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -60,8 +63,8 @@ export default function EventReportDialog({ waybillNo, onClose, onReported }: Ev
     setSaving(true);
     setError(null);
     try {
-      await api.driver.addEvent(waybillNo, eventInput(form));
-      onReported();
+      const result = await submitEvent(waybillNo, eventInput(form));
+      onReported(result);
     } catch (value) {
       setError(value);
     } finally {

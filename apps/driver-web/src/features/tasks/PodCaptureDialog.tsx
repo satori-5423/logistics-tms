@@ -13,8 +13,11 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { PodKind } from "@logistics/contracts";
-import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
+import {
+  useOfflineQueue,
+  type DeliveryResult,
+} from "../offline/OfflineQueueContext.tsx";
 import {
   EMPTY_POD_FORM,
   POD_KINDS,
@@ -27,12 +30,12 @@ import {
 export interface PodCaptureDialogProps {
   waybillNo: string;
   onClose: () => void;
-  onCaptured: () => void;
+  onCaptured: (result: DeliveryResult) => void;
 }
 
 export default function PodCaptureDialog({ waybillNo, onClose, onCaptured }: PodCaptureDialogProps) {
   const { t, i18n } = useTranslation();
-  const { api } = useAuth();
+  const { submitPod } = useOfflineQueue();
   const fileInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<PodForm>(EMPTY_POD_FORM);
   const [file, setFile] = useState<File | null>(null);
@@ -75,8 +78,8 @@ export default function PodCaptureDialog({ waybillNo, onClose, onCaptured }: Pod
     setSaving(true);
     setError(null);
     try {
-      await api.driver.uploadPod(waybillNo, podInput(file!, form));
-      onCaptured();
+      const result = await submitPod(waybillNo, podInput(file!, form));
+      onCaptured(result);
     } catch (value) {
       setError(value);
     } finally {

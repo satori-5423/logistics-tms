@@ -1,4 +1,4 @@
-import { IconButton, Stack, Tooltip } from "@mui/material";
+import { Chip, IconButton, Stack, Tooltip } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../components.tsx";
+import { useOfflineQueue } from "../features/offline/OfflineQueueContext.tsx";
 import PullToRefresh from "../features/tasks/PullToRefresh.tsx";
 import TaskCard from "../features/tasks/TaskCard.tsx";
 
@@ -13,6 +14,7 @@ export default function TasksPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
   const navigate = useNavigate();
+  const { pendingCount, syncNow } = useOfflineQueue();
 
   const tasks = useQuery({
     queryKey: ["driver", "waybills"],
@@ -21,19 +23,29 @@ export default function TasksPage() {
 
   const items = tasks.data?.items ?? [];
 
+  function refresh() {
+    void syncNow();
+    void tasks.refetch();
+  }
+
   return (
     <Page
       title={t("tasks.title")}
       subtitle={t("tasks.subtitle")}
       actions={
-        <Tooltip title={t("tasks.refresh")}>
-          <IconButton aria-label={t("tasks.refresh")} onClick={() => void tasks.refetch()}>
-            <RefreshIcon />
-          </IconButton>
-        </Tooltip>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {pendingCount > 0 ? (
+            <Chip size="small" color="warning" label={t("offline.pending", { count: pendingCount })} />
+          ) : null}
+          <Tooltip title={t("tasks.refresh")}>
+            <IconButton aria-label={t("tasks.refresh")} onClick={refresh}>
+              <RefreshIcon />
+            </IconButton>
+          </Tooltip>
+        </Stack>
       }
     >
-      <PullToRefresh onRefresh={() => void tasks.refetch()}>
+      <PullToRefresh onRefresh={refresh}>
         {tasks.isLoading ? (
           <LoadingBlock />
         ) : tasks.isError ? (

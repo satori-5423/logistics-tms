@@ -8,6 +8,7 @@ import { theme, uiKitResources } from "@logistics/ui-kit";
 import { createI18n, mergeLocaleBundles } from "@logistics/i18n";
 import { AuthProvider } from "./auth.tsx";
 import { router } from "./router.tsx";
+import { OfflineQueueProvider } from "./features/offline/OfflineQueueContext.tsx";
 
 const featureCatalogs = import.meta.glob("./features/*/i18n/*.json", { eager: true });
 const uiKitCatalogs = Object.fromEntries(
@@ -32,7 +33,9 @@ createRoot(document.getElementById("root")!).render(
         <CssBaseline />
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <RouterProvider router={router} />
+            <OfflineQueueProvider>
+              <RouterProvider router={router} />
+            </OfflineQueueProvider>
           </AuthProvider>
         </QueryClientProvider>
       </ThemeProvider>

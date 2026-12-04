@@ -39,6 +39,29 @@ src/
 - All strings are translated in `features/*/i18n/{en,zh-CN,ja}.json`; layouts target a 390px
   viewport first.
 
+## Offline queue
+
+Event reports and POD uploads are stored in an IndexedDB queue (`features/offline/`) when the
+browser reports offline or the request fails with a network error, 408/429 or 5xx. Other 4xx
+responses stay visible as form errors and are never queued. The storage adapter is replaceable
+(`OfflineQueueStorage`, with a memory implementation for tests); each item keeps id, creation
+time, attempts, status (`pending`/`failed`), last error and payload.
+
+Queue items carry an `owner` (`tenantId:userId`). The provider only loads, shows and syncs the
+signed-in principal's items and reloads when the account changes, so user A's pending actions
+stay hidden from user B and reappear (still pending) when A signs back in.
+
+The queue syncs FIFO on app start, on the browser `online` event, from the Retry now button,
+on task-list refresh and when opening a task detail. Sync is single-flight: concurrent callers
+share one run. Network/5xx errors stop the current round and keep items pending; permanent 4xx
+errors mark the item failed so it can be retried or removed from the banner. Successful items
+are removed and invalidate driver queries. The shell shows an offline/pending banner, a
+pending count on task list/detail, a sync confirmation, and the list of failed items.
+
+Known limitation: driver event and POD endpoints have no idempotency keys. If the server applied
+a request but the response was lost, retrying from the queue can create a duplicate event or
+POD. The queue orders requests and keeps attempts, but it cannot deduplicate server-side.
+
 ## Commands
 
 ```sh

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AppShell, type NavItem } from "@logistics/ui-kit";
 import { isPublicAuthPath, shouldRedirectToLogin, useAuth } from "./auth.tsx";
 import { LoadingBlock } from "./components.tsx";
+import OfflineBanner from "./features/offline/OfflineBanner.tsx";
 import LoginPage from "./pages/LoginPage.tsx";
 import TasksPage from "./pages/TasksPage.tsx";
 import TaskDetailPage from "./pages/TaskDetailPage.tsx";
@@ -46,6 +47,7 @@ function Shell() {
       menuLabel={t("nav.tasks")}
       onLogout={logout}
     >
+      <OfflineBanner />
       <Outlet />
     </AppShell>
   );

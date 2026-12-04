@@ -1,0 +1,16 @@
+{
+  "offline": {
+    "offline": "Offline",
+    "pending": "{{count}} pending",
+    "offlineHint": "Queued changes will sync automatically when you are back online.",
+    "pendingHint": "These changes will sync automatically when online.",
+    "retryNow": "Retry now",
+    "syncing": "Syncing...",
+    "retry": "Retry",
+    "remove": "Remove",
+    "dismiss": "Dismiss",
+    "failedItem": "{{waybillNo}} ({{error}})",
+    "syncedToast": "Synced {{count}} queued item(s).",
+    "queuedNotice": "Saved offline. It will sync automatically."
+  }
+}
