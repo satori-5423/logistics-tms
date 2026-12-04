@@ -15,7 +15,7 @@ import {
 } from "@logistics/ui-kit";
 import { hasPermission, isPublicAuthPath, shouldRedirectToLogin, useAuth } from "./auth.tsx";
 import { ErrorBlock, LoadingBlock } from "./components.tsx";
-import LoginPage, { ForgotPasswordPage, ResetPasswordPage } from "./pages/LoginPage.tsx";
+import LoginPage, { AcceptInvitePage, ForgotPasswordPage, ResetPasswordPage } from "./pages/LoginPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
 import StockPage from "./pages/StockPage.tsx";
@@ -83,6 +83,7 @@ function Shell() {
   if (!ready) return <LoadingBlock height={400} />;
   if (!principal) {
     if (!isPublicAuth) return <LoadingBlock height={400} />;
+    if (pathname === "/accept-invite") return <AcceptInvitePage />;
     if (pathname === "/forgot-password") return <ForgotPasswordPage />;
     if (pathname === "/reset-password") return <ResetPasswordPage />;
     return <LoginPage />;
@@ -243,6 +244,11 @@ const dashboardRoute = createRoute({
 });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
+const acceptInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accept-invite",
+  component: AcceptInvitePage,
+});
 const forgotPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/forgot-password",
@@ -289,6 +295,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  acceptInviteRoute,
   forgotPasswordRoute,
   resetPasswordRoute,
   dashboardRoute,

@@ -40,7 +40,16 @@
     "resetSuccess": "密码已更新，现在可以登录了。",
     "resetFailed": "密码重置失败，链接可能已过期。",
     "backToLogin": "返回登录",
-    "missingResetToken": "重置链接无效或不完整。"
+    "missingResetToken": "重置链接无效或不完整。",
+    "acceptInviteTitle": "接受邀请",
+    "acceptInviteHint": "设置用户名和密码以激活账号。",
+    "acceptInviteSubmit": "激活账号",
+    "acceptInviteSuccess": "账号已激活，现在可以登录了。",
+    "inviteInvalid": "邀请无效或已过期。",
+    "inviteConflict": "用户名或邮箱已被使用。",
+    "inviteLinkInvalid": "邀请链接无效或不完整。",
+    "inviteUsernameInvalid": "用户名需为 3-32 位字母、数字、点、短横线或下划线。",
+    "acceptInviteFailed": "账号激活失败，请重试。"
   },
   "dataGrid": {
     "rowsPerPage": "每页行数",

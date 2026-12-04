@@ -40,7 +40,16 @@
     "resetSuccess": "パスワードを更新しました。ログインできます。",
     "resetFailed": "パスワードをリセットできませんでした。リンクの有効期限が切れている可能性があります。",
     "backToLogin": "ログインに戻る",
-    "missingResetToken": "リセットリンクが無効か不完全です。"
+    "missingResetToken": "リセットリンクが無効か不完全です。",
+    "acceptInviteTitle": "招待を承諾",
+    "acceptInviteHint": "ユーザー名とパスワードを設定してアカウントを有効化します。",
+    "acceptInviteSubmit": "アカウントを有効化",
+    "acceptInviteSuccess": "アカウントが有効になりました。ログインできます。",
+    "inviteInvalid": "この招待は無効か期限切れです。",
+    "inviteConflict": "そのユーザー名またはメールアドレスは既に使用されています。",
+    "inviteLinkInvalid": "招待リンクが無効か不完全です。",
+    "inviteUsernameInvalid": "ユーザー名は英数字・ドット・ハイフン・アンダースコアで 3〜32 文字にしてください。",
+    "acceptInviteFailed": "アカウントを有効化できませんでした。もう一度お試しください。"
   },
   "dataGrid": {
     "rowsPerPage": "ページあたりの行数",

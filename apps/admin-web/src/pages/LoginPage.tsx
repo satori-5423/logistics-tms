@@ -14,10 +14,48 @@ export function loginErrorMessage(error: unknown, t: Translate): string {
   return t("auth.loginFailed");
 }
 
+export interface AcceptInviteInputState {
+  token: string | null;
+  username: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export function validateAcceptInviteInput(
+  input: AcceptInviteInputState,
+  t: Translate,
+): string | null {
+  if (!input.token) return t("auth.inviteLinkInvalid");
+  if (
+    input.username.length < 3 ||
+    input.username.length > 32 ||
+    !/^[a-zA-Z0-9_.-]+$/.test(input.username)
+  ) {
+    return t("auth.inviteUsernameInvalid");
+  }
+  if (input.password.length < 8) return t("auth.passwordTooShort");
+  if (input.password !== input.confirmPassword) return t("auth.passwordMismatch");
+  return null;
+}
+
+export function acceptInviteErrorMessage(error: unknown, t: Translate): string {
+  if (error instanceof ApiError) {
+    if (error.status === 403 || error.status === 429) return t("auth.tooManyAttempts");
+    if (error.status === 409 || error.code === "CONFLICT") return t("auth.inviteConflict");
+    if (error.code === "VALIDATION_FAILED") return t("auth.inviteInvalid");
+  }
+  return t("auth.acceptInviteFailed");
+}
+
 function resetTokenFromLocation(): string | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   return params.get("resetToken") ?? params.get("token");
+}
+
+function inviteTokenFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("token");
 }
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
@@ -233,6 +271,100 @@ export function ResetPasswordPage() {
           ) : (
             <Button type="submit" variant="contained" size="large" disabled={busy || !resetToken}>
               {t("auth.resetPassword")}
+            </Button>
+          )}
+          <MuiLink component={Link} to="/login" variant="body2">
+            {t("auth.backToLogin")}
+          </MuiLink>
+        </Stack>
+      </form>
+    </AuthFrame>
+  );
+}
+
+export function AcceptInvitePage() {
+  const { t } = useTranslation();
+  const { api } = useAuth();
+  const navigate = useNavigate();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const token = inviteTokenFromLocation();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const validation = validateAcceptInviteInput(
+      { token, username, password, confirmPassword },
+      t,
+    );
+    if (validation) {
+      setError(validation);
+      return;
+    }
+    if (!token) return;
+    setBusy(true);
+    try {
+      await api.auth.acceptInvite({ token, username, password });
+      setSuccess(true);
+    } catch (cause) {
+      setError(acceptInviteErrorMessage(cause, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthFrame title={t("auth.acceptInviteTitle")} subtitle={t("auth.acceptInviteHint")}>
+      <form onSubmit={submit}>
+        <Stack spacing={2}>
+          {!token ? <Alert severity="warning">{t("auth.inviteLinkInvalid")}</Alert> : null}
+          {success ? <Alert severity="success">{t("auth.acceptInviteSuccess")}</Alert> : null}
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          <TextField
+            label={t("auth.username")}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoFocus
+            autoComplete="username"
+            required
+            fullWidth
+            disabled={success || !token}
+          />
+          <TextField
+            label={t("auth.newPassword")}
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            required
+            fullWidth
+            disabled={success || !token}
+          />
+          <TextField
+            label={t("auth.confirmPassword")}
+            type="password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            autoComplete="new-password"
+            required
+            fullWidth
+            disabled={success || !token}
+          />
+          {success ? (
+            <Button
+              variant="contained"
+              size="large"
+              onClick={() => void navigate({ to: "/login", search: {}, replace: true })}
+            >
+              {t("auth.backToLogin")}
+            </Button>
+          ) : (
+            <Button type="submit" variant="contained" size="large" disabled={busy || !token}>
+              {t("auth.acceptInviteSubmit")}
             </Button>
           )}
           <MuiLink component={Link} to="/login" variant="body2">

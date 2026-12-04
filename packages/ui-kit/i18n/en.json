@@ -40,7 +40,16 @@
     "resetSuccess": "Password updated. You can sign in now.",
     "resetFailed": "Could not reset the password. The link may have expired.",
     "backToLogin": "Back to sign in",
-    "missingResetToken": "This reset link is invalid or incomplete."
+    "missingResetToken": "This reset link is invalid or incomplete.",
+    "acceptInviteTitle": "Accept invitation",
+    "acceptInviteHint": "Choose a username and password to activate your account.",
+    "acceptInviteSubmit": "Activate account",
+    "acceptInviteSuccess": "Your account is active. You can sign in now.",
+    "inviteInvalid": "This invitation is invalid or has expired.",
+    "inviteConflict": "That username or email is already in use.",
+    "inviteLinkInvalid": "This invitation link is invalid or incomplete.",
+    "inviteUsernameInvalid": "Username must be 3-32 letters, digits, dot, dash or underscore.",
+    "acceptInviteFailed": "Could not activate the account. Please try again."
   },
   "dataGrid": {
     "rowsPerPage": "Rows per page",
