@@ -9,6 +9,7 @@ import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { waybillDrawerZIndex } from "./bol.ts";
 import CarrierScorecardSection from "./CarrierScorecardSection.tsx";
+import DispatchMessagesSection from "./DispatchMessagesSection.tsx";
 import DriverAssignmentSection from "./DriverAssignmentSection.tsx";
 import { isForbidden } from "./errors.ts";
 import PodSection from "./PodSection.tsx";
@@ -105,6 +106,8 @@ export default function WaybillDetailDrawer({
             </Stack>
 
             <DriverAssignmentSection waybill={waybill} />
+
+            <DispatchMessagesSection waybillNo={waybill.waybillNo} />
 
             <Divider sx={{ my: 2.5 }} />
 
