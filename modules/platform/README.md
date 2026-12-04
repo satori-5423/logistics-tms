@@ -208,6 +208,17 @@ returns the updated settings. Names must be non-empty, timezones must be accepte
 must be three uppercase letters, and locale must be `en`, `zh-CN` or `ja`. Updates write a `tenant.settings.update`
 audit entry for the caller tenant.
 
+### Tenant data export
+
+`GET /api/v1/platform/tenants/current/export` (`platform:admin`) returns a JSON archive as an attachment
+(`tenant-export-<slug>.json`). It contains `version: 1`, `exportedAt`, the tenant profile
+(`id/slug/name/timezone/currency/locale`), users (`id/username/email/active/customerId/customerStatus/roles/createdAt`),
+invites with computed status (`id/email/roles/status/expiresAt/createdAt/acceptedAt`), API key metadata
+(`id/name/prefix/customerId/roles/createdAt/lastUsedAt/revokedAt`), the tenant's feature-flag override rows, its quota,
+and the latest 5000 audit log entries (`id/actorUserId/action/entity/entityId/data/createdAt`, newest first). Password
+hashes, invite token hashes and API key secret hashes are never included. The response is strictly scoped to the
+caller's tenant and writes a `tenant.export` audit entry with `exportedAt` and section counts.
+
 ### Webhooks
 
 `platform:admin` accounts manage tenant-scoped webhook subscriptions with `GET/POST /api/v1/platform/webhooks`,

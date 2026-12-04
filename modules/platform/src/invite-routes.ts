@@ -38,7 +38,7 @@ const AcceptInviteInput = z.object({
   password: z.string().min(8).max(200),
 });
 
-interface InviteRow {
+export interface InviteRow {
   id: string;
   tenant_id: string;
   email: string;
@@ -65,7 +65,7 @@ function hashInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function mapInvite(row: InviteRow, now: Date) {
+export function mapInvite(row: InviteRow, now: Date) {
   const expiresAt = row.expires_at instanceof Date ? row.expires_at : new Date(String(row.expires_at));
   const status =
     row.accepted_at != null

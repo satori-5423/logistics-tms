@@ -90,6 +90,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
 | PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
+| GET | `/api/v1/platform/tenants/current/export` | `platform:admin`, caller tenant only, JSON attachment, hashes/keys omitted |
 | GET | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, tokens/hashes omitted |
 | POST | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, inviteUrl non-production only |
 | DELETE | `/api/v1/platform/invites/:id` | `platform:admin`, caller tenant only, pending invites only |
