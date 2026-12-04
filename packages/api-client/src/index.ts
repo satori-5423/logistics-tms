@@ -520,6 +520,19 @@ export interface PlatformUser {
   createdAt: string;
 }
 
+export type InviteStatus = "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+
+export interface UserInvite {
+  id: string;
+  email: string;
+  roles: string[];
+  status: InviteStatus;
+  expiresAt: string;
+  createdAt: string;
+  acceptedAt: string | null;
+  inviteUrl?: string;
+}
+
 export interface TenantSettings {
   id: string;
   slug: string;
@@ -649,6 +662,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<{ ok: true }>("/api/v1/auth/password-reset/request", { email }),
       confirmPasswordReset: (token: string, password: string) =>
         post<{ ok: true }>("/api/v1/auth/password-reset/confirm", { token, password }),
+      acceptInvite: (input: { token: string; username: string; password: string }) =>
+        post<{ ok: true }>("/api/v1/auth/accept-invite", input),
       me: () =>
         get<{
           principal: Principal;
@@ -730,6 +745,11 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<{ ok: boolean }>(`/api/v1/platform/users/${encodeURIComponent(userId)}/bind-customer`, input),
       setUserRoles: (userId: string, roles: string[]) =>
         post<{ ok: boolean }>(`/api/v1/platform/users/${encodeURIComponent(userId)}/roles`, { roles }),
+      listInvites: () => get<{ items: UserInvite[] }>("/api/v1/platform/invites"),
+      createInvite: (input: { email: string; roles: string[] }) =>
+        post<UserInvite>("/api/v1/platform/invites", input),
+      revokeInvite: (id: string) =>
+        request<{ ok: true }>("DELETE", `/api/v1/platform/invites/${encodeURIComponent(id)}`),
       listAuditLogs: (query: {
         action?: string;
         entity?: string;
