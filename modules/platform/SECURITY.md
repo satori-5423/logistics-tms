@@ -61,6 +61,10 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | PATCH | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
 | DELETE | `/api/v1/customer/users/:id` | `auth`, bound customer admin, target checked in caller customer |
 | GET | `/api/v1/driver-users` | `transport:write`, caller tenant only, active driver-role users |
+| GET | `/api/v1/driver/waybills/:waybillNo/messages` | `driver:read`, assigned driver only, uniform 404 |
+| POST | `/api/v1/driver/waybills/:waybillNo/messages` | `driver:write`, assigned driver only, uniform 404 |
+| GET | `/api/v1/waybills/:waybillNo/messages` | `transport:read`, caller tenant waybill only |
+| POST | `/api/v1/waybills/:waybillNo/messages` | `transport:write`, caller tenant waybill only |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |

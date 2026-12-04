@@ -143,6 +143,18 @@ without consuming the invite. Mutations write `invite.create`, `invite.revoke` a
 never returns password hashes or other sensitive fields. Inactive users, non-driver users and other tenants are
 excluded.
 
+### Dispatch messages
+
+Drivers and dispatch exchange waybill-scoped plain-text messages. Driver routes require `driver:read` /
+`driver:write` and check `ctx.ports.transport.getDriverUserId(tenantId, waybillNo)` against the caller's user id;
+missing capability, unknown waybill, unassigned waybill and waybills assigned to another driver all return the same
+`404`. Dispatch routes require `transport:read` / `transport:write` and verify `getByWaybillNo` for the caller's
+tenant. `GET /api/v1/driver/waybills/:waybillNo/messages` and `GET /api/v1/waybills/:waybillNo/messages` return
+`{ items }` ordered by `created_at`, then `id`; `POST` accepts `{ body }` (trimmed 1..1000 characters), records
+`fromDriver` from the route side and returns `201`. Each message is
+`{ id, waybillNo, body, fromDriver, senderUserId, senderUsername, createdAt }`; the username is looked up in
+`platform.app_user` and falls back to the sender id when the user is missing.
+
 ### In-app notifications
 
 `GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH
