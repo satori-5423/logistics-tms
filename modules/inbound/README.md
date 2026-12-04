@@ -280,6 +280,28 @@ records `counted - current qty_on_hand`, so receipts or allocations after the
 snapshot are not applied twice. `cancel` works before completion and is idempotent;
 repeating submit/approve or editing after cancel returns `409`.
 
+## Labor shifts and hours
+
+`inbound.labor_shift` records warehouse worker shifts; `ended_at = null` means
+the shift is still open. Routes (`warehouse:read`/`warehouse:write`):
+
+- `POST /api/v1/inbound/labor-shifts` - body
+  `{ warehouseId, workerName, role?, startedAt, endedAt?, note? }`
+- `GET /api/v1/inbound/labor-shifts?warehouseId=&from=&to=` - shifts
+  intersecting the optional window, newest first
+- `PATCH /api/v1/inbound/labor-shifts/:id` - update `endedAt`/`role`/`note`;
+  `endedAt: null` reopens the shift
+- `DELETE /api/v1/inbound/labor-shifts/:id`
+- `GET /api/v1/inbound/labor-hours?warehouseId=&from=&to=&groupBy=worker|role`
+
+Creation/update validates the warehouse through `MdmPort` and rejects a shift
+that overlaps another shift for the same worker in the tenant (open-ended shifts
+overlap anything that starts before they end). Overlap checks run under a
+per-worker advisory lock. `labor-hours` only includes closed shifts whose
+`started_at` falls inside the required `[from, to]` window and returns
+`{ key, seconds, hours }`, with `hours` rounded to 2 decimals and sorted by hours
+descending then key. Day windows are inclusive and all queries are tenant scoped.
+
 ## Batch traceability
 
 `inbound.batch_movement` records a signed movement for every operation that
@@ -431,6 +453,7 @@ because no other module consumes dock appointments yet.
 - `src/putaway.test.ts` - item zone and suggestion query validation (no database).
 - `src/item-abc.test.ts` - ABC query validation (no database).
 - `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
+- `src/labor.test.ts` - labor shift and hours payload validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -473,6 +496,9 @@ because no other module consumes dock appointments yet.
 - `src/warehouse-flow.integration.test.ts` - daily inbound/outbound grouping,
   net quantities, warehouse filter, weighted dwell, tenant isolation and
   validation.
+- `src/labor.integration.test.ts` - shift CRUD, overlap conflicts, open shifts,
+  window/warehouse filters, worker/role hour aggregation, tenant isolation and
+  permissions.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant
   isolation and permissions.

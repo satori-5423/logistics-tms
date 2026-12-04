@@ -14,6 +14,7 @@ import { registerAllocationPolicyRoutes } from "./routes/allocation-policy.ts";
 import { registerReplenishmentRoutes } from "./routes/replenishment.ts";
 import { registerAsnRoutes } from "./routes/asns.ts";
 import { registerDockAppointmentRoutes } from "./routes/dock-appointments.ts";
+import { registerLaborRoutes } from "./routes/labor.ts";
 
 export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   registerStockRoutes(app, ctx);
@@ -30,4 +31,5 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   registerReplenishmentRoutes(app, ctx);
   registerAsnRoutes(app, ctx);
   registerDockAppointmentRoutes(app, ctx);
+  registerLaborRoutes(app, ctx);
 }
