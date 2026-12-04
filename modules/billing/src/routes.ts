@@ -7,6 +7,7 @@ import { registerCostAllocationRoutes } from "./routes/cost-allocation.ts";
 import { registerCustomerRoutes } from "./routes/customer.ts";
 import { registerDisputeRoutes } from "./routes/disputes.ts";
 import { registerDunningRoutes } from "./routes/dunning.ts";
+import { registerFxRateRoutes } from "./routes/fx-rates.ts";
 import { registerInvoiceRoutes } from "./routes/invoices.ts";
 import { registerMarginRoutes } from "./routes/margins.ts";
 import { registerRateCardRoutes } from "./routes/rate-cards.ts";
@@ -25,6 +26,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   registerDisputeRoutes(app, ctx);
   registerCostAllocationRoutes(app, ctx);
   registerDunningRoutes(app, ctx);
+  registerFxRateRoutes(app, ctx);
   registerTaxRoutes(app, ctx);
   registerSurchargeRoutes(app, ctx);
   registerStatementScheduleRoutes(app, ctx);

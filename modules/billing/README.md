@@ -24,6 +24,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.cost_allocation_rule` | Named basis (weight/volume/pieces) used to split shared costs |
 | `billing.dunning_policy` | Overdue-age threshold and suggested collection action |
 | `billing.tax_rate` | Tenant tax rate with country/region scope and effective window |
+| `billing.fx_rate` | Daily directional FX rate per tenant and currency pair |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -358,6 +359,31 @@ The same aggregate is exposed as the optional
 `BillingPort.customerOutstanding(tenantId, customerId)` port so order credit
 checks can read it without calling HTTP.
 
+## FX rates
+
+`billing.fx_rate` stores directional daily rates (`base_currency`, `quote_currency`,
+`rate numeric(18,8)`, `effective_date`) unique per tenant and date. Stage 1 only
+stores rates and offers conversion; applying them to statements and invoices is
+stage 2.
+
+- `GET /api/v1/billing/fx-rates?base=&quote=&from=&to=` requires `billing:read`
+  and returns `{ items }` ordered by `effectiveDate` descending, then base and
+  quote. `rate` is returned as decimal text preserving 8 fractional digits.
+- `PUT /api/v1/billing/fx-rates` requires `billing:write` and upserts by
+  `(baseCurrency, quoteCurrency, effectiveDate)`. Currency codes are 3 letters
+  and normalized to uppercase, base and quote must differ, rate must be finite,
+  positive, fit `numeric(18,8)` and have at most 8 decimal places, and the date
+  must be a real `YYYY-MM-DD`. Each upsert writes an `fx_rate.upsert` audit entry
+  with currencies, date and rate.
+- `GET /api/v1/billing/fx-rates/convert?from=&to=&amount=&asOf=` requires
+  `billing:read`. `amount` is a safe integer in minor units. Same-currency
+  conversions return the original amount with rate `1`; otherwise the latest
+  rate with `effective_date <= asOf` is used and `converted = Math.round(amount
+  * rate)`. Missing rates return `404`. `asOf` defaults to today UTC.
+
+Stage 1 does not derive inverse rates and does not net balances across
+currencies. Requests are tenant-scoped.
+
 ## Tax rates
 
 Tax rates are tenant-scoped, named uniquely, and hold a rate in basis points
@@ -468,6 +494,9 @@ revenue is zero).
 | POST | `/api/v1/customer/quotes/pdf` | bound customer account | Customer freight quote PDF |
 | GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
 | GET | `/api/v1/billing/customers/:customerId/outstanding` | `billing:read` | Issued invoice totals by currency for one customer |
+| GET | `/api/v1/billing/fx-rates` | `billing:read` | List daily FX rates |
+| PUT | `/api/v1/billing/fx-rates` | `billing:write` | Upsert a daily FX rate |
+| GET | `/api/v1/billing/fx-rates/convert` | `billing:read` | Convert an amount using the latest FX rate |
 | GET | `/api/v1/billing/carrier-reconciliation` | `billing:read` | Freight vs carrier cost by waybill |
 | GET | `/api/v1/billing/budgets` | `billing:read` | List budgets |
 | POST | `/api/v1/billing/budgets` | `billing:write` | Create a budget |
@@ -556,6 +585,8 @@ statement generation/locking and invoicing are staff-only.
   statements without invoices, default date and permissions.
 - `src/customer-outstanding.integration.test.ts`: per-currency invoice totals,
   tenant/customer isolation, empty results and route permissions.
+- `src/fx-rates.integration.test.ts`: FX upsert precision/audit, list filters,
+  validation, conversion date handling, tenant isolation and permissions.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
   currency, validation, 404 and permissions.
 - `src/surcharge-routes.integration.test.ts`: rule create/list/archive,

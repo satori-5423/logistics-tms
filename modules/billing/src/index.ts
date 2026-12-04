@@ -50,6 +50,16 @@ export {
   type CarrierReconciliationTotal,
 } from "./carrier-reconciliation-service.ts";
 export {
+  FxRateService,
+  isValidDateOnly,
+  normalizeCurrency,
+  type ConvertFxInput,
+  type FxConversion,
+  type FxRate,
+  type FxRateFilter,
+  type UpsertFxRateInput,
+} from "./fx-rate-service.ts";
+export {
   SurchargeService,
   type CreateSurchargeRuleInput,
   type SurchargeKind,

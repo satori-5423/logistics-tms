@@ -75,6 +75,7 @@ export type BillingTestTable =
   | "credit_note"
   | "dispute"
   | "dunning_policy"
+  | "fx_rate"
   | "index_rate"
   | "invoice"
   | "margin_daily"
