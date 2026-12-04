@@ -2,9 +2,9 @@
 
 Owns customers, customer contacts and credit limits, warehouses, carriers, carrier
 rates, carrier contracts, carrier qualifications, service areas, holidays, addresses,
-vehicle types, drivers, items, item packaging and item attachments in schema `mdm`.
-Other modules store master-data ids only and read records through `MdmPort`; they
-never query `mdm.*` tables.
+vehicle types, drivers, items, item packaging, item attachments and change requests in
+schema `mdm`. Other modules store master-data ids only and read records through
+`MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -21,6 +21,10 @@ never query `mdm.*` tables.
 | POST | `/api/v1/mdm/customers/:id/contacts` | `mdm:write` | Create a customer contact |
 | PATCH | `/api/v1/mdm/customers/:id/contacts/:contactId` | `mdm:write` | Update a customer contact |
 | DELETE | `/api/v1/mdm/customers/:id/contacts/:contactId` | `mdm:write` | Delete a customer contact |
+| POST | `/api/v1/mdm/change-requests` | `mdm:write` | Propose a customer/item/carrier change |
+| GET | `/api/v1/mdm/change-requests` | `mdm:read` | List change requests with optional status filter |
+| POST | `/api/v1/mdm/change-requests/:id/approve` | `platform:admin` | Approve and apply a pending change request |
+| POST | `/api/v1/mdm/change-requests/:id/reject` | `platform:admin` | Reject a pending change request |
 | GET | `/api/v1/mdm/warehouses` | `mdm:read` | List warehouses |
 | POST | `/api/v1/mdm/warehouses` | `mdm:write` | Create a warehouse |
 | PATCH | `/api/v1/mdm/warehouses/:id` | `mdm:write` | Update warehouse fields |
@@ -86,6 +90,40 @@ never query `mdm.*` tables.
   returns `CONFLICT` (409).
 - Successful updates write an audit entry through `ctx.ports.audit` with action
   `<entity>.update` and the changed field names.
+
+## Change request approval flow
+
+`mdm.change_request` stores pending changes for customers, items and carriers. A
+proposal is validated against the existing update schemas and an explicit field
+whitelist:
+
+- customer: `name`, `contactName`, `contactPhone`, `email`, `city`
+- item: `name`, `unit`, `weightKg`, `volumeM3`, `batchTracked`, `expiryTracked`
+- carrier: `name`, `serviceLevel`
+
+Unknown, empty or disallowed fields (for example `code` / `sku`) return
+`VALIDATION_FAILED` (400). The target entity must exist in the caller's tenant
+(otherwise 404). Proposals are created as `PENDING` by callers with `mdm:write`; the
+`change_request.create` audit entry records only entity ids and field names, never the
+proposed values.
+
+`GET /api/v1/mdm/change-requests` requires `mdm:read` and accepts an optional
+`status=PENDING|APPROVED|REJECTED` filter; results are ordered newest first.
+
+Approval and rejection require `platform:admin`:
+
+- `POST /:id/approve` runs in a transaction, locks the request with `FOR UPDATE`,
+  re-checks that it is still `PENDING`, validates the stored changes again and
+  re-checks the target entity. It applies the fields through the same repository
+  update methods as the direct PATCH endpoints, marks the request `APPROVED`, and sets
+  `reviewedBy` / `reviewedAt`. It writes both the entity `<type>.update` audit entry
+  and `change_request.approve`. A non-pending request returns 409; a missing entity
+  returns 404 and leaves the request pending.
+- `POST /:id/reject` accepts optional `{ note? }`, locks the request the same way,
+  marks it `REJECTED` with reviewer metadata, and never modifies the entity.
+
+All requests are tenant-scoped: cross-tenant requests return 404. A second approval or
+rejection (including concurrent attempts) returns 409.
 
 ## Duplicate customer detection
 
@@ -340,13 +378,12 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0013_holiday.sql` creates `mdm.holiday`, its region/date uniqueness and date index.
 - `0014_item_attachment.sql` creates `mdm.item_attachment`, its item/file uniqueness and item index.
 - `0015_customer_credit_limit.sql` adds customer credit limit/currency columns and constraints.
+- `0016_change_request.sql` creates `mdm.change_request`, its non-empty JSON constraint, status index and status/entity checks.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, change-request, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including change requests, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
-- `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
-  `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
-  random tenant and cleans up afterwards.
+- Integration tests cover change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

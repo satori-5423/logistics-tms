@@ -3,6 +3,7 @@ export {
   MdmRepository,
   mapAddress,
   mapCarrier,
+  mapChangeRequest,
   mapCarrierContract,
   mapCarrierQualification,
   mapCarrierRate,

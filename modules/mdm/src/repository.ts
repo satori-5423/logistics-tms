@@ -19,6 +19,9 @@ import type {
   CreateServiceAreaInput,
   CreateItemAttachmentInput,
   CreateItemPackageInput,
+  ChangeRequest,
+  ChangeRequestStatus,
+  CreateChangeRequestInput,
   CustomerContact,
   CustomerCreditLimit,
   Driver,
@@ -365,6 +368,25 @@ export function mapCustomerCreditLimit(row: Record<string, unknown>): CustomerCr
   return {
     creditLimit: row["credit_limit"] == null ? null : Number(row["credit_limit"]),
     currency: String(row["credit_currency"]),
+  };
+}
+
+export function mapChangeRequest(row: Record<string, unknown>): ChangeRequest {
+  const rawChanges = row["changes"];
+  return {
+    id: String(row["id"]),
+    entityType: String(row["entity_type"]) as ChangeRequest["entityType"],
+    entityId: String(row["entity_id"]),
+    changes:
+      typeof rawChanges === "string"
+        ? (JSON.parse(rawChanges) as Record<string, unknown>)
+        : (rawChanges as Record<string, unknown>),
+    status: String(row["status"]) as ChangeRequest["status"],
+    proposedBy: String(row["proposed_by"]),
+    reviewedBy: row["reviewed_by"] == null ? null : String(row["reviewed_by"]),
+    reviewNote: row["review_note"] == null ? null : String(row["review_note"]),
+    createdAt: iso(row["created_at"]),
+    reviewedAt: row["reviewed_at"] == null ? null : iso(row["reviewed_at"]),
   };
 }
 
@@ -1475,6 +1497,79 @@ export class MdmRepository {
   async archiveItem(tenantId: string, id: string): Promise<Item | null> {
     const row = await this.archive("item", tenantId, id);
     return row ? mapItem(row) : null;
+  }
+
+  async createChangeRequest(
+    tenantId: string,
+    input: CreateChangeRequestInput,
+    proposedBy: string,
+  ): Promise<ChangeRequest> {
+    const id = randomUUID();
+    const { rows } = await this.db.query(
+      `insert into mdm.change_request
+         (id, tenant_id, entity_type, entity_id, changes, proposed_by)
+       values ($1, $2, $3, $4, $5::jsonb, $6)
+       returning *`,
+      [id, tenantId, input.entityType, input.entityId, JSON.stringify(input.changes), proposedBy],
+    );
+    return mapChangeRequest(rows[0]!);
+  }
+
+  async listChangeRequests(
+    tenantId: string,
+    status?: ChangeRequestStatus,
+  ): Promise<ChangeRequest[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.change_request
+        where tenant_id = $1 and ($2::text is null or status = $2)
+        order by created_at desc, id desc`,
+      [tenantId, status ?? null],
+    );
+    return rows.map(mapChangeRequest);
+  }
+
+  async getChangeRequestForUpdate(
+    tenantId: string,
+    id: string,
+  ): Promise<ChangeRequest | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.change_request
+        where tenant_id = $1 and id = $2
+        for update`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapChangeRequest(rows[0]) : null;
+  }
+
+  async approveChangeRequest(
+    tenantId: string,
+    id: string,
+    reviewedBy: string,
+  ): Promise<ChangeRequest | null> {
+    const { rows } = await this.db.query(
+      `update mdm.change_request
+          set status = 'APPROVED', reviewed_by = $3, reviewed_at = now(), review_note = null
+        where tenant_id = $1 and id = $2 and status = 'PENDING'
+        returning *`,
+      [tenantId, id, reviewedBy],
+    );
+    return rows[0] ? mapChangeRequest(rows[0]) : null;
+  }
+
+  async rejectChangeRequest(
+    tenantId: string,
+    id: string,
+    reviewedBy: string,
+    note: string | null,
+  ): Promise<ChangeRequest | null> {
+    const { rows } = await this.db.query(
+      `update mdm.change_request
+          set status = 'REJECTED', reviewed_by = $3, reviewed_at = now(), review_note = $4
+        where tenant_id = $1 and id = $2 and status = 'PENDING'
+        returning *`,
+      [tenantId, id, reviewedBy, note],
+    );
+    return rows[0] ? mapChangeRequest(rows[0]) : null;
   }
 
   private async update(

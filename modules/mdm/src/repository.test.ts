@@ -5,6 +5,7 @@ import {
   mapCarrierContract,
   mapCarrierQualification,
   mapCarrierRate,
+  mapChangeRequest,
   mapCustomer,
   mapCustomerContact,
   mapCustomerCreditLimit,
@@ -365,6 +366,34 @@ describe("mdm row mapping", () => {
       volumeM3: 0.25,
       batchTracked: true,
       expiryTracked: false,
+    });
+  });
+
+  it("maps change request rows including JSON changes and review fields", () => {
+    expect(
+      mapChangeRequest({
+        id: "cr1",
+        entity_type: "customer",
+        entity_id: "c1",
+        changes: { name: "New" },
+        status: "APPROVED",
+        proposed_by: "u1",
+        reviewed_by: "u2",
+        review_note: null,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+        reviewed_at: new Date("2026-01-03T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "cr1",
+      entityType: "customer",
+      entityId: "c1",
+      changes: { name: "New" },
+      status: "APPROVED",
+      proposedBy: "u1",
+      reviewedBy: "u2",
+      reviewNote: null,
+      createdAt: "2026-01-02T03:04:05.000Z",
+      reviewedAt: "2026-01-03T03:04:05.000Z",
     });
   });
 });

@@ -8,6 +8,7 @@ import { registerAddressRoutes } from "./routes/addresses.ts";
 import { registerFleetRoutes } from "./routes/fleet.ts";
 import { registerItemRoutes } from "./routes/items.ts";
 import { registerHolidayRoutes } from "./routes/holidays.ts";
+import { registerChangeRequestRoutes } from "./routes/change-requests.ts";
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   registerCustomerRoutes(app, ctx);
@@ -18,4 +19,5 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
   registerFleetRoutes(app, ctx);
   registerItemRoutes(app, ctx);
   registerHolidayRoutes(app, ctx);
+  registerChangeRequestRoutes(app, ctx);
 }

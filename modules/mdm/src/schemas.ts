@@ -672,3 +672,79 @@ export const UpdateCustomerCreditLimitInput = z
   .strict();
 
 export type UpdateCustomerCreditLimitInput = z.infer<typeof UpdateCustomerCreditLimitInput>;
+
+/* ----------------------------------------------------------- change requests */
+
+export const ChangeRequestEntityTypeSchema = z.enum(["customer", "item", "carrier"]);
+export type ChangeRequestEntityType = z.infer<typeof ChangeRequestEntityTypeSchema>;
+
+export const ChangeRequestStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
+export type ChangeRequestStatus = z.infer<typeof ChangeRequestStatusSchema>;
+
+export const ChangeRequestSchema = z.object({
+  id: z.string().uuid(),
+  entityType: ChangeRequestEntityTypeSchema,
+  entityId: z.string().uuid(),
+  changes: z.record(z.string(), z.unknown()),
+  status: ChangeRequestStatusSchema,
+  proposedBy: z.string().uuid(),
+  reviewedBy: z.string().uuid().nullable(),
+  reviewNote: z.string().nullable(),
+  createdAt: TimestampSchema,
+  reviewedAt: TimestampSchema.nullable(),
+});
+
+export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
+
+const CustomerChangeRequestChanges = UpdateCustomerInput.refine(
+  (value) => !("code" in value),
+  "field code is not allowed in change requests",
+);
+const ItemChangeRequestChanges = UpdateItemInput.refine(
+  (value) => !("sku" in value),
+  "field sku is not allowed in change requests",
+);
+const CarrierChangeRequestChanges = UpdateCarrierInput.refine(
+  (value) => !("code" in value),
+  "field code is not allowed in change requests",
+);
+
+export const CreateChangeRequestInput = z.discriminatedUnion("entityType", [
+  z
+    .object({
+      entityType: z.literal("customer"),
+      entityId: z.string().uuid(),
+      changes: CustomerChangeRequestChanges,
+    })
+    .strict(),
+  z
+    .object({
+      entityType: z.literal("item"),
+      entityId: z.string().uuid(),
+      changes: ItemChangeRequestChanges,
+    })
+    .strict(),
+  z
+    .object({
+      entityType: z.literal("carrier"),
+      entityId: z.string().uuid(),
+      changes: CarrierChangeRequestChanges,
+    })
+    .strict(),
+]);
+
+export type CreateChangeRequestInput = z.infer<typeof CreateChangeRequestInput>;
+
+export const ChangeRequestListQuery = z.object({
+  status: ChangeRequestStatusSchema.optional(),
+});
+
+export type ChangeRequestListQuery = z.infer<typeof ChangeRequestListQuery>;
+
+export const RejectChangeRequestInput = z
+  .object({
+    note: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
+
+export type RejectChangeRequestInput = z.infer<typeof RejectChangeRequestInput>;

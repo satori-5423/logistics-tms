@@ -4,10 +4,12 @@ import {
   CarrierContractListQuery,
   CarrierQualificationListQuery,
   CarrierRateListQuery,
+  ChangeRequestListQuery,
   CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierQualificationInput,
   CreateCarrierRateInput,
+  CreateChangeRequestInput,
   CreateCustomerContactInput,
   CreateDriverInput,
   CreateHolidayInput,
@@ -28,6 +30,7 @@ import {
   UpdateServiceAreaInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
+  RejectChangeRequestInput,
   DriverListQuery,
   HolidayListQuery,
   ServiceAreaListQuery,
@@ -521,5 +524,90 @@ describe("customer credit limit schemas", () => {
     expect(
       UpdateCustomerCreditLimitInput.safeParse({ creditLimit: 100, active: true }).success,
     ).toBe(false);
+  });
+});
+
+describe("change request schemas", () => {
+  const entityId = "11111111-1111-4111-8111-111111111111";
+
+  it("accepts whitelisted changes for each entity type", () => {
+    expect(
+      CreateChangeRequestInput.parse({
+        entityType: "customer",
+        entityId,
+        changes: { name: "New", contactName: null, email: "a@b.com", city: "Suzhou" },
+      }),
+    ).toMatchObject({ entityType: "customer", entityId });
+    expect(
+      CreateChangeRequestInput.parse({
+        entityType: "item",
+        entityId,
+        changes: { name: "Box", weightKg: 2, batchTracked: true },
+      }),
+    ).toMatchObject({ entityType: "item", entityId });
+    expect(
+      CreateChangeRequestInput.parse({
+        entityType: "carrier",
+        entityId,
+        changes: { serviceLevel: "EXPRESS" },
+      }),
+    ).toMatchObject({ entityType: "carrier", entityId });
+  });
+
+  it("rejects empty, non-whitelisted and invalid changes", () => {
+    expect(
+      CreateChangeRequestInput.safeParse({ entityType: "customer", entityId, changes: {} }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "customer",
+        entityId,
+        changes: { code: "CUS-2" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "item",
+        entityId,
+        changes: { sku: "SKU-2" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "carrier",
+        entityId,
+        changes: { code: "CAR-2" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "customer",
+        entityId,
+        changes: { email: "not-an-email" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "warehouse",
+        entityId,
+        changes: { name: "x" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateChangeRequestInput.safeParse({
+        entityType: "customer",
+        entityId: "not-a-uuid",
+        changes: { name: "x" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates reject notes and list status filters", () => {
+    expect(RejectChangeRequestInput.parse({ note: "  no  " })).toEqual({ note: "no" });
+    expect(RejectChangeRequestInput.parse({})).toEqual({});
+    expect(RejectChangeRequestInput.safeParse({ note: "x".repeat(2001) }).success).toBe(false);
+    expect(RejectChangeRequestInput.safeParse({ extra: true }).success).toBe(false);
+    expect(ChangeRequestListQuery.parse({ status: "PENDING" })).toEqual({ status: "PENDING" });
+    expect(ChangeRequestListQuery.safeParse({ status: "DONE" }).success).toBe(false);
   });
 });

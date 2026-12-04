@@ -37,9 +37,9 @@ export async function prepareMdmDatabase(pool: Pool): Promise<boolean> {
 }
 
 const MDM_TABLES = [
-  "address", "driver", "holiday", "item_attachment", "item_package", "customer_contact",
-  "vehicle_type", "carrier_qualification", "carrier_contract", "carrier_rate",
-  "service_area", "customer", "warehouse", "carrier", "item",
+  "change_request", "address", "driver", "holiday", "item_attachment", "item_package",
+  "customer_contact", "vehicle_type", "carrier_qualification", "carrier_contract",
+  "carrier_rate", "service_area", "customer", "warehouse", "carrier", "item",
 ];
 
 export async function deleteMdmTenantData(pool: Pool, tenantIds: string[]): Promise<void> {
@@ -75,10 +75,16 @@ export async function createMdmTestApp(pool: Pool, options: { tenantId: string; 
   app.addHook("onRequest", async (request) => {
     const customer = request.headers["x-test-customer-id"];
     const roles = request.headers["x-test-roles"];
+    const permissions = request.headers["x-test-permissions"];
+    const userId = request.headers["x-test-user-id"];
     request.principal = {
       ...principal,
       ...(typeof customer === "string" ? { customerId: customer } : {}),
       ...(typeof roles === "string" ? { roles: roles.split(",") as Principal["roles"] } : {}),
+      ...(typeof permissions === "string"
+        ? { permissions: permissions.split(",") as Principal["permissions"] }
+        : {}),
+      ...(typeof userId === "string" ? { userId } : {}),
     };
   });
   app.setErrorHandler((rawError, _request, reply) => {
