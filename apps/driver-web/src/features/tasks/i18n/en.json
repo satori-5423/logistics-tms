@@ -43,6 +43,17 @@
     "podFileType": "Use an image or PDF.",
     "podFileTooLarge": "File must be 10 MB or smaller.",
     "podCaptured": "Proof of delivery uploaded.",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "messages": "Messages",
+    "messagesEmpty": "No messages yet",
+    "messageDriver": "You",
+    "messageDispatch": "Dispatch",
+    "messagePlaceholder": "Write a message...",
+    "messageSend": "Send",
+    "messageSending": "Sending...",
+    "messageRequired": "Enter a message.",
+    "messageTooLong": "Message must be 1000 characters or fewer.",
+    "messagesOffline": "You are offline. Reconnect to load and send messages.",
+    "messagesRetry": "Retry"
   }
 }

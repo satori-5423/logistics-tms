@@ -43,6 +43,17 @@
     "podFileType": "画像または PDF を使用してください。",
     "podFileTooLarge": "ファイルは 10 MB 以下にしてください。",
     "podCaptured": "受領証明をアップロードしました。",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "messages": "メッセージ",
+    "messagesEmpty": "メッセージはまだありません",
+    "messageDriver": "自分",
+    "messageDispatch": "配車",
+    "messagePlaceholder": "メッセージを入力...",
+    "messageSend": "送信",
+    "messageSending": "送信中...",
+    "messageRequired": "メッセージを入力してください。",
+    "messageTooLong": "メッセージは 1000 文字以内で入力してください。",
+    "messagesOffline": "オフラインです。再接続するとメッセージを読み込み・送信できます。",
+    "messagesRetry": "再試行"
   }
 }

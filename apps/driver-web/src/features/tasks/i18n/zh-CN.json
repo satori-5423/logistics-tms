@@ -43,6 +43,17 @@
     "podFileType": "请使用图片或 PDF。",
     "podFileTooLarge": "文件不能超过 10 MB。",
     "podCaptured": "签收凭证已上传。",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "messages": "消息",
+    "messagesEmpty": "暂无消息",
+    "messageDriver": "我",
+    "messageDispatch": "调度",
+    "messagePlaceholder": "输入消息...",
+    "messageSend": "发送",
+    "messageSending": "发送中...",
+    "messageRequired": "请输入消息内容。",
+    "messageTooLong": "消息不能超过 1000 个字符。",
+    "messagesOffline": "当前离线，恢复网络后可重新加载并发送消息。",
+    "messagesRetry": "重试"
   }
 }

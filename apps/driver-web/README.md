@@ -36,6 +36,10 @@ src/
   metadata (kind, note, receiver, capture time). Drivers can report status events with
   `api.driver.addEvent` and capture a POD photo/PDF with `api.driver.uploadPod`; both refresh the
   detail and show a success notice. Offline queues are a later phase.
+- A Messages block on the task detail loads the waybill thread with `api.driver.messages`
+  (oldest first), renders driver and dispatch bubbles with timestamps, and sends trimmed
+  1..1000-character replies through `api.driver.sendMessage`. Messages are not queued offline;
+  an offline notice with Retry is shown instead.
 - All strings are translated in `features/*/i18n/{en,zh-CN,ja}.json`; layouts target a 390px
   viewport first.
 
