@@ -245,6 +245,34 @@
       "customerBound": "顧客を紐付けました",
       "empty": "条件に一致するユーザーがいません。",
       "selfRolesHint": "自分のロールは編集できません。"
+    },
+    "invites": {
+      "title": "招待",
+      "subtitle": "メンバーを招待し、保留中のリンクを管理します",
+      "new": "ユーザーを招待",
+      "dialogTitle": "ユーザーを招待",
+      "email": "メール",
+      "emailInvalid": "有効なメールアドレスを入力してください。",
+      "roles": "ロール",
+      "rolesRequired": "少なくとも1つのロールを選択してください。",
+      "create": "招待を送信",
+      "createdNotice": "招待を作成しました",
+      "linkHint": "有効期限までに {{email}} へこのリンクを共有してください:",
+      "linkLabel": "招待リンク",
+      "copyLink": "リンクをコピー",
+      "linkCopied": "リンクをコピーしました",
+      "copyFailed": "リンクをコピーできません。手動で選択してください。",
+      "empty": "招待はまだありません。",
+      "expires": "有効期限",
+      "accepted": "承諾日時",
+      "revoke": "取り消し",
+      "revokedNotice": "招待を取り消しました",
+      "status": {
+        "PENDING": "保留中",
+        "ACCEPTED": "承諾済み",
+        "REVOKED": "取り消し済み",
+        "EXPIRED": "期限切れ"
+      }
     }
   }
 }

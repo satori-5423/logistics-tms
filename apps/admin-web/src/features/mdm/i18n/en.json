@@ -245,6 +245,34 @@
       "customerBound": "Customer bound",
       "empty": "No users match the filters.",
       "selfRolesHint": "You cannot edit your own roles."
+    },
+    "invites": {
+      "title": "Invitations",
+      "subtitle": "Invite teammates and manage pending links",
+      "new": "Invite user",
+      "dialogTitle": "Invite user",
+      "email": "Email",
+      "emailInvalid": "Enter a valid email address.",
+      "roles": "Roles",
+      "rolesRequired": "Select at least one role.",
+      "create": "Send invite",
+      "createdNotice": "Invitation created",
+      "linkHint": "Share this link with {{email}} before it expires:",
+      "linkLabel": "Invitation link",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy the link. Select it manually.",
+      "empty": "No invitations yet.",
+      "expires": "Expires",
+      "accepted": "Accepted",
+      "revoke": "Revoke",
+      "revokedNotice": "Invitation revoked",
+      "status": {
+        "PENDING": "Pending",
+        "ACCEPTED": "Accepted",
+        "REVOKED": "Revoked",
+        "EXPIRED": "Expired"
+      }
     }
   }
 }
