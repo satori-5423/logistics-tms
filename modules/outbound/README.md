@@ -75,6 +75,7 @@ CREATED --(all lines picked)--> PICKED --(all lines packed + dispatch)--> DISPAT
 | `POST /api/v1/pick-waves/:id/start` | `warehouse:write` | `OPEN -> PICKING`. |
 | `POST /api/v1/pick-waves/:id/complete` | `warehouse:write` | `PICKING -> COMPLETED`. |
 | `PATCH /api/v1/pick-waves/:id/cancel` | `warehouse:write` | `OPEN` or `PICKING -> CANCELLED`. |
+| `POST /api/v1/outbound/packing-plan` | `warehouse:read` | Deterministic same-SKU carton recommendation (pure calculation). |
 
 Request bodies are validated with the contract schemas
 `SetShipmentLinesInputSchema` and `ConfirmShipmentLinesInputSchema`. Domain
@@ -193,6 +194,63 @@ shipments:
 }
 ```
 
+## Packing plan
+
+`POST /api/v1/outbound/packing-plan` is a pure calculation: it reads no tables,
+writes nothing and returns the same plan for the same request. It does not
+change `contracts/`; request and response schemas live in
+`src/packing-plan.ts`.
+
+Request:
+
+```json
+{
+  "cartons": [
+    { "code": "SMALL", "innerLengthCm": 10, "innerWidthCm": 10,
+      "innerHeightCm": 10, "maxWeightKg": 5 }
+  ],
+  "items": [
+    { "sku": "SKU-A", "quantity": 10, "lengthCm": 2, "widthCm": 2,
+      "heightCm": 2, "weightKg": 1 }
+  ]
+}
+```
+
+- `cartons` has 1..50 entries with unique `code`; `items` has 1..200 entries
+  with unique `sku`. Codes and SKUs are trimmed. Dimensions, weights and
+  quantities must be positive; `quantity` is an integer.
+- Each SKU is packed alone (no mixed-SKU cartons). For every carton all six
+  axis-aligned item orientations are tried; the best one yields
+  `floor(cartonL / itemL) * floor(cartonW / itemW) * floor(cartonH / itemH)`
+  units, and weight caps it at `floor(maxWeightKg / weightKg)`.
+- The feasible carton (`unitsPerCarton >= 1`) with the smallest inner volume
+  wins; equal volumes are broken by `code` in ascending lexicographic order.
+- A SKU that fits no carton is listed in `unpackable`. The reason is `"weight"`
+  when no carton can carry a single item's weight (checked first), otherwise
+  `"size"`.
+
+Response:
+
+```json
+{
+  "assignments": [
+    {
+      "sku": "SKU-A",
+      "cartonCode": "SMALL",
+      "unitsPerCarton": 5,
+      "cartons": [5, 5],
+      "cartonCount": 2
+    }
+  ],
+  "unpackable": [{ "sku": "SKU-B", "reason": "weight" }]
+}
+```
+
+`cartons` lists the units in each carton (full cartons first, remainder last),
+and `cartonCount` is its length, i.e. `ceil(quantity / unitsPerCarton)`.
+`assignments` and `unpackable` are both sorted by `sku`. Mixed-SKU packing and
+3D bin-packing optimisation are out of scope.
+
 ## Events
 
 Consumes `shipment.delivered` and marks the matching shipment delivered. The
@@ -206,6 +264,11 @@ handler is idempotent.
   Postgres, including rejected over-picking.
 - `src/handover.test.ts` - manifest mapping, missing master data, CSV escaping
   and the empty-lines row (no database).
+- `src/packing-plan.test.ts` - packing input validation, six-orientation
+  rotation, weight caps, smallest-volume and tie-break selection, decimal
+  rounding, unpackable reasons and SKU ordering (no database).
+- `src/packing-plan.routes.test.ts` - `POST /api/v1/outbound/packing-plan`
+  response, determinism, `400` validation, `401` and `403` (no database).
 - `src/routes.integration.test.ts` - full HTTP lifecycle against Postgres:
   lines, partial/full pick, partial/full pack, dispatch guard, post-dispatch
   line lock, handover JSON/CSV and `404` responses.
@@ -220,5 +283,6 @@ handler is idempotent.
 ## Non-goals
 
 Wave planning, packing lists, returns and carrier selection belong to later
-work. Cross-module needs are reported as issues instead of touching another
+work. The packing plan endpoint only recommends same-SKU carton counts; it does
+not mix SKUs, persist plans or produce labels. Cross-module needs are reported as issues instead of touching another
 module's tables.

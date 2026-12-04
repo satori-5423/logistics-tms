@@ -87,12 +87,12 @@ export function createTestContext(options: TestContextOptions): ModuleContext {
 }
 
 export type OutboundTestApp = FastifyInstance & {
-  setPrincipal(principal: Principal): void;
+  setPrincipal(principal: Principal | null): void;
 };
 
 export async function createOutboundTestApp(
   ctx: ModuleContext,
-  initialPrincipal: Principal,
+  initialPrincipal: Principal | null,
 ): Promise<OutboundTestApp> {
   let principal = initialPrincipal;
   const app = Fastify({ logger: false }) as unknown as OutboundTestApp;
@@ -113,7 +113,7 @@ export async function createOutboundTestApp(
       error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message },
     });
   });
-  app.setPrincipal = (next: Principal) => {
+  app.setPrincipal = (next: Principal | null) => {
     principal = next;
   };
   registerOutboundRoutes(app, ctx);

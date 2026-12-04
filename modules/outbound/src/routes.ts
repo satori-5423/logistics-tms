@@ -11,6 +11,7 @@ import {
 } from "@logistics/contracts";
 import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
 import { buildHandover, handoverCsv, type HandoverManifest } from "./handover.ts";
+import { PackingPlanInputSchema, planPacking } from "./packing-plan.ts";
 import { PICK_WAVE_STATUSES, PickWaveService } from "./pick-wave-service.ts";
 
 const CreatePickWaveInputSchema = z
@@ -133,6 +134,15 @@ export function registerOutboundRoutes(app: FastifyInstance, ctx: ModuleContext)
       const params = request.params as { id: string };
       await ctx.ports.outbound.markDispatched(tenantOf(request), params.id);
       return { ok: true };
+    },
+  );
+
+  app.post(
+    "/api/v1/outbound/packing-plan",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const input = parseBody(PackingPlanInputSchema, request.body);
+      return planPacking(input);
     },
   );
 
