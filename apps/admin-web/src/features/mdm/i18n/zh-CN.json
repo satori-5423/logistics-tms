@@ -197,7 +197,13 @@
     "dismiss": "不再显示",
     "allDone": "所有步骤已完成，可关闭此清单。",
     "error": "无法加载引导清单。",
-    "retry": "重试"
+    "retry": "重试",
+    "progressLabel": "引导进度",
+    "percentDone": "已完成 {{percent}}%",
+    "stepCounter": "第 {{current}} / {{total}} 步",
+    "current": "当前步骤",
+    "next": "下一步",
+    "nextAria": "下一步：{{step}}"
   },
   "settings": {
     "tab": "系统设置",

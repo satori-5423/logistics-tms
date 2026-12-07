@@ -3,6 +3,7 @@ import {
   dismissGettingStarted,
   GETTING_STARTED_DISMISS_KEY,
   gettingStartedProgress,
+  gettingStartedState,
   isGettingStartedDismissed,
 } from "./gettingStarted.ts";
 
@@ -49,5 +50,49 @@ describe("getting started dismissal", () => {
     expect(() => dismissGettingStarted(storage)).not.toThrow();
     expect(isGettingStartedDismissed(null)).toBe(false);
     expect(() => dismissGettingStarted(null)).not.toThrow();
+  });
+});
+
+describe("gettingStartedState", () => {
+  it("points at the first incomplete step and computes completion", () => {
+    const state = gettingStartedState({ settings: false, masterData: false, firstOrder: false, allDone: false });
+    expect(state).toEqual({
+      currentStep: "settings",
+      currentIndex: 1,
+      doneCount: 0,
+      total: 3,
+      percent: 0,
+    });
+  });
+
+  it("advances to master data after settings", () => {
+    const state = gettingStartedState({ settings: true, masterData: false, firstOrder: false, allDone: false });
+    expect(state.currentStep).toBe("masterData");
+    expect(state.currentIndex).toBe(2);
+    expect(state.percent).toBe(33);
+  });
+
+  it("advances to the first order after master data", () => {
+    const state = gettingStartedState({ settings: true, masterData: true, firstOrder: false, allDone: false });
+    expect(state).toEqual({
+      currentStep: "firstOrder",
+      currentIndex: 3,
+      doneCount: 2,
+      total: 3,
+      percent: 67,
+    });
+  });
+
+  it("has no current step when everything is done", () => {
+    expect(
+      gettingStartedState({ settings: true, masterData: true, firstOrder: true, allDone: true }),
+    ).toEqual({ currentStep: null, currentIndex: 3, doneCount: 3, total: 3, percent: 100 });
+  });
+
+  it("keeps guiding from the first incomplete step even if later steps are done", () => {
+    const state = gettingStartedState({ settings: true, masterData: false, firstOrder: true, allDone: false });
+    expect(state.currentStep).toBe("masterData");
+    expect(state.doneCount).toBe(2);
+    expect(state.percent).toBe(67);
   });
 });

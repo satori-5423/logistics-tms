@@ -197,7 +197,13 @@
     "dismiss": "閉じる",
     "allDone": "すべての手順が完了しました。このチェックリストを閉じられます。",
     "error": "チェックリストを読み込めませんでした。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "progressLabel": "オンボーディング進捗",
+    "percentDone": "{{percent}}% 完了",
+    "stepCounter": "ステップ {{current}} / {{total}}",
+    "current": "現在のステップ",
+    "next": "次へ",
+    "nextAria": "次のステップ: {{step}}"
   },
   "settings": {
     "tab": "システム設定",

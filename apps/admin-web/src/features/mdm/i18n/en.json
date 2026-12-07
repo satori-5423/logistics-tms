@@ -197,7 +197,13 @@
     "dismiss": "Dismiss",
     "allDone": "All steps are complete. You can dismiss this checklist.",
     "error": "The checklist could not be loaded.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "progressLabel": "Onboarding progress",
+    "percentDone": "{{percent}}% complete",
+    "stepCounter": "Step {{current}} of {{total}}",
+    "current": "Current step",
+    "next": "Next",
+    "nextAria": "Next step: {{step}}"
   },
   "settings": {
     "tab": "Settings",

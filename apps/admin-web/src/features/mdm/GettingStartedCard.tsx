@@ -1,11 +1,13 @@
 import { useState } from "react";
 import {
   Alert,
+  Box,
   Button,
   Card,
   CardContent,
   Chip,
   Divider,
+  LinearProgress,
   Stack,
   Typography,
 } from "@mui/material";
@@ -17,6 +19,7 @@ import { LoadingBlock } from "../../components.tsx";
 import {
   dismissGettingStarted,
   gettingStartedProgress,
+  gettingStartedState,
   isGettingStartedDismissed,
 } from "./gettingStarted.ts";
 
@@ -49,7 +52,7 @@ const STEPS: readonly Step[] = [
 ];
 
 /**
- * Tenant onboarding checklist for platform admins. Each step is derived from an
+ * Tenant onboarding guide for platform admins. Each step is derived from an
  * existing read endpoint, so the card never blocks the dashboard on failure.
  */
 export default function GettingStartedCard() {
@@ -98,6 +101,7 @@ export default function GettingStartedCard() {
     items: items.data?.total ?? 0,
     orders: orders.data?.total ?? 0,
   });
+  const guide = gettingStartedState(progress);
 
   function dismiss() {
     dismissGettingStarted();
@@ -148,39 +152,101 @@ export default function GettingStartedCard() {
           {loading ? (
             <LoadingBlock height={80} />
           ) : (
-            <Stack divider={<Divider />} spacing={1}>
-              {STEPS.map((step) => {
-                const done = progress[step.key];
-                return (
-                  <Stack
-                    key={step.key}
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1}
-                    justifyContent="space-between"
-                    alignItems={{ xs: "flex-start", sm: "center" }}
-                  >
-                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                      <Chip
-                        size="small"
-                        color={done ? "success" : "default"}
-                        label={
-                          done ? t("gettingStarted.complete") : t("gettingStarted.pending")
-                        }
-                      />
-                      <Stack>
-                        <Typography variant="body2">{t(step.titleKey)}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {t(step.hintKey)}
-                        </Typography>
+            <>
+              <Stack spacing={0.5}>
+                <Stack direction="row" justifyContent="space-between" spacing={1}>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("gettingStarted.progressLabel")}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("gettingStarted.percentDone", { percent: guide.percent })}
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={guide.percent}
+                  aria-label={t("gettingStarted.progressLabel")}
+                  sx={{ borderRadius: 1 }}
+                />
+                {!progress.allDone ? (
+                  <Typography variant="caption" color="text.secondary">
+                    {t("gettingStarted.stepCounter", {
+                      current: guide.currentIndex,
+                      total: guide.total,
+                    })}
+                  </Typography>
+                ) : null}
+              </Stack>
+
+              <Stack divider={<Divider />} spacing={1}>
+                {STEPS.map((step) => {
+                  const done = progress[step.key];
+                  const isCurrent = guide.currentStep === step.key;
+                  return (
+                    <Box
+                      key={step.key}
+                      aria-current={isCurrent ? "step" : undefined}
+                      data-current={isCurrent ? "true" : undefined}
+                      sx={{
+                        p: 1,
+                        borderRadius: 1,
+                        bgcolor: isCurrent ? "action.hover" : "transparent",
+                        outline: isCurrent ? "1px solid" : "none",
+                        outlineColor: "primary.main",
+                      }}
+                    >
+                      <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        spacing={1}
+                        justifyContent="space-between"
+                        alignItems={{ xs: "flex-start", sm: "center" }}
+                      >
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            color={done ? "success" : isCurrent ? "primary" : "default"}
+                            label={
+                              done
+                                ? t("gettingStarted.complete")
+                                : isCurrent
+                                  ? t("gettingStarted.current")
+                                  : t("gettingStarted.pending")
+                            }
+                          />
+                          <Stack>
+                            <Typography variant="body2" sx={{ fontWeight: isCurrent ? 600 : 400 }}>
+                              {t(step.titleKey)}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {t(step.hintKey)}
+                            </Typography>
+                          </Stack>
+                        </Stack>
+                        {isCurrent ? (
+                          <Button
+                            variant="contained"
+                            size="small"
+                            aria-label={t("gettingStarted.nextAria", { step: t(step.titleKey) })}
+                            onClick={() => void navigate({ to: step.path })}
+                            sx={{ alignSelf: { xs: "stretch", sm: "center" } }}
+                          >
+                            {t("gettingStarted.next")}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="small"
+                            onClick={() => void navigate({ to: step.path })}
+                            sx={{ alignSelf: { xs: "stretch", sm: "center" } }}
+                          >
+                            {t("gettingStarted.open")}
+                          </Button>
+                        )}
                       </Stack>
-                    </Stack>
-                    <Button size="small" onClick={() => void navigate({ to: step.path })}>
-                      {t("gettingStarted.open")}
-                    </Button>
-                  </Stack>
-                );
-              })}
-            </Stack>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </>
           )}
         </Stack>
       </CardContent>
