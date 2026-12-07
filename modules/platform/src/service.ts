@@ -66,7 +66,11 @@ export interface SessionInfo {
 export interface PlatformService {
   hashPassword(password: string): Promise<string>;
   verifyPassword(password: string, stored: string): Promise<boolean>;
-  issueToken(user: { id: string; tenantId: string; roles: Role[] }, sessionId?: string): Promise<string>;
+  issueToken(
+    user: { id: string; tenantId: string; roles: Role[] },
+    sessionId?: string,
+    expiresIn?: string,
+  ): Promise<string>;
   issueSession(user: { id: string; tenantId: string; roles: Role[] }, userAgent?: string | null): Promise<SessionTokens>;
   authenticate(token: string): Promise<Principal | null>;
   rotateRefreshToken(token: string, userAgent?: string | null): Promise<RotatedSession | null>;
@@ -230,12 +234,13 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
   async function issueToken(
     user: { id: string; tenantId: string; roles: Role[] },
     sessionId?: string,
+    expiresIn?: string,
   ): Promise<string> {
     return new SignJWT({ tid: user.tenantId, roles: user.roles, ...(sessionId ? { sid: sessionId } : {}) })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(user.id)
       .setIssuedAt()
-      .setExpirationTime(ACCESS_TOKEN_TTL)
+      .setExpirationTime(expiresIn ?? ACCESS_TOKEN_TTL)
       .sign(secret);
   }
 

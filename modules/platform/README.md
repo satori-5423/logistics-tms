@@ -208,6 +208,16 @@ returns the updated settings. Names must be non-empty, timezones must be accepte
 must be three uppercase letters, and locale must be `en`, `zh-CN` or `ja`. Updates write a `tenant.settings.update`
 audit entry for the caller tenant.
 
+### User impersonation
+
+`POST /api/v1/platform/users/:id/impersonate` (`platform:admin`) lets an administrator act as another active user in
+the same tenant. Targets that are missing, inactive or in another tenant return `404`; impersonating yourself or any
+user with the `admin` role returns `409` (`cannot impersonate an admin`). A successful call creates a short-lived
+refresh-family record for authentication checks and returns only `{ token, expiresAt, principal }` with a 15-minute
+access token; no refresh token is issued or returned. The token authenticates through the normal `authenticate()` path
+with the target user's roles and permissions. Each successful call writes a `user.impersonate` audit entry whose data
+contains only the target username and expiry time.
+
 ### Tenant data export
 
 `GET /api/v1/platform/tenants/current/export` (`platform:admin`) returns a JSON archive as an attachment

@@ -77,6 +77,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/users` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/users/:id/bind-customer` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/users/:id/roles` | `platform:admin`, target user checked in caller tenant |
+| POST | `/api/v1/platform/users/:id/impersonate` | `platform:admin`, active non-admin same-tenant target, 15-minute access-only token, audited |
 | GET | `/api/v1/platform/api-keys` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/api-keys` | `platform:admin`, customer validated in caller tenant |
 | DELETE | `/api/v1/platform/api-keys/:id` | `platform:admin`, caller tenant only |
@@ -322,6 +323,9 @@ tenant quotas.
   single-use; non-production create responses expose `inviteUrl` for manual
   delivery because no email provider is wired yet. Production relies on the
   future delivery integration to transport the raw token.
+- Impersonation sessions are access-only 15-minute JWTs backed by a short-lived
+  refresh-family row; no refresh token is returned. Admin and self targets are
+  rejected and every successful call is recorded as `user.impersonate`.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.

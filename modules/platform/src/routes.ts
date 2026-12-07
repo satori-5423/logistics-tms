@@ -1,3 +1,4 @@
+import { randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext, Principal, Role } from "@logistics/contracts";
@@ -86,6 +87,10 @@ const BindCustomerInput = z.object({
 const RolesInput = z.object({
   roles: z.array(z.enum(RoleSchema)).min(1),
 });
+
+const ImpersonateParams = z.object({ id: z.string().uuid() });
+const IMPERSONATION_TTL = "15m";
+const IMPERSONATION_TTL_MS = 15 * 60 * 1000;
 
 export interface PlatformRouteDeps {
   /** Optional limiter overrides for tests and multi-instance deployments. */
@@ -456,6 +461,64 @@ export function registerPlatformRoutes(
         data: { roles: input.roles },
       });
       return { ok: true };
+    },
+  );
+
+  app.post(
+    "/api/v1/platform/users/:id/impersonate",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const params = ImpersonateParams.safeParse(request.params);
+      if (!params.success) {
+        throw new AppError("VALIDATION_FAILED", "invalid user id", params.error.issues);
+      }
+
+      const target = await service.findUser(principal.tenantId, params.data.id);
+      if (!target || !target.active) {
+        throw new AppError("NOT_FOUND", "user not found");
+      }
+      if (target.id === principal.userId || target.roles.includes("admin")) {
+        throw new AppError("CONFLICT", "cannot impersonate an admin");
+      }
+
+      const familyId = randomUUID();
+      const expiresAt = new Date(Date.now() + IMPERSONATION_TTL_MS);
+      await ctx.db.query(
+        `insert into platform.refresh_token
+           (id, tenant_id, user_id, family_id, token_hash, expires_at, user_agent)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          randomUUID(),
+          target.tenant_id,
+          target.id,
+          familyId,
+          randomBytes(32).toString("hex"),
+          expiresAt,
+          "impersonation",
+        ],
+      );
+      const token = await service.issueToken(
+        { id: target.id, tenantId: target.tenant_id, roles: target.roles },
+        familyId,
+        IMPERSONATION_TTL,
+      );
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "user.impersonate",
+        entity: "user",
+        entityId: target.id,
+        data: {
+          username: target.username,
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
+      return {
+        token,
+        expiresAt: expiresAt.toISOString(),
+        principal: toPrincipal(target),
+      };
     },
   );
 
