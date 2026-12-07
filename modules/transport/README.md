@@ -281,6 +281,19 @@ persisted and no map or external service is involved.
   `totals` and `utilization` from the load-plan rules; `unassigned` sorted by
   `waybillNo`.
 
+## Distance matrix
+
+`POST /api/v1/transport/distance-matrix` (`transport:read`) returns pairwise
+great circle distances between 2 to 50 points. It is pure computation: it
+reuses the route optimiser haversine (earth radius 6371.0088 km), reads no
+database and calls no external map service.
+
+- Request: `points` with a trimmed unique `id` (1..64 chars), `latitude`
+  (-90..90) and `longitude` (-180..180), both finite numbers.
+- Response: `ids` in request order and a square `km` matrix. Each pair is
+  computed once and mirrored, so the matrix is exactly symmetric with a zero
+  diagonal; distances are rounded to 3 decimals. Identical coordinates give 0.
+
 ## HTTP API
 
 - `GET /api/v1/waybills`, `GET /api/v1/waybills/:waybillNo`
@@ -293,6 +306,7 @@ persisted and no map or external service is involved.
 - `POST /api/v1/transport/routes/optimize` (`transport:read`)
 - `POST /api/v1/transport/load-plans/evaluate` (`transport:read`)
 - `POST /api/v1/transport/consolidation-plan` (`transport:read`)
+- `POST /api/v1/transport/distance-matrix` (`transport:read`)
 - `GET|POST /api/v1/transport/waybills/:waybillNo/pickup-proof`, `POST .../pickup-code`
 - `GET|POST /api/v1/transport/waybills/:waybillNo/customs-documents`, `DELETE .../:id`
 - `GET /api/v1/transport/carrier-policy` (`transport:read`)

@@ -81,6 +81,12 @@ export type {
   UnassignedWaybill,
 } from "./consolidation-plan.ts";
 export {
+  DistanceMatrixInputSchema,
+  DistanceMatrixPointSchema,
+  distanceMatrix,
+} from "./distance-matrix.ts";
+export type { DistanceMatrix, DistanceMatrixInput, DistanceMatrixPoint } from "./distance-matrix.ts";
+export {
   CreatePickupProofInputSchema,
   PICKUP_CODE_TTL_MINUTES,
   PickupProofService,

@@ -16,6 +16,7 @@ import {
 import { OptimizeRouteInputSchema, optimizeRoute } from "./route-optimizer.ts";
 import { EvaluateLoadPlanInputSchema, evaluateLoadPlan } from "./load-plan.ts";
 import { ConsolidationPlanInputSchema, planConsolidation } from "./consolidation-plan.ts";
+import { DistanceMatrixInputSchema, distanceMatrix } from "./distance-matrix.ts";
 import {
   CreatePickupProofInputSchema,
   PickupProofService,
@@ -262,6 +263,15 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
     async (request) => {
       const input = parseBody(ConsolidationPlanInputSchema, request.body);
       return planConsolidation(input);
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/distance-matrix",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const input = parseBody(DistanceMatrixInputSchema, request.body);
+      return distanceMatrix(input.points);
     },
   );
 
