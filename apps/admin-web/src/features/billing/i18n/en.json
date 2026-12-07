@@ -26,7 +26,8 @@
       "rateCards": "Rate cards",
       "surcharges": "Surcharges",
       "carrierCosts": "Carrier costs",
-      "budgets": "Budgets"
+      "budgets": "Budgets",
+      "driverExpenses": "Driver expenses"
     },
     "noPermission": "You need the billing:read permission to view billing.",
     "filterStatus": "Filter by status",
@@ -216,6 +217,30 @@
     "budgetEmpty": "No budgets",
     "budgetEmptyHint": "Create a budget to compare planned spend with actual carrier costs.",
     "budgetVarianceEmpty": "No budget or actual data for this period.",
-    "readOnlyBudgets": "You need billing:write to manage budgets."
+    "readOnlyBudgets": "You need billing:write to manage budgets.",
+    "driverExpenses": "Driver expenses",
+    "driver": "Driver",
+    "category": "Category",
+    "driverExpenseNote": "Note",
+    "reviewNote": "Review note",
+    "approve": "Approve",
+    "reject": "Reject",
+    "driverExpenseCategory": {
+      "TOLL": "Toll",
+      "FUEL": "Fuel",
+      "PARKING": "Parking",
+      "OTHER": "Other"
+    },
+    "driverExpenseStatus": {
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "approveDriverExpense": "Approve driver expense",
+    "rejectDriverExpense": "Reject driver expense",
+    "driverExpenseReviewHint": "Add an optional note for the driver.",
+    "driverExpenseReviewed": "Driver expense updated.",
+    "driverExpensesEmpty": "No driver expenses",
+    "driverExpensesEmptyHint": "Try another status filter."
   }
 }

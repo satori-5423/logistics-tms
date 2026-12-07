@@ -26,7 +26,8 @@
       "rateCards": "運賃カード",
       "surcharges": "割増",
       "carrierCosts": "運送会社費用",
-      "budgets": "予算"
+      "budgets": "予算",
+      "driverExpenses": "ドライバー経費"
     },
     "noPermission": "請求情報の表示には billing:read 権限が必要です。",
     "filterStatus": "ステータスで絞り込み",
@@ -216,6 +217,30 @@
     "budgetEmpty": "予算がありません",
     "budgetEmptyHint": "予算を作成して計画支出と実際の運送コストを比較します。",
     "budgetVarianceEmpty": "この期間の予算または実績がありません。",
-    "readOnlyBudgets": "予算の管理には billing:write 権限が必要です。"
+    "readOnlyBudgets": "予算の管理には billing:write 権限が必要です。",
+    "driverExpenses": "ドライバー経費",
+    "driver": "ドライバー",
+    "category": "カテゴリ",
+    "driverExpenseNote": "メモ",
+    "reviewNote": "審査メモ",
+    "approve": "承認",
+    "reject": "却下",
+    "driverExpenseCategory": {
+      "TOLL": "通行料",
+      "FUEL": "燃料",
+      "PARKING": "駐車場",
+      "OTHER": "その他"
+    },
+    "driverExpenseStatus": {
+      "SUBMITTED": "提出済み",
+      "APPROVED": "承認済み",
+      "REJECTED": "却下済み"
+    },
+    "approveDriverExpense": "ドライバー経費を承認",
+    "rejectDriverExpense": "ドライバー経費を却下",
+    "driverExpenseReviewHint": "ドライバー向けのメモを任意で入力できます。",
+    "driverExpenseReviewed": "ドライバー経費を更新しました。",
+    "driverExpensesEmpty": "ドライバー経費がありません",
+    "driverExpensesEmptyHint": "別のステータス条件をお試しください。"
   }
 }

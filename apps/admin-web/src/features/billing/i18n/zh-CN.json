@@ -26,7 +26,8 @@
       "rateCards": "运价卡",
       "surcharges": "附加费",
       "carrierCosts": "承运商费用",
-      "budgets": "预算"
+      "budgets": "预算",
+      "driverExpenses": "司机费用"
     },
     "noPermission": "查看计费信息需要 billing:read 权限。",
     "filterStatus": "按状态筛选",
@@ -216,6 +217,30 @@
     "budgetEmpty": "暂无预算",
     "budgetEmptyHint": "创建预算以对比计划支出与实际承运商成本。",
     "budgetVarianceEmpty": "该期间暂无预算或实际数据。",
-    "readOnlyBudgets": "管理预算需要 billing:write 权限。"
+    "readOnlyBudgets": "管理预算需要 billing:write 权限。",
+    "driverExpenses": "司机费用",
+    "driver": "司机",
+    "category": "类别",
+    "driverExpenseNote": "备注",
+    "reviewNote": "审核备注",
+    "approve": "批准",
+    "reject": "拒绝",
+    "driverExpenseCategory": {
+      "TOLL": "过路费",
+      "FUEL": "燃油",
+      "PARKING": "停车",
+      "OTHER": "其它"
+    },
+    "driverExpenseStatus": {
+      "SUBMITTED": "已提交",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝"
+    },
+    "approveDriverExpense": "批准司机费用",
+    "rejectDriverExpense": "拒绝司机费用",
+    "driverExpenseReviewHint": "可填写给司机的备注（可选）。",
+    "driverExpenseReviewed": "司机费用已更新。",
+    "driverExpensesEmpty": "暂无司机费用",
+    "driverExpensesEmptyHint": "请尝试其它状态筛选。"
   }
 }
