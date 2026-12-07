@@ -302,6 +302,22 @@ per-worker advisory lock. `labor-hours` only includes closed shifts whose
 `{ key, seconds, hours }`, with `hours` rounded to 2 decimals and sorted by hours
 descending then key. Day windows are inclusive and all queries are tenant scoped.
 
+## Scan resolution
+
+`GET /api/v1/inbound/scan?code=&warehouseId=` (`warehouse:read`) resolves a
+scanned code against three sources and returns
+`{ query, matches: [{ kind, id, code, label, warehouseId? }] }` in the fixed
+order `item` -> `location` -> `asn` (at most 5 per kind, 15 total).
+
+- Items use `MdmPort.getItemBySku`. The port is exact, so the trimmed code is
+  tried verbatim first and then lower-cased as an explicit fallback. A SKU stored
+  only in upper case is not found by a lower-case scan.
+- Locations and ASNs are matched case-insensitively (`lower()` on both sides)
+  and are filtered by `warehouseId` when supplied. The optional warehouse is
+  validated through `MdmPort.getWarehouse` and returns `404` when unknown.
+- No match is a `200` with an empty array; the endpoint is read-only and writes
+  no audit records. All lookups are tenant scoped.
+
 ## Batch traceability
 
 `inbound.batch_movement` records a signed movement for every operation that
@@ -454,6 +470,7 @@ because no other module consumes dock appointments yet.
 - `src/item-abc.test.ts` - ABC query validation (no database).
 - `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
 - `src/labor.test.ts` - labor shift and hours payload validation (no database).
+- `src/scan.test.ts` - scan query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -499,6 +516,8 @@ because no other module consumes dock appointments yet.
 - `src/labor.integration.test.ts` - shift CRUD, overlap conflicts, open shifts,
   window/warehouse filters, worker/role hour aggregation, tenant isolation and
   permissions.
+- `src/scan.integration.test.ts` - item/location/ASN ordering, case/trim
+  matching, warehouse filters, tenant isolation, empty results and permissions.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant
   isolation and permissions.
