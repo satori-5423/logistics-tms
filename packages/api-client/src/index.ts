@@ -190,6 +190,33 @@ export interface DispatchMessage {
   createdAt: string;
 }
 
+export type DriverExpenseCategory = "TOLL" | "FUEL" | "PARKING" | "OTHER";
+export type DriverExpenseStatus = "SUBMITTED" | "APPROVED" | "REJECTED";
+
+export interface DriverExpense {
+  id: string;
+  waybillNo: string;
+  driverUserId: string;
+  category: DriverExpenseCategory;
+  amount: number;
+  currency: string;
+  incurredOn: string;
+  note: string | null;
+  status: DriverExpenseStatus;
+  reviewedBy: string | null;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateDriverExpenseInput {
+  category: DriverExpenseCategory;
+  amount: number;
+  currency: string;
+  incurredOn: string;
+  note?: string;
+}
+
 export interface CustomerTeamUser {
   id: string;
   username: string;
@@ -1106,6 +1133,15 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/messages`,
           { body },
         ),
+      expenses: (waybillNo: string) =>
+        get<{ items: DriverExpense[] }>(
+          `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/expenses`,
+        ),
+      addExpense: (waybillNo: string, input: CreateDriverExpenseInput) =>
+        post<DriverExpense>(
+          `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/expenses`,
+          input,
+        ),
       addEvent: (waybillNo: string, input: Omit<CreateTrackingEventInput, "waybillNo">) =>
         post<TrackingEvent>(
           `/api/v1/driver/waybills/${encodeURIComponent(waybillNo)}/events`,
@@ -1399,6 +1435,26 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<IndexRate>("/api/v1/billing/index-rates", input),
     },
     billing: {
+      driverExpenses: {
+        list: (query: { status?: DriverExpenseStatus; waybillNo?: string } = {}) => {
+          const params = new URLSearchParams();
+          for (const [key, value] of Object.entries(query)) {
+            if (value !== undefined) params.set(key, value);
+          }
+          const suffix = params.toString() ? `?${params.toString()}` : "";
+          return get<{ items: DriverExpense[] }>(`/api/v1/billing/driver-expenses${suffix}`);
+        },
+        approve: (id: string, input: { note?: string | null } = {}) =>
+          post<DriverExpense>(
+            `/api/v1/billing/driver-expenses/${encodeURIComponent(id)}/approve`,
+            input,
+          ),
+        reject: (id: string, input: { note?: string | null } = {}) =>
+          post<DriverExpense>(
+            `/api/v1/billing/driver-expenses/${encodeURIComponent(id)}/reject`,
+            input,
+          ),
+      },
       budgets: {
         list: () => get<{ items: Budget[] }>("/api/v1/billing/budgets"),
         create: (input: CreateBudgetInput) => post<Budget>("/api/v1/billing/budgets", input),

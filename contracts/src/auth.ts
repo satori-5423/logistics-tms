@@ -9,6 +9,7 @@ export const RoleSchema = [
   "customer",
   "partner",
   "driver",
+  "integration",
 ] as const;
 export type Role = (typeof RoleSchema)[number];
 
@@ -31,6 +32,8 @@ export const PermissionSchema = [
   "files:write",
   "driver:read",
   "driver:write",
+  "support:read",
+  "support:write",
 ] as const;
 export type Permission = (typeof PermissionSchema)[number];
 
@@ -51,6 +54,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "reporting:read",
     "files:read",
     "files:write",
+    "support:read",
+    "support:write",
   ],
   warehouse: [
     "mdm:read",
@@ -67,6 +72,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   customer: [],
   partner: ["tracking:read", "tracking:write"],
   driver: ["driver:read", "driver:write"],
+  integration: ["orders:read", "orders:write"],
 };
 
 export const PrincipalSchema = z.object({
