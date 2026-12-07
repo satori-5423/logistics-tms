@@ -40,6 +40,11 @@ src/
   (oldest first), renders driver and dispatch bubbles with timestamps, and sends trimmed
   1..1000-character replies through `api.driver.sendMessage`. Messages are not queued offline;
   an offline notice with Retry is shown instead.
+- An Expenses block lists the waybill's reported expenses (category, formatted amount, date,
+  status and notes) via `api.driver.expenses`. `Report expense` accepts toll/fuel/parking/other,
+  parses the amount with the selected currency's Intl fraction digits into minor units
+  (`CNY`/`USD`/`EUR` two decimals, `JPY` zero), and submits through `api.driver.addExpense`
+  before refreshing the list.
 - All strings are translated in `features/*/i18n/{en,zh-CN,ja}.json`; layouts target a 390px
   viewport first.
 

@@ -54,6 +54,33 @@
     "messageRequired": "メッセージを入力してください。",
     "messageTooLong": "メッセージは 1000 文字以内で入力してください。",
     "messagesOffline": "オフラインです。再接続するとメッセージを読み込み・送信できます。",
-    "messagesRetry": "再試行"
+    "messagesRetry": "再試行",
+    "expenses": "費用",
+    "expensesEmpty": "報告された費用はまだありません",
+    "reportExpense": "費用を報告",
+    "expenseReportTitle": "費用報告",
+    "expenseCategory": "カテゴリ",
+    "expenseAmount": "金額",
+    "expenseCurrency": "通貨",
+    "expenseAmountHint": "小数第 {{decimals}} 位まで",
+    "expenseIncurredOn": "発生日",
+    "expenseNote": "備考",
+    "expenseAmountRequired": "金額を入力してください。",
+    "expenseAmountInvalid": "選択した通貨の有効な金額を入力してください。",
+    "expenseAmountTooLarge": "金額が大きすぎます。",
+    "expenseDateRequired": "費用の発生日を選択してください。",
+    "expenseNoteTooLong": "備考は 500 文字以内で入力してください。",
+    "expenseReviewNote": "審査メモ",
+    "expenseCategories": {
+      "TOLL": "通行料",
+      "FUEL": "燃料代",
+      "PARKING": "駐車料金",
+      "OTHER": "その他"
+    },
+    "expenseStatus": {
+      "SUBMITTED": "審査待ち",
+      "APPROVED": "承認済み",
+      "REJECTED": "却下"
+    }
   }
 }

@@ -9,6 +9,7 @@ import { useAuth } from "../auth.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../components.tsx";
 import { useOfflineQueue } from "../features/offline/OfflineQueueContext.tsx";
 import EventReportDialog from "../features/tasks/EventReportDialog.tsx";
+import ExpensesSection from "../features/tasks/ExpensesSection.tsx";
 import MessagesSection from "../features/tasks/MessagesSection.tsx";
 import PodCaptureDialog from "../features/tasks/PodCaptureDialog.tsx";
 
@@ -84,6 +85,8 @@ export default function TaskDetailPage() {
       </Card>
 
       <MessagesSection waybillNo={waybillNo} />
+
+      <ExpensesSection waybillNo={waybillNo} />
 
       <Card>
         <CardContent>

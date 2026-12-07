@@ -54,6 +54,33 @@
     "messageRequired": "请输入消息内容。",
     "messageTooLong": "消息不能超过 1000 个字符。",
     "messagesOffline": "当前离线，恢复网络后可重新加载并发送消息。",
-    "messagesRetry": "重试"
+    "messagesRetry": "重试",
+    "expenses": "费用",
+    "expensesEmpty": "暂无费用记录",
+    "reportExpense": "上报费用",
+    "expenseReportTitle": "上报费用",
+    "expenseCategory": "类别",
+    "expenseAmount": "金额",
+    "expenseCurrency": "币种",
+    "expenseAmountHint": "最多 {{decimals}} 位小数",
+    "expenseIncurredOn": "发生日期",
+    "expenseNote": "备注",
+    "expenseAmountRequired": "请输入金额。",
+    "expenseAmountInvalid": "请输入所选币种下的有效金额。",
+    "expenseAmountTooLarge": "金额过大。",
+    "expenseDateRequired": "请选择费用日期。",
+    "expenseNoteTooLong": "备注不能超过 500 个字符。",
+    "expenseReviewNote": "审核备注",
+    "expenseCategories": {
+      "TOLL": "过路费",
+      "FUEL": "燃油费",
+      "PARKING": "停车费",
+      "OTHER": "其他"
+    },
+    "expenseStatus": {
+      "SUBMITTED": "待审核",
+      "APPROVED": "已通过",
+      "REJECTED": "已驳回"
+    }
   }
 }

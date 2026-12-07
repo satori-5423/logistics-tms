@@ -54,6 +54,33 @@
     "messageRequired": "Enter a message.",
     "messageTooLong": "Message must be 1000 characters or fewer.",
     "messagesOffline": "You are offline. Reconnect to load and send messages.",
-    "messagesRetry": "Retry"
+    "messagesRetry": "Retry",
+    "expenses": "Expenses",
+    "expensesEmpty": "No expenses reported yet",
+    "reportExpense": "Report expense",
+    "expenseReportTitle": "Report expense",
+    "expenseCategory": "Category",
+    "expenseAmount": "Amount",
+    "expenseCurrency": "Currency",
+    "expenseAmountHint": "Up to {{decimals}} decimal places",
+    "expenseIncurredOn": "Incurred on",
+    "expenseNote": "Note",
+    "expenseAmountRequired": "Enter an amount.",
+    "expenseAmountInvalid": "Enter a valid amount for the selected currency.",
+    "expenseAmountTooLarge": "Amount is too large.",
+    "expenseDateRequired": "Choose the expense date.",
+    "expenseNoteTooLong": "Note must be 500 characters or fewer.",
+    "expenseReviewNote": "Review note",
+    "expenseCategories": {
+      "TOLL": "Toll",
+      "FUEL": "Fuel",
+      "PARKING": "Parking",
+      "OTHER": "Other"
+    },
+    "expenseStatus": {
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    }
   }
 }
