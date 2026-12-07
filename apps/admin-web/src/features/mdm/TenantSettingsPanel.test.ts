@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-query", () => ({
 
 vi.mock("./UserRolesPanel.tsx", () => ({ default: () => null }));
 vi.mock("./InvitationsPanel.tsx", () => ({ default: () => null }));
+vi.mock("./ChangeRequestsPanel.tsx", () => ({ default: () => null }));
 
 vi.mock("@logistics/i18n", () => ({
   SUPPORTED_LANGUAGES: [

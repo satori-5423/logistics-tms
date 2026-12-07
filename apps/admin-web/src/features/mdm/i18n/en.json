@@ -273,6 +273,58 @@
         "REVOKED": "Revoked",
         "EXPIRED": "Expired"
       }
+    },
+    "changeRequests": {
+      "title": "Change requests",
+      "subtitle": "Review proposed master data changes before they are applied",
+      "filterLabel": "Status",
+      "filter": {
+        "all": "All statuses",
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "entity": {
+        "customer": "Customer",
+        "item": "Item",
+        "carrier": "Carrier"
+      },
+      "fields": {
+        "name": "Name",
+        "city": "City",
+        "contactName": "Contact name",
+        "contactPhone": "Contact phone",
+        "email": "Email",
+        "unit": "Unit",
+        "weightKg": "Weight (kg)",
+        "volumeM3": "Volume (m3)",
+        "batchTracked": "Batch tracked",
+        "expiryTracked": "Expiry tracked",
+        "phone": "Phone",
+        "address": "Address",
+        "active": "Active"
+      },
+      "proposedBy": "Proposed by",
+      "createdAt": "Created",
+      "reviewedBy": "Reviewed by",
+      "reviewedAt": "Reviewed",
+      "reviewNote": "Review note",
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectTitle": "Reject change request",
+      "rejectHint": "Explain why this change is rejected (optional).",
+      "rejectNote": "Note (optional)",
+      "rejectNoteHint": "Up to {{max}} characters.",
+      "rejectNoteTooLong": "The note is limited to {{max}} characters.",
+      "rejectSubmit": "Reject request",
+      "approvedNotice": "Change request approved",
+      "rejectedNotice": "Change request rejected",
+      "empty": "No change requests match the filter."
     }
   }
 }

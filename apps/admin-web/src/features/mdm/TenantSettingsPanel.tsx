@@ -7,6 +7,7 @@ import { TimezoneSelect } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
+import ChangeRequestsPanel from "./ChangeRequestsPanel.tsx";
 import InvitationsPanel from "./InvitationsPanel.tsx";
 import UserRolesPanel from "./UserRolesPanel.tsx";
 import {
@@ -131,6 +132,7 @@ export default function TenantSettingsPanel() {
       </Card>
 
       <InvitationsPanel />
+      <ChangeRequestsPanel />
       <UserRolesPanel />
 
       <Snackbar

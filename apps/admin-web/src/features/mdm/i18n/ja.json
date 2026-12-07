@@ -273,6 +273,58 @@
         "REVOKED": "取り消し済み",
         "EXPIRED": "期限切れ"
       }
+    },
+    "changeRequests": {
+      "title": "変更リクエスト",
+      "subtitle": "マスタデータの変更申請を承認・却下します",
+      "filterLabel": "ステータス",
+      "filter": {
+        "all": "すべて",
+        "PENDING": "承認待ち",
+        "APPROVED": "承認済み",
+        "REJECTED": "却下済み"
+      },
+      "status": {
+        "PENDING": "承認待ち",
+        "APPROVED": "承認済み",
+        "REJECTED": "却下済み"
+      },
+      "entity": {
+        "customer": "顧客",
+        "item": "品目",
+        "carrier": "運送会社"
+      },
+      "fields": {
+        "name": "名称",
+        "city": "都市",
+        "contactName": "担当者",
+        "contactPhone": "電話番号",
+        "email": "メール",
+        "unit": "単位",
+        "weightKg": "重量 (kg)",
+        "volumeM3": "体積 (m3)",
+        "batchTracked": "ロット管理",
+        "expiryTracked": "期限管理",
+        "phone": "電話",
+        "address": "住所",
+        "active": "有効"
+      },
+      "proposedBy": "申請者",
+      "createdAt": "作成日時",
+      "reviewedBy": "承認者",
+      "reviewedAt": "承認日時",
+      "reviewNote": "レビュー備考",
+      "approve": "承認",
+      "reject": "却下",
+      "rejectTitle": "変更リクエストを却下",
+      "rejectHint": "却下理由を入力してください（任意）。",
+      "rejectNote": "備考（任意）",
+      "rejectNoteHint": "最大 {{max}} 文字。",
+      "rejectNoteTooLong": "備考は {{max}} 文字以内にしてください。",
+      "rejectSubmit": "リクエストを却下",
+      "approvedNotice": "変更リクエストを承認しました",
+      "rejectedNotice": "変更リクエストを却下しました",
+      "empty": "条件に一致する変更リクエストがありません。"
     }
   }
 }

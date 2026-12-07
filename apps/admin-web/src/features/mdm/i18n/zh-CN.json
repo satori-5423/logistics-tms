@@ -273,6 +273,58 @@
         "REVOKED": "已撤销",
         "EXPIRED": "已过期"
       }
+    },
+    "changeRequests": {
+      "title": "变更审批",
+      "subtitle": "审批主数据变更申请，通过后才会生效",
+      "filterLabel": "状态",
+      "filter": {
+        "all": "全部状态",
+        "PENDING": "待审批",
+        "APPROVED": "已通过",
+        "REJECTED": "已驳回"
+      },
+      "status": {
+        "PENDING": "待审批",
+        "APPROVED": "已通过",
+        "REJECTED": "已驳回"
+      },
+      "entity": {
+        "customer": "客户",
+        "item": "物料",
+        "carrier": "承运商"
+      },
+      "fields": {
+        "name": "名称",
+        "city": "城市",
+        "contactName": "联系人",
+        "contactPhone": "联系电话",
+        "email": "邮箱",
+        "unit": "单位",
+        "weightKg": "重量（kg）",
+        "volumeM3": "体积（m3）",
+        "batchTracked": "批次管理",
+        "expiryTracked": "效期管理",
+        "phone": "电话",
+        "address": "地址",
+        "active": "启用"
+      },
+      "proposedBy": "申请人",
+      "createdAt": "创建时间",
+      "reviewedBy": "审批人",
+      "reviewedAt": "审批时间",
+      "reviewNote": "审批备注",
+      "approve": "通过",
+      "reject": "驳回",
+      "rejectTitle": "驳回变更申请",
+      "rejectHint": "填写驳回原因（可选）。",
+      "rejectNote": "备注（可选）",
+      "rejectNoteHint": "最多 {{max}} 个字符。",
+      "rejectNoteTooLong": "备注不能超过 {{max}} 个字符。",
+      "rejectSubmit": "驳回申请",
+      "approvedNotice": "变更申请已通过",
+      "rejectedNotice": "变更申请已驳回",
+      "empty": "没有匹配的变更申请。"
     }
   }
 }
