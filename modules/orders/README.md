@@ -3,18 +3,85 @@
 Sales order intake and lifecycle. Owns `orders.sales_order` and
 `orders.sales_order_line` and publishes `order.*` events.
 
+## API integration access
+
+Order creation and queries authorize by permissions rather than internal staff
+roles. A platform API key with role `integration` receives `orders:read` and
+`orders:write`, enough to use the JSON order API from an external ERP or
+integration service:
+
+- `POST /api/v1/orders` requires `orders:write`.
+- `GET /api/v1/orders` and `GET /api/v1/orders/:id` require `orders:read`.
+  Bound customer portal accounts keep their customer-scoped behavior on these
+  read routes and on `/api/v1/customer/orders`.
+
+Authenticate every request with the API key token as a bearer token. API keys
+are created by a `platform:admin` account:
+
+```sh
+curl -X POST "$BASE_URL/api/v1/platform/api-keys" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"erp-order-intake","roles":["integration"]}'
+```
+
+Use the `token` returned by that response for order intake:
+
+```sh
+curl -X POST "$BASE_URL/api/v1/orders" \
+  -H "Authorization: Bearer $INTEGRATION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: erp-order-2026-000123" \
+  -d '{
+    "customerId": "<customer-uuid>",
+    "warehouseId": "<warehouse-uuid>",
+    "lines": [{ "itemId": "<item-uuid>", "quantity": 5 }]
+  }'
+```
+
+A principal without `orders:write` receives `403 FORBIDDEN` from
+`POST /api/v1/orders`.
+
 ## Idempotent order creation
 
 `POST /api/v1/orders` accepts an optional `Idempotency-Key` header of up to 200
-characters. The key is scoped to the authenticated tenant.
+characters. The key is scoped to the authenticated tenant. Send the same header
+and the same body when retrying an intake request:
+
+```sh
+curl -X POST "$BASE_URL/api/v1/orders" \
+  -H "Authorization: Bearer $INTEGRATION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: erp-order-2026-000123" \
+  -d '{
+    "customerId": "<customer-uuid>",
+    "warehouseId": "<warehouse-uuid>",
+    "lines": [{ "itemId": "<item-uuid>", "quantity": 5 }]
+  }'
+```
 
 - First request with a key creates the order and stores the key, the order id
-  and a hash of the validated request body in `orders.idempotency`.
-- Repeating the same key with the same body returns the existing order and does
-  not insert another order or publish another `order.created` event.
-- Reusing the key with a different body returns `409 CONFLICT`.
+  and a hash of the validated request body in `orders.idempotency`. It responds
+  with `201` and the created order.
+- Repeating the same key with the same body returns `201` and the existing
+  order. It does not insert another order or publish another `order.created`
+  event.
+- Reusing the key with a different body returns `409 CONFLICT` with
+  `{ "error": { "code": "CONFLICT", "message": "idempotency key was already used with a different request" } }`
+  and does not create an order.
+- An `Idempotency-Key` longer than 200 characters returns `400 VALIDATION_FAILED`
+  with the message `Idempotency-Key must be at most 200 characters`.
+- An invalid request body returns `400 VALIDATION_FAILED` with validation
+  details, and does not create an order or consume the idempotency key.
 - Requests without the header keep the previous behavior and always create a
   new order.
+
+Read back an order with:
+
+```sh
+curl "$BASE_URL/api/v1/orders/$ORDER_ID" \
+  -H "Authorization: Bearer $INTEGRATION_TOKEN"
+```
 
 The request hash is computed from the validated `CreateOrderInput`, so JSON
 property order does not matter. The table primary key is `(tenant_id, key)`, so
