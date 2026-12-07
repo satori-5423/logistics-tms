@@ -5,6 +5,11 @@ import { withTransaction } from "@logistics/module-platform";
 import type {
   AlertKind,
   AlertQuery,
+  ClaimListQuery,
+  ClaimState,
+  ClaimType,
+  CreateClaimInput,
+  ResolveClaimInput,
   CheckGeofencesInput,
   CreateTemperatureReadingInput,
   TemperatureAlertsQuery,
@@ -43,6 +48,22 @@ interface PodRow {
   captured_at: Date | string | null;
   uploaded_by: string | null;
   created_at: Date | string;
+}
+
+interface ClaimRow {
+  id: string;
+  waybill_no: string;
+  customer_id: string;
+  claim_type: string;
+  description: string;
+  amount: number | null;
+  currency: string | null;
+  status: string;
+  submitted_by: string;
+  reviewed_by: string | null;
+  review_note: string | null;
+  created_at: Date | string;
+  reviewed_at: Date | string | null;
 }
 
 interface TemperaturePolicyRow {
@@ -165,6 +186,40 @@ export function mapPod(row: PodRow): PodRecord {
     capturedAt: isoOrNull(row.captured_at),
     uploadedBy: row.uploaded_by,
     createdAt: iso(row.created_at),
+  };
+}
+
+export interface ClaimRecord {
+  id: string;
+  waybillNo: string;
+  customerId: string;
+  claimType: ClaimType;
+  description: string;
+  amount: number | null;
+  currency: string | null;
+  status: ClaimState;
+  submittedBy: string;
+  reviewedBy: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export function mapClaim(row: ClaimRow): ClaimRecord {
+  return {
+    id: row.id,
+    waybillNo: row.waybill_no,
+    customerId: row.customer_id,
+    claimType: row.claim_type as ClaimType,
+    description: row.description,
+    amount: row.amount,
+    currency: row.currency?.trimEnd() ?? null,
+    status: row.status as ClaimState,
+    submittedBy: row.submitted_by,
+    reviewedBy: row.reviewed_by,
+    reviewNote: row.review_note,
+    createdAt: iso(row.created_at),
+    reviewedAt: isoOrNull(row.reviewed_at),
   };
 }
 
@@ -548,6 +603,106 @@ export class TrackingService implements TrackingPort {
       breached,
       hoursLate: breached ? roundHours(effective - deadline) : 0,
     };
+  }
+
+  /* ----------------------------------------------------------------- claims */
+
+  /**
+   * Customer claim submission. The waybill goes through the transport port and
+   * must belong to the caller customer; unknown, foreign-customer and
+   * cross-tenant waybills all collapse into the same 404.
+   */
+  async createCustomerClaim(
+    tenantId: string,
+    customerId: string,
+    submittedBy: string,
+    input: CreateClaimInput,
+  ): Promise<ClaimRecord> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, input.waybillNo);
+    if (!waybill || waybill.customerId !== customerId) {
+      throw new AppError("NOT_FOUND", "waybill not found");
+    }
+
+    const { rows } = await this.db.query<ClaimRow>(
+      `insert into tracking.claim
+         (id, tenant_id, waybill_no, customer_id, claim_type, description, amount, currency, status, submitted_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, 'OPEN', $9)
+       returning *`,
+      [
+        randomUUID(),
+        tenantId,
+        input.waybillNo,
+        customerId,
+        input.type,
+        input.description,
+        input.amount ?? null,
+        input.currency ?? null,
+        submittedBy,
+      ],
+    );
+    return mapClaim(rows[0]!);
+  }
+
+  async listCustomerClaims(tenantId: string, customerId: string): Promise<ClaimRecord[]> {
+    const { rows } = await this.db.query<ClaimRow>(
+      `select * from tracking.claim
+        where tenant_id = $1 and customer_id = $2
+        order by created_at desc, id desc`,
+      [tenantId, customerId],
+    );
+    return rows.map(mapClaim);
+  }
+
+  async listClaims(tenantId: string, filter: ClaimListQuery = {}): Promise<ClaimRecord[]> {
+    const params: unknown[] = [tenantId];
+    let where = "tenant_id = $1";
+    if (filter.status) {
+      params.push(filter.status);
+      where += ` and status = $${params.length}`;
+    }
+    if (filter.waybillNo) {
+      params.push(filter.waybillNo);
+      where += ` and waybill_no = $${params.length}`;
+    }
+    const { rows } = await this.db.query<ClaimRow>(
+      `select * from tracking.claim
+        where ${where}
+        order by created_at desc, id desc
+        limit 200`,
+      params,
+    );
+    return rows.map(mapClaim);
+  }
+
+  async resolveClaim(
+    tenantId: string,
+    claimId: string,
+    reviewedBy: string,
+    input: ResolveClaimInput,
+  ): Promise<ClaimRecord | null> {
+    return withTransaction(this.db, async (client) => {
+      const { rows } = await client.query<ClaimRow>(
+        `select * from tracking.claim
+          where tenant_id = $1 and id = $2
+          for update`,
+        [tenantId, claimId],
+      );
+      const current = rows[0];
+      if (!current) return null;
+      if (current.status !== "OPEN") throw new AppError("CONFLICT", "claim is already resolved");
+
+      const updated = await client.query<ClaimRow>(
+        `update tracking.claim
+            set status = $3,
+                reviewed_by = $4,
+                review_note = $5,
+                reviewed_at = now()
+          where tenant_id = $1 and id = $2
+          returning *`,
+        [tenantId, claimId, input.status, reviewedBy, input.note ?? null],
+      );
+      return mapClaim(updated.rows[0]!);
+    });
   }
 
   /* ----------------------------------------------------------- temperature */

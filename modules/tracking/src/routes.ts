@@ -16,6 +16,7 @@ import { registerDeliveryAttemptRoutes } from "./delivery-attempt-routes.ts";
 import { registerAlertRoutes } from "./alert-routes.ts";
 import { registerTemperatureRoutes } from "./temperature-routes.ts";
 import { registerDriverRoutes } from "./driver-routes.ts";
+import { registerClaimRoutes } from "./claim-routes.ts";
 
 export interface TrackingRouteDeps {
   /** Shared per-process limiter; tests inject one with a controllable clock. */
@@ -33,6 +34,7 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
   registerAlertRoutes(app, ctx);
   registerTemperatureRoutes(app, ctx);
   registerDriverRoutes(app, ctx);
+  registerClaimRoutes(app, ctx);
 
   app.post(
     "/api/v1/tracking/events",

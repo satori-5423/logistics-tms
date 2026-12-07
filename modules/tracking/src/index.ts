@@ -1,6 +1,7 @@
 export { trackingModule, default } from "./module.ts";
 export {
   TrackingService,
+  mapClaim,
   mapDeliveryAttempt,
   mapException,
   mapExceptionAction,
@@ -10,6 +11,7 @@ export {
   mapTrackingEvent,
 } from "./tracking-service.ts";
 export type {
+  ClaimRecord,
   CreatePodInput,
   DeliveryAttemptRecord,
   EtaBasis,
@@ -30,12 +32,17 @@ export type {
 } from "./tracking-service.ts";
 export {
   CheckGeofencesInputSchema,
+  ClaimListQuerySchema,
+  ClaimStateSchema,
   ClaimStatusSchema,
+  ClaimTypeSchema,
+  CreateClaimInputSchema,
   CreateDeliveryAttemptInputSchema,
   CreateGeofenceInputSchema,
   CreatePodQuerySchema,
   DeliveryAttemptOutcomeSchema,
   DriverTrackingEventInputSchema,
+  ResolveClaimInputSchema,
   ExceptionActionSchema,
   ExceptionListQuerySchema,
   ExceptionStatusSchema,

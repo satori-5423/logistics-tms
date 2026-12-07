@@ -7,8 +7,8 @@ Tracking timeline, public tracking and the delivery signal that drives order, sh
 ## Data
 
 `tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception`, `tracking.exception_action`,
-`tracking.geofence`, `tracking.geofence_event`, `tracking.delivery_attempt`, `tracking.temperature_policy` and
-`tracking.temperature_reading`.
+`tracking.geofence`, `tracking.geofence_event`, `tracking.delivery_attempt`, `tracking.temperature_policy`,
+`tracking.temperature_reading` and `tracking.claim`.
 No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
@@ -30,6 +30,11 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `GET /api/v1/tracking/:waybillNo/temperatures` - readings newest first (`tracking:read`).
 - `GET /api/v1/tracking/temperature-alerts?from=&to=` - readings outside the policy with direction
   `HIGH`/`LOW` (`tracking:read`).
+- `POST /api/v1/customer/claims` - bound customer submits a claim (`requireAuth` + `requireCustomer`).
+- `GET /api/v1/customer/claims` - the caller customer's claims, newest first.
+- `GET /api/v1/tracking/claims?status=&waybillNo=` - staff claim list, capped at 200 rows (`tracking:read`).
+- `POST /api/v1/tracking/claims/:id/resolve` - accept or reject an open claim, body `{ status, note? }`
+  (`tracking:write`).
 - `GET /api/v1/driver/waybills/:waybillNo` - driver waybill detail with chronological events and PODs
   (`driver:read`).
 - `POST /api/v1/driver/waybills/:waybillNo/events` - driver timeline event, body without `waybillNo`
@@ -128,6 +133,21 @@ Driver routes are scoped by the transport assignment rather than by the waybill 
 - `GET /api/v1/tracking/temperature-alerts` derives alerts at read time: readings below `minC` are `LOW`, above `maxC`
   are `HIGH`, optionally filtered by `from` / `to` on `recorded_at`. Without a policy the result is empty rather than
   an error, and everything stays tenant scoped.
+
+## Customer claims
+
+- `tracking.claim` stores `claim_type` (`DAMAGE` / `LOSS` / `DELAY` / `OTHER`), a trimmed `description`
+  (1..2000 chars), optional integer `amount >= 0` paired with a 3-letter `currency`, and `status`
+  (`OPEN` / `ACCEPTED` / `REJECTED`) plus reviewer fields. The pair and range rules are enforced by the route
+  schema and by table check constraints.
+- Customer routes resolve the waybill through `TransportPort.getByWaybillNo` and require
+  `waybill.customerId === principal.customerId`; unknown, foreign-customer and cross-tenant waybills all return the
+  same `404`. New claims start `OPEN` with `customer_id` and `submitted_by` taken from the session.
+- Staff list supports `status` and `waybillNo` filters within the tenant; resolving requires an `OPEN` claim, returns
+  `409 CONFLICT` otherwise, stamps `reviewed_by` / `review_note` / `reviewed_at`, and validates the target status to
+  `ACCEPTED` or `REJECTED`.
+- Successful submissions and resolutions write `AuditPort` entries `claim.create` and `claim.resolve`.
+- Evidence attachments and the customer UI are out of scope for this stage.
 
 ## Stale and dwell alerts
 

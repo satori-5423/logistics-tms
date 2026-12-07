@@ -59,6 +59,7 @@ export async function prepareTrackingDatabase(pool: pg.Pool): Promise<void> {
 }
 
 const TENANT_TABLES = [
+  "claim",
   "exception_action",
   "exception",
   "pod",

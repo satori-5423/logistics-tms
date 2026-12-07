@@ -147,3 +147,39 @@ export type TemperatureDirection = z.infer<typeof TemperatureDirectionSchema>;
 /** Driver event bodies omit waybillNo; the path parameter is authoritative. */
 export const DriverTrackingEventInputSchema = CreateTrackingEventInputSchema.omit({ waybillNo: true });
 export type DriverTrackingEventInput = z.infer<typeof DriverTrackingEventInputSchema>;
+
+/* ------------------------------------------------------------------ claims */
+
+export const ClaimTypeSchema = z.enum(["DAMAGE", "LOSS", "DELAY", "OTHER"]);
+export type ClaimType = z.infer<typeof ClaimTypeSchema>;
+
+export const ClaimStateSchema = z.enum(["OPEN", "ACCEPTED", "REJECTED"]);
+export type ClaimState = z.infer<typeof ClaimStateSchema>;
+
+export const CreateClaimInputSchema = z
+  .object({
+    waybillNo: z.string().trim().min(1).max(64),
+    type: ClaimTypeSchema,
+    description: z.string().trim().min(1).max(2000),
+    amount: z.number().int().nonnegative().optional(),
+    currency: z.string().trim().toUpperCase().length(3).optional(),
+  })
+  .strict()
+  .refine((value) => (value.amount === undefined) === (value.currency === undefined), {
+    message: "amount and currency must be provided together",
+  });
+export type CreateClaimInput = z.infer<typeof CreateClaimInputSchema>;
+
+export const ClaimListQuerySchema = z.object({
+  status: ClaimStateSchema.optional(),
+  waybillNo: z.string().trim().max(64).optional(),
+});
+export type ClaimListQuery = z.infer<typeof ClaimListQuerySchema>;
+
+export const ResolveClaimInputSchema = z
+  .object({
+    status: z.enum(["ACCEPTED", "REJECTED"]),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type ResolveClaimInput = z.infer<typeof ResolveClaimInputSchema>;
