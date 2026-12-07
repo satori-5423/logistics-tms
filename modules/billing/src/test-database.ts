@@ -74,6 +74,7 @@ export type BillingTestTable =
   | "cost_allocation_rule"
   | "credit_note"
   | "dispute"
+  | "driver_expense"
   | "dunning_policy"
   | "fx_rate"
   | "index_rate"

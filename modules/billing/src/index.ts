@@ -26,6 +26,14 @@ export {
 } from "./cost-allocation-service.ts";
 export { CreditNoteService, type CreditNote, type CreateCreditNoteInput } from "./credit-note-service.ts";
 export {
+  DriverExpenseService,
+  type CreateDriverExpenseInput,
+  type DriverExpense,
+  type DriverExpenseCategory,
+  type DriverExpenseFilter,
+  type DriverExpenseStatus,
+} from "./driver-expense-service.ts";
+export {
   DisputeService,
   type CreateDisputeInput,
   type Dispute,

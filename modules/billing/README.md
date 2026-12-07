@@ -16,6 +16,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
 | `billing.carrier_cost_settlement` | Approval/payment status for each carrier cost |
+| `billing.driver_expense` | Driver-submitted waybill expense with review status |
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
 | `billing.surcharge_rule` | Customer/route/date surcharge, fixed or percent/index based |
 | `billing.index_rate` | Named monthly percentage used by index surcharges |
@@ -317,6 +318,35 @@ publish `charge.created` and update the margin model exactly like base freight.
 rejects mixed kinds (`FIXED` with `percentBp`/`indexName`, `PERCENT` with
 `amount`), missing percentages and out-of-range basis points.
 
+## Driver expenses
+
+Drivers can submit expenses for a waybill assigned to them. The driver routes
+require `driver:read` / `driver:write` and call
+`TransportPort.getDriverUserId`; an unknown, unassigned or other-driver waybill
+returns the same `404`.
+
+- `POST /api/v1/driver/waybills/:waybillNo/expenses` accepts `{ category,
+  amount, currency, incurredOn, note? }`. Categories are `TOLL`, `FUEL`,
+  `PARKING` and `OTHER`; `amount` is a positive integer in minor units;
+  `currency` is a 3-letter code normalized to uppercase (default `CNY`);
+  `incurredOn` must be a real date; `note` is at most 500 characters. The
+  expense starts `SUBMITTED` and records the authenticated driver.
+- `GET /api/v1/driver/waybills/:waybillNo/expenses` lists that tenant/waybill's
+  expenses newest first.
+
+Billing staff use `billing:read` to list
+`GET /api/v1/billing/driver-expenses?status=&waybillNo=` (limit 200) and
+`billing:write` to approve or reject one:
+
+- `POST /api/v1/billing/driver-expenses/:id/approve`
+- `POST /api/v1/billing/driver-expenses/:id/reject`
+
+Both accept an optional `{ note? }`. Only `SUBMITTED` expenses can be reviewed;
+other states return `409`. Review records `reviewedBy`, `reviewNote` and
+`reviewedAt`, and writes `driver_expense.approve` / `driver_expense.reject`
+audit entries. Submissions write `driver_expense.submit`. Requests are
+tenant-scoped; the customer UI is a later stage.
+
 ## Credit notes
 
 `POST /api/v1/invoices/:id/credit-notes` issues a red invoice for a partial or
@@ -556,6 +586,11 @@ revenue is zero).
 | GET | `/api/v1/carrier-costs` | `billing:read` | List carrier costs |
 | GET | `/api/v1/carrier-costs/settlements` | `billing:read` | List carrier costs with settlement status |
 | PATCH | `/api/v1/carrier-costs/:id/settlement` | `billing:write` | Update settlement status |
+| POST | `/api/v1/driver/waybills/:waybillNo/expenses` | `driver:write` | Submit a driver expense for an assigned waybill |
+| GET | `/api/v1/driver/waybills/:waybillNo/expenses` | `driver:read` | List expenses for an assigned waybill |
+| GET | `/api/v1/billing/driver-expenses` | `billing:read` | List driver expenses for review |
+| POST | `/api/v1/billing/driver-expenses/:id/approve` | `billing:write` | Approve a submitted expense |
+| POST | `/api/v1/billing/driver-expenses/:id/reject` | `billing:write` | Reject a submitted expense |
 | GET | `/api/v1/margins` | `billing:read` | Revenue/cost/margin report |
 | POST | `/api/v1/margins/rebuild` | `billing:write` | Rebuild the margin read model |
 
@@ -587,6 +622,8 @@ statement generation/locking and invoicing are staff-only.
   tenant/customer isolation, empty results and route permissions.
 - `src/fx-rates.integration.test.ts`: FX upsert precision/audit, list filters,
   validation, conversion date handling, tenant isolation and permissions.
+- `src/driver-expenses.integration.test.ts`: driver assignment checks, submit
+  validation, billing filters, review transitions, audit and tenant isolation.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
   currency, validation, 404 and permissions.
 - `src/surcharge-routes.integration.test.ts`: rule create/list/archive,
