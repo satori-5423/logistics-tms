@@ -178,6 +178,25 @@ currentUnits` (null for unlimited). `score` is `1,000,000` for a zone match plus
 the remaining capacity capped at `999,000` (unlimited contributes 0), so it
 mirrors the ordering. Without an item rule all locations have `zoneMatch: false`.
 
+## Warehouse capacity
+
+`GET /api/v1/inbound/warehouse-capacity?warehouseId=&zone=` (`warehouse:read`)
+reports location capacity vs on-hand stock:
+
+- items: one row per location (`locationId`, warehouse, code, name, zone,
+  active, capacity, usedUnits, remaining, utilization). `usedUnits` is
+  `SUM(stock.qty_on_hand)` for that location (joined once, no duplication);
+  `remaining` is null when capacity is null, otherwise `capacity - usedUnits`
+  and can be negative. `utilization` is `usedUnits / capacity` rounded to 4
+  decimals, and null when capacity is null or zero.
+- totals: sum of non-null capacity, used units, `capacity - used`, utilization
+  over the known capacity, and `unassignedUnits` (stock in the selected
+  warehouses with `location_id = null`). The zone filter applies to locations
+  only, so unassigned stock is not zone-filtered.
+- `warehouseId` is optional and validated through `MdmPort` (unknown = 404);
+  `zone` is an optional exact trimmed match. Items are ordered by warehouse and
+  code; an empty scope returns empty items and zero totals.
+
 ## Warehouse flow and dwell
 
 `GET /api/v1/inbound/warehouse-flow?from=&to=&warehouseId=` (`warehouse:read`,
@@ -471,6 +490,7 @@ because no other module consumes dock appointments yet.
 - `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
 - `src/labor.test.ts` - labor shift and hours payload validation (no database).
 - `src/scan.test.ts` - scan query validation (no database).
+- `src/warehouse-capacity.test.ts` - warehouse capacity query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
@@ -518,6 +538,9 @@ because no other module consumes dock appointments yet.
   permissions.
 - `src/scan.integration.test.ts` - item/location/ASN ordering, case/trim
   matching, warehouse filters, tenant isolation, empty results and permissions.
+- `src/warehouse-capacity.integration.test.ts` - per-location usage, null/zero
+  capacity, over-capacity, totals/unassigned, zone/warehouse filters, tenant
+  isolation and permissions.
 - `src/transfers.integration.test.ts` - create/list/detail, dispatch and receive
   stock + movement effects, batch scoping, shortage rollback, cancel, tenant
   isolation and permissions.

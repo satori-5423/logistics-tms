@@ -5,6 +5,10 @@ import { parseQuery, requirePermission, tenantOf } from "@logistics/module-platf
 import { ABC_DEFAULT_DAYS, ABC_MAX_DAYS, ItemAbcQuerySchema, ItemAbcService } from "../item-abc.ts";
 import { StockAgingQuerySchema, StockAgingService } from "../stock-aging.ts";
 import { WarehouseFlowQuerySchema, WarehouseFlowService } from "../warehouse-flow.ts";
+import {
+  WarehouseCapacityQuerySchema,
+  WarehouseCapacityService,
+} from "../warehouse-capacity.ts";
 
 export function registerReportRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const stockAging = new StockAgingService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
@@ -12,6 +16,7 @@ export function registerReportRoutes(app: FastifyInstance, ctx: ModuleContext): 
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
   const warehouseFlow = new WarehouseFlowService(ctx.db);
+  const warehouseCapacity = new WarehouseCapacityService(ctx.db);
 
   app.get(
     "/api/v1/inbound/item-abc",
@@ -25,6 +30,20 @@ export function registerReportRoutes(app: FastifyInstance, ctx: ModuleContext): 
       }
       const items = await itemAbc.report(tenantId, query.warehouseId, days);
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/warehouse-capacity",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(WarehouseCapacityQuerySchema, request.query);
+      if (query.warehouseId) {
+        const warehouse = await ctx.ports.mdm.getWarehouse(tenantId, query.warehouseId);
+        if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      }
+      return warehouseCapacity.report(tenantId, query);
     },
   );
 
