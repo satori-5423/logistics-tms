@@ -37,9 +37,9 @@ export async function prepareMdmDatabase(pool: Pool): Promise<boolean> {
 }
 
 const MDM_TABLES = [
-  "change_request", "address", "driver", "holiday", "item_attachment", "item_package",
-  "customer_contact", "vehicle_type", "carrier_qualification", "carrier_contract",
-  "carrier_rate", "service_area", "customer", "warehouse", "carrier", "item",
+  "change_request", "driver_schedule", "address", "driver", "holiday", "item_attachment",
+  "item_package", "customer_contact", "vehicle_type", "carrier_qualification",
+  "carrier_contract", "carrier_rate", "service_area", "customer", "warehouse", "carrier", "item",
 ];
 
 export async function deleteMdmTenantData(pool: Pool, tenantIds: string[]): Promise<void> {

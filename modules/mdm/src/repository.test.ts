@@ -10,6 +10,7 @@ import {
   mapCustomerContact,
   mapCustomerCreditLimit,
   mapDriver,
+  mapDriverSchedule,
   mapHoliday,
   mapItem,
   mapItemAttachment,
@@ -394,6 +395,30 @@ describe("mdm row mapping", () => {
       reviewNote: null,
       createdAt: "2026-01-02T03:04:05.000Z",
       reviewedAt: "2026-01-03T03:04:05.000Z",
+    });
+  });
+
+  it("maps driver schedule rows including timestamps and note", () => {
+    expect(
+      mapDriverSchedule({
+        id: "ds1",
+        driver_id: "d1",
+        starts_at: new Date("2026-06-01T09:00:00.000Z"),
+        ends_at: new Date("2026-06-01T10:00:00.000Z"),
+        note: "Morning",
+        created_by: "u1",
+        created_at: new Date("2026-05-01T03:04:05.000Z"),
+        updated_at: new Date("2026-05-01T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "ds1",
+      driverId: "d1",
+      startsAt: "2026-06-01T09:00:00.000Z",
+      endsAt: "2026-06-01T10:00:00.000Z",
+      note: "Morning",
+      createdBy: "u1",
+      createdAt: "2026-05-01T03:04:05.000Z",
+      updatedAt: "2026-05-01T03:04:05.000Z",
     });
   });
 });

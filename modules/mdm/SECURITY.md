@@ -72,6 +72,10 @@ entries record only entity ids and field names, never proposed values.
 | POST | `/api/v1/mdm/drivers` | `mdm:write` |
 | PATCH | `/api/v1/mdm/drivers/:id` | `mdm:write` |
 | PATCH | `/api/v1/mdm/drivers/:id/archive` | `mdm:write` |
+| POST | `/api/v1/mdm/driver-schedules` | `mdm:write` |
+| GET | `/api/v1/mdm/driver-schedules` | `mdm:read` |
+| PATCH | `/api/v1/mdm/driver-schedules/:id` | `mdm:write` |
+| DELETE | `/api/v1/mdm/driver-schedules/:id` | `mdm:write` |
 | GET | `/api/v1/mdm/items/:id/packages` | `mdm:read` |
 | POST | `/api/v1/mdm/items/:id/packages` | `mdm:write` |
 | PATCH | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` |

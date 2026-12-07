@@ -748,3 +748,63 @@ export const RejectChangeRequestInput = z
   .strict();
 
 export type RejectChangeRequestInput = z.infer<typeof RejectChangeRequestInput>;
+
+/* ----------------------------------------------------------- driver schedules */
+
+export const DriverScheduleSchema = z.object({
+  id: z.string().uuid(),
+  driverId: z.string().uuid(),
+  startsAt: TimestampSchema,
+  endsAt: TimestampSchema,
+  note: z.string().nullable(),
+  createdBy: z.string().uuid(),
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+
+export type DriverSchedule = z.infer<typeof DriverScheduleSchema>;
+
+export const DriverScheduleListQuery = z.object({
+  driverId: z.string().uuid().optional(),
+  from: TimestampSchema.optional(),
+  to: TimestampSchema.optional(),
+});
+
+export type DriverScheduleListQuery = z.infer<typeof DriverScheduleListQuery>;
+
+export interface DriverScheduleFilters {
+  driverId?: string;
+  from?: string;
+  to?: string;
+}
+
+export const CreateDriverScheduleInput = z
+  .object({
+    driverId: z.string().uuid(),
+    startsAt: TimestampSchema,
+    endsAt: TimestampSchema,
+    note: z.string().max(200).nullable().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endsAt"],
+        message: "endsAt must be after startsAt",
+      });
+    }
+  });
+
+export type CreateDriverScheduleInput = z.infer<typeof CreateDriverScheduleInput>;
+
+export const UpdateDriverScheduleInput = z
+  .object({
+    startsAt: TimestampSchema.optional(),
+    endsAt: TimestampSchema.optional(),
+    note: z.string().max(200).nullable().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateDriverScheduleInput = z.infer<typeof UpdateDriverScheduleInput>;

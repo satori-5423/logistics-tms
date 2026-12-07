@@ -68,6 +68,10 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | POST | `/api/v1/mdm/drivers` | `mdm:write` | Create a driver |
 | PATCH | `/api/v1/mdm/drivers/:id` | `mdm:write` | Update a driver |
 | PATCH | `/api/v1/mdm/drivers/:id/archive` | `mdm:write` | Archive a driver |
+| POST | `/api/v1/mdm/driver-schedules` | `mdm:write` | Create a driver schedule |
+| GET | `/api/v1/mdm/driver-schedules` | `mdm:read` | List driver schedules with driver/time filters |
+| PATCH | `/api/v1/mdm/driver-schedules/:id` | `mdm:write` | Update a driver schedule |
+| DELETE | `/api/v1/mdm/driver-schedules/:id` | `mdm:write` | Delete a driver schedule |
 | GET | `/api/v1/mdm/items/:id/packages` | `mdm:read` | List item packages |
 | POST | `/api/v1/mdm/items/:id/packages` | `mdm:write` | Create an item package |
 | PATCH | `/api/v1/mdm/items/:id/packages/:packageId` | `mdm:write` | Update an item package |
@@ -335,6 +339,26 @@ updates profile fields, and `PATCH /:id/archive` archives the driver. Create, up
 and archive write audit entries with action `driver.create`, `driver.update` and
 `driver.archive`.
 
+## Driver schedules
+
+`mdm.driver_schedule` stores driver shifts with `starts_at` / `ends_at` timestamps,
+an optional `note` (max 200 characters), `created_by`, and creation/update timestamps.
+`driver_id` references `mdm.driver(id)` with `ON DELETE CASCADE`, and `ends_at` must
+be after `starts_at`.
+
+`POST /api/v1/mdm/driver-schedules` requires an active driver in the caller's tenant:
+a missing driver returns 404, an archived driver returns 409. Overlapping schedules
+for the same driver (`starts_at < other.ends_at AND ends_at > other.starts_at`) return
+409; touching boundaries are allowed. Each driver's row is locked during creation and
+update so overlap checks are serialized.
+
+`GET /api/v1/mdm/driver-schedules` accepts optional `driverId`, `from` and `to`
+timestamps, returning schedules intersecting `[from, to]` ordered by driver then start
+time. `from > to` returns 400. `PATCH /:id` can change `startsAt`, `endsAt` and `note`
+with the merged window revalidated for ordering and overlap; `DELETE /:id` removes the
+schedule. Create, update and delete write audit entries with action
+`driver_schedule.create`, `driver_schedule.update` and `driver_schedule.delete`.
+
 ## Item packages
 
 `mdm.item_package` defines packaging units for an item. `factor` is the number of
@@ -379,11 +403,12 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0014_item_attachment.sql` creates `mdm.item_attachment`, its item/file uniqueness and item index.
 - `0015_customer_credit_limit.sql` adds customer credit limit/currency columns and constraints.
 - `0016_change_request.sql` creates `mdm.change_request`, its non-empty JSON constraint, status index and status/entity checks.
+- `0017_driver_schedule.sql` creates `mdm.driver_schedule`, its driver FK, time/note checks and driver/start index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, change-request, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including change requests, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, change-request, driver-schedule, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

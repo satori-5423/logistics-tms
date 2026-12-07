@@ -11,6 +11,7 @@ export {
   mapCustomerContact,
   mapCustomerCreditLimit,
   mapDriver,
+  mapDriverSchedule,
   mapHoliday,
   mapItem,
   mapItemAttachment,

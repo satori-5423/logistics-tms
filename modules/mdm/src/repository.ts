@@ -15,6 +15,7 @@ import type {
   AddressFilters,
   CreateCustomerContactInput,
   CreateDriverInput,
+  CreateDriverScheduleInput,
   CreateHolidayInput,
   CreateServiceAreaInput,
   CreateItemAttachmentInput,
@@ -26,6 +27,8 @@ import type {
   CustomerCreditLimit,
   Driver,
   DriverFilters,
+  DriverSchedule,
+  DriverScheduleFilters,
   Holiday,
   HolidayFilters,
   ItemAttachment,
@@ -387,6 +390,19 @@ export function mapChangeRequest(row: Record<string, unknown>): ChangeRequest {
     reviewNote: row["review_note"] == null ? null : String(row["review_note"]),
     createdAt: iso(row["created_at"]),
     reviewedAt: row["reviewed_at"] == null ? null : iso(row["reviewed_at"]),
+  };
+}
+
+export function mapDriverSchedule(row: Record<string, unknown>): DriverSchedule {
+  return {
+    id: String(row["id"]),
+    driverId: String(row["driver_id"]),
+    startsAt: iso(row["starts_at"]),
+    endsAt: iso(row["ends_at"]),
+    note: row["note"] == null ? null : String(row["note"]),
+    createdBy: String(row["created_by"]),
+    createdAt: iso(row["created_at"]),
+    updatedAt: iso(row["updated_at"]),
   };
 }
 
@@ -1570,6 +1586,97 @@ export class MdmRepository {
       [tenantId, id, reviewedBy, note],
     );
     return rows[0] ? mapChangeRequest(rows[0]) : null;
+  }
+
+  async lockDriver(tenantId: string, driverId: string): Promise<Driver | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.driver where tenant_id = $1 and id = $2 for update`,
+      [tenantId, driverId],
+    );
+    return rows[0] ? mapDriver(rows[0]) : null;
+  }
+
+  async listDriverSchedules(
+    tenantId: string,
+    query: DriverScheduleFilters,
+  ): Promise<DriverSchedule[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.driver_schedule
+        where tenant_id = $1
+          and ($2::uuid is null or driver_id = $2)
+          and ($3::timestamptz is null or ends_at > $3)
+          and ($4::timestamptz is null or starts_at < $4)
+        order by driver_id asc, starts_at asc, id asc`,
+      [tenantId, query.driverId ?? null, query.from ?? null, query.to ?? null],
+    );
+    return rows.map(mapDriverSchedule);
+  }
+
+  async getDriverSchedule(tenantId: string, id: string): Promise<DriverSchedule | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.driver_schedule where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapDriverSchedule(rows[0]) : null;
+  }
+
+  async hasDriverScheduleOverlap(
+    tenantId: string,
+    driverId: string,
+    startsAt: string,
+    endsAt: string,
+    excludeId?: string,
+  ): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `select exists(
+         select 1 from mdm.driver_schedule
+          where tenant_id = $1 and driver_id = $2
+            and starts_at < $4::timestamptz
+            and ends_at > $3::timestamptz
+            and ($5::uuid is null or id <> $5)
+       ) as overlaps`,
+      [tenantId, driverId, startsAt, endsAt, excludeId ?? null],
+    );
+    return Boolean(rows[0]?.["overlaps"]);
+  }
+
+  async createDriverSchedule(
+    tenantId: string,
+    input: CreateDriverScheduleInput,
+    createdBy: string,
+  ): Promise<DriverSchedule> {
+    const id = randomUUID();
+    const { rows } = await this.db.query(
+      `insert into mdm.driver_schedule
+         (id, tenant_id, driver_id, starts_at, ends_at, note, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       returning *`,
+      [id, tenantId, input.driverId, input.startsAt, input.endsAt, input.note ?? null, createdBy],
+    );
+    return mapDriverSchedule(rows[0]!);
+  }
+
+  async updateDriverSchedule(
+    tenantId: string,
+    id: string,
+    fields: { startsAt: string; endsAt: string; note: string | null },
+  ): Promise<DriverSchedule | null> {
+    const { rows } = await this.db.query(
+      `update mdm.driver_schedule
+          set starts_at = $3, ends_at = $4, note = $5, updated_at = now()
+        where tenant_id = $1 and id = $2
+        returning *`,
+      [tenantId, id, fields.startsAt, fields.endsAt, fields.note],
+    );
+    return rows[0] ? mapDriverSchedule(rows[0]) : null;
+  }
+
+  async deleteDriverSchedule(tenantId: string, id: string): Promise<DriverSchedule | null> {
+    const { rows } = await this.db.query(
+      `delete from mdm.driver_schedule where tenant_id = $1 and id = $2 returning *`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapDriverSchedule(rows[0]) : null;
   }
 
   private async update(

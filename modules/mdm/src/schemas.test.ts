@@ -12,6 +12,7 @@ import {
   CreateChangeRequestInput,
   CreateCustomerContactInput,
   CreateDriverInput,
+  CreateDriverScheduleInput,
   CreateHolidayInput,
   CreateItemAttachmentInput,
   CreateItemPackageInput,
@@ -24,6 +25,7 @@ import {
   UpdateCustomerCreditLimitInput,
   UpdateCustomerInput,
   UpdateDriverInput,
+  UpdateDriverScheduleInput,
   UpdateHolidayInput,
   UpdateItemInput,
   UpdateItemPackageInput,
@@ -32,6 +34,7 @@ import {
   UpdateWarehouseInput,
   RejectChangeRequestInput,
   DriverListQuery,
+  DriverScheduleListQuery,
   HolidayListQuery,
   ServiceAreaListQuery,
   VehicleTypeListQuery,
@@ -609,5 +612,68 @@ describe("change request schemas", () => {
     expect(RejectChangeRequestInput.safeParse({ extra: true }).success).toBe(false);
     expect(ChangeRequestListQuery.parse({ status: "PENDING" })).toEqual({ status: "PENDING" });
     expect(ChangeRequestListQuery.safeParse({ status: "DONE" }).success).toBe(false);
+  });
+});
+
+describe("driver schedule schemas", () => {
+  const driverId = "11111111-1111-4111-8111-111111111111";
+  const base = {
+    driverId,
+    startsAt: "2026-06-01T09:00:00.000Z",
+    endsAt: "2026-06-01T10:00:00.000Z",
+  };
+
+  it("accepts create, update and filter payloads", () => {
+    expect(CreateDriverScheduleInput.parse({ ...base, note: "Morning" })).toMatchObject({
+      ...base,
+      note: "Morning",
+    });
+    expect(UpdateDriverScheduleInput.parse({ note: null, endsAt: "2026-06-01T11:00:00Z" })).toEqual({
+      note: null,
+      endsAt: "2026-06-01T11:00:00Z",
+    });
+    expect(
+      DriverScheduleListQuery.parse({
+        driverId,
+        from: "2026-06-01T00:00:00Z",
+        to: "2026-06-02T00:00:00Z",
+      }),
+    ).toMatchObject({ driverId });
+  });
+
+  it("rejects invalid time windows and payloads", () => {
+    expect(
+      CreateDriverScheduleInput.safeParse({
+        ...base,
+        endsAt: base.startsAt,
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateDriverScheduleInput.safeParse({
+        ...base,
+        endsAt: "2026-06-01T08:00:00.000Z",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateDriverScheduleInput.safeParse({
+        ...base,
+        startsAt: "not-a-timestamp",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateDriverScheduleInput.safeParse({
+        ...base,
+        note: "x".repeat(201),
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateDriverScheduleInput.safeParse({
+        ...base,
+        driverId: "not-a-uuid",
+      }).success,
+    ).toBe(false);
+    expect(UpdateDriverScheduleInput.safeParse({}).success).toBe(false);
+    expect(UpdateDriverScheduleInput.safeParse({ driverId }).success).toBe(false);
+    expect(DriverScheduleListQuery.safeParse({ from: "bad" }).success).toBe(false);
   });
 });
