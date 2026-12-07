@@ -119,3 +119,12 @@ When an order has a waybill, its detail page lists the POD attachments with
 `api.tracking.downloadPod(waybillNo, fileId)`. The API only returns PODs of the bound
 customer's own orders. Download names are built from the waybill, POD kind and id by
 `features/tracking/pod.ts`.
+
+## PWA
+
+`public/manifest.webmanifest` and `public/icon.svg` make the portal installable. A minimal
+`public/sw.js` (`customer-shell-v1`) only handles same-origin `GET` requests: navigations are
+network-first with an app-shell fallback, same-origin static assets are cache-first and written
+to the runtime cache on first hit, and `/api/` requests always go to the network. `main.tsx`
+registers the worker on load in production builds only and ignores registration failures.
+
