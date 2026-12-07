@@ -3,10 +3,19 @@ import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextFiel
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@logistics/api-client";
-import { LanguageSwitcher } from "@logistics/ui-kit";
+import {
+  LanguageSwitcher,
+  PASSWORD_MAX_LENGTH,
+  confirmPasswordProblem,
+  isRequiredText,
+  isValidEmail,
+  passwordProblem,
+} from "@logistics/ui-kit";
 import { InternalAccessDeniedError, useAuth } from "../auth.tsx";
 
 type Translate = (key: string) => string;
+
+const LOGIN_TEXT_MAX_LENGTH = 200;
 
 export function loginErrorMessage(error: unknown, t: Translate): string {
   if (error instanceof InternalAccessDeniedError) return t("common.noPermission");
@@ -27,14 +36,18 @@ export function validateAcceptInviteInput(
 ): string | null {
   if (!input.token) return t("auth.inviteLinkInvalid");
   if (
+    !isRequiredText(input.username, { max: 32 }) ||
     input.username.length < 3 ||
-    input.username.length > 32 ||
     !/^[a-zA-Z0-9_.-]+$/.test(input.username)
   ) {
     return t("auth.inviteUsernameInvalid");
   }
-  if (input.password.length < 8) return t("auth.passwordTooShort");
-  if (input.password !== input.confirmPassword) return t("auth.passwordMismatch");
+  const passwordIssue = passwordProblem(input.password);
+  if (passwordIssue === "tooShort") return t("auth.passwordTooShort");
+  if (passwordIssue === "tooLong") return t("auth.passwordTooLong");
+  if (confirmPasswordProblem(input.password, input.confirmPassword) === "mismatch") {
+    return t("auth.passwordMismatch");
+  }
   return null;
 }
 
@@ -99,10 +112,17 @@ export default function LoginPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    if (
+      !isRequiredText(username, { max: LOGIN_TEXT_MAX_LENGTH }) ||
+      !isRequiredText(password, { max: PASSWORD_MAX_LENGTH })
+    ) {
+      setError(t("auth.loginFailed"));
+      return;
+    }
+    setBusy(true);
     try {
-      await login(username, password);
+      await login(username.trim(), password);
     } catch (error) {
       setError(loginErrorMessage(error, t));
     } finally {
@@ -155,10 +175,15 @@ export function ForgotPasswordPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    const normalizedEmail = email.trim();
+    if (!isValidEmail(normalizedEmail)) {
+      setError(t("auth.emailInvalid"));
+      return;
+    }
+    setBusy(true);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(normalizedEmail);
       setSent(true);
     } catch {
       setError(t("auth.requestResetFailed"));
@@ -209,11 +234,16 @@ export function ResetPasswordPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    if (password.length < 8) {
+    const passwordIssue = passwordProblem(password);
+    if (passwordIssue === "tooShort") {
       setError(t("auth.passwordTooShort"));
       return;
     }
-    if (password !== confirmPassword) {
+    if (passwordIssue === "tooLong") {
+      setError(t("auth.passwordTooLong"));
+      return;
+    }
+    if (confirmPasswordProblem(password, confirmPassword) === "mismatch") {
       setError(t("auth.passwordMismatch"));
       return;
     }

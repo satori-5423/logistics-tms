@@ -48,6 +48,20 @@ export { default as LanguageSwitcher } from "./LanguageSwitcher.tsx";
 export { LoadingBlock, ErrorBlock } from "./feedback.tsx";
 export { downloadBlob } from "./download.ts";
 export { escapeCsvCell } from "./csv.ts";
+export {
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  confirmPasswordProblem,
+  isRequiredText,
+  isValidEmail,
+  passwordProblem,
+} from "./validation.ts";
+export type {
+  ConfirmPasswordProblem,
+  PasswordProblem,
+  RequiredTextOptions,
+} from "./validation.ts";
 export * from "./auth/index.ts";
 export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardInput, DashboardSummary } from "./dashboard.ts";

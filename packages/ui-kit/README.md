@@ -133,6 +133,24 @@ access-token renewal, logout revocation and the password reset endpoints exposed
 - Both are exported from `@logistics/ui-kit` for app-level migrations; existing app copies are intentionally unchanged
   in this pass.
 
+## Shared validation helpers
+
+`validation.ts` contains React-free form checks shared by the apps. Callers translate the returned codes with
+`t()`; the helpers never produce user-facing copy.
+
+- `isRequiredText(value, { max? })` trims `value`, rejects empty or whitespace-only text and applies the optional
+  maximum to the trimmed length.
+- `isValidEmail(value)` trims the address, requires a non-empty address matching `local@domain.tld` and caps it at 200
+  characters, matching the backend email limit.
+- `passwordProblem(value)` checks the raw value without trimming and returns `"tooShort"` below 8 characters,
+  `"tooLong"` above 200 characters or `null`. The bounds mirror the platform registration/reset rules.
+- `confirmPasswordProblem(password, confirmPassword)` compares the two values exactly and returns `"mismatch"` or
+  `null`.
+- `EMAIL_MAX_LENGTH`, `PASSWORD_MIN_LENGTH` and `PASSWORD_MAX_LENGTH` are exported for callers that need the same
+  limits.
+- The admin public auth pages (login, forgot password, reset password and accept invite) use these helpers. The
+  customer and driver apps keep their local copies until their own migration issues.
+
 ## Shared auth core
 
 `createAuthCore` builds an app-scoped `AuthProvider` / `useAuth` pair around `@logistics/api-client`. It handles:
