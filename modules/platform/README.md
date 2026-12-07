@@ -155,6 +155,23 @@ tenant. `GET /api/v1/driver/waybills/:waybillNo/messages` and `GET /api/v1/waybi
 `{ id, waybillNo, body, fromDriver, senderUserId, senderUsername, createdAt }`; the username is looked up in
 `platform.app_user` and falls back to the sender id when the user is missing.
 
+### Support tickets
+
+Customer accounts submit and follow their own support tickets. `POST /api/v1/customer/support-tickets` accepts
+`{ subject, body }` (trimmed 1..200 and 1..4000), creates an `OPEN` ticket with the first customer message and returns
+the ticket with `messages`; `GET /api/v1/customer/support-tickets` lists the caller customer's tickets by `updatedAt`
+descending; `GET /api/v1/customer/support-tickets/:id` returns the ticket and ascending messages; `POST
+/api/v1/customer/support-tickets/:id/messages` appends a customer reply. Customer routes require an authenticated,
+bound customer account and force `customer_id` from the principal; other customers and other tenants receive `404`,
+and replying to a `CLOSED` ticket returns `409`.
+
+Support staff use `support:read` / `support:write` with `GET /api/v1/platform/support-tickets?status=&customerId=` (up
+to 200 newest tickets), `GET /api/v1/platform/support-tickets/:id`, `POST
+/api/v1/platform/support-tickets/:id/messages` and `PATCH /api/v1/platform/support-tickets/:id` (`{ status }` with
+`OPEN`, `RESOLVED` or `CLOSED`). Staff replies are `fromCustomer=false`; replies to closed tickets return `409`; all
+platform lookups are tenant scoped. Mutations write `support_ticket.create`, `support_ticket.reply` and
+`support_ticket.status` audit entries.
+
 ### In-app notifications
 
 `GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH

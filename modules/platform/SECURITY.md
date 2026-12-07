@@ -65,6 +65,14 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/driver/waybills/:waybillNo/messages` | `driver:write`, assigned driver only, uniform 404 |
 | GET | `/api/v1/waybills/:waybillNo/messages` | `transport:read`, caller tenant waybill only |
 | POST | `/api/v1/waybills/:waybillNo/messages` | `transport:write`, caller tenant waybill only |
+| GET | `/api/v1/customer/support-tickets` | `auth` + `customer`, caller customer only |
+| POST | `/api/v1/customer/support-tickets` | `auth` + `customer`, caller customer only |
+| GET | `/api/v1/customer/support-tickets/:id` | `auth` + `customer`, caller customer only, 404 otherwise |
+| POST | `/api/v1/customer/support-tickets/:id/messages` | `auth` + `customer`, caller customer only, closed 409 |
+| GET | `/api/v1/platform/support-tickets` | `support:read`, caller tenant only, limit 200 |
+| GET | `/api/v1/platform/support-tickets/:id` | `support:read`, caller tenant only |
+| POST | `/api/v1/platform/support-tickets/:id/messages` | `support:write`, caller tenant only, closed 409 |
+| PATCH | `/api/v1/platform/support-tickets/:id` | `support:write`, caller tenant only |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |
