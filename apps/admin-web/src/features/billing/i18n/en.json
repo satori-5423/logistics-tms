@@ -1,10 +1,61 @@
 {
   "billing": {
-    "title": "Charges",
-    "subtitle": "Freight charges generated from delivery events",
+    "title": "Billing",
+    "subtitle": "Freight charges, customer statements and invoices",
     "description": "Description",
     "orderId": "Order ID",
     "waybill": "Waybill",
-    "amount": "Amount"
+    "amount": "Amount",
+    "createdAt": "Created at",
+    "customer": "Customer",
+    "period": "Period",
+    "status": "Status",
+    "total": "Total",
+    "chargeCount": "Charge count",
+    "chargeCreatedAt": "Charged at",
+    "actions": "Actions",
+    "tabs": {
+      "charges": "Charges",
+      "statements": "Statements",
+      "invoices": "Invoices"
+    },
+    "noPermission": "You need the billing:read permission to view billing.",
+    "filterStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "createStatement": "New statement",
+    "createStatementHint": "Charges in the period are snapshotted into the statement. Generating a draft again replaces its lines.",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "currency": "Currency",
+    "statementStatus": {
+      "DRAFT": "Draft",
+      "LOCKED": "Locked"
+    },
+    "invoiceStatus": {
+      "ISSUED": "Issued"
+    },
+    "statementDetail": "Statement detail",
+    "invoiceDetail": "Invoice detail",
+    "invoiceNo": "Invoice No.",
+    "issuedAt": "Issued at",
+    "lockedAt": "Locked at",
+    "lines": "Lines",
+    "lockStatement": "Lock statement",
+    "lockConfirmTitle": "Lock this statement?",
+    "lockConfirmBody": "Locking freezes the lines and totals. This cannot be undone, and later charges stay out of this statement.",
+    "lockConfirm": "Lock",
+    "lockedNotice": "Statement locked",
+    "issueInvoice": "Issue invoice",
+    "invoiceIssuedNotice": "Invoice issued",
+    "exportCsv": "Export CSV",
+    "view": "View",
+    "close": "Close",
+    "errors": {
+      "customerRequired": "Choose a customer.",
+      "periodStartInvalid": "Enter a valid start date.",
+      "periodEndInvalid": "Enter a valid end date.",
+      "periodOrder": "The end date must not be before the start date.",
+      "currencyInvalid": "Enter a three-letter currency code."
+    }
   }
 }

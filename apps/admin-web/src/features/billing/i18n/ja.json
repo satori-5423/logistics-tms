@@ -1,10 +1,61 @@
 {
   "billing": {
-    "title": "請求",
-    "subtitle": "配達イベントから生成された運賃",
-    "description": "内容",
+    "title": "請求と決済",
+    "subtitle": "運賃明細、請求明細書、請求書",
+    "description": "明細",
     "orderId": "注文 ID",
     "waybill": "送り状",
-    "amount": "金額"
+    "amount": "金額",
+    "createdAt": "作成日時",
+    "customer": "顧客",
+    "period": "期間",
+    "status": "ステータス",
+    "total": "合計金額",
+    "chargeCount": "計上件数",
+    "chargeCreatedAt": "計上日時",
+    "actions": "操作",
+    "tabs": {
+      "charges": "運賃明細",
+      "statements": "請求明細",
+      "invoices": "請求書"
+    },
+    "noPermission": "請求情報の表示には billing:read 権限が必要です。",
+    "filterStatus": "ステータスで絞り込み",
+    "allStatuses": "すべてのステータス",
+    "createStatement": "請求明細を作成",
+    "createStatementHint": "期間内の運賃明細をスナップショットします。下書きを再生成すると明細行が置き換わります。",
+    "periodStart": "期間開始",
+    "periodEnd": "期間終了",
+    "currency": "通貨",
+    "statementStatus": {
+      "DRAFT": "下書き",
+      "LOCKED": "確定"
+    },
+    "invoiceStatus": {
+      "ISSUED": "発行済み"
+    },
+    "statementDetail": "請求明細の詳細",
+    "invoiceDetail": "請求書の詳細",
+    "invoiceNo": "請求書番号",
+    "issuedAt": "発行日時",
+    "lockedAt": "確定日時",
+    "lines": "明細行",
+    "lockStatement": "請求明細を確定",
+    "lockConfirmTitle": "請求明細を確定しますか？",
+    "lockConfirmBody": "確定すると明細と金額が固定され、元に戻せません。以降の費用はこの請求明細に含まれません。",
+    "lockConfirm": "確定",
+    "lockedNotice": "請求明細を確定しました",
+    "issueInvoice": "請求書を発行",
+    "invoiceIssuedNotice": "請求書を発行しました",
+    "exportCsv": "CSV 出力",
+    "view": "表示",
+    "close": "閉じる",
+    "errors": {
+      "customerRequired": "顧客を選択してください。",
+      "periodStartInvalid": "有効な開始日を入力してください。",
+      "periodEndInvalid": "有効な終了日を入力してください。",
+      "periodOrder": "終了日は開始日より前にできません。",
+      "currencyInvalid": "3 文字の通貨コードを入力してください。"
+    }
   }
 }
