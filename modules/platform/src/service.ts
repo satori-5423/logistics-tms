@@ -1,8 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import type { AppConfig, Db, Principal, Role } from "@logistics/contracts";
 import { permissionsFor, RoleSchema } from "@logistics/contracts";
 import { hashPassword, verifyPassword } from "./password.ts";
+import { withTransaction } from "./tx.ts";
+
+export const ACCESS_TOKEN_TTL = "12h";
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 export interface UserRow {
   id: string;
@@ -17,13 +22,40 @@ export interface UserRow {
   roles: Role[];
 }
 
+export interface SessionTokens {
+  token: string;
+  refreshToken: string;
+  refreshExpiresAt: Date;
+}
+
+export interface RotatedSession extends SessionTokens {
+  user: UserRow;
+}
+
+export interface PasswordResetIssued {
+  user: UserRow;
+  token: string;
+  expiresAt: Date;
+}
+
+export interface PasswordResetResult {
+  userId: string;
+  tenantId: string;
+}
+
 export interface PlatformService {
   hashPassword(password: string): Promise<string>;
   verifyPassword(password: string, stored: string): Promise<boolean>;
-  issueToken(user: { id: string; tenantId: string; roles: Role[] }): Promise<string>;
+  issueToken(user: { id: string; tenantId: string; roles: Role[] }, sessionId?: string): Promise<string>;
+  issueSession(user: { id: string; tenantId: string; roles: Role[] }): Promise<SessionTokens>;
   authenticate(token: string): Promise<Principal | null>;
+  rotateRefreshToken(token: string): Promise<RotatedSession | null>;
+  revokeRefreshToken(token: string): Promise<void>;
+  requestPasswordReset(tenantId: string, email: string): Promise<PasswordResetIssued | null>;
+  resetPassword(token: string, newPassword: string): Promise<PasswordResetResult | null>;
   findUser(tenantId: string, userId: string): Promise<UserRow | null>;
   findUserByLogin(tenantId: string, login: string): Promise<UserRow | null>;
+  findUserByEmail(tenantId: string, email: string): Promise<UserRow | null>;
   createUser(input: {
     tenantId: string;
     username: string;
@@ -61,8 +93,66 @@ const USER_SELECT = `
     left join platform.user_role r on r.user_id = u.id
 `;
 
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function isExpired(value: unknown): boolean {
+  const timestamp = value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
+  return !Number.isFinite(timestamp) || timestamp <= Date.now();
+}
+
+interface IssuedRefreshToken {
+  id: string;
+  token: string;
+  expiresAt: Date;
+}
+
+async function insertRefreshToken(
+  db: Db,
+  userId: string,
+  tenantId: string,
+  familyId: string,
+): Promise<IssuedRefreshToken> {
+  const id = randomUUID();
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+  await db.query(
+    `insert into platform.refresh_token
+       (id, tenant_id, user_id, family_id, token_hash, expires_at)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [id, tenantId, userId, familyId, hashToken(token), expiresAt],
+  );
+  return { id, token, expiresAt };
+}
+
 export function createPlatformService(db: Db, config: AppConfig): PlatformService {
   const secret = new TextEncoder().encode(config.jwtSecret);
+
+  async function loadUser(
+    queryDb: Db,
+    tenantId: string,
+    userId: string,
+    sessionId?: string,
+  ): Promise<UserRow | null> {
+    const params: unknown[] = [tenantId, userId];
+    let sessionFilter = "";
+    if (sessionId) {
+      params.push(sessionId);
+      sessionFilter = `
+        and exists (
+          select 1
+            from platform.refresh_token t
+           where t.family_id = $3 and t.revoked_at is null
+        )`;
+    }
+    const { rows } = await queryDb.query(
+      `${USER_SELECT} where u.tenant_id = $1 and u.id = $2${sessionFilter} group by u.id`,
+      params,
+    );
+    const row = rows[0];
+    return row ? rowToUser(row) : null;
+  }
 
   async function findUserByLogin(tenantId: string, login: string): Promise<UserRow | null> {
     const { rows } = await db.query(
@@ -73,28 +163,47 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
     return row ? rowToUser(row) : null;
   }
 
-  async function findUser(tenantId: string, userId: string): Promise<UserRow | null> {
+  async function findUserByEmail(tenantId: string, email: string): Promise<UserRow | null> {
     const { rows } = await db.query(
-      `${USER_SELECT} where u.tenant_id = $1 and u.id = $2 group by u.id`,
-      [tenantId, userId],
+      `${USER_SELECT} where u.tenant_id = $1 and u.email = $2 group by u.id`,
+      [tenantId, email],
     );
     const row = rows[0];
     return row ? rowToUser(row) : null;
   }
 
+  async function issueToken(
+    user: { id: string; tenantId: string; roles: Role[] },
+    sessionId?: string,
+  ): Promise<string> {
+    return new SignJWT({ tid: user.tenantId, roles: user.roles, ...(sessionId ? { sid: sessionId } : {}) })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(user.id)
+      .setIssuedAt()
+      .setExpirationTime(ACCESS_TOKEN_TTL)
+      .sign(secret);
+  }
+
   return {
     hashPassword,
     verifyPassword,
-    findUser,
     findUserByLogin,
+    findUserByEmail,
+    findUser(tenantId, userId) {
+      return loadUser(db, tenantId, userId);
+    },
 
-    async issueToken(user) {
-      return new SignJWT({ tid: user.tenantId, roles: user.roles })
-        .setProtectedHeader({ alg: "HS256" })
-        .setSubject(user.id)
-        .setIssuedAt()
-        .setExpirationTime("12h")
-        .sign(secret);
+    issueToken,
+
+    async issueSession(user) {
+      const familyId = randomUUID();
+      const token = await issueToken(user, familyId);
+      const refresh = await insertRefreshToken(db, user.id, user.tenantId, familyId);
+      return {
+        token,
+        refreshToken: refresh.token,
+        refreshExpiresAt: refresh.expiresAt,
+      };
     },
 
     async authenticate(token) {
@@ -102,8 +211,9 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
         const { payload } = await jwtVerify(token, secret);
         const userId = payload.sub;
         const tenantId = typeof payload["tid"] === "string" ? payload["tid"] : undefined;
-        if (!userId || !tenantId) return null;
-        const user = await findUser(tenantId, userId);
+        const sessionId = typeof payload["sid"] === "string" ? payload["sid"] : undefined;
+        if (!userId || !tenantId || !sessionId) return null;
+        const user = await loadUser(db, tenantId, userId, sessionId);
         if (!user || !user.active) return null;
         const principal: Principal = {
           userId: user.id,
@@ -121,6 +231,142 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
       }
     },
 
+    async rotateRefreshToken(rawToken) {
+      const tokenHash = hashToken(rawToken);
+      return withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `select id, tenant_id, user_id, family_id, expires_at, revoked_at
+             from platform.refresh_token
+            where token_hash = $1
+            for update`,
+          [tokenHash],
+        );
+        const row = rows[0];
+        if (!row) return null;
+
+        const familyId = String(row["family_id"]);
+        if (row["revoked_at"] != null) {
+          // A rotated or logged-out token was presented again. Revoke the whole
+          // family so a stolen token cannot keep refreshing.
+          await client.query(
+            `update platform.refresh_token
+                set revoked_at = coalesce(revoked_at, now())
+              where family_id = $1`,
+            [familyId],
+          );
+          return null;
+        }
+
+        if (isExpired(row["expires_at"])) return null;
+
+        const user = await loadUser(client, String(row["tenant_id"]), String(row["user_id"]));
+        if (!user || !user.active) return null;
+
+        const rotated = await insertRefreshToken(client, user.id, user.tenant_id, familyId);
+        await client.query(
+          `update platform.refresh_token
+              set revoked_at = now(), replaced_by = $2
+            where id = $1`,
+          [String(row["id"]), rotated.id],
+        );
+        const token = await issueToken(
+          {
+            id: user.id,
+            tenantId: user.tenant_id,
+            roles: user.roles,
+          },
+          familyId,
+        );
+        return {
+          user,
+          token,
+          refreshToken: rotated.token,
+          refreshExpiresAt: rotated.expiresAt,
+        };
+      });
+    },
+
+    async revokeRefreshToken(rawToken) {
+      const tokenHash = hashToken(rawToken);
+      await withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `select family_id from platform.refresh_token where token_hash = $1 for update`,
+          [tokenHash],
+        );
+        const row = rows[0];
+        if (!row) return;
+        await client.query(
+          `update platform.refresh_token
+              set revoked_at = coalesce(revoked_at, now())
+            where family_id = $1`,
+          [String(row["family_id"])],
+        );
+      });
+    },
+
+    async requestPasswordReset(tenantId, email) {
+      const user = await findUserByEmail(tenantId, email);
+      if (!user || !user.active) return null;
+
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS);
+      await withTransaction(db, async (client) => {
+        await client.query(
+          `update platform.password_reset_token
+              set used_at = coalesce(used_at, now())
+            where tenant_id = $1 and user_id = $2 and used_at is null`,
+          [tenantId, user.id],
+        );
+        await client.query(
+          `insert into platform.password_reset_token
+             (id, tenant_id, user_id, token_hash, expires_at)
+           values ($1, $2, $3, $4, $5)`,
+          [randomUUID(), tenantId, user.id, hashToken(token), expiresAt],
+        );
+      });
+      return { user, token, expiresAt };
+    },
+
+    async resetPassword(rawToken, newPassword) {
+      const tokenHash = hashToken(rawToken);
+      const passwordHash = await hashPassword(newPassword);
+      return withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `select id, tenant_id, user_id, expires_at, used_at
+             from platform.password_reset_token
+            where token_hash = $1
+            for update`,
+          [tokenHash],
+        );
+        const row = rows[0];
+        if (!row || row["used_at"] != null || isExpired(row["expires_at"])) return null;
+
+        const tenantId = String(row["tenant_id"]);
+        const user = await loadUser(client, tenantId, String(row["user_id"]));
+        if (!user || !user.active) return null;
+
+        await client.query(
+          `update platform.app_user
+              set password_hash = $1
+            where id = $2 and tenant_id = $3`,
+          [passwordHash, user.id, tenantId],
+        );
+        await client.query(
+          `update platform.password_reset_token
+              set used_at = coalesce(used_at, now())
+            where tenant_id = $1 and user_id = $2 and used_at is null`,
+          [tenantId, user.id],
+        );
+        await client.query(
+          `update platform.refresh_token
+              set revoked_at = coalesce(revoked_at, now())
+            where user_id = $1 and revoked_at is null`,
+          [user.id],
+        );
+        return { userId: user.id, tenantId };
+      });
+    },
+
     async createUser(input) {
       const id = randomUUID();
       const passwordHash = await hashPassword(input.password);
@@ -133,7 +379,7 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
       for (const role of input.roles) {
         await db.query(`insert into platform.user_role (user_id, role) values ($1, $2)`, [id, role]);
       }
-      const created = await findUser(input.tenantId, id);
+      const created = await loadUser(db, input.tenantId, id);
       if (!created) throw new Error("failed to load created user");
       return created;
     },
