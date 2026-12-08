@@ -18,7 +18,9 @@
     ".envrc",
     ".gitignore",
     "README.md",
-    "packages/api-client/"
+    "packages/api-client/",
+    "AGENTS.md",
+    "PULL_REQUEST_TEMPLATE.md"
   ],
   "owners": [
     {
