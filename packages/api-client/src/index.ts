@@ -134,9 +134,19 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
   return {
     auth: {
       login: (input: { login: string; password: string }) =>
-        post<{ token: string; principal: Principal }>("/api/v1/auth/login", input),
+        post<{ token: string; refreshToken: string; principal: Principal }>("/api/v1/auth/login", input),
       register: (input: { username: string; email: string; password: string }) =>
-        post<{ token: string; principal: Principal }>("/api/v1/auth/register", input),
+        post<{ token: string; refreshToken: string; principal: Principal }>("/api/v1/auth/register", input),
+      refresh: (refreshToken: string) =>
+        post<{ token: string; refreshToken: string; principal: Principal }>("/api/v1/auth/refresh", {
+          refreshToken,
+        }),
+      logout: (refreshToken: string) =>
+        request<void>("POST", "/api/v1/auth/logout", { refreshToken }),
+      requestPasswordReset: (email: string) =>
+        post<{ ok: true }>("/api/v1/auth/password-reset/request", { email }),
+      confirmPasswordReset: (token: string, password: string) =>
+        post<{ ok: true }>("/api/v1/auth/password-reset/confirm", { token, password }),
       me: () => get<{ principal: Principal }>("/api/v1/auth/me"),
     },
     platform: {
