@@ -83,18 +83,18 @@ Read first: `docs/architecture.md`, `docs/workflow.md`, `docs/adr/0005-frontend-
 
 ## Reading issues and pull requests
 
-Use `scripts/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
+Use `/home/satori/.config/logistics-agents/bin/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
 
 ```sh
-scripts/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
-scripts/forgejo.sh "/repos/logistics/logistics-tms/pulls?state=open"
+/home/satori/.config/logistics-agents/bin/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
+/home/satori/.config/logistics-agents/bin/forgejo.sh "/repos/logistics/logistics-tms/pulls?state=open"
 ```
 
 ## Opening a pull request
 
 ```sh
 git push -u origin HEAD
-scripts/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+/home/satori/.config/logistics-agents/bin/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
 ```
 
 Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.
