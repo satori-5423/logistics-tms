@@ -8,7 +8,10 @@ to the architect session when
 - no pull request is open,
 - no logistics agent session is currently running,
 - the architect inbox is empty,
-- and it has not nudged within the last 30 minutes.
+- and the architect session is idle with an empty inbox.
+
+There is no cooldown: during non-peak hours it nudges on every run while the
+whole pipeline is idle.
 
 Run by a short cron automation. It exits immediately during peak hours.
 """
@@ -21,7 +24,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,7 +36,6 @@ STATE_FILE = STATE_DIR / "pump.json"
 LOCK_FILE = STATE_DIR / "pump.lock"
 CREDENTIALS = Path.home() / ".config" / "logistics-agents" / "credentials.env"
 PEAK_TZ = ZoneInfo("Asia/Shanghai")
-COOLDOWN = timedelta(minutes=30)
 DRY_RUN = "--dry-run" in sys.argv or os.environ.get("PUMP_DRY_RUN") == "1"
 
 SESSIONS = {
@@ -103,19 +105,6 @@ def main() -> int:
             return 0
 
         now = datetime.now(tz=PEAK_TZ)
-        state = {}
-        if STATE_FILE.exists():
-            try:
-                state = json.loads(STATE_FILE.read_text())
-            except json.JSONDecodeError:
-                state = {}
-        last = state.get("last_nudge_at")
-        if last:
-            try:
-                if now - datetime.fromisoformat(last) < COOLDOWN:
-                    return 0
-            except ValueError:
-                pass
 
         pulls = forgejo("/pulls?state=open&limit=20") or []
         if pulls:
@@ -128,6 +117,10 @@ def main() -> int:
 
         architect = sessions.get(SESSIONS[ARCHITECT])
         if not architect:
+            return 0
+        architect_times = architect.get("time") or {}
+        architect_idle = (architect_times.get("busy") or 0) <= (architect_times.get("idle") or 0)
+        if not architect_idle:
             return 0
         inbox = opencode("get", f"/api/session/{architect['id']}/inbox")
         if not isinstance(inbox, dict) or inbox.get("data"):
@@ -179,8 +172,6 @@ def main() -> int:
             if response is None:
                 return 0
 
-        state["last_nudge_at"] = now.isoformat()
-        STATE_FILE.write_text(json.dumps(state, indent=2))
     return 0
 
 
