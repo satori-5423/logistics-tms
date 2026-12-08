@@ -19,5 +19,24 @@
     "customer": "顧客",
     "status": "ステータス",
     "createdAt": "作成日時"
+  },
+  "auth": {
+    "forgotPassword": "パスワードをお忘れですか？",
+    "forgotTitle": "パスワードをリセット",
+    "forgotHint": "アカウントのメールアドレスを入力してください。リセットリンクをお送りします。",
+    "requestReset": "リセットリンクを送信",
+    "resetSent": "メールアドレスが存在する場合、リセットリンクを送信しました。",
+    "requestResetFailed": "リセットリンクを送信できませんでした。もう一度お試しください。",
+    "resetTitle": "新しいパスワードを設定",
+    "resetHint": "アカウントの新しいパスワードを入力してください。",
+    "newPassword": "新しいパスワード",
+    "confirmPassword": "新しいパスワード（確認）",
+    "passwordMismatch": "パスワードが一致しません",
+    "passwordTooShort": "パスワードは 8 文字以上必要です",
+    "resetPassword": "パスワードを更新",
+    "resetSuccess": "パスワードを更新しました。ログインできます。",
+    "resetFailed": "パスワードをリセットできませんでした。リンクの有効期限が切れている可能性があります。",
+    "backToLogin": "ログインに戻る",
+    "missingResetToken": "リセットリンクが無効か不完全です。"
   }
 }

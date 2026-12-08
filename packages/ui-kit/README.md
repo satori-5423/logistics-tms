@@ -19,6 +19,12 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
 `charges`). Keeping the aggregation pure makes it testable without a browser or network. The dashboard does not need a
 dedicated API contract.
 
+## Session retry helper
+
+`withRefreshRetry` wraps a nested API client so the first `401` on any call refreshes the session once and retries that
+same call. The refresh callback must use an unwrapped client to avoid recursion. The admin auth provider uses it for
+access-token renewal, logout revocation and the password reset endpoints exposed by `@logistics/api-client`.
+
 ## Locale resources
 
 `ui-kit/i18n/{en,zh-CN,ja}.json` holds shell and dashboard strings. `main.tsx` merges `uiKitResources` into the feature

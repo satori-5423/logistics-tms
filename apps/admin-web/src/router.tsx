@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createRootRoute, createRoute, createRouter, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import {
 } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "./auth.tsx";
 import { ErrorBlock, LoadingBlock } from "./components.tsx";
-import LoginPage from "./pages/LoginPage.tsx";
+import LoginPage, { ForgotPasswordPage, ResetPasswordPage } from "./pages/LoginPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
 import StockPage from "./pages/StockPage.tsx";
@@ -25,9 +26,19 @@ function Shell() {
   const { principal, ready, logout } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isPublicAuth =
+    pathname === "/login" || pathname === "/forgot-password" || pathname === "/reset-password";
+
+  useEffect(() => {
+    if (ready && principal && isPublicAuth) void navigate({ to: "/dashboard" });
+  }, [isPublicAuth, navigate, principal, ready]);
 
   if (!ready) return <LoadingBlock height={400} />;
-  if (!principal) return <LoginPage />;
+  if (!principal) {
+    if (pathname === "/forgot-password") return <ForgotPasswordPage />;
+    if (pathname === "/reset-password") return <ResetPasswordPage />;
+    return <LoginPage />;
+  }
 
   const navItems: Array<NavItem & { path: NavTarget }> = [
     { key: "dashboard", label: t("nav.dashboard"), path: "/dashboard" },
@@ -158,6 +169,18 @@ const dashboardRoute = createRoute({
   component: DashboardRoute,
 });
 
+const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPasswordPage,
+});
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
+});
+
 const ordersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/orders", component: OrdersPage });
 const orderDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -171,6 +194,9 @@ const customersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cu
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  loginRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   dashboardRoute,
   ordersRoute,
   orderDetailRoute,

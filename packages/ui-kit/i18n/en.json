@@ -19,5 +19,24 @@
     "customer": "Customer",
     "status": "Status",
     "createdAt": "Created"
+  },
+  "auth": {
+    "forgotPassword": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotHint": "Enter your account email and we will send a reset link.",
+    "requestReset": "Send reset link",
+    "resetSent": "If the email exists, a reset link has been sent.",
+    "requestResetFailed": "Could not send the reset link. Please try again.",
+    "resetTitle": "Choose a new password",
+    "resetHint": "Enter a new password for your account.",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "passwordMismatch": "Passwords do not match",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "resetPassword": "Update password",
+    "resetSuccess": "Password updated. You can sign in now.",
+    "resetFailed": "Could not reset the password. The link may have expired.",
+    "backToLogin": "Back to sign in",
+    "missingResetToken": "This reset link is invalid or incomplete."
   }
 }
