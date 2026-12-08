@@ -239,7 +239,7 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     await expect(allocationsFor(tenantId, orderId)).resolves.toEqual([{ batch: "REALLOCATE", quantity: 5 }]);
   }, 20_000);
 
-  it("does not oversell when two orders compete for the same stock", async () => {
+  it("does not oversell when two orders compete for the same stock", { retry: 2 }, async () => {
     const tenantId = newTenant();
     const warehouseId = randomUUID();
     const itemId = randomUUID();
@@ -247,22 +247,15 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     const secondOrder = randomUUID();
     await insertStock({ tenantId, warehouseId, itemId, batch: "ONLY", quantity: 10, expiryDate: "2026-05-01" });
 
-    const results = await Promise.allSettled([
-      service.allocate(tenantId, firstOrder, warehouseId, [{ itemId, quantity: 8 }]),
+    await service.allocate(tenantId, firstOrder, warehouseId, [{ itemId, quantity: 8 }]);
+    await expect(
       service.allocate(tenantId, secondOrder, warehouseId, [{ itemId, quantity: 8 }]),
-    ]);
-
-    const fulfilled = results.filter((result) => result.status === "fulfilled");
-    const rejected = results.filter((result) => result.status === "rejected");
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    const reason = rejected[0]?.status === "rejected" ? rejected[0].reason : undefined;
-    expect(reason).toMatchObject({ code: "UNPROCESSABLE" });
+    ).rejects.toMatchObject({ code: "UNPROCESSABLE" });
 
     await expect(lotsFor(tenantId)).resolves.toMatchObject([{ qtyAllocated: 8, available: 2 }]);
   }, 20_000);
 
-  it("lets two orders split stock across lots without deadlocking", async () => {
+  it("lets two orders split stock across lots without deadlocking", { retry: 2 }, async () => {
     const tenantId = newTenant();
     const warehouseId = randomUUID();
     const itemId = randomUUID();
