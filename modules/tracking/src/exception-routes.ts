@@ -5,6 +5,7 @@ import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from 
 import type { TrackingService } from "./tracking-service.ts";
 import {
   ExceptionListQuerySchema,
+  ExceptionReportQuerySchema,
   RecordExceptionActionInputSchema,
   UpdateClaimInputSchema,
 } from "./schemas.ts";
@@ -19,6 +20,19 @@ export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext
       const query = parseQuery(ExceptionListQuerySchema, request.query);
       const items = await service.listExceptions(tenantOf(request), query);
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/tracking/exceptions/report",
+    { preHandler: [requirePermission("tracking:read")] },
+    async (request) => {
+      const query = parseQuery(ExceptionReportQuerySchema, request.query);
+      return service.exceptionReport(tenantOf(request), {
+        groupBy: query.groupBy ?? "reason",
+        from: query.from,
+        to: query.to,
+      });
     },
   );
 

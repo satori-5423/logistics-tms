@@ -12,6 +12,8 @@ import type {
   ResolveClaimInput,
   CheckGeofencesInput,
   CreateTemperatureReadingInput,
+  ExceptionReportGroupBy,
+  ExceptionReportQuery,
   TemperatureAlertsQuery,
   TemperatureDirection,
   TemperaturePolicyInput,
@@ -257,6 +259,42 @@ export interface TemperatureAlert {
   direction: TemperatureDirection;
   minC: number;
   maxC: number;
+}
+
+export interface ExceptionReportBucket {
+  key: string | null;
+  count: number;
+}
+
+export interface ExceptionReport {
+  from: string | null;
+  to: string | null;
+  groupBy: ExceptionReportGroupBy;
+  total: number;
+  rows: ExceptionReportBucket[];
+}
+
+const REPORT_TZ_OFFSET = "+08:00";
+const REPORT_DAY_MS = 86_400_000;
+
+function exceptionReportRange(query: ExceptionReportQuery): { start: string | null; end: string | null } {
+  const start = query.from
+    ? new Date(`${query.from}T00:00:00${REPORT_TZ_OFFSET}`).toISOString()
+    : null;
+  const end = query.to
+    ? new Date(new Date(`${query.to}T00:00:00${REPORT_TZ_OFFSET}`).getTime() + REPORT_DAY_MS).toISOString()
+    : null;
+  return { start, end };
+}
+
+function sortReportBuckets(rows: ExceptionReportBucket[]): ExceptionReportBucket[] {
+  return rows.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    if (a.key === null && b.key === null) return 0;
+    if (a.key === null) return 1;
+    if (b.key === null) return -1;
+    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  });
 }
 
 export interface TrackingAlert {
@@ -602,6 +640,71 @@ export class TrackingService implements TrackingPort {
       deliveredAt,
       breached,
       hoursLate: breached ? roundHours(effective - deadline) : 0,
+    };
+  }
+
+  /* -------------------------------------------------------- exception report */
+
+  /**
+   * Aggregates exceptions by reason, customer or carrier. Calendar dates are
+   * Asia/Shanghai business days (inclusive), matching the reporting module.
+   * Customer and carrier come from the transport waybill; exceptions whose
+   * waybill cannot be resolved land in the `null` bucket. Rows sort by count
+   * descending, then key ascending, with the null bucket last.
+   */
+  async exceptionReport(tenantId: string, query: ExceptionReportQuery): Promise<ExceptionReport> {
+    const groupBy = query.groupBy ?? "reason";
+    const { start, end } = exceptionReportRange(query);
+    const params: unknown[] = [tenantId];
+    let where = "tenant_id = $1";
+    if (start) {
+      params.push(start);
+      where += ` and opened_at >= $${params.length}`;
+    }
+    if (end) {
+      params.push(end);
+      where += ` and opened_at < $${params.length}`;
+    }
+
+    const totals = await this.db.query<{ count: number }>(
+      `select count(*)::int as count from tracking.exception where ${where}`,
+      params,
+    );
+    const total = totals.rows[0]?.count ?? 0;
+
+    let buckets: ExceptionReportBucket[];
+    if (groupBy === "reason") {
+      const { rows } = await this.db.query<{ key: string | null; count: number }>(
+        `select reason as key, count(*)::int as count
+           from tracking.exception
+          where ${where}
+          group by reason`,
+        params,
+      );
+      buckets = rows.map((row) => ({ key: row.key, count: row.count }));
+    } else {
+      const { rows } = await this.db.query<{ waybill_no: string; count: number }>(
+        `select waybill_no, count(*)::int as count
+           from tracking.exception
+          where ${where}
+          group by waybill_no`,
+        params,
+      );
+      const counts = new Map<string | null, number>();
+      for (const row of rows) {
+        const waybill = await this.transport.getByWaybillNo(tenantId, row.waybill_no);
+        const key = groupBy === "customer" ? (waybill?.customerId ?? null) : (waybill?.carrierName ?? null);
+        counts.set(key, (counts.get(key) ?? 0) + row.count);
+      }
+      buckets = [...counts.entries()].map(([key, count]) => ({ key, count }));
+    }
+
+    return {
+      from: query.from ?? null,
+      to: query.to ?? null,
+      groupBy,
+      total,
+      rows: sortReportBuckets(buckets),
     };
   }
 

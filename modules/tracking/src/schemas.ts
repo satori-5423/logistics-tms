@@ -183,3 +183,37 @@ export const ResolveClaimInputSchema = z
   })
   .strict();
 export type ResolveClaimInput = z.infer<typeof ResolveClaimInputSchema>;
+
+/* ------------------------------------------------------- exception report */
+
+function isValidBusinessDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+const BusinessDateSchema = z
+  .string()
+  .refine(isValidBusinessDate, { message: "invalid date, expected YYYY-MM-DD" });
+
+export const ExceptionReportGroupBySchema = z.enum(["reason", "customer", "carrier"]);
+export type ExceptionReportGroupBy = z.infer<typeof ExceptionReportGroupBySchema>;
+
+export const ExceptionReportQuerySchema = z
+  .object({
+    groupBy: ExceptionReportGroupBySchema.default("reason"),
+    from: BusinessDateSchema.optional(),
+    to: BusinessDateSchema.optional(),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: "from must not be after to",
+  });
+export type ExceptionReportQuery = z.infer<typeof ExceptionReportQuerySchema>;

@@ -56,6 +56,8 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   platform file service.
 - `GET|PUT /api/v1/tracking/pod-policy` - per tenant `requirePodOnDelivery` flag (`tracking:read` / `tracking:write`).
 - `GET /api/v1/tracking/exceptions` - exception list, filters `status`, `waybillNo`, `limit` (`tracking:read`).
+- `GET /api/v1/tracking/exceptions/report` - exception counts grouped by `groupBy` (`reason` default, `customer`,
+  `carrier`), optional business-day range `from`/`to` (`tracking:read`).
 - `GET /api/v1/tracking/exceptions/:id` - exception plus its action history (`tracking:read`).
 - `POST /api/v1/tracking/exceptions/:id/actions` - `REDELIVER`, `RETURN`, `CLAIM` or `NOTE` (`tracking:write`).
 - `POST /api/v1/tracking/exceptions/:id/claim` - compensation claim state machine, body `{ status, note? }`
@@ -133,6 +135,19 @@ Driver routes are scoped by the transport assignment rather than by the waybill 
 - `GET /api/v1/tracking/temperature-alerts` derives alerts at read time: readings below `minC` are `LOW`, above `maxC`
   are `HIGH`, optionally filtered by `from` / `to` on `recorded_at`. Without a policy the result is empty rather than
   an error, and everything stays tenant scoped.
+
+## Exception report
+
+`GET /api/v1/tracking/exceptions/report` aggregates all exceptions of the caller tenant:
+
+- `groupBy` is `reason` (default), `customer` or `carrier`. Reason groups on `tracking.exception.reason`; customer and
+  carrier resolve each waybill through `TransportPort.getByWaybillNo` using the `customerId` / `carrierName` snapshot.
+  Exceptions whose waybill cannot be resolved fall into a `null` key bucket.
+- `from` and `to` are optional inclusive calendar dates interpreted as Asia/Shanghai business days (the deadline style
+  used elsewhere); `from` after `to` or an invalid calendar date returns `400`.
+- The response is `{ from, to, groupBy, total, rows: [{ key, count }] }`. Rows are deterministic: count descending, then
+  key by code-unit ascending, with the `null` bucket last.
+- Totals are always scoped to the authenticated tenant; there is no tenant query parameter.
 
 ## Customer claims
 
