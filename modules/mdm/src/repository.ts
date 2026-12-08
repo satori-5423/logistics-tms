@@ -1,5 +1,12 @@
 import type { Db } from "@logistics/contracts";
-import type { Carrier, Customer, Item, Warehouse } from "@logistics/contracts";
+import type {
+  Carrier,
+  CarrierRateQuery,
+  CarrierRateQuote,
+  Customer,
+  Item,
+  Warehouse,
+} from "@logistics/contracts";
 import type {
   UpdateCarrierInput,
   UpdateCustomerInput,
@@ -110,6 +117,42 @@ export class MdmRepository {
       [tenantId, id],
     );
     return rows[0] ? mapWarehouse(rows[0]) : null;
+  }
+
+  async getCarrier(tenantId: string, id: string): Promise<Carrier | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.carrier where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapCarrier(rows[0]) : null;
+  }
+
+  async quoteCarrierRates(tenantId: string, query: CarrierRateQuery): Promise<CarrierRateQuote[]> {
+    const { rows } = await this.db.query(
+      `select r.id, r.carrier_id, r.service_level, r.transit_days, r.amount, r.currency,
+              r.valid_from, r.valid_to, c.name as carrier_name
+         from mdm.carrier_rate r
+         join mdm.carrier c
+           on c.id = r.carrier_id and c.tenant_id = r.tenant_id
+        where r.tenant_id = $1
+          and r.active = true and c.active = true
+          and lower(r.origin_city) = lower($2)
+          and lower(r.destination_city) = lower($3)
+          and ($4 = '' or r.service_level = $4)
+          and (r.valid_from is null or r.valid_from <= current_date)
+          and (r.valid_to is null or r.valid_to >= current_date)
+        order by r.amount asc, r.transit_days asc`,
+      [tenantId, query.originCity, query.destinationCity, query.serviceLevel ?? ""],
+    );
+    return rows.map((row) => ({
+      carrierId: String(row["carrier_id"]),
+      carrierName: String(row["carrier_name"]),
+      serviceLevel: String(row["service_level"]),
+      transitDays: Number(row["transit_days"]),
+      amount: { amount: Number(row["amount"]), currency: String(row["currency"]) },
+      validFrom: row["valid_from"] == null ? null : String(row["valid_from"]).slice(0, 10),
+      validTo: row["valid_to"] == null ? null : String(row["valid_to"]).slice(0, 10),
+    }));
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

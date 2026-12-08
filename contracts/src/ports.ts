@@ -1,5 +1,7 @@
 import type {
   Carrier,
+  CarrierRateQuery,
+  CarrierRateQuote,
   ShipmentDetail,
   ShipmentLine,
   ShipmentLineInput,
@@ -109,6 +111,8 @@ export interface MdmPort {
   getWarehouse(tenantId: string, warehouseId: string): Promise<Warehouse | null>;
   getItem(tenantId: string, itemId: string): Promise<Item | null>;
   getDefaultCarrier(tenantId: string): Promise<Carrier | null>;
+  getCarrier(tenantId: string, carrierId: string): Promise<Carrier | null>;
+  quoteCarrierRates(tenantId: string, query: CarrierRateQuery): Promise<CarrierRateQuote[]>;
   itemNames(tenantId: string, itemIds: string[]): Promise<Map<string, string>>;
   customerNames(tenantId: string, customerIds: string[]): Promise<Map<string, string>>;
   warehouseNames(tenantId: string, warehouseIds: string[]): Promise<Map<string, string>>;
