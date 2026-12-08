@@ -10,6 +10,8 @@ Hard rules:
 - Code, comments and commit messages are ASCII English. PR and issue descriptions are Chinese.
 - One PR does one thing. `npm run check` must be green. Include tests and migrations when relevant.
 - If another module blocks you, open an issue for that module and link `blocked by #N`; do not patch it.
+- Never use the `question` tool or otherwise wait for an interactive choice. If a decision is needed, write a comment
+  on the relevant issue with the options and your recommendation, then end the turn; the architect answers there.
 
 ## Toolchain
 

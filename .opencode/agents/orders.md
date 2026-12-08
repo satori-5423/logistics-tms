@@ -12,6 +12,12 @@ permissions:
   - action: edit
     resource: "modules/orders/*"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*.env"
+    effect: deny
 ---
 # orders
 

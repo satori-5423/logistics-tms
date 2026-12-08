@@ -27,6 +27,12 @@ permissions:
   - action: shell
     resource: "/home/satori/.config/logistics-agents/bin/forgejo-issue.sh *"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*.env"
+    effect: deny
 ---
 
 # logistics-agent-ux

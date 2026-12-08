@@ -21,6 +21,12 @@ permissions:
   - action: edit
     resource: "apps/admin-web/src/pages/ChargesPage.tsx"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: read
+    resource: "*.env"
+    effect: deny
 ---
 # ui-admin-ops
 
