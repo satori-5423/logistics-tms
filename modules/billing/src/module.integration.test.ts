@@ -57,6 +57,7 @@ const rates = new RateService(new RateRepository(pool));
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {
+    await pool.query("delete from billing.margin_daily where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.charge where tenant_id = any($1::uuid[])", [tenants]);
     await pool.query("delete from billing.rate_card where tenant_id = any($1::uuid[])", [tenants]);
   }
@@ -89,6 +90,7 @@ function makeContext(
   waybill: Partial<Waybill> | null,
 ): ModuleContext {
   const billing = new BillingService(pool);
+  const carrierId = randomUUID();
   return {
     db: pool,
     events: { publish: async () => undefined },
@@ -108,7 +110,15 @@ function makeContext(
       orders: { getShipmentMetrics: async () => metrics },
       transport: {
         getByWaybillNo: async () =>
-          waybill === null ? null : ({ ...waybill, originCity: "Shanghai", destinationCity: "Beijing" } as Waybill),
+          waybill === null
+            ? null
+            : ({
+                ...waybill,
+                originCity: "Shanghai",
+                destinationCity: "Beijing",
+                carrierId,
+                carrierName: "Test Carrier",
+              } as Waybill),
       },
     },
   } as unknown as ModuleContext;
@@ -150,8 +160,13 @@ describe.skipIf(!databaseReady)("shipment.delivered pricing", () => {
       basis: string;
       billable_quantity: string;
       minimum_applied: boolean;
+      origin_city: string | null;
+      destination_city: string | null;
+      carrier_id: string | null;
+      carrier_name: string | null;
     }>(
-      `select amount, rate_card_id, rate_rule_id, basis, billable_quantity, minimum_applied
+      `select amount, rate_card_id, rate_rule_id, basis, billable_quantity, minimum_applied,
+              origin_city, destination_city, carrier_id, carrier_name
          from billing.charge where tenant_id = $1 and order_id = $2`,
       [tenantId, orderId],
     );
@@ -162,6 +177,27 @@ describe.skipIf(!databaseReady)("shipment.delivered pricing", () => {
     expect(rows[0]?.basis).toBe("WEIGHT");
     expect(Number(rows[0]?.billable_quantity)).toBe(2);
     expect(rows[0]?.minimum_applied).toBe(true);
+    expect(rows[0]?.origin_city).toBe("Shanghai");
+    expect(rows[0]?.destination_city).toBe("Beijing");
+    expect(rows[0]?.carrier_id).not.toBeNull();
+    expect(rows[0]?.carrier_name).toBe("Test Carrier");
+
+    const { rows: marginRows } = await pool.query<{
+      revenue_amount: number;
+      charge_count: number;
+      origin_city: string;
+      destination_city: string;
+    }>(
+      `select revenue_amount, charge_count, origin_city, destination_city
+         from billing.margin_daily
+        where tenant_id = $1 and customer_id = $2`,
+      [tenantId, customerId],
+    );
+    expect(marginRows).toHaveLength(1);
+    expect(marginRows[0]?.revenue_amount).toBe(5000);
+    expect(marginRows[0]?.charge_count).toBe(1);
+    expect(marginRows[0]?.origin_city).toBe("Shanghai");
+    expect(marginRows[0]?.destination_city).toBe("Beijing");
 
     await handler(
       deliveredEvent({

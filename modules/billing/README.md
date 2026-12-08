@@ -13,6 +13,8 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.statement` | One period statement per customer and currency |
 | `billing.statement_line` | Charge snapshots included in a statement |
 | `billing.invoice` | Invoice issued from a locked statement |
+| `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
+| `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
 also have an effective-date window (`effective_from` / `effective_to`, both
@@ -84,6 +86,28 @@ Charges already included in a locked statement are excluded from new drafts.
   invoice per statement (`INV-<year>-<sequence>`) and is idempotent on retry.
 - Statement and invoice CSV exports return `text/csv`; amounts use major units.
 
+## Carrier costs and margin
+
+The delivery handler also snapshots `origin_city`, `destination_city`,
+`carrier_id` and `carrier_name` from `TransportPort`, so margin reporting never
+reads transport tables.
+
+Carrier costs are entered against a billed shipment by `orderId` or
+`waybillNo`. Billing resolves the customer, route and carrier from the charge
+snapshot and rejects costs without a matching charge or with a different
+currency. Multiple cost lines per shipment are allowed.
+
+`billing.margin_daily` is the reporting read model. Normal writes update it in
+the same transaction:
+
+- a new charge adds revenue and one charge count,
+- a carrier cost adds cost,
+
+so event replays and statement generation never double count. The rebuild
+method recreates the model from `billing.charge` and `billing.carrier_cost`
+for backfills. The HTTP query API is added once the additive contract in #65 is
+available.
+
 ## HTTP API
 
 | Method | Path | Permission | Purpose |
@@ -127,5 +151,7 @@ statement generation/locking and invoicing are staff-only.
   locking, overlapping-charge conflict, invoicing and CSV data.
 - `src/statement-routes.integration.test.ts`: HTTP generation/lock/invoice,
   customer scoping, permissions, validation and exports.
+- `src/margin-service.integration.test.ts`: read-model rebuild, cost attribution,
+  currency/period filters, margin math and charge replay idempotency.
 
 Database-backed tests skip when no database is reachable.
