@@ -1,0 +1,22 @@
+{
+  "nav": {
+    "billing": "账单"
+  },
+  "billing": {
+    "title": "账单与发票",
+    "subtitle": "与您订单相关的费用和发票",
+    "charges": "费用明细",
+    "chargesHint": "为您订单记录的各项运费",
+    "description": "费用说明",
+    "waybill": "运单号",
+    "amount": "金额",
+    "createdAt": "创建时间",
+    "empty": "暂无费用记录",
+    "invoicesTitle": "发票",
+    "invoicePlaceholder": "发票开具后将在此提供下载。",
+    "downloadInvoice": "下载发票",
+    "comingSoon": "即将开放",
+    "notAvailable": "暂时无法加载费用数据，请稍后重试。",
+    "pendingBody": "工作人员将您的账户绑定到公司后，费用与发票会显示在这里。"
+  }
+}

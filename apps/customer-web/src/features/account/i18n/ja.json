@@ -1,0 +1,15 @@
+{
+  "nav": {
+    "account": "アカウント"
+  },
+  "account": {
+    "title": "アカウント情報",
+    "subtitle": "カスタマーポータルのプロフィールと企業紐付け",
+    "username": "ユーザー名",
+    "binding": "顧客紐付け",
+    "bound": "顧客レコードに紐付け済み",
+    "pending": "担当者の承認待ち",
+    "customerReference": "顧客番号",
+    "notLinked": "未紐付け"
+  }
+}

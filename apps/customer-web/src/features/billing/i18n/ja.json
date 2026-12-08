@@ -1,0 +1,22 @@
+{
+  "nav": {
+    "billing": "請求・請求書"
+  },
+  "billing": {
+    "title": "請求と請求書",
+    "subtitle": "ご注文に関連する費用と請求書",
+    "charges": "費用明細",
+    "chargesHint": "ご注文に記録された運送費用",
+    "description": "内容",
+    "waybill": "送り状番号",
+    "amount": "金額",
+    "createdAt": "作成日時",
+    "empty": "費用の記録はまだありません",
+    "invoicesTitle": "請求書",
+    "invoicePlaceholder": "請求書が発行されると、ここからダウンロードできるようになります。",
+    "downloadInvoice": "請求書をダウンロード",
+    "comingSoon": "近日公開",
+    "notAvailable": "費用情報を読み込めませんでした。しばらくしてから再度お試しください。",
+    "pendingBody": "担当者がアカウントを企業に紐付けると、費用と請求書がここに表示されます。"
+  }
+}

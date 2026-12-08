@@ -9,9 +9,11 @@ import LoginPage from "./pages/LoginPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
+import BillingPage from "./pages/BillingPage.tsx";
+import AccountPage from "./pages/AccountPage.tsx";
 import PublicTrackPage from "./pages/PublicTrackPage.tsx";
 
-type NavTarget = "/orders" | "/track";
+type NavTarget = "/orders" | "/billing" | "/track" | "/account";
 
 function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -63,7 +65,9 @@ function Shell() {
 
   const navItems: Array<NavItem & { path: NavTarget }> = [
     { key: "orders", label: t("nav.orders"), path: "/orders" },
+    { key: "billing", label: t("nav.billing"), path: "/billing" },
     { key: "track", label: t("nav.tracking"), path: "/track" },
+    { key: "account", label: t("nav.account"), path: "/account" },
   ];
 
   return (
@@ -98,6 +102,8 @@ const orderDetailRoute = createRoute({
   path: "/orders/$orderId",
   component: OrderDetailPage,
 });
+const billingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/billing", component: BillingPage });
+const accountRoute = createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage });
 const trackRoute = createRoute({ getParentRoute: () => rootRoute, path: "/track", component: PublicTrackPage });
 const trackDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -111,6 +117,8 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   ordersRoute,
   orderDetailRoute,
+  billingRoute,
+  accountRoute,
   trackRoute,
   trackDetailRoute,
 ]);
