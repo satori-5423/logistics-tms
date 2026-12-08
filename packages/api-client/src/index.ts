@@ -1,12 +1,18 @@
 import type {
   Charge,
+  CreateInvoiceInput,
   CreateOrderInput,
+  CreateStatementInput,
   CreateTrackingEventInput,
   Customer,
+  Invoice,
+  InvoiceDetail,
   Item,
   Order,
   Page,
   PublicTracking,
+  Statement,
+  StatementDetail,
   Shipment,
   Stock,
   TrackingEvent,
@@ -92,6 +98,27 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
 
   const get = <T>(path: string) => request<T>("GET", path);
   const post = <T>(path: string, body?: unknown) => request<T>("POST", path, body);
+
+  async function requestText(method: string, path: string): Promise<string> {
+    const token = getToken?.() ?? null;
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      const parsed = text ? (JSON.parse(text) as unknown) : null;
+      throw new ApiError(response.status, parsed as ApiErrorBody | null);
+    }
+    return text;
+  }
+
+  const statementQuery = (query: { status?: string; customerId?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set("status", query.status);
+    if (query.customerId) params.set("customerId", query.customerId);
+    return params.toString() ? `?${params.toString()}` : "";
+  };
 
   return {
     auth: {
@@ -179,6 +206,23 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     },
     charges: {
       list: () => get<{ items: Charge[] }>("/api/v1/charges"),
+    },
+    billing: {
+      listStatements: (query: { status?: string; customerId?: string } = {}) =>
+        get<{ items: Statement[] }>(`/api/v1/statements${statementQuery(query)}`),
+      getStatement: (id: string) => get<StatementDetail>(`/api/v1/statements/${id}`),
+      createStatement: (input: CreateStatementInput) => post<Statement>("/api/v1/statements", input),
+      lockStatement: (id: string) => post<Statement>(`/api/v1/statements/${id}/lock`),
+      exportStatementCsv: (id: string) => requestText("GET", `/api/v1/statements/${id}/export`),
+      listInvoices: (query: { customerId?: string } = {}) => {
+        const params = new URLSearchParams();
+        if (query.customerId) params.set("customerId", query.customerId);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{ items: Invoice[] }>(`/api/v1/invoices${suffix}`);
+      },
+      getInvoice: (id: string) => get<InvoiceDetail>(`/api/v1/invoices/${id}`),
+      createInvoice: (input: CreateInvoiceInput) => post<Invoice>("/api/v1/invoices", input),
+      exportInvoiceCsv: (id: string) => requestText("GET", `/api/v1/invoices/${id}/export`),
     },
   };
 }
