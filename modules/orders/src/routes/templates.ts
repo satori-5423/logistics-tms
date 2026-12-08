@@ -9,7 +9,7 @@ import {
   principalOf,
   requirePermission,
 } from "@logistics/module-platform";
-import { createOrder, dateOnly, isUniqueViolation, iso, type RouteRuntime } from "./shared.ts";
+import { createOrder, dateOnly, isUniqueViolation, iso, parseIdParam, type RouteRuntime } from "./shared.ts";
 
 const CadenceSchema = z.enum(["DAILY", "WEEKLY", "MONTHLY"]);
 type Cadence = z.infer<typeof CadenceSchema>;
@@ -169,10 +169,11 @@ export function registerOrderTemplateRoutes(app: FastifyInstance, runtime: Route
     async (request) => {
       const principal = principalOf(request);
       const params = request.params as { id: string };
+      const templateId = parseIdParam(params.id, "template not found");
       const body = parseBody(UpdateOrderTemplateBody, request.body);
       const { rows } = await db.query<OrderTemplateRow>(
         `select * from orders.order_template where tenant_id = $1 and id = $2`,
-        [principal.tenantId, params.id],
+        [principal.tenantId, templateId],
       );
       const current = rows[0];
       if (!current) throw new AppError("NOT_FOUND", "template not found");
@@ -224,11 +225,12 @@ export function registerOrderTemplateRoutes(app: FastifyInstance, runtime: Route
     async (request) => {
       const principal = principalOf(request);
       const params = request.params as { id: string };
+      const templateId = parseIdParam(params.id, "template not found");
       const { rows } = await db.query<{ id: string; name: string }>(
         `delete from orders.order_template
           where tenant_id = $1 and id = $2
           returning id, name`,
-        [principal.tenantId, params.id],
+        [principal.tenantId, templateId],
       );
       const deleted = rows[0];
       if (!deleted) throw new AppError("NOT_FOUND", "template not found");
@@ -243,9 +245,10 @@ export function registerOrderTemplateRoutes(app: FastifyInstance, runtime: Route
     async (request) => {
       const principal = principalOf(request);
       const params = request.params as { id: string };
+      const templateId = parseIdParam(params.id, "template not found");
       const { rows } = await db.query<OrderTemplateRow>(
         `select * from orders.order_template where tenant_id = $1 and id = $2`,
-        [principal.tenantId, params.id],
+        [principal.tenantId, templateId],
       );
       const template = rows[0];
       if (!template) throw new AppError("NOT_FOUND", "template not found");

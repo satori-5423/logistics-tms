@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Principal } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseBody, principalOf, requirePermission } from "@logistics/module-platform";
-import { isUniqueViolation, iso, type RouteRuntime } from "./shared.ts";
+import { isUniqueViolation, iso, parseIdParam, type RouteRuntime } from "./shared.ts";
 
 const AttachmentKindSchema = z.enum(["CONTRACT", "PACKING_LIST", "OTHER"]);
 type AttachmentKind = z.infer<typeof AttachmentKindSchema>;
@@ -36,13 +36,14 @@ function mapOrderAttachment(row: OrderAttachmentRow) {
 export function registerOrderAttachmentRoutes(app: FastifyInstance, runtime: RouteRuntime): void {
   const { ctx, db } = runtime;
 
-  async function ensureOrderExists(tenantId: string, orderId: string): Promise<void> {
-    if (!z.string().uuid().safeParse(orderId).success) throw new AppError("NOT_FOUND", "order not found");
+  async function ensureOrderExists(tenantId: string, orderId: string): Promise<string> {
+    const id = parseIdParam(orderId, "order not found");
     const { rows } = await db.query<{ id: string }>(
       `select id from orders.sales_order where tenant_id = $1 and id = $2`,
-      [tenantId, orderId],
+      [tenantId, id],
     );
     if (!rows[0]) throw new AppError("NOT_FOUND", "order not found");
+    return id;
   }
 
   async function auditAttachment(
@@ -67,12 +68,12 @@ export function registerOrderAttachmentRoutes(app: FastifyInstance, runtime: Rou
     async (request) => {
       const principal = principalOf(request);
       const params = request.params as { id: string };
-      await ensureOrderExists(principal.tenantId, params.id);
+      const orderId = await ensureOrderExists(principal.tenantId, params.id);
       const { rows } = await db.query<OrderAttachmentRow>(
         `select * from orders.order_attachment
           where tenant_id = $1 and order_id = $2
           order by created_at desc`,
-        [principal.tenantId, params.id],
+        [principal.tenantId, orderId],
       );
       return { items: rows.map(mapOrderAttachment) };
     },
@@ -85,7 +86,7 @@ export function registerOrderAttachmentRoutes(app: FastifyInstance, runtime: Rou
       const principal = principalOf(request);
       const params = request.params as { id: string };
       const body = parseBody(CreateOrderAttachmentBody, request.body);
-      await ensureOrderExists(principal.tenantId, params.id);
+      const orderId = await ensureOrderExists(principal.tenantId, params.id);
 
       const file = await ctx.ports.files.get(principal.tenantId, body.fileId);
       if (!file) throw new AppError("NOT_FOUND", "file not found");
@@ -95,7 +96,7 @@ export function registerOrderAttachmentRoutes(app: FastifyInstance, runtime: Rou
           `insert into orders.order_attachment (id, tenant_id, order_id, file_id, kind)
            values ($1, $2, $3, $4, $5)
            returning *`,
-          [randomUUID(), principal.tenantId, params.id, body.fileId, body.kind ?? "OTHER"],
+          [randomUUID(), principal.tenantId, orderId, body.fileId, body.kind ?? "OTHER"],
         );
         const attachment = rows[0]!;
         await auditAttachment(principal, "order_attachment.create", attachment.id, {
@@ -118,16 +119,14 @@ export function registerOrderAttachmentRoutes(app: FastifyInstance, runtime: Rou
     async (request) => {
       const principal = principalOf(request);
       const params = request.params as { id: string; attachmentId: string };
-      await ensureOrderExists(principal.tenantId, params.id);
-      if (!z.string().uuid().safeParse(params.attachmentId).success) {
-        throw new AppError("NOT_FOUND", "attachment not found");
-      }
+      const orderId = await ensureOrderExists(principal.tenantId, params.id);
+      const attachmentId = parseIdParam(params.attachmentId, "attachment not found");
 
       const { rows } = await db.query<OrderAttachmentRow>(
         `delete from orders.order_attachment
           where tenant_id = $1 and order_id = $2 and id = $3
           returning *`,
-        [principal.tenantId, params.id, params.attachmentId],
+        [principal.tenantId, orderId, attachmentId],
       );
       const deleted = rows[0];
       if (!deleted) throw new AppError("NOT_FOUND", "attachment not found");

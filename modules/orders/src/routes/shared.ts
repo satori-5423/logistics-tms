@@ -16,6 +16,7 @@ import {
   AppError,
   EventPayloads,
   formatReference,
+  IdSchema,
   OrderLineInputSchema,
   PageQuerySchema,
 } from "@logistics/contracts";
@@ -79,6 +80,13 @@ export interface LineRow {
 
 export function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+/** Validate a UUID route parameter before it reaches a uuid-typed query parameter. */
+export function parseIdParam(value: string, notFoundMessage: string): string {
+  const parsed = IdSchema.safeParse(value);
+  if (!parsed.success) throw new AppError("NOT_FOUND", notFoundMessage);
+  return parsed.data;
 }
 
 export function dateOnly(value: Date | string | null): string | null {
@@ -495,10 +503,11 @@ export function createRouteRuntime(ctx: ModuleContext): RouteRuntime {
 
   async function loadVisibleOrder(principal: Principal, orderId: string): Promise<OrderRow> {
     const scope = customerScope(principal);
+    const id = parseIdParam(orderId, "order not found");
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1 and id = $2 and ($3::uuid is null or customer_id = $3)`,
-      [principal.tenantId, orderId, scope],
+      [principal.tenantId, id, scope],
     );
     const order = rows[0];
     if (!order) throw new AppError("NOT_FOUND", "order not found");

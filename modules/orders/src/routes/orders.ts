@@ -20,6 +20,7 @@ import {
   createOrderIdempotent,
   customerIdsMatching,
   customerScope,
+  parseIdParam,
   sourceWarehouses,
 } from "./shared.ts";
 
@@ -117,10 +118,11 @@ export function registerCoreOrderRoutes(app: FastifyInstance, runtime: RouteRunt
     const principal = principalOf(request);
     const scope = customerScope(principal);
     const params = request.params as { id: string };
+    const orderId = parseIdParam(params.id, "order not found");
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1 and id = $2 and ($3::uuid is null or customer_id = $3)`,
-      [principal.tenantId, params.id, scope],
+      [principal.tenantId, orderId, scope],
     );
     const row = rows[0];
     if (!row) throw new AppError("NOT_FOUND", "order not found");
@@ -141,9 +143,10 @@ export function registerCoreOrderRoutes(app: FastifyInstance, runtime: RouteRunt
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
@@ -187,10 +190,11 @@ export function registerCoreOrderRoutes(app: FastifyInstance, runtime: RouteRunt
     async (request) => {
       const tenantId = principalOf(request).tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const body = parseBody(RejectOrderBody, request.body ?? {});
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
@@ -218,10 +222,11 @@ export function registerCoreOrderRoutes(app: FastifyInstance, runtime: RouteRunt
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const body = parseBody(UpdateOrderPriorityBody, request.body);
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
@@ -249,9 +254,10 @@ export function registerCoreOrderRoutes(app: FastifyInstance, runtime: RouteRunt
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");

@@ -11,14 +11,14 @@ export function registerOrderHistoryRoutes(app: FastifyInstance, runtime: RouteR
   app.get("/api/v1/orders/:id/revisions", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
     const params = request.params as { id: string };
-    await loadVisibleOrder(principal, params.id);
+    const order = await loadVisibleOrder(principal, params.id);
 
     const { rows } = await db.query<RevisionRow>(
       `select id, order_id, revision, snapshot, actor_user_id, created_at
          from orders.order_revision
         where tenant_id = $1 and order_id = $2
         order by revision desc`,
-      [principal.tenantId, params.id],
+      [principal.tenantId, order.id],
     );
     return { items: rows.map(mapRevision) };
   });
@@ -26,7 +26,7 @@ export function registerOrderHistoryRoutes(app: FastifyInstance, runtime: RouteR
   app.get("/api/v1/orders/:id/revisions/:revision", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
     const params = request.params as { id: string; revision: string };
-    await loadVisibleOrder(principal, params.id);
+    const order = await loadVisibleOrder(principal, params.id);
 
     const revision = Number(params.revision);
     if (!Number.isInteger(revision) || revision < 1) throw new AppError("NOT_FOUND", "revision not found");
@@ -34,7 +34,7 @@ export function registerOrderHistoryRoutes(app: FastifyInstance, runtime: RouteR
       `select id, order_id, revision, snapshot, actor_user_id, created_at
          from orders.order_revision
         where tenant_id = $1 and order_id = $2 and revision = $3`,
-      [principal.tenantId, params.id, revision],
+      [principal.tenantId, order.id, revision],
     );
     const row = rows[0];
     if (!row) throw new AppError("NOT_FOUND", "revision not found");
@@ -52,11 +52,11 @@ export function registerOrderHistoryRoutes(app: FastifyInstance, runtime: RouteR
            from orders.order_revision
           where tenant_id = $1 and order_id = $2
           order by revision asc`,
-        [principal.tenantId, params.id],
+        [principal.tenantId, order.id],
       ),
       db.query<{ total: number }>(
         `select count(*)::int as total from orders.sales_order_line where order_id = $1`,
-        [params.id],
+        [order.id],
       ),
     ]);
 

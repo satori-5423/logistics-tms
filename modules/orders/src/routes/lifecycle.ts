@@ -9,7 +9,7 @@ import {
   withTransaction,
 } from "@logistics/module-platform";
 import { recordOrderRevision } from "../revisions.ts";
-import { LineRow, OrderRow, RouteRuntime, dateOnly, loadOrderById } from "./shared.ts";
+import { LineRow, OrderRow, RouteRuntime, dateOnly, loadOrderById, parseIdParam } from "./shared.ts";
 
 const CancelOrderBody = z.object({
   reason: z.string().max(500).optional(),
@@ -41,9 +41,10 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
@@ -109,9 +110,10 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
       const body = parseBody(CancelOrderBody, request.body ?? {});
       const reason = body.reason;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const { rows } = await db.query<OrderRow>(
         `select * from orders.sales_order where tenant_id = $1 and id = $2`,
-        [tenantId, params.id],
+        [tenantId, orderId],
       );
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
@@ -156,6 +158,7 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const params = request.params as { id: string };
+      const orderId = parseIdParam(params.id, "order not found");
       const body = parseBody(SplitOrderBody, request.body);
 
       const requested = new Map<string, number>();
@@ -176,7 +179,7 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
       const result = await withTransaction(db, async (client) => {
         const { rows: orderRows } = await client.query<OrderRow>(
           `select * from orders.sales_order where tenant_id = $1 and id = $2 for update`,
-          [tenantId, params.id],
+          [tenantId, orderId],
         );
         const source = orderRows[0];
         if (!source) throw new AppError("NOT_FOUND", "order not found");

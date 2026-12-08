@@ -27,6 +27,7 @@ import {
   customerIdsMatching,
   dateOnly,
   loadOrderById,
+  parseIdParam,
   prepareOrder,
   sourceWarehouses,
 } from "./shared.ts";
@@ -262,10 +263,11 @@ export function registerCustomerOrderRoutes(app: FastifyInstance, runtime: Route
   app.get("/api/v1/customer/orders/:id", { preHandler: [requireAuth()] }, async (request) => {
     const { principal, customerId } = requireCustomerPrincipal(request);
     const params = request.params as { id: string };
+    const orderId = parseIdParam(params.id, "order not found");
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1 and id = $2 and customer_id = $3`,
-      [principal.tenantId, params.id, customerId],
+      [principal.tenantId, orderId, customerId],
     );
     const row = rows[0];
     if (!row) throw new AppError("NOT_FOUND", "order not found");
@@ -290,17 +292,19 @@ export function registerCustomerOrderRoutes(app: FastifyInstance, runtime: Route
   app.patch("/api/v1/customer/orders/:id/draft", { preHandler: [requireAuth()] }, async (request) => {
     const { principal, customerId } = requireCustomerPrincipal(request);
     const params = request.params as { id: string };
+    const orderId = parseIdParam(params.id, "order not found");
     const body = parseBody(CustomerDraftUpdateBody, request.body);
-    return updateCustomerDraft(ctx, principal.tenantId, customerId, params.id, body);
+    return updateCustomerDraft(ctx, principal.tenantId, customerId, orderId, body);
   });
 
   app.post("/api/v1/customer/orders/:id/submit", { preHandler: [requireAuth()] }, async (request) => {
     const { principal, customerId } = requireCustomerPrincipal(request);
     const params = request.params as { id: string };
+    const orderId = parseIdParam(params.id, "order not found");
     const { rows } = await db.query<OrderRow>(
       `select * from orders.sales_order
         where tenant_id = $1 and id = $2 and customer_id = $3`,
-      [principal.tenantId, params.id, customerId],
+      [principal.tenantId, orderId, customerId],
     );
     const order = rows[0];
     if (!order) throw new AppError("NOT_FOUND", "order not found");
