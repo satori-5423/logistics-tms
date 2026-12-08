@@ -40,6 +40,7 @@ DRY_RUN = "--dry-run" in sys.argv or os.environ.get("PUMP_DRY_RUN") == "1"
 
 SESSIONS = {
     ARCHITECT: "logistics:architect",
+    "logistics:platform": "logistics:platform",
     "logistics:mdm": "logistics:mdm",
     "logistics:orders": "logistics:orders",
     "logistics:inbound": "logistics:inbound",

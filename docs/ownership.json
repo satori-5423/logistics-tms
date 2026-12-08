@@ -29,7 +29,7 @@
     },
     {
       "path": "modules/platform/",
-      "owner": "logistics-architect"
+      "owner": "logistics-agent-platform"
     },
     {
       "path": "modules/mdm/",
