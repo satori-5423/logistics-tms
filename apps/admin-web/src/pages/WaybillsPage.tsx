@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button } from "@mui/material";
+import { Alert, Button } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { Waybill } from "@logistics/contracts";
 import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import { isForbidden } from "../features/transport/errors.ts";
 import WaybillDetailDrawer from "../features/transport/WaybillDetailDrawer.tsx";
 
 export default function WaybillsPage() {
@@ -14,6 +15,7 @@ export default function WaybillsPage() {
   const { api } = useAuth();
   const [selectedWaybillNo, setSelectedWaybillNo] = useState<string | null>(null);
   const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
+  const forbidden = isForbidden(waybills.error);
   const selected =
     waybills.data?.items.find((item) => item.waybillNo === selectedWaybillNo) ?? null;
 
@@ -51,8 +53,11 @@ export default function WaybillsPage() {
 
   return (
     <Page title={t("transport.title")} subtitle={t("transport.subtitle")}>
-      {waybills.isError ? <ErrorBlock error={waybills.error} /> : null}
-      {waybills.isLoading ? (
+      {forbidden ? (
+        <Alert severity="warning">{t("common.noPermission")}</Alert>
+      ) : waybills.isError ? (
+        <ErrorBlock error={waybills.error} />
+      ) : waybills.isLoading ? (
         <LoadingBlock />
       ) : (
         <DataTable
@@ -61,7 +66,9 @@ export default function WaybillsPage() {
           onRowClick={(row) => setSelectedWaybillNo(row.waybillNo)}
         />
       )}
-      <WaybillDetailDrawer waybill={selected} onClose={() => setSelectedWaybillNo(null)} />
+      {forbidden ? null : (
+        <WaybillDetailDrawer waybill={selected} onClose={() => setSelectedWaybillNo(null)} />
+      )}
     </Page>
   );
 }
