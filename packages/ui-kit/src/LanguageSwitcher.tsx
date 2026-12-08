@@ -13,7 +13,7 @@ export default function LanguageSwitcher() {
         size="small"
         variant="standard"
         value={current}
-        onChange={(event) => setLanguage(event.target.value as LanguageCode)}
+        onChange={(event) => setLanguage(i18n, event.target.value as LanguageCode)}
         inputProps={{ "aria-label": "language" }}
         sx={{ fontSize: 14 }}
       >
