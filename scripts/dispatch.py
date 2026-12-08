@@ -41,6 +41,7 @@ DRY_RUN = "--dry-run" in sys.argv or os.environ.get("DISPATCH_DRY_RUN") == "1"
 SESSIONS = {
     ARCHITECT: "logistics:architect",
     "logistics-agent-platform": "logistics:platform",
+    "logistics-agent-ux": "logistics:ux",
     "logistics-agent-mdm": "logistics:mdm",
     "logistics-agent-orders": "logistics:orders",
     "logistics-agent-inbound": "logistics:inbound",
