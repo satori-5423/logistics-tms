@@ -4,8 +4,9 @@ import { BillingService } from "./billing-service.ts";
 import { registerBillingRoutes } from "./routes.ts";
 
 /**
- * Demo pricing rule: a flat freight fee per delivered shipment. Billing owns
- * this rule; replacing it with rate cards is tracked as a M3 feature issue.
+ * Fallback while the rate-card contract from issue #39 is pending: a flat
+ * freight fee per delivered shipment. The pricing engine in pricing.ts already
+ * supports customer, route, weight, volume, piece and minimum-charge rules.
  */
 const FLAT_FREIGHT_FEE = { amount: 5000, currency: "CNY" };
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BillingPort, Charge, Db } from "@logistics/contracts";
+import type { RateBasis } from "./pricing.ts";
 
 interface ChargeRow {
   id: string;
@@ -10,6 +11,24 @@ interface ChargeRow {
   amount: number;
   currency: string;
   created_at: Date | string;
+}
+
+export interface CreateChargeInput {
+  tenantId: string;
+  customerId: string;
+  orderId: string;
+  waybillNo?: string;
+  description: string;
+  amount: { amount: number; currency: string };
+  /** Distinguishes freight from future surcharge kinds; defaults to FREIGHT. */
+  chargeKey?: string;
+  /** Pricing snapshot. Kept even when the rate card is later changed. */
+  rateCardId?: string | null;
+  rateRuleId?: string | null;
+  basis?: RateBasis | null;
+  billableQuantity?: number | null;
+  unitPrice?: number | null;
+  minimumApplied?: boolean;
 }
 
 function iso(value: Date | string): string {
@@ -37,18 +56,13 @@ function mapCharge(row: ChargeRow): Charge {
 export class BillingService implements BillingPort {
   constructor(private readonly db: Db) {}
 
-  async createCharge(input: {
-    tenantId: string;
-    customerId: string;
-    orderId: string;
-    waybillNo?: string;
-    description: string;
-    amount: { amount: number; currency: string };
-  }): Promise<void> {
+  async createCharge(input: CreateChargeInput): Promise<void> {
     await this.db.query(
       `insert into billing.charge
-         (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency,
+          charge_key, rate_card_id, rate_rule_id, basis, billable_quantity, unit_price, minimum_applied)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       on conflict (tenant_id, order_id, charge_key) do nothing`,
       [
         randomUUID(),
         input.tenantId,
@@ -58,6 +72,13 @@ export class BillingService implements BillingPort {
         input.description,
         input.amount.amount,
         input.amount.currency,
+        input.chargeKey ?? "FREIGHT",
+        input.rateCardId ?? null,
+        input.rateRuleId ?? null,
+        input.basis ?? null,
+        input.billableQuantity ?? null,
+        input.unitPrice ?? null,
+        input.minimumApplied ?? false,
       ],
     );
   }
