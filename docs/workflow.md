@@ -114,5 +114,6 @@ creates or assigns work by itself.
 
 ## 10. Documentation mirror
 
-English docs are part of the repository. The architect maintains `docs/zh-CN/**` and publishes the mirror with
-`npm run docs:mirror`. The generated index marks documents that still need a translation.
+English docs are part of the repository. The architect maintains the Chinese translations directly under
+`/var/tmp/GitHub/logistics-tms/docs-zh` (outside git) and runs `npm run docs:mirror` to refresh the index and report
+documents that are missing or older than their English source.
