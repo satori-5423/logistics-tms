@@ -33,3 +33,12 @@ You may edit anything, but keep changes minimal and inform other module owners t
 ## Reading issues and pull requests
 
 Use `scripts/forgejo.sh <api-path>`; it resolves your token from the clone's git identity.
+
+## Opening a pull request
+
+```sh
+git push -u origin HEAD
+scripts/open-pr.sh "feat(module): short ascii title" /tmp/pr-body.md
+```
+
+Write the PR body in Chinese: linked issue, scope, contract impact, test evidence, risks, `Closes #<issue>`.
