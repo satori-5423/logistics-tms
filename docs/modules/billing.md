@@ -22,7 +22,7 @@ Consumes shipment.delivered to create a charge.
 
 ## HTTP API
 
-GET /charges
+GET /charges - staff with `billing:read` see the whole tenant; a bound customer account sees only its own charges.
 
 ## Non-goals
 
