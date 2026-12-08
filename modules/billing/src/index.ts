@@ -9,3 +9,5 @@ export {
   type QuoteRequest,
   type RateCardWithRules,
 } from "./pricing.ts";
+export { StatementService, type StatementFilter } from "./statement-service.ts";
+export { invoiceCsv, statementCsv } from "./statement-csv.ts";
