@@ -1,4 +1,5 @@
 import type {
+  Carrier,
   Charge,
   CreateInvoiceInput,
   CreateOrderInput,
@@ -134,6 +135,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<Customer>("/api/v1/mdm/customers", input),
       listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
       listItems: () => get<Page<Item>>("/api/v1/mdm/items"),
+      listCarriers: () => get<{ items: Carrier[] }>("/api/v1/mdm/carriers"),
       listCarrierRates: (query: {
         carrierId?: string;
         originCity?: string;
@@ -155,7 +157,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       updateCarrierRate: (id: string, input: Partial<CarrierRateInput>) =>
         request<CarrierRate>("PATCH", `/api/v1/mdm/carrier-rates/${id}`, input),
       archiveCarrierRate: (id: string) =>
-        post<CarrierRate>(`/api/v1/mdm/carrier-rates/${id}/archive`),
+        post<{ ok: boolean }>(`/api/v1/mdm/carrier-rates/${id}/archive`),
     },
     orders: {
       list: (query: {
