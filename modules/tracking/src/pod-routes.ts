@@ -1,7 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
+import {
+  parseBody,
+  parseQuery,
+  principalOf,
+  requireAuth,
+  requirePermission,
+  tenantOf,
+} from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
 import { CreatePodQuerySchema, PodPolicyInputSchema } from "./schemas.ts";
 
@@ -50,6 +57,43 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       });
       reply.code(201);
       return pod;
+    },
+  );
+
+  /**
+   * Object-level POD download. Staff need tracking:read; a bound customer may
+   * only download a POD of a waybill whose order belongs to that customer.
+   */
+  app.get(
+    "/api/v1/tracking/:waybillNo/pods/:fileId",
+    { preHandler: [requireAuth()] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const principal = principalOf(request);
+      const params = request.params as { waybillNo: string; fileId: string };
+
+      const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, params.waybillNo);
+      if (!waybill) throw new AppError("NOT_FOUND", "pod not found");
+      const pod = await service.getPod(tenantId, params.waybillNo, params.fileId);
+      if (!pod) throw new AppError("NOT_FOUND", "pod not found");
+
+      if (principal.customerId) {
+        const owner = await ctx.ports.orders.getOrderCustomer(tenantId, waybill.orderId);
+        if (owner !== principal.customerId) {
+          throw new AppError("FORBIDDEN", "pod is not available to this account");
+        }
+      } else if (!principal.permissions.includes("tracking:read")) {
+        throw new AppError("FORBIDDEN", "missing permission: tracking:read");
+      }
+
+      const stored = await ctx.ports.files.get(tenantId, params.fileId);
+      if (!stored) throw new AppError("NOT_FOUND", "pod not found");
+      reply.header("content-type", stored.meta.contentType);
+      reply.header(
+        "content-disposition",
+        `inline; filename="${stored.meta.filename.replace(/["\r\n]/g, "")}"`,
+      );
+      return reply.send(Buffer.from(stored.data));
     },
   );
 

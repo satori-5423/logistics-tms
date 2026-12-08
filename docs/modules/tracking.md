@@ -24,6 +24,12 @@ Publishes tracking.updated and shipment.delivered.
 
 POST /tracking/events, GET /tracking/:waybillNo, GET /public/tracking/:waybillNo
 
+POD:
+
+- `POST /api/v1/tracking/:waybillNo/pods` (multipart) stores the file through the platform files port.
+- `GET /api/v1/tracking/:waybillNo/pods` lists POD metadata (staff, `tracking:read`).
+- `GET /api/v1/tracking/:waybillNo/pods/:fileId` streams the file to staff with `tracking:read`, or to a bound customer whose order owns the waybill. This is the only customer-accessible file path.
+
 ## Non-goals
 
 Anything outside this module's schema. Blocking needs in another module become issues.

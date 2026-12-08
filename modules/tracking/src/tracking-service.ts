@@ -284,6 +284,15 @@ export class TrackingService implements TrackingPort {
     return mapPod(rows[0]!);
   }
 
+  async getPod(tenantId: string, waybillNo: string, fileId: string): Promise<PodRecord | null> {
+    const { rows } = await this.db.query<PodRow>(
+      `select * from tracking.pod
+        where tenant_id = $1 and waybill_no = $2 and file_id = $3`,
+      [tenantId, waybillNo, fileId],
+    );
+    return rows[0] ? mapPod(rows[0]) : null;
+  }
+
   async listPods(tenantId: string, waybillNo: string): Promise<PodRecord[]> {
     const { rows } = await this.db.query<PodRow>(
       `select * from tracking.pod
