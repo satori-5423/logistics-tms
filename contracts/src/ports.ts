@@ -53,6 +53,8 @@ export interface StockPort {
   checkAvailability(tenantId: string, warehouseId: string, lines: StockLineInput[]): Promise<StockCheckResult>;
   allocate(tenantId: string, orderId: string, warehouseId: string, lines: StockLineInput[]): Promise<void>;
   release(tenantId: string, orderId: string): Promise<void>;
+  /** Convert an allocation into a physical stock movement (goods left the warehouse). */
+  commit(tenantId: string, orderId: string): Promise<void>;
   listStock(tenantId: string, warehouseId?: string): Promise<Stock[]>;
 }
 

@@ -477,6 +477,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         },
       });
       await ctx.ports.outbound.markDispatched(tenantId, shipment.id);
+      await ctx.ports.stock.commit(tenantId, order.id);
 
       const { rows: updatedRows } = await db.query<OrderRow>(
         `update orders.sales_order set status = 'SHIPPED', waybill_no = $3, updated_at = now()

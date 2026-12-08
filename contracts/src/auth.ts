@@ -51,6 +51,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "orders:read",
     "warehouse:read",
     "warehouse:write",
+    "transport:read",
     "tracking:read",
     "tracking:write",
     "files:read",
@@ -127,3 +128,16 @@ export const AuthSessionSchema = z.object({
   principal: PrincipalSchema,
 });
 export type AuthSession = z.infer<typeof AuthSessionSchema>;
+
+export const CustomerSummarySchema = z.object({
+  id: IdSchema,
+  code: z.string(),
+  name: z.string(),
+});
+export type CustomerSummary = z.infer<typeof CustomerSummarySchema>;
+
+export const AuthMeSchema = z.object({
+  principal: PrincipalSchema,
+  customer: CustomerSummarySchema.nullable(),
+});
+export type AuthMe = z.infer<typeof AuthMeSchema>;

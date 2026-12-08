@@ -239,6 +239,20 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     await expect(allocationsFor(tenantId, orderId)).resolves.toEqual([{ batch: "REALLOCATE", quantity: 5 }]);
   }, 20_000);
 
+  it("commits an allocation into a physical movement", async () => {
+    const tenantId = newTenant();
+    const warehouseId = randomUUID();
+    const itemId = randomUUID();
+    const orderId = randomUUID();
+    await insertStock({ tenantId, warehouseId, itemId, batch: "COMMIT", quantity: 10, expiryDate: "2026-07-01" });
+
+    await service.allocate(tenantId, orderId, warehouseId, [{ itemId, quantity: 4 }]);
+    await service.commit(tenantId, orderId);
+
+    await expect(lotsFor(tenantId)).resolves.toMatchObject([{ qtyOnHand: 6, qtyAllocated: 0, available: 6 }]);
+    await expect(allocationsFor(tenantId, orderId)).resolves.toEqual([]);
+  }, 20_000);
+
   it("does not oversell when two orders compete for the same stock", { retry: 2 }, async () => {
     const tenantId = newTenant();
     const warehouseId = randomUUID();

@@ -147,7 +147,11 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         post<{ ok: true }>("/api/v1/auth/password-reset/request", { email }),
       confirmPasswordReset: (token: string, password: string) =>
         post<{ ok: true }>("/api/v1/auth/password-reset/confirm", { token, password }),
-      me: () => get<{ principal: Principal }>("/api/v1/auth/me"),
+      me: () =>
+        get<{
+          principal: Principal;
+          customer: { id: string; code: string; name: string } | null;
+        }>("/api/v1/auth/me"),
     },
     platform: {
       listAuditLogs: (query: {
