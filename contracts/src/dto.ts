@@ -392,6 +392,73 @@ export const ShipmentMetricsSchema = z.object({
 });
 export type ShipmentMetrics = z.infer<typeof ShipmentMetricsSchema>;
 
+export const StatementStatusSchema = z.enum(["DRAFT", "LOCKED"]);
+export type StatementStatus = z.infer<typeof StatementStatusSchema>;
+
+export const StatementSchema = z.object({
+  id: IdSchema,
+  customerId: CustomerIdSchema,
+  periodStart: DateOnlySchema,
+  periodEnd: DateOnlySchema,
+  status: StatementStatusSchema,
+  totalAmount: MoneySchema,
+  chargeCount: z.number().int().nonnegative(),
+  createdAt: TimestampSchema,
+  lockedAt: TimestampSchema.nullable(),
+});
+export type Statement = z.infer<typeof StatementSchema>;
+
+export const StatementLineSchema = z.object({
+  id: IdSchema,
+  statementId: IdSchema,
+  chargeId: IdSchema,
+  orderId: OrderIdSchema,
+  waybillNo: z.string().nullable(),
+  description: z.string(),
+  amount: MoneySchema,
+  chargeCreatedAt: TimestampSchema,
+});
+export type StatementLine = z.infer<typeof StatementLineSchema>;
+
+export const StatementDetailSchema = StatementSchema.extend({
+  lines: z.array(StatementLineSchema),
+});
+export type StatementDetail = z.infer<typeof StatementDetailSchema>;
+
+export const CreateStatementInputSchema = z.object({
+  customerId: CustomerIdSchema,
+  periodStart: DateOnlySchema,
+  periodEnd: DateOnlySchema,
+  currency: z.string().length(3).optional(),
+});
+export type CreateStatementInput = z.infer<typeof CreateStatementInputSchema>;
+
+export const InvoiceStatusSchema = z.enum(["ISSUED"]);
+export type InvoiceStatus = z.infer<typeof InvoiceStatusSchema>;
+
+export const InvoiceSchema = z.object({
+  id: IdSchema,
+  statementId: IdSchema,
+  invoiceNo: z.string(),
+  customerId: CustomerIdSchema,
+  periodStart: DateOnlySchema,
+  periodEnd: DateOnlySchema,
+  status: InvoiceStatusSchema,
+  totalAmount: MoneySchema,
+  issuedAt: TimestampSchema,
+});
+export type Invoice = z.infer<typeof InvoiceSchema>;
+
+export const InvoiceDetailSchema = InvoiceSchema.extend({
+  lines: z.array(StatementLineSchema),
+});
+export type InvoiceDetail = z.infer<typeof InvoiceDetailSchema>;
+
+export const CreateInvoiceInputSchema = z.object({
+  statementId: IdSchema,
+});
+export type CreateInvoiceInput = z.infer<typeof CreateInvoiceInputSchema>;
+
 export const ChargeSchema = z.object({
   id: IdSchema,
   customerId: CustomerIdSchema.nullable(),
