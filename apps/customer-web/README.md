@@ -33,8 +33,12 @@ user-visible string must come from `t()`.
 
 ## Billing data
 
-`GET /api/v1/charges` is customer-aware: a principal with `customerId` receives only its own
-charges, while unbound customer accounts and staff without `billing:read` receive `403`. The
-billing page therefore queries only for bound accounts and shows the pending notice otherwise.
-The invoice download button stays disabled until the billing module publishes its invoice API
-(#18).
+`GET /api/v1/charges`, `/api/v1/statements` and `/api/v1/invoices` are customer-aware: a
+principal with `customerId` only sees its own records, while unbound customer accounts and
+staff without `billing:read` receive `403`. The billing page therefore queries only for bound
+accounts and shows the pending notice otherwise.
+
+The page lists charges, period statements and issued invoices. Each statement and invoice can
+be opened for its line details and exported as CSV through `exportStatementCsv` /
+`exportInvoiceCsv`; the browser download is triggered client-side by
+`features/billing/download.ts`.
