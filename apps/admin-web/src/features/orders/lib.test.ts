@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import type { Order } from "@logistics/contracts";
+import { ApiError } from "@logistics/api-client";
+import {
+  clampPage,
+  errorCodeOf,
+  errorMessageOf,
+  isEligible,
+  ORDER_STATUSES,
+  pageCount,
+  partitionForBatch,
+  summarizeBatch,
+} from "./lib.ts";
+
+function order(id: string, status: Order["status"]): Order {
+  return {
+    id,
+    reference: `SO-${id}`,
+    customerId: "00000000-0000-4000-8000-000000000001",
+    customerName: "Customer",
+    warehouseId: "00000000-0000-4000-8000-000000000002",
+    warehouseName: "Warehouse",
+    status,
+    requestedDate: null,
+    remark: null,
+    lineCount: 1,
+    waybillNo: null,
+    lines: [],
+    createdAt: "2026-12-09T00:00:00.000Z",
+    updatedAt: "2026-12-09T00:00:00.000Z",
+  };
+}
+
+describe("order batch eligibility", () => {
+  it("lists every order status exactly once", () => {
+    expect([...ORDER_STATUSES].sort()).toEqual(
+      ["ALLOCATED", "CANCELLED", "CREATED", "DELIVERED", "SHIPPED"],
+    );
+  });
+
+  it("only allocates CREATED orders", () => {
+    expect(isEligible(order("1", "CREATED"), "allocate")).toBe(true);
+    for (const status of ["ALLOCATED", "SHIPPED", "DELIVERED", "CANCELLED"] as const) {
+      expect(isEligible(order("1", status), "allocate")).toBe(false);
+    }
+  });
+
+  it("cancels CREATED and ALLOCATED orders", () => {
+    expect(isEligible(order("1", "CREATED"), "cancel")).toBe(true);
+    expect(isEligible(order("1", "ALLOCATED"), "cancel")).toBe(true);
+    for (const status of ["SHIPPED", "DELIVERED", "CANCELLED"] as const) {
+      expect(isEligible(order("1", status), "cancel")).toBe(false);
+    }
+  });
+
+  it("splits a selection into eligible and skipped orders", () => {
+    const orders = [
+      order("1", "CREATED"),
+      order("2", "ALLOCATED"),
+      order("3", "SHIPPED"),
+      order("4", "CANCELLED"),
+    ];
+    const partition = partitionForBatch(orders, "allocate");
+    expect(partition.eligible.map((entry) => entry.id)).toEqual(["1"]);
+    expect(partition.skipped.map((entry) => entry.id)).toEqual(["2", "3", "4"]);
+  });
+});
+
+describe("summarizeBatch", () => {
+  it("counts successes and failures", () => {
+    const summary = summarizeBatch([
+      { id: "1", reference: "SO-1", ok: true },
+      { id: "2", reference: "SO-2", ok: false, code: "CONFLICT", message: "cannot cancel order in status SHIPPED" },
+      { id: "3", reference: "SO-3", ok: true },
+    ]);
+    expect(summary.total).toBe(3);
+    expect(summary.succeeded).toBe(2);
+    expect(summary.failed).toBe(1);
+    expect(summary.failures).toHaveLength(1);
+    expect(summary.failures[0]).toMatchObject({ id: "2", code: "CONFLICT" });
+  });
+
+  it("returns an empty summary for an empty batch", () => {
+    expect(summarizeBatch([])).toEqual({ total: 0, succeeded: 0, failed: 0, failures: [] });
+  });
+});
+
+describe("error helpers", () => {
+  it("reads the code of an ApiError", () => {
+    const error = new ApiError(409, { error: { code: "CONFLICT", message: "order was modified" } });
+    expect(errorCodeOf(error)).toBe("CONFLICT");
+    expect(errorMessageOf(error)).toBe("order was modified");
+  });
+
+  it("falls back for non-API errors", () => {
+    expect(errorCodeOf(new Error("boom"))).toBeUndefined();
+    expect(errorCodeOf("boom")).toBeUndefined();
+    expect(errorMessageOf("boom")).toBe("boom");
+  });
+});
+
+describe("pagination helpers", () => {
+  it("computes the page count", () => {
+    expect(pageCount(0, 20)).toBe(1);
+    expect(pageCount(20, 20)).toBe(1);
+    expect(pageCount(21, 20)).toBe(2);
+    expect(pageCount(21, 0)).toBe(1);
+  });
+
+  it("clamps the requested page", () => {
+    expect(clampPage(0, 41, 20)).toBe(1);
+    expect(clampPage(2, 41, 20)).toBe(2);
+    expect(clampPage(5, 41, 20)).toBe(3);
+  });
+});
