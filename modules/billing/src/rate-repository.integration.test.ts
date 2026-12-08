@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Money } from "@logistics/contracts";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { BillingService } from "./billing-service.ts";
@@ -20,6 +21,10 @@ function newTenant(): string {
   const tenantId = randomUUID();
   tenants.push(tenantId);
   return tenantId;
+}
+
+function money(amount: number, currency = "CNY"): Money {
+  return { amount, currency };
 }
 
 async function prepareDatabase(): Promise<boolean> {
@@ -56,95 +61,150 @@ afterAll(async () => {
 describe.skipIf(!databaseReady)("rate cards", () => {
   it("stores cards and their rules and lists them for administration", async () => {
     const tenantId = newTenant();
-    const card = await rates.createCard({
-      tenantId,
+    const card = await rates.createCard(tenantId, {
       name: "East China contract",
       customerId: randomUUID(),
       effectiveFrom: "2026-01-01",
       effectiveTo: "2026-12-31",
     });
-    await rates.createRule({
-      tenantId,
+    await rates.createRule(tenantId, {
       rateCardId: card.id,
       name: "Shanghai to Beijing by weight",
       basis: "WEIGHT",
-      unitPrice: 1500,
-      minimumCharge: 5000,
+      unitPrice: money(1500),
+      minimumCharge: money(5000),
       originCity: "Shanghai",
       destinationCity: "Beijing",
     });
-    await rates.createRule({
-      tenantId,
+    await rates.createRule(tenantId, {
       rateCardId: card.id,
       name: "Flat fallback",
       basis: "FLAT",
-      unitPrice: 8000,
+      unitPrice: money(8000),
+      minimumCharge: money(8000),
     });
 
     const cards = await rates.listCards(tenantId);
     expect(cards).toHaveLength(1);
     expect(cards[0]?.id).toBe(card.id);
     expect(cards[0]?.effectiveFrom).toBe("2026-01-01");
-    expect(cards[0]?.rules).toHaveLength(2);
-    expect(cards[0]?.rules.map((rule) => rule.basis).sort()).toEqual(["FLAT", "WEIGHT"]);
+    expect(cards[0]?.customerId).toBe(card.customerId);
+
+    const rules = await rates.listRules(tenantId, card.id);
+    expect(rules).toHaveLength(2);
+    expect(rules.map((rule) => rule.basis).sort()).toEqual(["FLAT", "WEIGHT"]);
+    expect(rules.find((rule) => rule.basis === "WEIGHT")?.unitPrice).toEqual(money(1500));
   });
 
   it("quotes using the applicable customer card, route and minimum charge", async () => {
     const tenantId = newTenant();
     const customerId = randomUUID();
-    const card = await rates.createCard({ tenantId, name: "Contract", customerId });
-    const rule = await rates.createRule({
-      tenantId,
+    const card = await rates.createCard(tenantId, { name: "Contract", customerId });
+    const rule = await rates.createRule(tenantId, {
       rateCardId: card.id,
       name: "Shanghai to Beijing",
       basis: "WEIGHT",
-      unitPrice: 1500,
-      minimumCharge: 5000,
+      unitPrice: money(1500),
+      minimumCharge: money(5000),
       originCity: "Shanghai",
       destinationCity: "Beijing",
     });
 
-    const quote = await rates.quote(tenantId, {
-      customerId,
-      originCity: "shanghai",
-      destinationCity: "BEIJING",
-      metrics: { weightKg: 2, volumeM3: 0, pieces: 0 },
-      asOf: "2026-12-09",
-    });
+    const quote = await rates.quote(
+      tenantId,
+      {
+        customerId,
+        originCity: "shanghai",
+        destinationCity: "BEIJING",
+        weightKg: 2,
+      },
+      "2026-12-09",
+    );
 
     expect(quote).not.toBeNull();
     expect(quote?.rateCardId).toBe(card.id);
     expect(quote?.rateRuleId).toBe(rule.id);
-    expect(quote?.computedAmount).toBe(3000);
+    expect(quote?.computedAmount).toEqual(money(3000));
     expect(quote?.minimumApplied).toBe(true);
-    expect(quote?.amount).toBe(5000);
+    expect(quote?.amount).toEqual(money(5000));
   });
 
   it("ignores cards outside their effective window and cards of other customers", async () => {
     const tenantId = newTenant();
     const customerId = randomUUID();
-    const otherCustomerId = randomUUID();
 
-    const expired = await rates.createCard({
-      tenantId,
+    const expired = await rates.createCard(tenantId, {
       name: "Expired",
       customerId,
       effectiveTo: "2026-01-01",
     });
-    await rates.createRule({ tenantId, rateCardId: expired.id, name: "Old", basis: "FLAT", unitPrice: 1000 });
-
-    const other = await rates.createCard({ tenantId, name: "Other", customerId: otherCustomerId });
-    await rates.createRule({ tenantId, rateCardId: other.id, name: "Other", basis: "FLAT", unitPrice: 1000 });
-
-    const quote = await rates.quote(tenantId, {
-      customerId,
-      originCity: null,
-      destinationCity: null,
-      metrics: { weightKg: 1, volumeM3: 1, pieces: 1 },
-      asOf: "2026-12-09",
+    await rates.createRule(tenantId, {
+      rateCardId: expired.id,
+      name: "Old",
+      basis: "FLAT",
+      unitPrice: money(1000),
+      minimumCharge: money(1000),
     });
 
+    const other = await rates.createCard(tenantId, {
+      name: "Other",
+      customerId: randomUUID(),
+    });
+    await rates.createRule(tenantId, {
+      rateCardId: other.id,
+      name: "Other",
+      basis: "FLAT",
+      unitPrice: money(1000),
+      minimumCharge: money(1000),
+    });
+
+    const quote = await rates.quote(
+      tenantId,
+      { customerId, weightKg: 1, volumeM3: 1, pieces: 1 },
+      "2026-12-09",
+    );
     expect(quote).toBeNull();
+  });
+
+  it("updates card fields, rule prices and active flags", async () => {
+    const tenantId = newTenant();
+    const card = await rates.createCard(tenantId, { name: "Before" });
+    const rule = await rates.createRule(tenantId, {
+      rateCardId: card.id,
+      name: "Before",
+      basis: "PIECE",
+      unitPrice: money(100),
+      minimumCharge: money(0),
+    });
+
+    const updatedCard = await rates.updateCard(tenantId, card.id, {
+      name: "After",
+      active: false,
+    });
+    expect(updatedCard?.name).toBe("After");
+    expect(updatedCard?.active).toBe(false);
+
+    const updatedRule = await rates.updateRule(tenantId, rule.id, {
+      unitPrice: money(250),
+      active: false,
+    });
+    expect(updatedRule?.unitPrice).toEqual(money(250));
+    expect(updatedRule?.minimumCharge).toEqual(money(0));
+    expect(updatedRule?.active).toBe(false);
+  });
+
+  it("rejects a rate rule whose prices use different currencies", async () => {
+    const tenantId = newTenant();
+    const card = await rates.createCard(tenantId, { name: "Currency" });
+    await expect(
+      rates.createRule(tenantId, {
+        rateCardId: card.id,
+        name: "Mixed",
+        basis: "FLAT",
+        unitPrice: money(100, "CNY"),
+        minimumCharge: money(100, "USD"),
+      }),
+    ).rejects.toThrow(/same currency/);
   });
 });
 
@@ -162,7 +222,7 @@ describe.skipIf(!databaseReady)("charge pricing snapshot", () => {
       orderId,
       waybillNo: "WB-2026-000001",
       description: "Freight charge",
-      amount: { amount: 15750, currency: "CNY" },
+      amount: money(15750),
       rateCardId: cardId,
       rateRuleId: ruleId,
       basis: "WEIGHT" as const,
@@ -200,5 +260,14 @@ describe.skipIf(!databaseReady)("charge pricing snapshot", () => {
     expect(Number(rows[0]?.billable_quantity)).toBe(10.5);
     expect(rows[0]?.unit_price).toBe(1500);
     expect(rows[0]?.minimum_applied).toBe(false);
+
+    const listed = await billing.list(tenantId);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.rateCardId).toBe(cardId);
+    expect(listed[0]?.rateRuleId).toBe(ruleId);
+    expect(listed[0]?.basis).toBe("WEIGHT");
+    expect(listed[0]?.billableQuantity).toBe(10.5);
+    expect(listed[0]?.unitPrice).toEqual(money(1500));
+    expect(listed[0]?.minimumApplied).toBe(false);
   });
 });
