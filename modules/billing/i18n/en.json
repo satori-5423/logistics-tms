@@ -1,0 +1,22 @@
+{
+  "columns": {
+    "statementNo": "Statement No.",
+    "invoiceNo": "Invoice No.",
+    "customer": "Customer",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "status": "Status",
+    "total": "Total",
+    "currency": "Currency",
+    "waybill": "Waybill",
+    "description": "Description",
+    "chargeAmount": "Charge amount",
+    "chargeCurrency": "Charge currency",
+    "chargeDate": "Charge date"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "LOCKED": "Locked",
+    "ISSUED": "Issued"
+  }
+}

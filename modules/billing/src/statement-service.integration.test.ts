@@ -239,16 +239,21 @@ describe.skipIf(!databaseReady)("StatementService", () => {
       periodStart: "2026-12-01",
       periodEnd: "2026-12-31",
     });
+    const statementNo = await service.statementNumber(tenantId, statement.id);
+    expect(statementNo).toMatch(/^ST-2026-\d{6}$/);
     const csv = await service.exportStatementCsv(tenantId, statement.id);
-    expect(csv).toContain("statementId,customerId,periodStart");
+    expect(csv).toContain("Statement No.,Customer,Period start");
+    expect(csv).toContain(statementNo!);
     expect(csv).toContain('"Freight, ""priority"""');
     expect(csv).toContain("35.00,CNY");
 
     await service.lock(tenantId, statement.id);
     const invoice = await service.createInvoice(tenantId, statement.id);
+    expect(await service.invoiceStatementNumber(tenantId, invoice.id)).toBe(statementNo);
     const invoiceFile = await service.exportInvoiceCsv(tenantId, invoice.id);
-    expect(invoiceFile).toContain("invoiceNo,statementId");
+    expect(invoiceFile).toContain("Invoice No.,Statement No.,Customer");
     expect(invoiceFile).toContain(invoice.invoiceNo);
+    expect(invoiceFile).toContain(statementNo!);
     expect(invoiceFile).toContain("WB-2026-000001");
   });
 

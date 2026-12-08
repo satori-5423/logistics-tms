@@ -1,40 +1,69 @@
 import type { InvoiceDetail, Money, StatementDetail } from "@logistics/contracts";
+import en from "../i18n/en.json";
+import ja from "../i18n/ja.json";
+import zhCN from "../i18n/zh-CN.json";
 
-const STATEMENT_HEADER = [
-  "statementId",
-  "customerId",
+type CsvLanguage = "en" | "zh-CN" | "ja";
+
+interface CsvCatalog {
+  columns: Record<string, string>;
+  status: Record<string, string>;
+}
+
+const CATALOGS: Record<CsvLanguage, CsvCatalog> = {
+  en: en as CsvCatalog,
+  "zh-CN": zhCN as CsvCatalog,
+  ja: ja as CsvCatalog,
+};
+
+export interface CsvOptions {
+  language?: CsvLanguage | string;
+  customerName?: string | null;
+  statementNo?: string | null;
+}
+
+const STATEMENT_COLUMNS = [
+  "statementNo",
+  "customer",
   "periodStart",
   "periodEnd",
   "status",
-  "totalAmount",
-  "statementCurrency",
-  "chargeId",
-  "orderId",
-  "waybillNo",
-  "description",
-  "chargeAmount",
-  "chargeCurrency",
-  "chargeCreatedAt",
-];
-
-const INVOICE_HEADER = [
-  "invoiceId",
-  "invoiceNo",
-  "statementId",
-  "customerId",
-  "periodStart",
-  "periodEnd",
-  "status",
-  "totalAmount",
+  "total",
   "currency",
-  "chargeId",
-  "orderId",
-  "waybillNo",
+  "waybill",
   "description",
   "chargeAmount",
   "chargeCurrency",
-  "chargeCreatedAt",
-];
+  "chargeDate",
+] as const;
+
+const INVOICE_COLUMNS = [
+  "invoiceNo",
+  "statementNo",
+  "customer",
+  "periodStart",
+  "periodEnd",
+  "status",
+  "total",
+  "currency",
+  "waybill",
+  "description",
+  "chargeAmount",
+  "chargeCurrency",
+  "chargeDate",
+] as const;
+
+/** Pick the first supported language from an Accept-Language header. */
+export function csvLanguage(acceptLanguage: string | undefined): CsvLanguage {
+  const first = acceptLanguage?.split(",")[0]?.trim().toLowerCase() ?? "";
+  if (first.startsWith("zh")) return "zh-CN";
+  if (first.startsWith("ja")) return "ja";
+  return "en";
+}
+
+function catalog(language: string | undefined): CsvCatalog {
+  return CATALOGS[(language as CsvLanguage) ?? "en"] ?? CATALOGS.en;
+}
 
 function cell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
@@ -49,33 +78,42 @@ function amount(value: Money): string {
   return (value.amount / 100).toFixed(2);
 }
 
-export function statementCsv(statement: StatementDetail): string {
+function header(catalogValue: CsvCatalog, columns: readonly string[]): string {
+  return row(columns.map((column) => catalogValue.columns[column] ?? column));
+}
+
+function statusLabel(catalogValue: CsvCatalog, status: string): string {
+  return catalogValue.status[status] ?? status;
+}
+
+export function statementCsv(statement: StatementDetail, options: CsvOptions = {}): string {
+  const catalogValue = catalog(options.language);
+  const customer = options.customerName ?? "";
+  const statementNo = options.statementNo ?? "";
   const lines = statement.lines.map((line) =>
     row([
-      statement.id,
-      statement.customerId,
+      statementNo,
+      customer,
       statement.periodStart,
       statement.periodEnd,
-      statement.status,
+      statusLabel(catalogValue, statement.status),
       amount(statement.totalAmount),
       statement.totalAmount.currency,
-      line.chargeId,
-      line.orderId,
       line.waybillNo,
       line.description,
       amount(line.amount),
       line.amount.currency,
-      line.chargeCreatedAt,
+      line.chargeCreatedAt.slice(0, 10),
     ]),
   );
   if (lines.length === 0) {
     lines.push(
       row([
-        statement.id,
-        statement.customerId,
+        statementNo,
+        customer,
         statement.periodStart,
         statement.periodEnd,
-        statement.status,
+        statusLabel(catalogValue, statement.status),
         amount(statement.totalAmount),
         statement.totalAmount.currency,
         "",
@@ -83,45 +121,42 @@ export function statementCsv(statement: StatementDetail): string {
         "",
         "",
         "",
-        "",
-        "",
       ]),
     );
   }
-  return [row(STATEMENT_HEADER), ...lines].join("\r\n") + "\r\n";
+  return [header(catalogValue, STATEMENT_COLUMNS), ...lines].join("\r\n") + "\r\n";
 }
 
-export function invoiceCsv(invoice: InvoiceDetail): string {
+export function invoiceCsv(invoice: InvoiceDetail, options: CsvOptions = {}): string {
+  const catalogValue = catalog(options.language);
+  const customer = options.customerName ?? "";
+  const statementNo = options.statementNo ?? "";
   const lines = invoice.lines.map((line) =>
     row([
-      invoice.id,
       invoice.invoiceNo,
-      invoice.statementId,
-      invoice.customerId,
+      statementNo,
+      customer,
       invoice.periodStart,
       invoice.periodEnd,
-      invoice.status,
+      statusLabel(catalogValue, invoice.status),
       amount(invoice.totalAmount),
       invoice.totalAmount.currency,
-      line.chargeId,
-      line.orderId,
       line.waybillNo,
       line.description,
       amount(line.amount),
       line.amount.currency,
-      line.chargeCreatedAt,
+      line.chargeCreatedAt.slice(0, 10),
     ]),
   );
   if (lines.length === 0) {
     lines.push(
       row([
-        invoice.id,
         invoice.invoiceNo,
-        invoice.statementId,
-        invoice.customerId,
+        statementNo,
+        customer,
         invoice.periodStart,
         invoice.periodEnd,
-        invoice.status,
+        statusLabel(catalogValue, invoice.status),
         amount(invoice.totalAmount),
         invoice.totalAmount.currency,
         "",
@@ -129,10 +164,8 @@ export function invoiceCsv(invoice: InvoiceDetail): string {
         "",
         "",
         "",
-        "",
-        "",
       ]),
     );
   }
-  return [row(INVOICE_HEADER), ...lines].join("\r\n") + "\r\n";
+  return [header(catalogValue, INVOICE_COLUMNS), ...lines].join("\r\n") + "\r\n";
 }

@@ -1,0 +1,22 @@
+{
+  "columns": {
+    "statementNo": "明細書番号",
+    "invoiceNo": "請求書番号",
+    "customer": "顧客",
+    "periodStart": "期間開始",
+    "periodEnd": "期間終了",
+    "status": "ステータス",
+    "total": "合計",
+    "currency": "通貨",
+    "waybill": "送り状番号",
+    "description": "内容",
+    "chargeAmount": "請求金額",
+    "chargeCurrency": "請求通貨",
+    "chargeDate": "請求日"
+  },
+  "status": {
+    "DRAFT": "下書き",
+    "LOCKED": "確定",
+    "ISSUED": "発行済み"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "columns": {
+    "statementNo": "对账单编号",
+    "invoiceNo": "发票编号",
+    "customer": "客户",
+    "periodStart": "期间开始",
+    "periodEnd": "期间结束",
+    "status": "状态",
+    "total": "合计",
+    "currency": "币种",
+    "waybill": "运单号",
+    "description": "费用说明",
+    "chargeAmount": "费用金额",
+    "chargeCurrency": "费用币种",
+    "chargeDate": "费用日期"
+  },
+  "status": {
+    "DRAFT": "草稿",
+    "LOCKED": "已锁定",
+    "ISSUED": "已开具"
+  }
+}
