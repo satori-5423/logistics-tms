@@ -11,25 +11,40 @@ React 19, MUI 7, TanStack Router/Query, Vite. Shared UI, i18n and HTTP code come
 
 ```
 src/
-  auth.tsx          token storage, /auth/me bootstrap, login/register/logout
-  router.tsx        route table, authenticated shell and public tracking layout
+  auth.tsx          access/refresh token storage, /auth/me bootstrap, single-flight refresh, logout
+  router.tsx        route table, authenticated shell, auth pages and public tracking layout
   components.tsx    loading and error blocks
-  pages/            one component per route
+  pages/            one component per route, including the password reset pages
   features/<name>/  feature-specific helpers and locale catalogs
 ```
 
-Locale catalogs live in `src/features/<name>/i18n/{en,zh-CN,ja}.json`. They are merged into the
-shared bundle at startup by `main.tsx`, and `npm run check:i18n` enforces key parity. Every
+Locale catalogs live in `src/features/<name>/i18n/{en,zh-CN,ja}.json`. Shell auth strings are
+reused from `packages/ui-kit/i18n`, which `main.tsx` merges into the shared bundle. `main.tsx`
+also merges the feature catalogs at startup, and `npm run check:i18n` enforces key parity. Every
 user-visible string must come from `t()`.
 
 ## Routes
 
 | Path | Page |
 | --- | --- |
+| `/login`, `/register` | sign-in and customer registration |
+| `/forgot-password`, `/reset-password` | password reset request and confirmation |
 | `/orders`, `/orders/$orderId` | customer orders and tracking timeline |
-| `/billing` | charges plus the invoice download placeholder |
+| `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
+
+## Session handling
+
+`auth.tsx` keeps `logistics.customer.token` and `logistics.customer.refreshToken` in
+`localStorage`, separate from the admin console keys. API calls are wrapped with
+`withRefreshRetry`: the first `401` triggers one single-flight `auth.refresh`, the rotated tokens
+are persisted and the original request is replayed. If the refresh fails, the session is cleared
+and the shell routes the visitor back to `/login`. Signing out clears storage first and then
+revokes the refresh token with `auth.logout(refreshToken)`.
+
+Password reset links may use either `/reset-password?token=...` or the development convenience
+`/login?resetToken=...`; both are read by `features/auth/reset.ts`.
 
 ## Billing data
 

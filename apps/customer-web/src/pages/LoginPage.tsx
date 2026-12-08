@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
+import { resetTokenFromLocation } from "../features/auth/reset.ts";
+import AuthFrame from "./AuthFrame.tsx";
+import ResetPasswordPage from "./ResetPasswordPage.tsx";
 
 export default function LoginPage() {
   const { t } = useTranslation();
@@ -11,6 +14,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  if (resetTokenFromLocation()) return <ResetPasswordPage />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -26,40 +31,47 @@ export default function LoginPage() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", bgcolor: "background.default" }}>
-      <Card sx={{ width: 400 }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography variant="h5">{t("app.customerPortal")}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            {t("auth.loginTitle")}
+    <AuthFrame title={t("app.customerPortal")} subtitle={t("auth.loginTitle")}>
+      <form onSubmit={submit}>
+        <Stack spacing={2}>
+          <TextField
+            label={t("auth.username")}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoFocus
+            autoComplete="username"
+            required
+            fullWidth
+          />
+          <TextField
+            label={t("auth.password")}
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            required
+            fullWidth
+          />
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          <Button type="submit" variant="contained" size="large" disabled={busy}>
+            {t("actions.login")}
+          </Button>
+          <Stack direction="row" justifyContent="space-between">
+            <MuiLink component={Link} to="/forgot-password" variant="body2">
+              {t("auth.forgotPassword")}
+            </MuiLink>
+            <MuiLink component={Link} to="/track" variant="body2">
+              {t("tracking.publicLink")}
+            </MuiLink>
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            {t("auth.noAccount")}{" "}
+            <MuiLink component={Link} to="/register">
+              {t("actions.register")}
+            </MuiLink>
           </Typography>
-          <form onSubmit={submit}>
-            <Stack spacing={2}>
-              <TextField label={t("auth.username")} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
-              <TextField
-                label={t("auth.password")}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              {error ? <Alert severity="error">{error}</Alert> : null}
-              <Button type="submit" variant="contained" size="large" disabled={busy}>
-                {t("actions.login")}
-              </Button>
-              <Typography variant="body2" color="text.secondary">
-                {t("auth.noAccount")}{" "}
-                <MuiLink component={Link} to="/register">
-                  {t("actions.register")}
-                </MuiLink>
-              </Typography>
-              <MuiLink component={Link} to="/track">
-                {t("tracking.publicLink")}
-              </MuiLink>
-            </Stack>
-          </form>
-        </CardContent>
-      </Card>
-    </Box>
+        </Stack>
+      </form>
+    </AuthFrame>
   );
 }

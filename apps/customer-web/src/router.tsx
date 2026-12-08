@@ -7,6 +7,8 @@ import { useAuth } from "./auth.tsx";
 import { LoadingBlock } from "./components.tsx";
 import LoginPage from "./pages/LoginPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage.tsx";
+import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import OrdersPage from "./pages/OrdersPage.tsx";
 import OrderDetailPage from "./pages/OrderDetailPage.tsx";
 import BillingPage from "./pages/BillingPage.tsx";
@@ -14,6 +16,8 @@ import AccountPage from "./pages/AccountPage.tsx";
 import PublicTrackPage from "./pages/PublicTrackPage.tsx";
 
 type NavTarget = "/orders" | "/billing" | "/track" | "/account";
+
+const AUTH_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
 function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -44,12 +48,18 @@ function Shell() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isPublic = pathname.startsWith("/track");
+  const isAuthPage = AUTH_PATHS.has(pathname);
 
   useEffect(() => {
-    if (principal && (pathname === "/login" || pathname === "/register")) {
+    if (!ready) return;
+    if (principal && isAuthPage) {
       void navigate({ to: "/orders" });
+      return;
     }
-  }, [navigate, pathname, principal]);
+    if (!principal && !isPublic && !isAuthPage) {
+      void navigate({ to: "/login", replace: true });
+    }
+  }, [isAuthPage, isPublic, navigate, pathname, principal, ready]);
 
   if (!ready) return <LoadingBlock height={400} />;
   if (isPublic) {
@@ -60,7 +70,10 @@ function Shell() {
     );
   }
   if (!principal) {
-    return pathname === "/register" ? <RegisterPage /> : <LoginPage />;
+    if (pathname === "/register") return <RegisterPage />;
+    if (pathname === "/forgot-password") return <ForgotPasswordPage />;
+    if (pathname === "/reset-password") return <ResetPasswordPage />;
+    return <LoginPage />;
   }
 
   const navItems: Array<NavItem & { path: NavTarget }> = [
@@ -96,6 +109,16 @@ const indexRoute = createRoute({
 });
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
 const registerRoute = createRoute({ getParentRoute: () => rootRoute, path: "/register", component: RegisterPage });
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPasswordPage,
+});
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
+});
 const ordersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/orders", component: OrdersPage });
 const orderDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -115,6 +138,8 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   registerRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   ordersRoute,
   orderDetailRoute,
   billingRoute,
