@@ -1,5 +1,28 @@
 export { trackingModule, default } from "./module.ts";
-export { TrackingService, mapTrackingEvent } from "./tracking-service.ts";
+export {
+  TrackingService,
+  mapException,
+  mapExceptionAction,
+  mapPod,
+  mapTrackingEvent,
+} from "./tracking-service.ts";
+export type {
+  CreatePodInput,
+  ExceptionActionRecord,
+  ListExceptionsFilter,
+  PodPolicy,
+  PodRecord,
+  TrackingExceptionRecord,
+} from "./tracking-service.ts";
+export {
+  CreatePodQuerySchema,
+  ExceptionActionSchema,
+  ExceptionListQuerySchema,
+  ExceptionStatusSchema,
+  PodKindSchema,
+  PodPolicyInputSchema,
+  RecordExceptionActionInputSchema,
+} from "./schemas.ts";
 export { SlidingWindowRateLimiter } from "./rate-limit.ts";
 export type { RateLimitDecision, SlidingWindowOptions } from "./rate-limit.ts";
 export {

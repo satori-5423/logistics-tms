@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { TimestampSchema } from "@logistics/contracts";
+
+/**
+ * Request validation that is private to the tracking module. Shared payloads
+ * live in contracts; these are POD and exception endpoints that no other
+ * module needs to call through a port yet.
+ */
+
+export const PodKindSchema = z.enum(["PHOTO", "SIGNATURE", "DOCUMENT"]);
+export type PodKind = z.infer<typeof PodKindSchema>;
+
+export const CreatePodQuerySchema = z.object({
+  kind: PodKindSchema.default("PHOTO"),
+  note: z.string().trim().max(1000).optional(),
+  receivedBy: z.string().trim().max(120).optional(),
+  capturedAt: TimestampSchema.optional(),
+});
+export type CreatePodQuery = z.infer<typeof CreatePodQuerySchema>;
+
+export const PodPolicyInputSchema = z
+  .object({
+    requirePodOnDelivery: z.boolean(),
+  })
+  .strict();
+export type PodPolicyInput = z.infer<typeof PodPolicyInputSchema>;
+
+export const ExceptionStatusSchema = z.enum(["OPEN", "IN_PROGRESS", "RESOLVED"]);
+export type ExceptionStatus = z.infer<typeof ExceptionStatusSchema>;
+
+export const ExceptionResolutionSchema = z.enum(["RETURN", "CLAIM", "DELIVERED"]);
+export type ExceptionResolution = z.infer<typeof ExceptionResolutionSchema>;
+
+export const ExceptionActionSchema = z.enum(["REDELIVER", "RETURN", "CLAIM", "NOTE"]);
+export type ExceptionAction = z.infer<typeof ExceptionActionSchema>;
+
+export const ExceptionListQuerySchema = z.object({
+  status: ExceptionStatusSchema.optional(),
+  waybillNo: z.string().trim().max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type ExceptionListQuery = z.infer<typeof ExceptionListQuerySchema>;
+
+export const RecordExceptionActionInputSchema = z
+  .object({
+    action: ExceptionActionSchema,
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type RecordExceptionActionInput = z.infer<typeof RecordExceptionActionInputSchema>;

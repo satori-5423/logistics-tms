@@ -6,7 +6,8 @@ Tracking timeline, public tracking and the delivery signal that drives order, sh
 
 ## Data
 
-`tracking.event` only. No cross-schema foreign keys; other modules store ids only.
+`tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception` and `tracking.exception_action`.
+No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
 
@@ -17,6 +18,29 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `POST /api/v1/tracking/events` - append a timeline event (`tracking:write`).
 - `GET /api/v1/tracking/:waybillNo` - tenant scoped waybill plus timeline (`tracking:read`).
 - `GET /api/v1/public/tracking/:waybillNo` - unauthenticated customer lookup.
+- `POST /api/v1/tracking/:waybillNo/pods` - multipart POD capture, field `file`; optional query `kind`
+  (`PHOTO` default, `SIGNATURE`, `DOCUMENT`), `note`, `receivedBy`, `capturedAt` (`tracking:write`).
+- `GET /api/v1/tracking/:waybillNo/pods` - POD list for a waybill (`tracking:read`).
+- `GET|PUT /api/v1/tracking/pod-policy` - per tenant `requirePodOnDelivery` flag (`tracking:read` / `tracking:write`).
+- `GET /api/v1/tracking/exceptions` - exception list, filters `status`, `waybillNo`, `limit` (`tracking:read`).
+- `GET /api/v1/tracking/exceptions/:id` - exception plus its action history (`tracking:read`).
+- `POST /api/v1/tracking/exceptions/:id/actions` - `REDELIVER`, `RETURN`, `CLAIM` or `NOTE` (`tracking:write`).
+
+## Proof of delivery and exceptions
+
+- **POD storage.** Images are written through the platform `FilePort` (`ctx.ports.files.save`) with
+  `ownerEntity=tracking.waybill`; tracking only stores the returned `fileId`. Downloads stay on the authenticated
+  `GET /api/v1/files/:id` route. No public URL is derived from a file id: object level ACLs are tracked separately,
+  so the public tracking response never exposes POD data.
+- **Configurable delivery gate.** `tracking.pod_policy.require_pod_on_delivery` (default `false`, per tenant) makes
+  `appendEvent(DELIVERED)` fail with `422 UNPROCESSABLE` when the waybill has no POD. The check runs before the event
+  row is written, so a rejected delivery leaves no timeline entry.
+- **Exception lifecycle.** A tracking event with status `EXCEPTION` opens at most one `OPEN` exception per waybill
+  (partial unique index). Actions are append-only:
+  `REDELIVER` moves the exception to `IN_PROGRESS`, `RETURN` and `CLAIM` resolve it with that resolution, `NOTE` only
+  records a comment. Resolved exceptions reject further actions with `409 CONFLICT`. A later `DELIVERED` event resolves
+  any remaining open exception with resolution `DELIVERED`.
+- **Claims are records only.** Compensation for `CLAIM` belongs to billing; tracking does not create charges.
 
 ## Public tracking hardening
 
@@ -42,4 +66,4 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-POD upload, exception workflow, notification fan-out, driver reporting endpoint.
+Notification fan-out, driver reporting endpoint, billing side of claim compensation.
