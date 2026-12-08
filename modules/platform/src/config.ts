@@ -1,5 +1,8 @@
 import type { AppConfig } from "@logistics/contracts";
 
+const DEFAULT_UPLOAD_DIR = "var/uploads";
+const DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export const DEFAULT_TENANT_ID = "00000000-0000-0000-0000-000000000001";
 export const DEFAULT_TENANT_SLUG = "demo";
 
@@ -20,5 +23,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AppConf
       .map((origin) => origin.trim())
       .filter(Boolean),
     publicTrackingEnabled: (env["PUBLIC_TRACKING_ENABLED"] ?? "true") !== "false",
+    uploadDir: env["UPLOAD_DIR"] ?? DEFAULT_UPLOAD_DIR,
+    maxUploadBytes: Number(env["MAX_UPLOAD_BYTES"] ?? DEFAULT_MAX_UPLOAD_BYTES),
   };
 }

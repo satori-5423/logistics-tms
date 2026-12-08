@@ -19,6 +19,10 @@ export interface AppConfig {
   defaultTenantSlug: string;
   corsOrigins: string[];
   publicTrackingEnabled: boolean;
+  /** Durable directory for uploaded files; defaults to var/uploads. */
+  uploadDir?: string;
+  /** Maximum upload size in bytes; defaults to 10 MiB. */
+  maxUploadBytes?: number;
 }
 
 export interface EventBus {

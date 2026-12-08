@@ -24,6 +24,14 @@ Publishes nothing itself; owns the outbox table used by every producer.
 
 POST /auth/register, POST /auth/login, GET /auth/me, GET /platform/users, POST /platform/users/:id/bind-customer, POST /platform/users/:id/roles
 
+### Files
+
+- `POST /api/v1/files` (multipart field `file`, optional `ownerEntity`/`ownerId` query) stores a file for the caller's tenant and returns a `FileObject`.
+- `GET /api/v1/files/:id` streams the file back to authenticated tenant members.
+- Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed by generated id so user filenames never touch the path.
+- Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
+- Object-level ACL (POD visible to the owning customer only) is still open; track it in issue #48. Do not expose these URLs publicly yet.
+
 ## Non-goals
 
 Anything outside this module's schema. Blocking needs in another module become issues.
