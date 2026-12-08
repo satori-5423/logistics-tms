@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DateOnlySchema, MoneySchema, TimestampSchema } from "@logistics/contracts";
 
 function hasAtLeastOneField(value: object): boolean {
   return Object.keys(value).length > 0;
@@ -105,3 +106,83 @@ export const UpdateItemInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateItemInput = z.infer<typeof UpdateItemInput>;
+
+/* -------------------------------------------------------------- carrier rates */
+
+const RateAmountSchema = MoneySchema.extend({
+  amount: z.number().int().nonnegative(),
+});
+
+export const CarrierRateSchema = z.object({
+  id: z.string().uuid(),
+  carrierId: z.string().uuid(),
+  carrierName: z.string(),
+  originCity: z.string(),
+  destinationCity: z.string(),
+  serviceLevel: z.string(),
+  transitDays: z.number().int().positive(),
+  amount: RateAmountSchema,
+  validFrom: DateOnlySchema.nullable(),
+  validTo: DateOnlySchema.nullable(),
+  active: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type CarrierRate = z.infer<typeof CarrierRateSchema>;
+
+export const CarrierRateListQuery = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(200).optional(),
+  carrierId: z.string().uuid().optional(),
+  originCity: z.string().trim().min(1).max(120).optional(),
+  destinationCity: z.string().trim().min(1).max(120).optional(),
+  serviceLevel: z.string().trim().min(1).max(40).optional(),
+  validFrom: DateOnlySchema.optional(),
+  validTo: DateOnlySchema.optional(),
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export type CarrierRateListQuery = z.infer<typeof CarrierRateListQuery>;
+
+export interface CarrierRateFilters {
+  page: number;
+  pageSize: number;
+  carrierId?: string;
+  originCity?: string;
+  destinationCity?: string;
+  serviceLevel?: string;
+  validFrom?: string;
+  validTo?: string;
+  active?: boolean;
+}
+
+export const CreateCarrierRateInput = z
+  .object({
+    carrierId: z.string().uuid(),
+    originCity: z.string().min(1).max(120),
+    destinationCity: z.string().min(1).max(120),
+    serviceLevel: z.string().min(1).max(40).optional(),
+    transitDays: z.number().int().positive().optional(),
+    amount: RateAmountSchema,
+    validFrom: DateOnlySchema.optional(),
+    validTo: DateOnlySchema.optional(),
+  })
+  .strict();
+
+export type CreateCarrierRateInput = z.infer<typeof CreateCarrierRateInput>;
+
+export const UpdateCarrierRateInput = z
+  .object({
+    carrierId: z.string().uuid().optional(),
+    originCity: z.string().min(1).max(120).optional(),
+    destinationCity: z.string().min(1).max(120).optional(),
+    serviceLevel: z.string().min(1).max(40).optional(),
+    transitDays: z.number().int().positive().optional(),
+    amount: RateAmountSchema.optional(),
+    validFrom: DateOnlySchema.nullable().optional(),
+    validTo: DateOnlySchema.nullable().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateCarrierRateInput = z.infer<typeof UpdateCarrierRateInput>;

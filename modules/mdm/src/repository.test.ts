@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
+import { mapCarrier, mapCarrierRate, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 
 describe("mdm row mapping", () => {
   it("maps nullable customer columns to null", () => {
@@ -46,6 +46,39 @@ describe("mdm row mapping", () => {
         active: false,
       }).active,
     ).toBe(false);
+  });
+
+  it("maps carrier rate rows including dates and money", () => {
+    expect(
+      mapCarrierRate({
+        id: "r1",
+        carrier_id: "car1",
+        carrier_name: "Fast",
+        origin_city: "Shanghai",
+        destination_city: "Beijing",
+        service_level: "EXPRESS",
+        transit_days: 2,
+        amount: 15000,
+        currency: "CNY",
+        valid_from: "2026-01-01",
+        valid_to: null,
+        active: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "r1",
+      carrierId: "car1",
+      carrierName: "Fast",
+      originCity: "Shanghai",
+      destinationCity: "Beijing",
+      serviceLevel: "EXPRESS",
+      transitDays: 2,
+      amount: { amount: 15000, currency: "CNY" },
+      validFrom: "2026-01-01",
+      validTo: null,
+      active: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
   });
 
   it("coerces numeric item columns", () => {

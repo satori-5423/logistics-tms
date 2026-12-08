@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  CarrierRateListQuery,
+  CreateCarrierRateInput,
   UpdateCarrierInput,
+  UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateWarehouseInput,
@@ -49,5 +52,63 @@ describe("mdm update schemas", () => {
     expect(UpdateCarrierInput.safeParse({ serviceLevel: "" }).success).toBe(false);
     expect(UpdateItemInput.safeParse({ weightKg: -1 }).success).toBe(false);
     expect(UpdateItemInput.safeParse({ volumeM3: -0.1 }).success).toBe(false);
+  });
+});
+
+describe("carrier rate schemas", () => {
+  const carrierId = "11111111-1111-4111-8111-111111111111";
+
+  it("accepts create and partial update payloads", () => {
+    const created = CreateCarrierRateInput.parse({
+      carrierId,
+      originCity: "Shanghai",
+      destinationCity: "Beijing",
+      amount: { amount: 12000, currency: "CNY" },
+    });
+    expect(created).toMatchObject({ carrierId, amount: { amount: 12000 } });
+    expect(created.serviceLevel).toBeUndefined();
+    expect(
+      UpdateCarrierRateInput.parse({ serviceLevel: "EXPRESS", validFrom: null }),
+    ).toEqual({ serviceLevel: "EXPRESS", validFrom: null });
+  });
+
+  it("rejects malformed create and update payloads", () => {
+    expect(
+      CreateCarrierRateInput.safeParse({
+        carrierId,
+        originCity: "Shanghai",
+        destinationCity: "Beijing",
+        amount: { amount: 1.5, currency: "CNY" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierRateInput.safeParse({
+        carrierId,
+        originCity: "Shanghai",
+        destinationCity: "Beijing",
+        amount: { amount: 100, currency: "CN" },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierRateInput.safeParse({
+        carrierId,
+        originCity: "Shanghai",
+        destinationCity: "Beijing",
+        amount: { amount: -100, currency: "CNY" },
+      }).success,
+    ).toBe(false);
+    expect(UpdateCarrierRateInput.safeParse({}).success).toBe(false);
+    expect(UpdateCarrierRateInput.safeParse({ active: false }).success).toBe(false);
+    expect(UpdateCarrierRateInput.safeParse({ transitDays: 0 }).success).toBe(false);
+  });
+
+  it("coerces list filters", () => {
+    expect(CarrierRateListQuery.parse({})).toEqual({});
+    expect(CarrierRateListQuery.parse({ active: "false", page: "2", pageSize: "50" })).toEqual({
+      active: "false",
+      page: 2,
+      pageSize: 50,
+    });
+    expect(CarrierRateListQuery.safeParse({ active: "all" }).success).toBe(false);
   });
 });
