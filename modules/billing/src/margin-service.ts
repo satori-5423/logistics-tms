@@ -6,9 +6,30 @@ import type {
   MarginQuery,
   MarginReport,
   MarginRow,
+  Money,
 } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
+import { FxRateService, normalizeCurrency, type FxConversion } from "./fx-rate-service.ts";
+
+export interface MarginRowWithBase extends MarginRow {
+  baseRevenue?: Money;
+  baseCost?: Money;
+  baseMargin?: Money;
+}
+
+export interface MarginReportWithBase extends MarginReport {
+  baseCurrency?: string;
+  baseTotals?: {
+    revenue: Money;
+    cost: Money;
+    margin: Money;
+    marginRate: number | null;
+  };
+  rows: MarginRowWithBase[];
+}
+
+export type MarginReportQuery = MarginQuery & { baseCurrency?: string };
 
 export interface CarrierCostFilter {
   periodStart?: string;
@@ -52,6 +73,16 @@ interface MarginAggregateRow {
   revenue_amount: number;
   cost_amount: number;
   charge_count: number;
+}
+
+interface MarginDailyRow {
+  customer_id: string;
+  origin_city: string;
+  destination_city: string;
+  currency: string;
+  period_date: string;
+  revenue_amount: number;
+  cost_amount: number;
 }
 
 function iso(value: Date | string): string {
@@ -199,13 +230,21 @@ export class CarrierCostService {
 }
 
 export class MarginService {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly fxRates: FxRateService = new FxRateService(db),
+  ) {}
 
-  async report(tenantId: string, query: MarginQuery): Promise<MarginReport> {
+  async report(tenantId: string, query: MarginReportQuery): Promise<MarginReportWithBase> {
     if (query.periodStart > query.periodEnd) {
       throw new AppError("VALIDATION_FAILED", "periodStart must not be after periodEnd");
     }
     const currency = (query.currency ?? "CNY").toUpperCase();
+    const baseCurrency =
+      query.baseCurrency === undefined ? undefined : normalizeCurrency(query.baseCurrency);
+    if (baseCurrency !== undefined && !/^[A-Z]{3}$/.test(baseCurrency)) {
+      throw new AppError("VALIDATION_FAILED", "baseCurrency must be a 3-letter currency code");
+    }
     const { rows } = await this.db.query<MarginAggregateRow>(
       `select customer_id, origin_city, destination_city, currency,
               sum(revenue_amount)::int as revenue_amount,
@@ -232,7 +271,7 @@ export class MarginService {
       ],
     );
 
-    const mapped = rows.map((row) => {
+    const mapped: MarginRowWithBase[] = rows.map((row) => {
       const revenue = row.revenue_amount;
       const cost = row.cost_amount;
       const margin = revenue - cost;
@@ -252,8 +291,7 @@ export class MarginService {
     const revenue = mapped.reduce((total, row) => total + row.revenue.amount, 0);
     const cost = mapped.reduce((total, row) => total + row.cost.amount, 0);
     const margin = revenue - cost;
-
-    return {
+    const report: MarginReportWithBase = {
       periodStart: query.periodStart,
       periodEnd: query.periodEnd,
       currency,
@@ -263,6 +301,87 @@ export class MarginService {
         cost: { amount: cost, currency },
         margin: { amount: margin, currency },
         marginRate: marginRate(revenue, margin),
+      },
+    };
+    if (baseCurrency === undefined) return report;
+
+    const daily = await this.db.query<MarginDailyRow>(
+      `select customer_id, origin_city, destination_city, currency,
+              period_date::text as period_date, revenue_amount, cost_amount
+         from billing.margin_daily
+        where tenant_id = $1
+          and period_date >= $2::date
+          and period_date <= $3::date
+          and currency = $4
+          and ($5::uuid is null or customer_id = $5::uuid)
+          and ($6::text is null or origin_city = $6)
+          and ($7::text is null or destination_city = $7)`,
+      [
+        tenantId,
+        query.periodStart,
+        query.periodEnd,
+        currency,
+        query.customerId ?? null,
+        query.originCity ?? null,
+        query.destinationCity ?? null,
+      ],
+    );
+
+    const conversions = new Map<string, FxConversion>();
+    const grouped = new Map<string, { revenue: number; cost: number }>();
+    const keyOf = (customerId: string, origin: string, destination: string, rowCurrency: string) =>
+      `${customerId}\u0000${origin}\u0000${destination}\u0000${rowCurrency}`;
+
+    for (const row of daily.rows) {
+      const cacheKey = `${row.currency}->${baseCurrency}@${row.period_date}`;
+      let conversion = conversions.get(cacheKey);
+      if (conversion === undefined) {
+        conversion = await this.fxRates.convertForReport(tenantId, {
+          from: row.currency,
+          to: baseCurrency,
+          amount: row.revenue_amount,
+          asOf: row.period_date,
+        });
+        conversions.set(cacheKey, conversion);
+      }
+      const key = keyOf(row.customer_id, row.origin_city, row.destination_city, row.currency);
+      const current = grouped.get(key) ?? { revenue: 0, cost: 0 };
+      current.revenue += Math.round(row.revenue_amount * conversion.rate);
+      current.cost += Math.round(row.cost_amount * conversion.rate);
+      grouped.set(key, current);
+    }
+
+    let baseRevenueTotal = 0;
+    let baseCostTotal = 0;
+    const rowsWithBase = mapped.map((row) => {
+      const key = keyOf(
+        row.customerId,
+        row.originCity ?? "",
+        row.destinationCity ?? "",
+        row.currency,
+      );
+      const base = grouped.get(key) ?? { revenue: 0, cost: 0 };
+      const baseMargin = base.revenue - base.cost;
+      baseRevenueTotal += base.revenue;
+      baseCostTotal += base.cost;
+      return {
+        ...row,
+        baseRevenue: { amount: base.revenue, currency: baseCurrency },
+        baseCost: { amount: base.cost, currency: baseCurrency },
+        baseMargin: { amount: baseMargin, currency: baseCurrency },
+      };
+    });
+    const baseMarginTotal = baseRevenueTotal - baseCostTotal;
+
+    return {
+      ...report,
+      rows: rowsWithBase,
+      baseCurrency,
+      baseTotals: {
+        revenue: { amount: baseRevenueTotal, currency: baseCurrency },
+        cost: { amount: baseCostTotal, currency: baseCurrency },
+        margin: { amount: baseMarginTotal, currency: baseCurrency },
+        marginRate: marginRate(baseRevenueTotal, baseMarginTotal),
       },
     };
   }

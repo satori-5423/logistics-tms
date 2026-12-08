@@ -392,9 +392,7 @@ checks can read it without calling HTTP.
 ## FX rates
 
 `billing.fx_rate` stores directional daily rates (`base_currency`, `quote_currency`,
-`rate numeric(18,8)`, `effective_date`) unique per tenant and date. Stage 1 only
-stores rates and offers conversion; applying them to statements and invoices is
-stage 2.
+`rate numeric(18,8)`, `effective_date`) unique per tenant and date.
 
 - `GET /api/v1/billing/fx-rates?base=&quote=&from=&to=` requires `billing:read`
   and returns `{ items }` ordered by `effectiveDate` descending, then base and
@@ -411,8 +409,25 @@ stage 2.
   rate with `effective_date <= asOf` is used and `converted = Math.round(amount
   * rate)`. Missing rates return `404`. `asOf` defaults to today UTC.
 
-Stage 1 does not derive inverse rates and does not net balances across
-currencies. Requests are tenant-scoped.
+Document/report conversion uses a stricter contract:
+
+- `GET /api/v1/statements/:id?baseCurrency=...` and
+  `GET /api/v1/invoices/:id?baseCurrency=...` keep the existing fields and
+  original `currency`/`totalAmount` unchanged. Passing `baseCurrency` adds
+  `baseConversion: { baseCurrency, amount, rate, effectiveDate, asOf }`, where
+  `amount` is the converted minor-unit total. Statements use `periodEnd` as
+  `asOf`; invoices use the UTC date of `issuedAt`. Same-currency conversion is
+  identity (`rate: 1`, `effectiveDate = asOf`).
+- `GET /api/v1/margins?...&baseCurrency=...` leaves the response unchanged when
+  `baseCurrency` is omitted. When present it adds `baseCurrency` and
+  `baseTotals: { revenue, cost, margin, marginRate }` as `Money` values in the
+  base currency, plus `baseRevenue`/`baseCost`/`baseMargin` on each row. Every
+  `billing.margin_daily` row is converted using its own `period_date` as `asOf`
+  and then aggregated; the existing `currency` filter and ordering still apply.
+- Any missing cross-currency pair/date in these endpoints fails with `422`
+  (`UNPROCESSABLE`) and a message naming `FROM->TO` and the date. No implicit
+  inverse-rate derivation or fallback to another pair is performed. All
+  conversions are tenant-scoped and round to minor units with `Math.round`.
 
 ## Tax rates
 
@@ -622,6 +637,11 @@ statement generation/locking and invoicing are staff-only.
   tenant/customer isolation, empty results and route permissions.
 - `src/fx-rates.integration.test.ts`: FX upsert precision/audit, list filters,
   validation, conversion date handling, tenant isolation and permissions.
+- `src/fx-rate.test.ts`: latest-rate selection, same-currency identity, rounding
+  and missing-rate 404/422 behavior.
+- `src/fx-document-conversion.integration.test.ts`: statement/invoice/margin base
+  conversion, per-date margin aggregation, missing-rate 422, permissions and
+  tenant isolation.
 - `src/driver-expenses.integration.test.ts`: driver assignment checks, submit
   validation, billing filters, review transitions, audit and tenant isolation.
 - `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,

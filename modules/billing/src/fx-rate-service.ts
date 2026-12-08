@@ -42,6 +42,8 @@ export interface FxConversion {
   effectiveDate: string;
 }
 
+export type FxMissingError = "NOT_FOUND" | "UNPROCESSABLE";
+
 interface FxRateRow {
   id: string;
   base_currency: string;
@@ -110,6 +112,71 @@ function mapFxRate(row: FxRateRow): FxRate {
   };
 }
 
+/** Latest rate whose effective date is on or before `asOf`. */
+export function selectLatestFxRate<T extends Pick<FxRate, "effectiveDate">>(
+  rates: readonly T[],
+  asOf: string,
+): T | null {
+  let latest: T | null = null;
+  for (const rate of rates) {
+    if (rate.effectiveDate > asOf) continue;
+    if (latest === null || rate.effectiveDate > latest.effectiveDate) {
+      latest = rate;
+    }
+  }
+  return latest;
+}
+
+/**
+ * Apply an already-selected rate (or identity for same-currency conversions).
+ * Missing cross-currency rates use the requested error code so stage 1 keeps
+ * NOT_FOUND while document/report conversions return UNPROCESSABLE.
+ */
+export function resolveFxConversion(
+  input: ConvertFxInput,
+  rate: Pick<FxRate, "rate" | "effectiveDate"> | null,
+  missingError: FxMissingError = "NOT_FOUND",
+): FxConversion {
+  const from = assertCurrency(input.from, "from");
+  const to = assertCurrency(input.to, "to");
+  const asOf = assertDate(input.asOf, "asOf");
+  if (!Number.isSafeInteger(input.amount)) {
+    throw new AppError("VALIDATION_FAILED", "amount must be a safe integer");
+  }
+
+  if (from === to) {
+    return {
+      from,
+      to,
+      amount: input.amount,
+      rate: 1,
+      converted: input.amount,
+      asOf,
+      effectiveDate: asOf,
+    };
+  }
+
+  if (!rate) {
+    throw new AppError(
+      missingError,
+      missingError === "UNPROCESSABLE"
+        ? `missing FX rate ${from}->${to} for ${asOf}`
+        : "fx rate not found",
+    );
+  }
+
+  const rateNumber = Number(rate.rate);
+  return {
+    from,
+    to,
+    amount: input.amount,
+    rate: rateNumber,
+    converted: Math.round(input.amount * rateNumber),
+    asOf,
+    effectiveDate: rate.effectiveDate,
+  };
+}
+
 export class FxRateService {
   constructor(private readonly db: Db) {}
 
@@ -158,23 +225,26 @@ export class FxRateService {
   }
 
   async convert(tenantId: string, input: ConvertFxInput): Promise<FxConversion> {
+    return this.convertWithMissing(tenantId, input, "NOT_FOUND");
+  }
+
+  async convertForReport(tenantId: string, input: ConvertFxInput): Promise<FxConversion> {
+    return this.convertWithMissing(tenantId, input, "UNPROCESSABLE");
+  }
+
+  private async convertWithMissing(
+    tenantId: string,
+    input: ConvertFxInput,
+    missingError: FxMissingError,
+  ): Promise<FxConversion> {
     const from = assertCurrency(input.from, "from");
     const to = assertCurrency(input.to, "to");
     const asOf = assertDate(input.asOf, "asOf");
     if (!Number.isSafeInteger(input.amount)) {
       throw new AppError("VALIDATION_FAILED", "amount must be a safe integer");
     }
-
     if (from === to) {
-      return {
-        from,
-        to,
-        amount: input.amount,
-        rate: 1,
-        converted: input.amount,
-        asOf,
-        effectiveDate: asOf,
-      };
+      return resolveFxConversion({ from, to, amount: input.amount, asOf }, null, missingError);
     }
 
     const { rows } = await this.db.query<FxRateRow>(
@@ -182,26 +252,14 @@ export class FxRateService {
          from billing.fx_rate
         where tenant_id = $1
           and base_currency = $2
-          and quote_currency = $3
-          and effective_date <= $4::date
-        order by effective_date desc
-        limit 1`,
-      [tenantId, from, to, asOf],
+          and quote_currency = $3`,
+      [tenantId, from, to],
     );
-    const row = rows[0];
-    if (!row) {
-      throw new AppError("NOT_FOUND", "fx rate not found");
-    }
-
-    const rate = Number(row.rate);
-    return {
-      from,
-      to,
-      amount: input.amount,
-      rate,
-      converted: Math.round(input.amount * rate),
-      asOf,
-      effectiveDate: row.effective_date,
-    };
+    const latest = selectLatestFxRate(rows.map(mapFxRate), asOf);
+    return resolveFxConversion(
+      { from, to, amount: input.amount, asOf },
+      latest === null ? null : { rate: latest.rate, effectiveDate: latest.effectiveDate },
+      missingError,
+    );
   }
 }

@@ -4,9 +4,10 @@ import type { ModuleContext } from "@logistics/contracts";
 import { AppError, CreateInvoiceInputSchema, IdSchema, MoneySchema } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requireAuth, requirePermission, tenantOf } from "@logistics/module-platform";
 import { CreditNoteService } from "../credit-note-service.ts";
+import { FxRateService } from "../fx-rate-service.ts";
 import { invoicePdf } from "../invoice-pdf.ts";
 import { csvLanguage, invoiceCsv } from "../statement-csv.ts";
-import { assertVisible, createStatementService, customerScope, parseId, recordAudit, sendCsv } from "./shared.ts";
+import { assertVisible, BaseCurrencyQuerySchema, createStatementService, customerScope, parseId, recordAudit, sendCsv } from "./shared.ts";
 
 const InvoiceListQuery = z.object({
   customerId: IdSchema.optional(),
@@ -20,6 +21,7 @@ const CreditNoteInput = z.object({
 export function registerInvoiceRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const statements = createStatementService(ctx);
   const creditNotes = new CreditNoteService(ctx.db, ctx.ports.reference, ctx.clock);
+  const fxRates = new FxRateService(ctx.db);
 
   app.post(
     "/api/v1/invoices",
@@ -46,10 +48,29 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: ModuleContext):
 
   app.get("/api/v1/invoices/:id", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
+    const query = parseQuery(BaseCurrencyQuerySchema, request.query);
     const invoice = await statements.getInvoice(principal.tenantId, parseId(request.params));
     if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
     assertVisible(principal, invoice.customerId, "invoice");
-    return invoice;
+    if (query.baseCurrency === undefined) return invoice;
+
+    const asOf = invoice.issuedAt.slice(0, 10);
+    const conversion = await fxRates.convertForReport(principal.tenantId, {
+      from: invoice.totalAmount.currency,
+      to: query.baseCurrency,
+      amount: invoice.totalAmount.amount,
+      asOf,
+    });
+    return {
+      ...invoice,
+      baseConversion: {
+        baseCurrency: query.baseCurrency,
+        amount: conversion.converted,
+        rate: conversion.rate,
+        effectiveDate: conversion.effectiveDate,
+        asOf: conversion.asOf,
+      },
+    };
   });
 
   app.get(

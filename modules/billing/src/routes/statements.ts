@@ -3,8 +3,9 @@ import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, CreateStatementInputSchema, IdSchema, StatementStatusSchema } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requireAuth, requirePermission, tenantOf } from "@logistics/module-platform";
+import { FxRateService } from "../fx-rate-service.ts";
 import { csvLanguage, statementCsv } from "../statement-csv.ts";
-import { assertVisible, createStatementService, customerScope, parseId, recordAudit, sendCsv } from "./shared.ts";
+import { assertVisible, BaseCurrencyQuerySchema, createStatementService, customerScope, parseId, recordAudit, sendCsv } from "./shared.ts";
 
 const StatementListQuery = z.object({
   customerId: IdSchema.optional(),
@@ -13,6 +14,7 @@ const StatementListQuery = z.object({
 
 export function registerStatementRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const statements = createStatementService(ctx);
+  const fxRates = new FxRateService(ctx.db);
 
   app.get("/api/v1/statements", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -48,10 +50,28 @@ export function registerStatementRoutes(app: FastifyInstance, ctx: ModuleContext
 
   app.get("/api/v1/statements/:id", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
+    const query = parseQuery(BaseCurrencyQuerySchema, request.query);
     const statement = await statements.get(principal.tenantId, parseId(request.params));
     if (!statement) throw new AppError("NOT_FOUND", "statement not found");
     assertVisible(principal, statement.customerId, "statement");
-    return statement;
+    if (query.baseCurrency === undefined) return statement;
+
+    const conversion = await fxRates.convertForReport(principal.tenantId, {
+      from: statement.totalAmount.currency,
+      to: query.baseCurrency,
+      amount: statement.totalAmount.amount,
+      asOf: statement.periodEnd,
+    });
+    return {
+      ...statement,
+      baseConversion: {
+        baseCurrency: query.baseCurrency,
+        amount: conversion.converted,
+        rate: conversion.rate,
+        effectiveDate: conversion.effectiveDate,
+        asOf: conversion.asOf,
+      },
+    };
   });
 
   app.post(

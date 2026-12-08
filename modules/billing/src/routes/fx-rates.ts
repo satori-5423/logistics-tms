@@ -4,16 +4,9 @@ import type { ModuleContext } from "@logistics/contracts";
 import { DateOnlySchema } from "@logistics/contracts";
 import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
 import { FxRateService, isValidDateOnly } from "../fx-rate-service.ts";
-import { recordAudit } from "./shared.ts";
+import { CurrencySchema, recordAudit } from "./shared.ts";
 
 const ValidDateOnly = DateOnlySchema.refine(isValidDateOnly, "invalid date");
-
-const CurrencySchema = z
-  .string()
-  .trim()
-  .length(3)
-  .regex(/^[A-Za-z]{3}$/, "currency must be 3 letters")
-  .transform((value) => value.toUpperCase());
 
 const FxRateListQuery = z.object({
   base: CurrencySchema.optional(),

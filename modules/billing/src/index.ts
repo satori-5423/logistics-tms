@@ -61,8 +61,11 @@ export {
   FxRateService,
   isValidDateOnly,
   normalizeCurrency,
+  resolveFxConversion,
+  selectLatestFxRate,
   type ConvertFxInput,
   type FxConversion,
+  type FxMissingError,
   type FxRate,
   type FxRateFilter,
   type UpsertFxRateInput,
@@ -124,6 +127,9 @@ export {
   CarrierCostService,
   MarginService,
   type CarrierCostFilter,
+  type MarginReportQuery,
+  type MarginReportWithBase,
+  type MarginRowWithBase,
 } from "./margin-service.ts";
 export {
   CarrierSettlementService,

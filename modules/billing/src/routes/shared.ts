@@ -63,6 +63,17 @@ export function sendCsv(reply: FastifyReply, filename: string, csv: string): Fas
   return reply.send(csv);
 }
 
+export const CurrencySchema = z
+  .string()
+  .trim()
+  .length(3)
+  .regex(/^[A-Za-z]{3}$/, "currency must be 3 letters")
+  .transform((value) => value.toUpperCase());
+
+export const BaseCurrencyQuerySchema = z.object({
+  baseCurrency: CurrencySchema.optional(),
+});
+
 
 export function createStatementService(ctx: ModuleContext): StatementService {
   return new StatementService(
