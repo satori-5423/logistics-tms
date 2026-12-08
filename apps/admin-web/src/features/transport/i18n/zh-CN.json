@@ -6,6 +6,31 @@
     "carrier": "承运商",
     "origin": "始发地",
     "destination": "目的地",
-    "estimated": "预计送达"
+    "estimated": "预计送达",
+    "detail": "详情",
+    "openDetail": "查看",
+    "detailTitle": "运单轨迹",
+    "close": "关闭",
+    "currentStatus": "当前状态",
+    "route": "路线",
+    "routeValue": "{{origin}} -> {{destination}}",
+    "timeline": "轨迹时间线",
+    "noEvents": "暂无轨迹节点",
+    "noEventsHint": "承运商揽收后请上报第一个节点。",
+    "trackingNoPermission": "查看轨迹需要 tracking:read 权限。",
+    "reportTitle": "人工上报节点",
+    "reportHint": "上报后将立即更新运单状态。",
+    "reportNoPermission": "上报节点需要 tracking:write 权限。",
+    "status": "节点状态",
+    "location": "地点",
+    "locationPlaceholder": "城市或节点位置",
+    "note": "备注",
+    "notePlaceholder": "供运营团队参考的补充说明（可选）",
+    "submitEvent": "上报节点",
+    "reported": "轨迹节点已上报",
+    "errors": {
+      "waybillNoRequired": "运单号不能为空。",
+      "statusRequired": "请选择节点状态。"
+    }
   }
 }

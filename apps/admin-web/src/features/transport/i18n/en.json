@@ -6,6 +6,31 @@
     "carrier": "Carrier",
     "origin": "Origin",
     "destination": "Destination",
-    "estimated": "Estimated delivery"
+    "estimated": "Estimated delivery",
+    "detail": "Detail",
+    "openDetail": "Open",
+    "detailTitle": "Waybill tracking",
+    "close": "Close",
+    "currentStatus": "Current status",
+    "route": "Route",
+    "routeValue": "{{origin}} -> {{destination}}",
+    "timeline": "Tracking timeline",
+    "noEvents": "No tracking events yet",
+    "noEventsHint": "Report the first checkpoint once the carrier picks the shipment up.",
+    "trackingNoPermission": "You need the tracking:read permission to view the timeline.",
+    "reportTitle": "Report a tracking event",
+    "reportHint": "Reporting an event updates the waybill status immediately.",
+    "reportNoPermission": "You need the tracking:write permission to report events.",
+    "status": "Event status",
+    "location": "Location",
+    "locationPlaceholder": "City or checkpoint",
+    "note": "Note",
+    "notePlaceholder": "Optional context for the operations team",
+    "submitEvent": "Report event",
+    "reported": "Tracking event reported",
+    "errors": {
+      "waybillNoRequired": "Waybill number is required.",
+      "statusRequired": "Choose an event status."
+    }
   }
 }

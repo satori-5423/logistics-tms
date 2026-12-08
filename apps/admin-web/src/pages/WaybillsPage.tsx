@@ -1,15 +1,21 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { Waybill } from "@logistics/contracts";
 import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import WaybillDetailDrawer from "../features/transport/WaybillDetailDrawer.tsx";
 
 export default function WaybillsPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
+  const [selectedWaybillNo, setSelectedWaybillNo] = useState<string | null>(null);
   const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
+  const selected =
+    waybills.data?.items.find((item) => item.waybillNo === selectedWaybillNo) ?? null;
 
   const columns: GridColDef<Waybill>[] = [
     { field: "waybillNo", headerName: t("transport.waybillNo"), width: 180 },
@@ -23,12 +29,39 @@ export default function WaybillsPage() {
       renderCell: (params) => <StatusChip status={params.row.status} />,
     },
     { field: "estimatedDelivery", headerName: t("transport.estimated"), width: 150 },
+    {
+      field: "detail",
+      headerName: t("transport.detail"),
+      width: 120,
+      sortable: false,
+      filterable: false,
+      renderCell: (params) => (
+        <Button
+          size="small"
+          onClick={(event) => {
+            event.stopPropagation();
+            setSelectedWaybillNo(params.row.waybillNo);
+          }}
+        >
+          {t("transport.openDetail")}
+        </Button>
+      ),
+    },
   ];
 
   return (
     <Page title={t("transport.title")} subtitle={t("transport.subtitle")}>
       {waybills.isError ? <ErrorBlock error={waybills.error} /> : null}
-      {waybills.isLoading ? <LoadingBlock /> : <DataTable rows={waybills.data?.items ?? []} columns={columns} />}
+      {waybills.isLoading ? (
+        <LoadingBlock />
+      ) : (
+        <DataTable
+          rows={waybills.data?.items ?? []}
+          columns={columns}
+          onRowClick={(row) => setSelectedWaybillNo(row.waybillNo)}
+        />
+      )}
+      <WaybillDetailDrawer waybill={selected} onClose={() => setSelectedWaybillNo(null)} />
     </Page>
   );
 }
