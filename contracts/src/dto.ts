@@ -466,6 +466,7 @@ export type StatementStatus = z.infer<typeof StatementStatusSchema>;
 
 export const StatementSchema = z.object({
   id: IdSchema,
+  statementNo: z.string(),
   customerId: CustomerIdSchema,
   periodStart: DateOnlySchema,
   periodEnd: DateOnlySchema,
@@ -508,6 +509,7 @@ export type InvoiceStatus = z.infer<typeof InvoiceStatusSchema>;
 export const InvoiceSchema = z.object({
   id: IdSchema,
   statementId: IdSchema,
+  statementNo: z.string(),
   invoiceNo: z.string(),
   customerId: CustomerIdSchema,
   periodStart: DateOnlySchema,

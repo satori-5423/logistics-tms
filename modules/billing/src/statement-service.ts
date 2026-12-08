@@ -128,6 +128,7 @@ function statementStatus(value: string): StatementStatus {
 function mapStatement(row: StatementRow): Statement {
   return {
     id: row.id,
+    statementNo: row.statement_no,
     customerId: row.customer_id,
     periodStart: row.period_start,
     periodEnd: row.period_end,
@@ -158,6 +159,7 @@ function mapInvoice(row: InvoiceRow): Invoice {
   return {
     id: row.id,
     statementId: row.statement_id,
+    statementNo: row.statement_no,
     invoiceNo: row.invoice_no,
     customerId: row.customer_id,
     periodStart: row.period_start,
