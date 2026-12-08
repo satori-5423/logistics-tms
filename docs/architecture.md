@@ -47,7 +47,7 @@ module to change.
 
 ### Rules
 
-1. A module only imports `@logistics/contracts` and `@logistics/module-platform` (the shared kernel). It never imports
+1. A module only imports `@logistics/contracts` and `@logistics/module-platform` (the shared platform package). It never imports
    another business module.
 2. A module only touches its own Postgres schema. No cross-schema foreign keys.
 3. Synchronous collaboration happens through ports (`contracts/src/ports.ts`). Asynchronous collaboration happens
@@ -112,7 +112,7 @@ routes with `requirePermission(...)`. Customer accounts additionally require `cu
 Two independent Vite applications built from shared packages:
 
 - `packages/ui-kit` - MUI theme, `AppShell`, `Page`, `DataTable`, `StatusChip`, language switcher,
-- `packages/i18n` - i18n kernel, shared bundles, three locales,
+- `packages/i18n` - i18n core, shared bundles, three locales,
 - `packages/api-client` - typed fetch client.
 
 Feature routes are auto-discovered with `import.meta.glob`, so adding a feature does not require editing a shared route

@@ -10,7 +10,7 @@ their work and create constant merge conflicts.
 ## Decision
 
 - Two applications: `apps/admin-web` (internal console) and `apps/customer-web` (customer portal).
-- Shared packages: `ui-kit` (MUI theme, shell, common components), `i18n` (kernel + shared bundles), `api-client`.
+- Shared packages: `ui-kit` (MUI theme, shell, common components), `i18n` (core + shared bundles), `api-client`.
 - Feature code lives under `features/<name>/` and exports its routes; routes are auto-discovered with
   `import.meta.glob`. There is no shared route table to edit.
 - Locale catalogs live next to the feature (`features/<name>/i18n/{en,zh-CN,ja}.json`). `packages/i18n` merges them at

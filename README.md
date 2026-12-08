@@ -39,7 +39,7 @@ apps/
 packages/
   api-client/       typed HTTP client for the API
   ui-kit/           MUI theme, layout and shared components
-  i18n/             i18n kernel and shared locale bundles
+  i18n/             i18n core and shared locale bundles
 docs/               architecture, workflow, ADRs, module specs, agent briefings
 scripts/            migrations, seed, boundary/i18n/docs checks
 ```

@@ -18,7 +18,7 @@ Two collaboration mechanisms only:
 Rules:
 
 - Modules may read files of other modules, but never edit them.
-- Modules may not import another business module; `@logistics/module-platform` is the only shared kernel.
+- Modules may not import another business module; `@logistics/module-platform` is the only shared platform package.
 - Never read another module's tables, not even for reporting. Reports consume events into their own read model.
 
 ## Consequences

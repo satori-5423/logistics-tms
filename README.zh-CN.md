@@ -37,7 +37,7 @@ apps/
 packages/
   api-client/       类型化 HTTP 客户端
   ui-kit/           MUI 主题、布局与通用组件
-  i18n/             国际化内核与公共词条
+  i18n/             国际化核心与公共词条
 docs/               架构、流程、ADR、模块规格、智能体说明
 scripts/            迁移、种子数据、边界/三语/文档检查
 ```
