@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Skeleton, Stack, Typography } from "@mui/material";
 
-export interface PageProps {
+interface PageProps {
   title: string;
   subtitle?: string;
   actions?: ReactNode;

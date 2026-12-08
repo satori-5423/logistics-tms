@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   title: string;
   description?: string;
   action?: ReactNode;

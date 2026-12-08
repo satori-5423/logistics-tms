@@ -34,7 +34,7 @@ export interface DashboardLabels {
   createdAt: string;
 }
 
-export interface DashboardProps {
+interface DashboardProps {
   labels: DashboardLabels;
   summary: DashboardSummary;
   locale: string;

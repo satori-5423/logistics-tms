@@ -5,12 +5,12 @@ export interface RouteMapCoordinate {
   occurredAt?: string;
 }
 
-export interface ProjectedRoutePoint extends RouteMapCoordinate {
+interface ProjectedRoutePoint extends RouteMapCoordinate {
   x: number;
   y: number;
 }
 
-export interface RouteMapProjection {
+interface RouteMapProjection {
   points: ProjectedRoutePoint[];
   path: string;
   viewBox: string;

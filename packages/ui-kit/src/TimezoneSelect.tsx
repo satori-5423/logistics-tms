@@ -53,7 +53,7 @@ export function ensureTimezoneOption(options: readonly string[], value: string):
   return [value, ...options];
 }
 
-export interface TimezoneSelectProps {
+interface TimezoneSelectProps {
   value: string;
   onChange: (value: string) => void;
   label?: string;

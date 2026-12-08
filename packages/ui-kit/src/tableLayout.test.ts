@@ -9,9 +9,9 @@ import {
   parseTableLayout,
   saveTableLayout,
   serializeTableLayout,
-  type StorageLike,
   type TableLayout,
 } from "./tableLayout.ts";
+import type { StorageLike } from "./storage.ts";
 
 const fields = ["reference", "customerName", "status"];
 
@@ -30,6 +30,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
   return {
     getItem: vi.fn((key: string) => data.get(key) ?? null),
     setItem: vi.fn((key: string, value: string) => void data.set(key, value)),
+    removeItem: vi.fn((key: string) => void data.delete(key)),
     data,
   } satisfies StorageLike & { data: Map<string, string> };
 }

@@ -1,6 +1,6 @@
 import { ApiError } from "@logistics/api-client";
 
-export const SESSION_BOOTSTRAP_ACTIONS: ReadonlySet<string> = new Set([
+const SESSION_BOOTSTRAP_ACTIONS: ReadonlySet<string> = new Set([
   "login",
   "register",
   "refresh",

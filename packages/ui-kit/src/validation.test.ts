@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMAIL_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
   confirmPasswordProblem,
   isRequiredText,
   isValidEmail,
@@ -47,8 +48,8 @@ describe("isValidEmail", () => {
 describe("passwordProblem", () => {
   it("requires at least 8 characters", () => {
     expect(passwordProblem("")).toBe("tooShort");
-    expect(passwordProblem("1234567")).toBe("tooShort");
-    expect(passwordProblem("12345678")).toBeNull();
+    expect(passwordProblem("x".repeat(PASSWORD_MIN_LENGTH - 1))).toBe("tooShort");
+    expect(passwordProblem("x".repeat(PASSWORD_MIN_LENGTH))).toBeNull();
   });
 
   it("caps passwords at 200 characters and does not trim spaces", () => {

@@ -1,5 +1,5 @@
 export { createAuthCore } from "./createAuthCore.tsx";
-export type { AuthContextValue, AuthCore, AuthCoreOptions } from "./createAuthCore.tsx";
+export type { AuthCoreOptions } from "./createAuthCore.tsx";
 export {
   DEFAULT_PUBLIC_AUTH_PATHS,
   isPublicAuthPath,
@@ -13,6 +13,7 @@ export {
   sessionStorageKeys,
   writeStoredSession,
 } from "./storage.ts";
-export type { Session, SessionStorageKeys, StorageLike, StoredSession } from "./storage.ts";
+export type { Session, StoredSession } from "./storage.ts";
+export type { StorageLike } from "../storage.ts";
 export { allowAnyPrincipal, isDriverPrincipal, isInternalPrincipal } from "./validators.ts";
 export type { PrincipalValidator } from "./validators.ts";

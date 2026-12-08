@@ -12,19 +12,19 @@ import {
   Typography,
 } from "@mui/material";
 
-export interface PrintInvoiceMeta {
+interface PrintInvoiceMeta {
   label: string;
   value: ReactNode;
 }
 
-export interface PrintInvoiceLine {
+interface PrintInvoiceLine {
   id: string | number;
   waybillNo?: ReactNode;
   description: ReactNode;
   amount: ReactNode;
 }
 
-export interface PrintInvoiceLayoutProps {
+interface PrintInvoiceLayoutProps {
   title: string;
   subtitle?: string;
   meta: PrintInvoiceMeta[];
@@ -40,14 +40,14 @@ export interface PrintInvoiceLayoutProps {
   printStyles?: boolean;
 }
 
-export interface PrintParty {
+interface PrintParty {
   label: string;
   name: ReactNode;
   address?: ReactNode;
   contact?: ReactNode;
 }
 
-export interface PrintLabelLayoutProps {
+interface PrintLabelLayoutProps {
   title: string;
   waybillNo: string;
   waybillLabel: string;

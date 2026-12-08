@@ -18,17 +18,17 @@ import {
   type PublicAuthPaths,
 } from "./guards.ts";
 import { shouldClearSessionOnAuthError, shouldRetrySessionBootstrap } from "./session.ts";
+import type { StorageLike } from "../storage.ts";
 import {
   readStoredSession,
   removeStoredSession,
   writeStoredSession,
   type Session,
-  type StorageLike,
   type StoredSession,
 } from "./storage.ts";
 import { allowAnyPrincipal, type PrincipalValidator } from "./validators.ts";
 
-export interface AuthContextValue {
+interface AuthContextValue {
   api: ApiClient;
   principal: Principal | null;
   ready: boolean;
@@ -54,7 +54,7 @@ export interface AuthCoreOptions {
   createApi?: (options: { baseUrl: string; getToken: () => string | null }) => ApiClient;
 }
 
-export interface AuthCore {
+interface AuthCore {
   AuthProvider: ComponentType<{ children: ReactNode }>;
   useAuth: () => AuthContextValue;
   readStoredSession: () => StoredSession;

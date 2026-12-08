@@ -21,7 +21,7 @@ export const radiusTokens = {
   lg: 16,
 } as const;
 
-export interface ThemeColors {
+interface ThemeColors {
   backgroundDefault: string;
   backgroundPaper: string;
   primary: string;
@@ -38,7 +38,7 @@ export interface ThemeColors {
   border: string;
 }
 
-export interface DesignTokens {
+interface DesignTokens {
   mode: ThemeMode;
   colors: ThemeColors;
   spacing: typeof spacingTokens;

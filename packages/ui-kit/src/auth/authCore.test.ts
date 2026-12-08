@@ -4,12 +4,12 @@ import type { Principal } from "@logistics/api-client";
 import { createAuthCore } from "./createAuthCore.tsx";
 import { isPublicAuthPath, shouldRedirectToLogin } from "./guards.ts";
 import { shouldClearSessionOnAuthError, shouldRetrySessionBootstrap } from "./session.ts";
+import type { StorageLike } from "../storage.ts";
 import {
   readStoredSession,
   removeStoredSession,
   sessionStorageKeys,
   writeStoredSession,
-  type StorageLike,
 } from "./storage.ts";
 import { allowAnyPrincipal, isDriverPrincipal, isInternalPrincipal } from "./validators.ts";
 

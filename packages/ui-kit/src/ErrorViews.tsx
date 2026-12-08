@@ -1,7 +1,7 @@
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-export interface ErrorViewProps {
+interface ErrorViewProps {
   title?: string;
   description?: string;
   actionLabel?: string;
@@ -37,7 +37,7 @@ function ErrorView({
   );
 }
 
-export interface NotFoundViewProps extends ErrorViewProps {
+interface NotFoundViewProps extends ErrorViewProps {
   /** Navigate back to the dashboard or another safe landing page. */
   onHome?: () => void;
 }
@@ -55,7 +55,7 @@ export function NotFoundView({ onHome, title, description, actionLabel }: NotFou
   );
 }
 
-export interface ServerErrorViewProps extends ErrorViewProps {
+interface ServerErrorViewProps extends ErrorViewProps {
   onRetry?: () => void;
 }
 

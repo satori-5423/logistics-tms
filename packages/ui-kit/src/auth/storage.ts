@@ -1,4 +1,5 @@
 import type { Principal } from "@logistics/api-client";
+import { defaultStorage, type StorageLike } from "../storage.ts";
 
 export interface StoredSession {
   token: string | null;
@@ -11,13 +12,7 @@ export interface Session {
   principal: Principal;
 }
 
-export interface StorageLike {
-  getItem: (key: string) => string | null;
-  setItem: (key: string, value: string) => void;
-  removeItem: (key: string) => void;
-}
-
-export interface SessionStorageKeys {
+interface SessionStorageKeys {
   token: string;
   refreshToken: string;
 }
@@ -28,14 +23,6 @@ export function sessionStorageKeys(prefix: string): SessionStorageKeys {
     token: `${prefix}.token`,
     refreshToken: `${prefix}.refreshToken`,
   };
-}
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
 }
 
 function resolveStorage(storage?: StorageLike | null): StorageLike | null {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Card, CardContent, Skeleton, Stack, Typography } from "@mui/material";
 
-export interface MetricCardProps {
+interface MetricCardProps {
   /** Short metric name shown above the value. */
   label: string;
   value: ReactNode;

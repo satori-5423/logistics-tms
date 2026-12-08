@@ -1,8 +1,9 @@
 import type { GridDensity } from "@mui/x-data-grid";
+import { defaultStorage, type StorageLike } from "./storage.ts";
 
 export const TABLE_LAYOUT_VERSION = 1 as const;
 
-export const TABLE_DENSITIES: readonly GridDensity[] = ["compact", "standard", "comfortable"];
+const TABLE_DENSITIES: readonly GridDensity[] = ["compact", "standard", "comfortable"];
 
 export interface TableLayout {
   version: typeof TABLE_LAYOUT_VERSION;
@@ -11,21 +12,12 @@ export interface TableLayout {
   density: GridDensity;
 }
 
-export interface StorageLike {
-  getItem: (key: string) => string | null;
-  setItem: (key: string, value: string) => void;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isDensity(value: unknown): value is GridDensity {
   return typeof value === "string" && TABLE_DENSITIES.includes(value as GridDensity);
-}
-
-function defaultStorage(): StorageLike | null {
-  return typeof localStorage === "undefined" ? null : localStorage;
 }
 
 export function createDefaultTableLayout(fields: readonly string[]): TableLayout {

@@ -8,7 +8,7 @@ const ACTIVE_WAYBILL_STATUSES: ReadonlySet<Waybill["status"]> = new Set([
   "EXCEPTION",
 ]);
 
-export interface DashboardInput {
+interface DashboardInput {
   orders?: Page<Order>;
   waybills?: Waybill[];
   stock?: Stock[];

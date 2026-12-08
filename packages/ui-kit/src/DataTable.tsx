@@ -19,7 +19,7 @@ import {
   type TableLayoutPatch,
 } from "./tableLayout.ts";
 
-export interface DataTableProps<R extends GridValidRowModel> {
+interface DataTableProps<R extends GridValidRowModel> {
   rows: R[];
   columns: GridColDef<R>[];
   loading?: boolean;

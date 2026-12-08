@@ -4,7 +4,7 @@ export const EMAIL_MAX_LENGTH = 200;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export interface RequiredTextOptions {
+interface RequiredTextOptions {
   /** Maximum length after trimming; omitted means no upper bound. */
   max?: number;
 }
@@ -26,7 +26,7 @@ export function isValidEmail(value: string): boolean {
   );
 }
 
-export type PasswordProblem = "tooShort" | "tooLong";
+type PasswordProblem = "tooShort" | "tooLong";
 
 /** Mirrors the platform password rules (8-200 characters); spaces are not trimmed. */
 export function passwordProblem(value: string): PasswordProblem | null {
@@ -35,7 +35,7 @@ export function passwordProblem(value: string): PasswordProblem | null {
   return null;
 }
 
-export type ConfirmPasswordProblem = "mismatch";
+type ConfirmPasswordProblem = "mismatch";
 
 /** Exact comparison, matching the password value sent to the API. */
 export function confirmPasswordProblem(

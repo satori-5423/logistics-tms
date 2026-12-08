@@ -26,7 +26,7 @@ export interface NavItem {
   path: string;
 }
 
-export interface AppShellProps {
+interface AppShellProps {
   brand: string;
   navItems: NavItem[];
   activePath: string;

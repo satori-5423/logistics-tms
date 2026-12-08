@@ -1,4 +1,4 @@
-export interface RefreshRetryOptions {
+interface RefreshRetryOptions {
   /**
    * Return false to let the original 401 bubble up. Useful for the auth
    * endpoints that create or clear a session, where a refresh would be

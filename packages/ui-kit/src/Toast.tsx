@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Alert, Button, Snackbar } from "@mui/material";
 
-export type ToastSeverity = "success" | "error" | "info";
+type ToastSeverity = "success" | "error" | "info";
 
-export interface ToastAction {
+interface ToastAction {
   label: string;
   onClick: () => void;
 }
@@ -21,12 +21,12 @@ export interface ToastItem extends ToastOptions {
   severity: ToastSeverity;
 }
 
-export interface ToastContextValue {
+interface ToastContextValue {
   showToast: (options: ToastOptions) => void;
   dismissToast: () => void;
 }
 
-export interface ToastProviderProps {
+interface ToastProviderProps {
   children: ReactNode;
   /** Accessible name for the alert close button, provided by the app. */
   closeLabel: string;
@@ -34,7 +34,7 @@ export interface ToastProviderProps {
   maxToasts?: number;
 }
 
-export interface ToastPresenterProps {
+interface ToastPresenterProps {
   toast: ToastItem | null;
   closeLabel: string;
   defaultAutoHideDuration?: number;

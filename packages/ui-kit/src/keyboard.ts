@@ -1,4 +1,4 @@
-export interface KeyboardTargetLike {
+interface KeyboardTargetLike {
   tagName?: string;
   role?: string | null;
   isContentEditable?: boolean;

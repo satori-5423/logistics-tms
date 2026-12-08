@@ -6,7 +6,7 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import EmptyState from "./EmptyState.tsx";
 import { projectRoute, type RouteMapCoordinate } from "./routeMap.ts";
 
-export interface RouteMapLabels {
+interface RouteMapLabels {
   emptyTitle: string;
   emptyDescription?: string;
   zoomIn: string;
@@ -18,7 +18,7 @@ export interface RouteMapLabels {
   end?: string;
 }
 
-export interface RouteMapProps {
+interface RouteMapProps {
   /** Points in travel order; coordinates are required, status/time are optional. */
   points: readonly RouteMapCoordinate[];
   labels: RouteMapLabels;

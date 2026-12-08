@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { ServerErrorView } from "./ErrorViews.tsx";
 
-export interface ErrorBoundaryProps {
+interface ErrorBoundaryProps {
   children: ReactNode;
   /** Custom fallback element or renderer; defaults to ServerErrorView. */
   fallback?: ReactNode | ((error: Error, retry: () => void) => ReactNode);

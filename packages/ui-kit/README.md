@@ -151,6 +151,15 @@ access-token renewal, logout revocation and the password reset endpoints exposed
 - The admin public auth pages (login, forgot password, reset password and accept invite) use these helpers. The
   customer and driver apps keep their local copies until their own migration issues.
 
+## Shared storage helper and export hygiene
+
+- `src/storage.ts` owns the `StorageLike` contract and `defaultStorage()`. Auth session persistence and `DataTable`
+  layout persistence both import it. `defaultStorage()` returns `null` when `localStorage` is missing or its getter
+  throws, so private-browsing failures fall back to in-memory state.
+- Prop and option interfaces stay local to their module unless another file imports them. The package entry point
+  re-exports only symbols used by apps, tests or documented helpers; internal-only declarations stay unexported so
+  dead exports do not accumulate.
+
 ## Shared auth core
 
 `createAuthCore` builds an app-scoped `AuthProvider` / `useAuth` pair around `@logistics/api-client`. It handles:
