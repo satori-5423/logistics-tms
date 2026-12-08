@@ -1,0 +1,33 @@
+name: Feature / task
+about: 新增功能或模块任务
+title: "[feature] "
+labels: ["type/feature", "status/ready"]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: 所属模块
+      description: 例如 orders / inbound / ui-admin-core
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 要解决什么问题，用户可见的结果是什么
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 可检查的条目，测试应覆盖这些条目
+    validations:
+      required: true
+  - type: textarea
+    id: contracts
+    attributes:
+      label: 契约影响
+      description: 是否触及 contracts/、端口或事件；没有就写“无”
+    validations:
+      required: true

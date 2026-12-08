@@ -1,0 +1,36 @@
+name: Bug
+about: 报告缺陷（其他模块的缺陷也用它）
+title: "[bug] "
+labels: ["type/bug", "status/triage"]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: 缺陷所在模块
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 命令、请求或页面操作
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 错误信息、状态码、日志
+    validations:
+      required: true
+  - type: input
+    id: blocked
+    attributes:
+      label: 被阻塞的 issue
+      description: 如 “blocked by #12”，没有可留空
