@@ -105,8 +105,11 @@ the same transaction:
 
 so event replays and statement generation never double count. The rebuild
 method recreates the model from `billing.charge` and `billing.carrier_cost`
-for backfills. The HTTP query API is added once the additive contract in #65 is
-available.
+for backfills.
+
+`GET /api/v1/margin` groups by customer and route for a period and currency,
+returning revenue, cost, margin and `marginRate = margin / revenue` (null when
+revenue is zero).
 
 ## HTTP API
 
@@ -129,6 +132,10 @@ available.
 | GET | `/api/v1/invoices` | `billing:read`, or a bound customer | List invoices |
 | GET | `/api/v1/invoices/:id` | `billing:read`, or the owning customer | Invoice detail with lines |
 | GET | `/api/v1/invoices/:id/export` | `billing:read`, or the owning customer | Invoice CSV |
+| POST | `/api/v1/carrier-costs` | `billing:write` | Record a carrier cost line |
+| GET | `/api/v1/carrier-costs` | `billing:read` | List carrier costs |
+| GET | `/api/v1/margin` | `billing:read` | Revenue/cost/margin report |
+| POST | `/api/v1/margin/rebuild` | `billing:write` | Rebuild the margin read model |
 
 Staff see all charges, statements and invoices of the tenant. A customer account
 only sees records whose `customer_id` matches the account, which is why
@@ -153,5 +160,7 @@ statement generation/locking and invoicing are staff-only.
   customer scoping, permissions, validation and exports.
 - `src/margin-service.integration.test.ts`: read-model rebuild, cost attribution,
   currency/period filters, margin math and charge replay idempotency.
+- `src/margin-routes.integration.test.ts`: cost entry, margin report, filters,
+  permissions, validation and rebuild.
 
 Database-backed tests skip when no database is reachable.

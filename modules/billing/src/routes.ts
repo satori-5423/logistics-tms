@@ -3,11 +3,15 @@ import { z } from "zod";
 import type { ModuleContext, Principal } from "@logistics/contracts";
 import {
   AppError,
+  CreateCarrierCostInputSchema,
   CreateInvoiceInputSchema,
   CreateRateCardInputSchema,
   CreateRateRuleInputSchema,
   CreateStatementInputSchema,
+  CustomerIdSchema,
+  DateOnlySchema,
   IdSchema,
+  MarginQuerySchema,
   QuoteFreightInputSchema,
   StatementStatusSchema,
   UpdateRateCardInputSchema,
@@ -22,6 +26,7 @@ import {
   tenantOf,
 } from "@logistics/module-platform";
 import type { BillingService } from "./billing-service.ts";
+import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
 import { invoiceCsv, statementCsv } from "./statement-csv.ts";
@@ -36,6 +41,13 @@ const StatementListQuery = z.object({
 
 const InvoiceListQuery = z.object({
   customerId: IdSchema.optional(),
+});
+
+const CarrierCostQuery = z.object({
+  periodStart: DateOnlySchema.optional(),
+  periodEnd: DateOnlySchema.optional(),
+  customerId: CustomerIdSchema.optional(),
+  waybillNo: z.string().max(64).optional(),
 });
 
 function parseId(params: unknown): string {
@@ -96,6 +108,8 @@ function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyRep
 export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const rates = new RateService(new RateRepository(ctx.db));
   const statements = new StatementService(ctx.db, ctx.ports.reference, ctx.clock);
+  const carrierCosts = new CarrierCostService(ctx.db);
+  const margin = new MarginService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -328,6 +342,50 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       if (!invoice) throw new AppError("NOT_FOUND", "invoice not found");
       assertVisible(principal, invoice.customerId, "invoice");
       return sendCsv(reply, `invoice-${invoice.id}.csv`, invoiceCsv(invoice));
+    },
+  );
+
+  app.post(
+    "/api/v1/carrier-costs",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(CreateCarrierCostInputSchema, request.body);
+      const cost = await carrierCosts.create(tenantOf(request), input);
+      await recordAudit(ctx, request, "carrier_cost.create", "carrier_cost", cost.id, {
+        orderId: cost.orderId,
+        amount: cost.amount,
+      });
+      reply.code(201);
+      return cost;
+    },
+  );
+
+  app.get(
+    "/api/v1/carrier-costs",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(CarrierCostQuery, request.query);
+      const items = await carrierCosts.list(tenantOf(request), query);
+      return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/margin",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(MarginQuerySchema, request.query);
+      return margin.report(tenantOf(request), query);
+    },
+  );
+
+  app.post(
+    "/api/v1/margin/rebuild",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const rebuilt = await margin.rebuild(tenantOf(request));
+      await recordAudit(ctx, request, "margin.rebuild", "margin", tenantOf(request), { rebuilt });
+      return { rebuilt };
     },
   );
 }

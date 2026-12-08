@@ -1,72 +1,20 @@
 import { randomUUID } from "node:crypto";
-import type { Money } from "@logistics/contracts";
+import type {
+  CarrierCost,
+  CreateCarrierCostInput,
+  Db,
+  MarginQuery,
+  MarginReport,
+  MarginRow,
+} from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
-
-export interface CarrierCost {
-  id: string;
-  orderId: string;
-  waybillNo: string | null;
-  carrierId: string | null;
-  carrierName: string | null;
-  customerId: string;
-  originCity: string | null;
-  destinationCity: string | null;
-  amount: Money;
-  incurredOn: string;
-  description: string | null;
-  createdAt: string;
-}
-
-export interface CreateCarrierCostInput {
-  orderId?: string;
-  waybillNo?: string;
-  carrierId?: string | null;
-  carrierName?: string | null;
-  amount: Money;
-  incurredOn: string;
-  description?: string | null;
-}
 
 export interface CarrierCostFilter {
   periodStart?: string;
   periodEnd?: string;
   customerId?: string;
   waybillNo?: string;
-}
-
-export interface MarginQuery {
-  periodStart: string;
-  periodEnd: string;
-  customerId?: string;
-  originCity?: string;
-  destinationCity?: string;
-  currency?: string;
-}
-
-export interface MarginRow {
-  customerId: string;
-  originCity: string | null;
-  destinationCity: string | null;
-  currency: string;
-  revenue: Money;
-  cost: Money;
-  margin: Money;
-  marginRate: number | null;
-  chargeCount: number;
-}
-
-export interface MarginReport {
-  periodStart: string;
-  periodEnd: string;
-  currency: string;
-  rows: MarginRow[];
-  totals: {
-    revenue: Money;
-    cost: Money;
-    margin: Money;
-    marginRate: number | null;
-  };
 }
 
 interface CarrierCostRow {
@@ -139,7 +87,7 @@ const COST_COLUMNS = `
 `;
 
 export class CarrierCostService {
-  constructor(private readonly db: Parameters<typeof withTransaction>[0]) {}
+  constructor(private readonly db: Db) {}
 
   async create(tenantId: string, input: CreateCarrierCostInput): Promise<CarrierCost> {
     return withTransaction(this.db, async (db) => {
@@ -245,7 +193,7 @@ export class CarrierCostService {
 }
 
 export class MarginService {
-  constructor(private readonly db: Parameters<typeof withTransaction>[0]) {}
+  constructor(private readonly db: Db) {}
 
   async report(tenantId: string, query: MarginQuery): Promise<MarginReport> {
     if (query.periodStart > query.periodEnd) {
