@@ -80,6 +80,12 @@ const pool = new Pool({
 });
 
 async function main(): Promise<void> {
+  console.log("seed target:", (process.env.DATABASE_URL ?? "(default)").replace(/:[^:@]+@/, ":***@"));
+  const info = await pool.query("select current_database() as db, current_user as usr, current_schema() as sch");
+  console.log("seed connected:", info.rows[0]);
+  const table = await pool.query("select to_regclass('platform.tenant') as tenant_table");
+  console.log("seed schema check:", table.rows[0]);
+
   await pool.query(
     `insert into platform.tenant (id, slug, name) values ($1, 'demo', 'Demo Logistics')
      on conflict (id) do nothing`,
