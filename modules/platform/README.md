@@ -246,6 +246,21 @@ and the latest 5000 audit log entries (`id/actorUserId/action/entity/entityId/da
 hashes, invite token hashes and API key secret hashes are never included. The response is strictly scoped to the
 caller's tenant and writes a `tenant.export` audit entry with `exportedAt` and section counts.
 
+### Retention policies
+
+`platform:admin` accounts manage per-tenant cleanup windows with `GET /api/v1/platform/retention-policies` and
+`PUT /api/v1/platform/retention-policies/:entity` (`{ retainDays }`, integer 1..36500). Supported entities are
+`audit_logs` and `notifications` by `created_at`, `outbox` by `occurred_at` (processed rows only), `dispatch_messages`
+by `created_at`, `support_tickets` by `updated_at` (only `CLOSED`/`RESOLVED` tickets; messages cascade), and
+`webhook_deliveries` by `created_at` through the tenant's subscriptions. `GET /api/v1/platform/retention/report` is a
+dry-run that returns each configured policy's cutoff and matching row count. `POST /api/v1/platform/retention/run`
+accepts `{ dryRun?: boolean }`; `dryRun` defaults to `true` and performs a non-destructive scan returning
+`{ dryRun: true, generatedAt, items: [{ entity, retainDays, cutoff, count }], total }` (the same structure as the
+report). Only `dryRun: false` deletes matching rows for the caller tenant in one transaction and returns
+`{ dryRun: false, generatedAt, items: [{ entity, retainDays, cutoff, deleted }], totalDeleted }`. Both run variants
+write a `retention.run` audit entry containing `dryRun` and the counts; policy updates write
+`retention_policy.update`. Cleanup permanently deletes rows; there is no archive backend.
+
 ### Webhooks
 
 `platform:admin` accounts manage tenant-scoped webhook subscriptions with `GET/POST /api/v1/platform/webhooks`,

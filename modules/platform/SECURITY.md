@@ -100,6 +100,10 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
 | PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
 | GET | `/api/v1/platform/tenants/current/export` | `platform:admin`, caller tenant only, JSON attachment, hashes/keys omitted |
+| GET | `/api/v1/platform/retention-policies` | `platform:admin`, caller tenant only |
+| PUT | `/api/v1/platform/retention-policies/:entity` | `platform:admin`, caller tenant only, allowlisted entity and retainDays |
+| GET | `/api/v1/platform/retention/report` | `platform:admin`, caller tenant only, dry-run counts |
+| POST | `/api/v1/platform/retention/run` | `platform:admin`, caller tenant only, defaults to dry-run; deletes only when `dryRun: false` |
 | GET | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, tokens/hashes omitted |
 | POST | `/api/v1/platform/invites` | `platform:admin`, caller tenant only, inviteUrl non-production only |
 | DELETE | `/api/v1/platform/invites/:id` | `platform:admin`, caller tenant only, pending invites only |
@@ -334,6 +338,12 @@ tenant quotas.
 - Impersonation sessions are access-only 15-minute JWTs backed by a short-lived
   refresh-family row; no refresh token is returned. Admin and self targets are
   rejected and every successful call is recorded as `user.impersonate`.
+- Retention cleanup permanently deletes matching rows in a single transaction
+  and has no archive backend; `POST /api/v1/platform/retention/run` defaults to
+  `dryRun: true` and only deletes with explicit `dryRun: false`, so run the
+  dry-run report first and schedule destructive runs externally. `outbox`
+  cleanup only removes already processed events, and `support_tickets` cleanup
+  only removes `CLOSED`/`RESOLVED` tickets.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
