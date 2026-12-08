@@ -73,9 +73,13 @@ export function deepMerge(
 
 export function createI18n(resources: Record<string, Record<string, unknown>>) {
   const instance = i18n.createInstance();
+  const namespaced = Object.fromEntries(
+    Object.entries(resources).map(([language, bundle]) => [language, { translation: bundle }]),
+  );
   void instance.use(initReactI18next).init({
-    resources: resources as unknown as Resource,
+    resources: namespaced as unknown as Resource,
     lng: detectLanguage(),
+    initImmediate: false,
     fallbackLng: "en",
     supportedLngs: SUPPORTED_LANGUAGES.map((item) => item.code),
     interpolation: { escapeValue: false },
