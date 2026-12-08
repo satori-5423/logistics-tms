@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from "@mui/material";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tab, Tabs, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,11 +8,15 @@ import type { Customer } from "@logistics/contracts";
 import { DataTable, Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+
+type MdmTab = "customers" | "rates";
 
 export default function CustomersPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<MdmTab>("customers");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
@@ -44,36 +48,55 @@ export default function CustomersPage() {
     { field: "email", headerName: t("auth.email"), width: 220 },
   ];
 
+  const ratesTab = tab === "rates";
+
   return (
     <Page
-      title={t("mdm.title")}
-      subtitle={t("mdm.subtitle")}
+      title={ratesTab ? t("mdm.rates.title") : t("mdm.title")}
+      subtitle={ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")}
       actions={
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
-          {t("mdm.newCustomer")}
-        </Button>
+        ratesTab ? null : (
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+            {t("mdm.newCustomer")}
+          </Button>
+        )
       }
     >
-      {customers.isError ? <ErrorBlock error={customers.error} /> : null}
-      {customers.isLoading ? <LoadingBlock /> : <DataTable rows={customers.data?.items ?? []} columns={columns} />}
+      <Tabs value={tab} onChange={(_event, value: MdmTab) => setTab(value)} sx={{ borderBottom: 1, borderColor: "divider" }}>
+        <Tab value="customers" label={t("mdm.tabs.customers")} />
+        <Tab value="rates" label={t("mdm.tabs.rates")} />
+      </Tabs>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("mdm.newCustomer")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField label={t("mdm.name")} value={name} onChange={(e) => setName(e.target.value)} required />
-            <TextField label={t("mdm.city")} value={city} onChange={(e) => setCity(e.target.value)} />
-            <TextField label={t("mdm.phone")} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
-            {create.isError ? <ErrorBlock error={create.error} /> : null}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
-          <Button variant="contained" disabled={!name || create.isPending} onClick={() => create.mutate()}>
-            {t("actions.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {ratesTab ? (
+        <CarrierRatesPanel />
+      ) : (
+        <>
+          {customers.isError ? <ErrorBlock error={customers.error} /> : null}
+          {customers.isLoading ? <LoadingBlock /> : <DataTable rows={customers.data?.items ?? []} columns={columns} />}
+
+          <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
+            <DialogTitle>{t("mdm.newCustomer")}</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <TextField label={t("mdm.name")} value={name} onChange={(e) => setName(e.target.value)} required />
+                <TextField label={t("mdm.city")} value={city} onChange={(e) => setCity(e.target.value)} />
+                <TextField
+                  label={t("mdm.phone")}
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                />
+                {create.isError ? <ErrorBlock error={create.error} /> : null}
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
+              <Button variant="contained" disabled={!name || create.isPending} onClick={() => create.mutate()}>
+                {t("actions.save")}
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </>
+      )}
     </Page>
   );
 }
