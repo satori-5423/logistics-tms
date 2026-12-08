@@ -7,6 +7,7 @@ import {
   errorMessageOf,
   hasActiveFilters,
   isEligible,
+  isForbidden,
   MAX_SEARCH_LENGTH,
   normalizeSearchTerm,
   ORDER_STATUSES,
@@ -100,6 +101,13 @@ describe("error helpers", () => {
     expect(errorCodeOf(new Error("boom"))).toBeUndefined();
     expect(errorCodeOf("boom")).toBeUndefined();
     expect(errorMessageOf("boom")).toBe("boom");
+  });
+
+  it("flags permission failures", () => {
+    const forbidden = new ApiError(403, { error: { code: "FORBIDDEN", message: "missing permission: transport:read" } });
+    expect(isForbidden(forbidden)).toBe(true);
+    expect(isForbidden(new ApiError(409, { error: { code: "CONFLICT", message: "conflict" } }))).toBe(false);
+    expect(isForbidden(new Error("boom"))).toBe(false);
   });
 });
 

@@ -34,6 +34,7 @@ import {
   errorCodeOf,
   errorMessageOf,
   hasActiveFilters,
+  isForbidden,
   normalizeSearchTerm,
   ORDER_STATUSES,
   partitionForBatch,
@@ -239,7 +240,7 @@ export default function OrdersPage() {
           <Button startIcon={<RefreshIcon />} onClick={() => void orders.refetch()} disabled={orders.isFetching}>
             {t("actions.refresh")}
           </Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+          <Button variant="contained" startIcon={<AddIcon />} disabled={orders.isError} onClick={() => setOpen(true)}>
             {t("orders.newOrder")}
           </Button>
         </Stack>
@@ -341,7 +342,13 @@ export default function OrdersPage() {
         ) : null}
       </Stack>
 
-      {orders.isError ? <ApiErrorAlert error={orders.error} /> : null}
+      {orders.isError ? (
+        isForbidden(orders.error) ? (
+          <Alert severity="warning">{t("common.noPermission")}</Alert>
+        ) : (
+          <ApiErrorAlert error={orders.error} />
+        )
+      ) : null}
       {actionError && !cancelTarget ? <ApiErrorAlert error={actionError} /> : null}
       {batchResult ? (
         <Alert
@@ -369,7 +376,7 @@ export default function OrdersPage() {
         </Alert>
       ) : null}
 
-      {orders.isLoading ? (
+      {orders.isError ? null : orders.isLoading ? (
         <LoadingBlock />
       ) : (
         <OrdersGrid

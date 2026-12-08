@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Button, Card, CardContent, Divider, Snackbar, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Divider, Snackbar, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
-import type { OrderAction } from "../features/orders/lib.ts";
+import { isForbidden, type OrderAction } from "../features/orders/lib.ts";
 
 const ACTION_NOTICE_KEYS: Record<OrderAction, string> = {
   allocate: "orders.allocatedNotice",
@@ -47,7 +47,13 @@ export default function OrderDetailPage() {
   });
 
   if (order.isLoading) return <LoadingBlock />;
-  if (order.isError) return <ApiErrorAlert error={order.error} />;
+  if (order.isError) {
+    return isForbidden(order.error) ? (
+      <Alert severity="warning">{t("common.noPermission")}</Alert>
+    ) : (
+      <ApiErrorAlert error={order.error} />
+    );
+  }
   if (!order.data) return null;
   const data = order.data;
 
