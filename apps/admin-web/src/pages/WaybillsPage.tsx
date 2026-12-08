@@ -1,0 +1,34 @@
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { GridColDef } from "@mui/x-data-grid";
+import type { Waybill } from "@logistics/contracts";
+import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
+import { useAuth } from "../auth.tsx";
+import { ErrorBlock, LoadingBlock } from "../components.tsx";
+
+export default function WaybillsPage() {
+  const { t } = useTranslation();
+  const { api } = useAuth();
+  const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
+
+  const columns: GridColDef<Waybill>[] = [
+    { field: "waybillNo", headerName: t("transport.waybillNo"), width: 180 },
+    { field: "carrierName", headerName: t("transport.carrier"), flex: 1, minWidth: 150 },
+    { field: "originCity", headerName: t("transport.origin"), width: 140 },
+    { field: "destinationCity", headerName: t("transport.destination"), width: 140 },
+    {
+      field: "status",
+      headerName: t("orders.status"),
+      width: 160,
+      renderCell: (params) => <StatusChip status={params.row.status} />,
+    },
+    { field: "estimatedDelivery", headerName: t("transport.estimated"), width: 150 },
+  ];
+
+  return (
+    <Page title={t("transport.title")} subtitle={t("transport.subtitle")}>
+      {waybills.isError ? <ErrorBlock error={waybills.error} /> : null}
+      {waybills.isLoading ? <LoadingBlock /> : <DataTable rows={waybills.data?.items ?? []} columns={columns} />}
+    </Page>
+  );
+}

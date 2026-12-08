@@ -1,0 +1,24 @@
+{
+  "orders": {
+    "title": "受注",
+    "subtitle": "倉庫と輸送ネットワークを流れる販売注文",
+    "newOrder": "新規受注",
+    "reference": "受注番号",
+    "customer": "顧客",
+    "warehouse": "倉庫",
+    "status": "ステータス",
+    "lines": "明細",
+    "createdAt": "作成日時",
+    "allocate": "引当",
+    "ship": "出荷",
+    "cancelOrder": "キャンセル",
+    "item": "商品",
+    "quantity": "数量",
+    "addLine": "明細を追加",
+    "submit": "受注を作成",
+    "detailTitle": "受注",
+    "tracking": "追跡",
+    "noTracking": "送り状はまだありません",
+    "waybill": "送り状番号"
+  }
+}

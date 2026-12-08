@@ -1,0 +1,24 @@
+{
+  "orders": {
+    "title": "订单",
+    "subtitle": "贯穿仓储与运输网络的销售订单",
+    "newOrder": "新建订单",
+    "reference": "单号",
+    "customer": "客户",
+    "warehouse": "仓库",
+    "status": "状态",
+    "lines": "明细",
+    "createdAt": "创建时间",
+    "allocate": "分配库存",
+    "ship": "发运",
+    "cancelOrder": "取消",
+    "item": "货物",
+    "quantity": "数量",
+    "addLine": "添加明细",
+    "submit": "创建订单",
+    "detailTitle": "订单",
+    "tracking": "物流轨迹",
+    "noTracking": "尚未生成运单",
+    "waybill": "运单号"
+  }
+}

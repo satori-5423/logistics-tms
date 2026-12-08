@@ -1,0 +1,65 @@
+{
+  "app": {
+    "name": "Logistics TMS",
+    "customerPortal": "Customer Portal"
+  },
+  "nav": {
+    "orders": "Orders",
+    "stock": "Inventory",
+    "waybills": "Waybills",
+    "charges": "Charges",
+    "customers": "Customers",
+    "tracking": "Track shipment",
+    "admin": "Operations"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "create": "Create",
+    "search": "Search",
+    "refresh": "Refresh",
+    "logout": "Sign out",
+    "login": "Sign in",
+    "register": "Register",
+    "back": "Back",
+    "addLine": "Add line"
+  },
+  "status": {
+    "CREATED": "Created",
+    "ALLOCATED": "Allocated",
+    "SHIPPED": "Shipped",
+    "DELIVERED": "Delivered",
+    "CANCELLED": "Cancelled",
+    "PICKED_UP": "Picked up",
+    "IN_TRANSIT": "In transit",
+    "OUT_FOR_DELIVERY": "Out for delivery",
+    "EXCEPTION": "Exception",
+    "PICKED": "Picked",
+    "DISPATCHED": "Dispatched"
+  },
+  "common": {
+    "loading": "Loading...",
+    "empty": "Nothing here yet",
+    "error": "Something went wrong",
+    "saved": "Saved",
+    "language": "Language",
+    "total": "Total",
+    "quantity": "Qty",
+    "noPermission": "You do not have access to this page"
+  },
+  "auth": {
+    "username": "Username",
+    "password": "Password",
+    "email": "Email",
+    "displayName": "Display name",
+    "loginTitle": "Sign in",
+    "registerTitle": "Create a customer account",
+    "registerHint": "After registration staff will link your account to your company records.",
+    "pendingTitle": "Account pending review",
+    "pendingBody": "Your account has been created. Our staff will link it to your company shortly.",
+    "loginFailed": "Invalid username or password",
+    "registerFailed": "Registration failed",
+    "haveAccount": "Already have an account?",
+    "noAccount": "No account yet?"
+  }
+}

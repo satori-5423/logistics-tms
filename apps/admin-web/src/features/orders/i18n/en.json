@@ -1,0 +1,24 @@
+{
+  "orders": {
+    "title": "Orders",
+    "subtitle": "Sales orders flowing through the warehouse and transport network",
+    "newOrder": "New order",
+    "reference": "Reference",
+    "customer": "Customer",
+    "warehouse": "Warehouse",
+    "status": "Status",
+    "lines": "Lines",
+    "createdAt": "Created",
+    "allocate": "Allocate",
+    "ship": "Ship",
+    "cancelOrder": "Cancel",
+    "item": "Item",
+    "quantity": "Quantity",
+    "addLine": "Add line",
+    "submit": "Create order",
+    "detailTitle": "Order",
+    "tracking": "Tracking",
+    "noTracking": "No waybill yet",
+    "waybill": "Waybill"
+  }
+}

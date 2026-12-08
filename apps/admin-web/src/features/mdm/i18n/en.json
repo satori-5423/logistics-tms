@@ -1,0 +1,12 @@
+{
+  "mdm": {
+    "title": "Customers",
+    "subtitle": "Customer master data used by orders and billing",
+    "code": "Code",
+    "name": "Name",
+    "city": "City",
+    "contact": "Contact",
+    "phone": "Phone",
+    "newCustomer": "New customer"
+  }
+}

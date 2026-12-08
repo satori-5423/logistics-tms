@@ -1,0 +1,10 @@
+{
+  "billing": {
+    "title": "费用",
+    "subtitle": "由签收事件生成的运费",
+    "description": "费用项",
+    "orderId": "订单 ID",
+    "waybill": "运单",
+    "amount": "金额"
+  }
+}

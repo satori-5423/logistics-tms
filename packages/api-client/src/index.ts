@@ -1,0 +1,130 @@
+import type {
+  Charge,
+  CreateOrderInput,
+  CreateTrackingEventInput,
+  Customer,
+  Item,
+  Order,
+  Page,
+  PublicTracking,
+  Shipment,
+  Stock,
+  TrackingEvent,
+  Waybill,
+  Warehouse,
+} from "@logistics/contracts";
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: unknown };
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  readonly details?: unknown;
+
+  constructor(status: number, body: ApiErrorBody | null) {
+    super(body?.error.message ?? `request failed with ${status}`);
+    this.name = "ApiError";
+    this.code = body?.error.code ?? "INTERNAL";
+    this.status = status;
+    this.details = body?.error.details;
+  }
+}
+
+export interface Principal {
+  userId: string;
+  tenantId: string;
+  username: string;
+  roles: string[];
+  permissions: string[];
+  customerId?: string;
+}
+
+export interface ApiClientOptions {
+  baseUrl: string;
+  getToken?: () => string | null;
+}
+
+export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const token = getToken?.() ?? null;
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (response.status === 204) return undefined as T;
+    const text = await response.text();
+    const parsed = text ? (JSON.parse(text) as unknown) : null;
+    if (!response.ok) throw new ApiError(response.status, parsed as ApiErrorBody | null);
+    return parsed as T;
+  }
+
+  const get = <T>(path: string) => request<T>("GET", path);
+  const post = <T>(path: string, body?: unknown) => request<T>("POST", path, body);
+
+  return {
+    auth: {
+      login: (input: { login: string; password: string }) =>
+        post<{ token: string; principal: Principal }>("/api/v1/auth/login", input),
+      register: (input: { username: string; email: string; password: string }) =>
+        post<{ token: string; principal: Principal }>("/api/v1/auth/register", input),
+      me: () => get<{ principal: Principal }>("/api/v1/auth/me"),
+    },
+    mdm: {
+      listCustomers: () => get<Page<Customer>>("/api/v1/mdm/customers"),
+      createCustomer: (input: { name: string; city?: string; contactPhone?: string; email?: string }) =>
+        post<Customer>("/api/v1/mdm/customers", input),
+      listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
+      listItems: () => get<Page<Item>>("/api/v1/mdm/items"),
+    },
+    orders: {
+      list: (query: { status?: string; page?: number; pageSize?: number } = {}) => {
+        const params = new URLSearchParams();
+        if (query.status) params.set("status", query.status);
+        if (query.page) params.set("page", String(query.page));
+        if (query.pageSize) params.set("pageSize", String(query.pageSize));
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<Page<Order>>(`/api/v1/orders${suffix}`);
+      },
+      get: (id: string) => get<Order>(`/api/v1/orders/${id}`),
+      create: (input: CreateOrderInput) => post<Order>("/api/v1/orders", input),
+      allocate: (id: string) => post<Order>(`/api/v1/orders/${id}/allocate`),
+      ship: (id: string) => post<Order>(`/api/v1/orders/${id}/ship`),
+      cancel: (id: string) => post<{ ok: boolean }>(`/api/v1/orders/${id}/cancel`),
+    },
+    stock: {
+      list: (warehouseId?: string) =>
+        get<{ items: Stock[] }>(`/api/v1/stock${warehouseId ? `?warehouseId=${warehouseId}` : ""}`),
+      receive: (input: {
+        warehouseId: string;
+        itemId: string;
+        quantity: number;
+        batch?: string;
+        expiryDate?: string;
+      }) => post<Stock>("/api/v1/stock/receive", input),
+    },
+    shipments: {
+      list: () => get<{ items: Shipment[] }>("/api/v1/shipments"),
+    },
+    waybills: {
+      list: () => get<{ items: Waybill[] }>("/api/v1/waybills"),
+      get: (waybillNo: string) => get<Waybill>(`/api/v1/waybills/${waybillNo}`),
+    },
+    tracking: {
+      get: (waybillNo: string) =>
+        get<{ waybill: Waybill; events: TrackingEvent[] }>(`/api/v1/tracking/${waybillNo}`),
+      addEvent: (input: CreateTrackingEventInput) => post<TrackingEvent>("/api/v1/tracking/events", input),
+      publicGet: (waybillNo: string) => get<PublicTracking>(`/api/v1/public/tracking/${waybillNo}`),
+    },
+    charges: {
+      list: () => get<{ items: Charge[] }>("/api/v1/charges"),
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

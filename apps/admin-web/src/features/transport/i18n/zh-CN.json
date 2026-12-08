@@ -1,0 +1,11 @@
+{
+  "transport": {
+    "title": "运单",
+    "subtitle": "已发运订单生成的承运商运单",
+    "waybillNo": "运单号",
+    "carrier": "承运商",
+    "origin": "始发地",
+    "destination": "目的地",
+    "estimated": "预计送达"
+  }
+}

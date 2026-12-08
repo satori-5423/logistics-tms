@@ -1,0 +1,12 @@
+{
+  "mdm": {
+    "title": "客户",
+    "subtitle": "订单与计费使用的客户主数据",
+    "code": "编码",
+    "name": "名称",
+    "city": "城市",
+    "contact": "联系人",
+    "phone": "电话",
+    "newCustomer": "新建客户"
+  }
+}

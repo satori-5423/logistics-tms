@@ -1,0 +1,16 @@
+{
+  "orders": {
+    "title": "我的订单",
+    "customerSubtitle": "通过我们的物流网络履行的订单",
+    "reference": "单号",
+    "status": "状态",
+    "warehouse": "发货仓",
+    "lines": "明细",
+    "waybill": "运单号",
+    "createdAt": "创建时间",
+    "detailTitle": "订单",
+    "tracking": "物流轨迹",
+    "noTracking": "尚未生成运单",
+    "quantity": "数量"
+  }
+}

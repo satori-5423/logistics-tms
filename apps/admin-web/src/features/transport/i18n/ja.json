@@ -1,0 +1,11 @@
+{
+  "transport": {
+    "title": "送り状",
+    "subtitle": "出荷済み注文の運送会社送り状",
+    "waybillNo": "送り状番号",
+    "carrier": "運送会社",
+    "origin": "出発地",
+    "destination": "目的地",
+    "estimated": "配達予定日"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "warehouse": {
+    "title": "库存",
+    "subtitle": "按仓库查看在库与占用情况",
+    "receive": "入库",
+    "warehouse": "仓库",
+    "item": "货物",
+    "quantity": "数量",
+    "batch": "批次",
+    "expiry": "效期",
+    "qtyOnHand": "在库",
+    "qtyAllocated": "已占用",
+    "qtyAvailable": "可用"
+  }
+}

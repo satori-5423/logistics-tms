@@ -1,0 +1,11 @@
+{
+  "transport": {
+    "title": "Waybills",
+    "subtitle": "Carrier waybills created for dispatched orders",
+    "waybillNo": "Waybill No.",
+    "carrier": "Carrier",
+    "origin": "Origin",
+    "destination": "Destination",
+    "estimated": "Estimated delivery"
+  }
+}
