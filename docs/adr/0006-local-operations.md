@@ -47,7 +47,6 @@ The setup must be reproducible without turning the machine into a snowflake.
 
 - Forgejo data is the `forgejo-data` volume.
 - Application data is the `pgsql` volume. A logical backup is `pg_dump -U satori logistics`.
-- The Chinese documentation mirror under `/var/tmp/GitHub/logistics-tms/docs-zh` is a view, not a backup.
 
 ## Consequences
 
