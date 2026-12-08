@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "modules/orders/"
+    resource: "modules/orders/*"
     effect: allow
 ---
 # orders

@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "modules/transport/"
+    resource: "modules/transport/*"
     effect: allow
 ---
 # transport

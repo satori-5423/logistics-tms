@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "modules/tracking/"
+    resource: "modules/tracking/*"
     effect: allow
 ---
 # tracking

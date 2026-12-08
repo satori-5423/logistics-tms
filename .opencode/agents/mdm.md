@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "modules/mdm/"
+    resource: "modules/mdm/*"
     effect: allow
 ---
 # mdm

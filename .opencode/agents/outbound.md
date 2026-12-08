@@ -10,7 +10,7 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "modules/outbound/"
+    resource: "modules/outbound/*"
     effect: allow
 ---
 # outbound
