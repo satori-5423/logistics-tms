@@ -175,6 +175,7 @@ def main() -> int:
                 ARCHITECT,
                 f"{key}:{updated}:review",
                 f"PR #{number}《{pull['title']}》有更新，作者 {author}。\n{url}\n"
+                "如果这条消息送达时该 PR 已经合并或关闭，直接忽略，不要重复审阅。\n"
                 "请审阅：先跑 `npm run check` 与边界检查，按 R1-R4 给出结论；通过后用 squash 合并并删除分支。",
             )
             if author in SESSIONS and author != ARCHITECT:
