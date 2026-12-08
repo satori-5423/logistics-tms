@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { ModuleContext, Order, OrderLine, Principal } from "@logistics/contracts";
+import type { CreateOrderInput, ModuleContext, Order, OrderLine, Principal } from "@logistics/contracts";
 import {
   AppError,
   CreateOrderInputSchema,
@@ -17,9 +17,25 @@ import {
   requirePermission,
   withTransaction,
 } from "@logistics/module-platform";
+import { CsvParseError, parseCsv } from "./csv.ts";
+import {
+  ImportFormatError,
+  issuesMessage,
+  MAX_IMPORT_BODY_BYTES,
+  MAX_IMPORT_CSV_BYTES,
+  MAX_IMPORT_ROWS,
+  resolveColumns,
+  toCreateOrderInput,
+  type ImportOrdersResult,
+  type ImportRowResult,
+} from "./import.ts";
 
 const ListOrdersQuery = PageQuerySchema.extend({
   status: z.string().trim().max(40).optional(),
+});
+
+const ImportOrdersBody = z.object({
+  csv: z.string().min(1),
 });
 
 interface OrderRow {
@@ -91,6 +107,85 @@ function customerScope(principal: Principal): string | null {
   throw new AppError("FORBIDDEN", "missing permission: orders:read");
 }
 
+/**
+ * Shared by single-order creation and CSV import so both paths run exactly the
+ * same mdm checks, CreateOrderInput validation and order.created event.
+ */
+export async function createOrder(
+  ctx: ModuleContext,
+  tenantId: string,
+  input: CreateOrderInput,
+): Promise<Order> {
+  const [customer, warehouse] = await Promise.all([
+    ctx.ports.mdm.getCustomer(tenantId, input.customerId),
+    ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId),
+  ]);
+  if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+  if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+
+  const items = await Promise.all(input.lines.map((line) => ctx.ports.mdm.getItem(tenantId, line.itemId)));
+  for (const [index, item] of items.entries()) {
+    if (!item) throw new AppError("NOT_FOUND", `item not found: ${input.lines[index]?.itemId}`);
+  }
+
+  const orderId = randomUUID();
+  const reference = formatReference(
+    "ORD",
+    new Date().getUTCFullYear(),
+    await ctx.ports.reference.next(tenantId, "order"),
+  );
+
+  return withTransaction(ctx.db, async (client) => {
+    const { rows } = await client.query<OrderRow>(
+      `insert into orders.sales_order
+         (id, tenant_id, reference, customer_id, warehouse_id, status, requested_date, remark)
+       values ($1, $2, $3, $4, $5, 'CREATED', $6, $7)
+       returning *`,
+      [
+        orderId,
+        tenantId,
+        reference,
+        input.customerId,
+        input.warehouseId,
+        input.requestedDate ?? null,
+        input.remark ?? null,
+      ],
+    );
+    const row = rows[0]!;
+    const lines: OrderLine[] = [];
+    for (const [index, line] of input.lines.entries()) {
+      const item = items[index]!;
+      const { rows: lineRows } = await client.query<LineRow>(
+        `insert into orders.sales_order_line
+           (id, order_id, item_id, item_name, quantity, batch, expiry_date)
+         values ($1, $2, $3, $4, $5, $6, $7) returning *`,
+        [
+          randomUUID(),
+          orderId,
+          line.itemId,
+          item.name,
+          line.quantity,
+          line.batch ?? null,
+          line.expiryDate ?? null,
+        ],
+      );
+      lines.push(mapLine(lineRows[0]!));
+    }
+    await ctx.events.publish(client, {
+      name: "order.created",
+      tenantId,
+      payload: EventPayloads["order.created"].parse({
+        orderId,
+        reference,
+        customerId: input.customerId,
+        warehouseId: input.warehouseId,
+        lineCount: lines.length,
+      }),
+    });
+    return mapOrder(row, lines, customer.name, warehouse.name);
+  });
+}
+
 export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const db = ctx.db;
 
@@ -133,78 +228,101 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     async (request, reply) => {
       const tenantId = principalOf(request).tenantId;
       const input = parseBody(CreateOrderInputSchema, request.body);
-
-      const [customer, warehouse] = await Promise.all([
-        ctx.ports.mdm.getCustomer(tenantId, input.customerId),
-        ctx.ports.mdm.getWarehouse(tenantId, input.warehouseId),
-      ]);
-      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
-      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
-
-      const items = await Promise.all(input.lines.map((line) => ctx.ports.mdm.getItem(tenantId, line.itemId)));
-      for (const [index, item] of items.entries()) {
-        if (!item) throw new AppError("NOT_FOUND", `item not found: ${input.lines[index]?.itemId}`);
-      }
-
-      const orderId = randomUUID();
-      const reference = formatReference(
-        "ORD",
-        new Date().getUTCFullYear(),
-        await ctx.ports.reference.next(tenantId, "order"),
-      );
-
-      const order = await withTransaction(db, async (client) => {
-        const { rows } = await client.query<OrderRow>(
-          `insert into orders.sales_order
-             (id, tenant_id, reference, customer_id, warehouse_id, status, requested_date, remark)
-           values ($1, $2, $3, $4, $5, 'CREATED', $6, $7)
-           returning *`,
-          [
-            orderId,
-            tenantId,
-            reference,
-            input.customerId,
-            input.warehouseId,
-            input.requestedDate ?? null,
-            input.remark ?? null,
-          ],
-        );
-        const row = rows[0]!;
-        const lines: OrderLine[] = [];
-        for (const [index, line] of input.lines.entries()) {
-          const item = items[index]!;
-          const { rows: lineRows } = await client.query<LineRow>(
-            `insert into orders.sales_order_line
-               (id, order_id, item_id, item_name, quantity, batch, expiry_date)
-             values ($1, $2, $3, $4, $5, $6, $7) returning *`,
-            [
-              randomUUID(),
-              orderId,
-              line.itemId,
-              item.name,
-              line.quantity,
-              line.batch ?? null,
-              line.expiryDate ?? null,
-            ],
-          );
-          lines.push(mapLine(lineRows[0]!));
-        }
-        await ctx.events.publish(client, {
-          name: "order.created",
-          tenantId,
-          payload: EventPayloads["order.created"].parse({
-            orderId,
-            reference,
-            customerId: input.customerId,
-            warehouseId: input.warehouseId,
-            lineCount: lines.length,
-          }),
-        });
-        return mapOrder(row, lines, customer.name, warehouse.name);
-      });
-
+      const order = await createOrder(ctx, tenantId, input);
       reply.code(201);
       return order;
+    },
+  );
+
+  app.post(
+    "/api/v1/orders/import",
+    { preHandler: [requirePermission("orders:write")], bodyLimit: MAX_IMPORT_BODY_BYTES },
+    async (request) => {
+      const tenantId = principalOf(request).tenantId;
+      const body = parseBody(ImportOrdersBody, request.body);
+      if (Buffer.byteLength(body.csv, "utf8") > MAX_IMPORT_CSV_BYTES) {
+        throw new AppError("VALIDATION_FAILED", `csv exceeds ${MAX_IMPORT_CSV_BYTES} bytes`);
+      }
+
+      const parsed = (() => {
+        try {
+          return parseCsv(body.csv);
+        } catch (error) {
+          if (error instanceof CsvParseError) throw new AppError("VALIDATION_FAILED", error.message);
+          throw error;
+        }
+      })();
+      if (parsed.header.length === 0) {
+        throw new AppError("VALIDATION_FAILED", "csv must start with a header row");
+      }
+      if (parsed.records.length === 0) {
+        throw new AppError("VALIDATION_FAILED", "csv contains no data rows");
+      }
+      if (parsed.records.length > MAX_IMPORT_ROWS) {
+        throw new AppError(
+          "VALIDATION_FAILED",
+          `csv has ${parsed.records.length} data rows; maximum is ${MAX_IMPORT_ROWS}`,
+        );
+      }
+
+      const columns = (() => {
+        try {
+          return resolveColumns(parsed.header);
+        } catch (error) {
+          if (error instanceof ImportFormatError) throw new AppError("VALIDATION_FAILED", error.message);
+          throw error;
+        }
+      })();
+
+      const rows: ImportRowResult[] = [];
+      for (const record of parsed.records) {
+        const converted = toCreateOrderInput(record, columns);
+        if (!converted.ok) {
+          rows.push({
+            row: record.line,
+            status: "failed",
+            error: {
+              code: "VALIDATION_FAILED",
+              message: issuesMessage(converted.issues),
+              details: converted.issues,
+            },
+          });
+          continue;
+        }
+
+        try {
+          const order = await createOrder(ctx, tenantId, converted.input);
+          rows.push({
+            row: record.line,
+            status: "imported",
+            orderId: order.id,
+            reference: order.reference,
+          });
+        } catch (error) {
+          if (error instanceof AppError) {
+            rows.push({
+              row: record.line,
+              status: "failed",
+              error: { code: error.code, message: error.message, details: error.details },
+            });
+          } else {
+            request.log.error({ err: error, row: record.line }, "order import row failed");
+            rows.push({
+              row: record.line,
+              status: "failed",
+              error: { code: "INTERNAL", message: "internal error" },
+            });
+          }
+        }
+      }
+
+      const imported = rows.filter((row) => row.status === "imported").length;
+      return {
+        total: rows.length,
+        imported,
+        failed: rows.length - imported,
+        rows,
+      } satisfies ImportOrdersResult;
     },
   );
 
