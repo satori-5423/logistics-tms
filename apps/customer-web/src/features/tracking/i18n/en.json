@@ -6,6 +6,7 @@
     "search": "Track",
     "route": "Route",
     "estimated": "Estimated delivery",
+    "notFound": "No shipment was found for that waybill number.",
     "publicLink": "Track a shipment without signing in"
   }
 }

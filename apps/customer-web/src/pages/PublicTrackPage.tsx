@@ -52,7 +52,7 @@ export default function PublicTrackPage() {
       {!waybillNo ? null : result.isLoading ? (
         <LoadingBlock />
       ) : result.isError ? (
-        <ErrorBlock error={result.error} />
+        <ErrorBlock error={result.error} overrides={{ NOT_FOUND: "tracking.notFound" }} />
       ) : result.data ? (
         <Card>
           <CardContent>

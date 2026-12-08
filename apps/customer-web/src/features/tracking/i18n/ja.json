@@ -6,6 +6,7 @@
     "search": "追跡",
     "route": "経路",
     "estimated": "配達予定日",
+    "notFound": "その送り状番号の荷物は見つかりませんでした。",
     "publicLink": "ログインせずに追跡"
   }
 }

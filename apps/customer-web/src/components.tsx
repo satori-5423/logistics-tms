@@ -1,5 +1,6 @@
 import { Alert, Box, CircularProgress } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { formatApiError, type ErrorKeyOverrides } from "./features/errors/messages.ts";
 
 export function LoadingBlock({ height = 240 }: { height?: number }) {
   const { t } = useTranslation();
@@ -11,8 +12,7 @@ export function LoadingBlock({ height = 240 }: { height?: number }) {
   );
 }
 
-export function ErrorBlock({ error }: { error: unknown }) {
+export function ErrorBlock({ error, overrides }: { error: unknown; overrides?: ErrorKeyOverrides }) {
   const { t } = useTranslation();
-  const message = error instanceof Error ? error.message : String(error);
-  return <Alert severity="error">{`${t("common.error")}: ${message}`}</Alert>;
+  return <Alert severity="error">{formatApiError(error, (key) => t(key), overrides)}</Alert>;
 }

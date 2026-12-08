@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "unknown": "Something went wrong. Please try again.",
+    "validation": "Some details are invalid. Please check the form.",
+    "unauthorized": "Your session has expired. Please sign in again.",
+    "forbidden": "You do not have access to this action.",
+    "notFound": "The requested record was not found.",
+    "conflict": "This value is already in use.",
+    "unprocessable": "The request could not be processed.",
+    "internal": "The server ran into a problem. Please try again later."
+  }
+}
