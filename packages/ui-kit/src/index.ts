@@ -15,4 +15,4 @@ export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardInput, DashboardSummary } from "./dashboard.ts";
 export { withRefreshRetry } from "./apiRetry.ts";
 export type { RefreshRetryOptions } from "./apiRetry.ts";
-export { uiKitResources } from "./resources.ts";
+export { uiKitResources, uiKitText } from "./resources.ts";

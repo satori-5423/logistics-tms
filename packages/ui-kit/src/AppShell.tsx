@@ -130,9 +130,6 @@ export default function AppShell({
                 sx={{ display: { xs: "none", md: "flex" } }}
               />
             ) : null}
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ display: { xs: "none", sm: "block" } }}>
-              {userName}
-            </Typography>
             <Button
               size="small"
               startIcon={<LogoutIcon />}

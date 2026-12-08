@@ -63,7 +63,7 @@ function Shell() {
       activePath={pathname}
       onNavigate={(path) => void navigate({ to: path as NavTarget })}
       userName={principal.username}
-      roleLabel={principal.roles.join(", ")}
+      roleLabel={principal.roles.map((role) => t(`role.${role}`, { defaultValue: role })).join(", ")}
       logoutLabel={t("actions.logout")}
       menuLabel={t("dashboard.openMenu")}
       onLogout={logout}

@@ -38,5 +38,45 @@
     "resetFailed": "パスワードをリセットできませんでした。リンクの有効期限が切れている可能性があります。",
     "backToLogin": "ログインに戻る",
     "missingResetToken": "リセットリンクが無効か不完全です。"
+  },
+  "dataGrid": {
+    "rowsPerPage": "ページあたりの行数",
+    "displayedRows": "{{from}}–{{to}} / {{count}} 件",
+    "displayedRowsMore": "{{from}}–{{to}} / {{to}} 件以上",
+    "selectedRows": "{{count}} 行を選択中",
+    "totalVisibleRows": "{{visible}} / {{total}}",
+    "columnMenuLabel": "メニュー",
+    "columnMenuAriaLabel": "{{column}} 列のメニュー",
+    "columnMenuShowColumns": "列を表示",
+    "columnMenuManageColumns": "列を管理",
+    "columnMenuFilter": "フィルター",
+    "columnMenuHideColumn": "列を非表示",
+    "columnMenuUnsort": "並べ替えを解除",
+    "columnMenuSortAsc": "昇順で並べ替え",
+    "columnMenuSortDesc": "降順で並べ替え",
+    "columnHeaderSortIconLabel": "並べ替え",
+    "filterPanelAddFilter": "フィルターを追加",
+    "filterPanelRemoveAll": "すべて削除",
+    "filterPanelDeleteIconLabel": "削除",
+    "filterPanelLogicOperator": "論理演算子",
+    "filterPanelOperator": "演算子",
+    "filterPanelOperatorAnd": "かつ",
+    "filterPanelOperatorOr": "または",
+    "filterPanelColumns": "列",
+    "filterPanelInputLabel": "値",
+    "filterPanelInputPlaceholder": "フィルター値",
+    "pagination": {
+      "first": "最初のページ",
+      "last": "最後のページ",
+      "previous": "前のページ",
+      "next": "次のページ"
+    }
+  },
+  "role": {
+    "admin": "管理者",
+    "staff": "オペレーション担当",
+    "warehouse": "倉庫オペレーター",
+    "finance": "財務",
+    "customer": "顧客"
   }
 }

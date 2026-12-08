@@ -30,6 +30,18 @@ interface Session {
   principal: Principal;
 }
 
+export class InternalAccessDeniedError extends Error {
+  constructor() {
+    super("INTERNAL_ACCESS_DENIED");
+    this.name = "InternalAccessDeniedError";
+  }
+}
+
+/** The internal console is for staff roles only; customer portal accounts are rejected. */
+export function isInternalPrincipal(principal: Principal): boolean {
+  return principal.roles.some((role) => role !== "customer");
+}
+
 interface AuthContextValue {
   api: ApiClient;
   principal: Principal | null;
@@ -139,7 +151,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.auth
       .me()
       .then((result) => {
-        if (!cancelled) setPrincipal(result.principal);
+        if (!cancelled) {
+          if (isInternalPrincipal(result.principal)) setPrincipal(result.principal);
+          else clearSession();
+        }
       })
       .catch(() => {
         if (!cancelled) clearSession();
@@ -158,6 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ready,
     async login(loginValue, password) {
       const session = await rawApi.auth.login({ login: loginValue, password });
+      if (!isInternalPrincipal(session.principal)) {
+        void rawApi.auth.logout(session.refreshToken).catch(() => undefined);
+        throw new InternalAccessDeniedError();
+      }
       persistSession(session);
     },
     logout() {
