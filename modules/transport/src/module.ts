@@ -9,7 +9,8 @@ export const transportModule: AppModule = {
 
   createPorts(base, ports) {
     if (!ports.reference) throw new Error("transport: reference port must be created first");
-    return { transport: new WaybillService(base.db, ports.reference, base.events) };
+    if (!ports.mdm) throw new Error("transport: mdm port must be created first");
+    return { transport: new WaybillService(base.db, ports.reference, base.events, ports.mdm) };
   },
 
   registerRoutes(app, ctx) {

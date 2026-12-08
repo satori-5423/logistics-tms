@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { Db, EventBus, ReferencePort, TransportPort, Waybill } from "@logistics/contracts";
+import type {
+  Carrier,
+  Db,
+  EventBus,
+  MdmPort,
+  ReferencePort,
+  TransportPort,
+  Waybill,
+} from "@logistics/contracts";
 import { AppError, EventPayloads, formatReference } from "@logistics/contracts";
+import type { CarrierCandidate, CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
+import { selectCarrier } from "./carrier-selection.ts";
 
 interface WaybillRow {
   id: string;
@@ -15,7 +25,18 @@ interface WaybillRow {
   destination_city: string;
   estimated_delivery: Date | string | null;
   created_at: Date | string;
+  selection_strategy: string;
+  selection_reason: string;
 }
+
+interface PolicyRow {
+  strategy: CarrierPolicy["strategy"];
+  preferred_carrier_id: string | null;
+  preferred_carrier_name: string | null;
+}
+
+/** Used when the selected carrier has no known transit time. */
+const DEFAULT_TRANSIT_DAYS = 3;
 
 function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -43,11 +64,74 @@ export function mapWaybill(row: WaybillRow): Waybill {
   };
 }
 
+function mapPolicy(row: PolicyRow): CarrierPolicy {
+  return {
+    strategy: row.strategy,
+    preferredCarrierId: row.preferred_carrier_id,
+    preferredCarrierName: row.preferred_carrier_name,
+  };
+}
+
+/**
+ * Builds the candidate list for one lane. Today the only facts available are
+ * the carrier the caller asked for, the policy's preferred carrier and mdm's
+ * default carrier; rate quotes join this list once #36 lands.
+ */
+export function buildCandidates(
+  payload: { carrierId?: string; carrierName?: string },
+  policy: CarrierPolicy | null,
+  defaultCarrier: Carrier | null,
+): CarrierCandidate[] {
+  const candidates: CarrierCandidate[] = [];
+  const seen = new Set<string>();
+  const push = (candidate: CarrierCandidate) => {
+    if (seen.has(candidate.carrierId)) return;
+    seen.add(candidate.carrierId);
+    candidates.push(candidate);
+  };
+
+  if (payload.carrierId) {
+    push({
+      carrierId: payload.carrierId,
+      carrierName: payload.carrierName ?? defaultCarrier?.name ?? "UNKNOWN",
+      serviceLevel: null,
+      transitDays: null,
+      amountMinor: null,
+      currency: null,
+      origin: "CALLER",
+    });
+  }
+  if (policy?.preferredCarrierId) {
+    push({
+      carrierId: policy.preferredCarrierId,
+      carrierName: policy.preferredCarrierName ?? "UNKNOWN",
+      serviceLevel: null,
+      transitDays: null,
+      amountMinor: null,
+      currency: null,
+      origin: "POLICY",
+    });
+  }
+  if (defaultCarrier) {
+    push({
+      carrierId: defaultCarrier.id,
+      carrierName: defaultCarrier.name,
+      serviceLevel: defaultCarrier.serviceLevel,
+      transitDays: null,
+      amountMinor: null,
+      currency: null,
+      origin: "DEFAULT",
+    });
+  }
+  return candidates;
+}
+
 export class WaybillService implements TransportPort {
   constructor(
     private readonly db: Db,
     private readonly reference: ReferencePort,
     private readonly events: EventBus,
+    private readonly mdm: MdmPort,
   ) {}
 
   async createWaybill(input: Parameters<TransportPort["createWaybill"]>[0]): Promise<Waybill> {
@@ -58,15 +142,29 @@ export class WaybillService implements TransportPort {
     );
     if (existing[0]) return mapWaybill(existing[0]);
 
+    const [policy, defaultCarrier] = await Promise.all([
+      this.getPolicy(tenantId),
+      this.mdm.getDefaultCarrier(tenantId),
+    ]);
+    const selection = selectCarrier({
+      policy,
+      requestedCarrierId: payload.carrierId ?? null,
+      candidates: buildCandidates(payload, policy, defaultCarrier),
+    });
+    if (!selection) {
+      throw new AppError("UNPROCESSABLE", "no carrier is available for this waybill");
+    }
+
     const sequence = await this.reference.next(tenantId, "waybill");
     const waybillNo = formatReference("WB", new Date().getUTCFullYear(), sequence);
-    const estimated = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const transitDays = selection.transitDays ?? DEFAULT_TRANSIT_DAYS;
+    const estimated = new Date(Date.now() + transitDays * 24 * 60 * 60 * 1000);
 
     const { rows } = await this.db.query<WaybillRow>(
       `insert into transport.waybill
          (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery)
-       values ($1, $2, $3, $4, $5, $6, $7, 'CREATED', $8, $9, $10)
+          status, origin_city, destination_city, estimated_delivery, selection_strategy, selection_reason)
+       values ($1, $2, $3, $4, $5, $6, $7, 'CREATED', $8, $9, $10, $11, $12)
        on conflict (tenant_id, order_id) do nothing
        returning *`,
       [
@@ -75,11 +173,13 @@ export class WaybillService implements TransportPort {
         waybillNo,
         payload.orderId,
         payload.customerId,
-        payload.carrierId ?? "00000000-0000-0000-0000-000000000000",
-        payload.carrierName ?? "DEFAULT",
+        selection.carrierId,
+        selection.carrierName,
         payload.originCity,
         payload.destinationCity,
         estimated.toISOString().slice(0, 10),
+        selection.strategy,
+        selection.reason,
       ],
     );
     const row = rows[0];
@@ -133,5 +233,31 @@ export class WaybillService implements TransportPort {
       [tenantId],
     );
     return rows.map(mapWaybill);
+  }
+
+  async getPolicy(tenantId: string): Promise<CarrierPolicy | null> {
+    const { rows } = await this.db.query<PolicyRow>(
+      `select strategy, preferred_carrier_id, preferred_carrier_name
+         from transport.carrier_policy where tenant_id = $1`,
+      [tenantId],
+    );
+    const row = rows[0];
+    return row ? mapPolicy(row) : null;
+  }
+
+  async setPolicy(tenantId: string, input: CarrierPolicyInput): Promise<CarrierPolicy> {
+    const { rows } = await this.db.query<PolicyRow>(
+      `insert into transport.carrier_policy
+         (tenant_id, strategy, preferred_carrier_id, preferred_carrier_name, updated_at)
+       values ($1, $2, $3, $4, now())
+       on conflict (tenant_id) do update
+         set strategy = excluded.strategy,
+             preferred_carrier_id = excluded.preferred_carrier_id,
+             preferred_carrier_name = excluded.preferred_carrier_name,
+             updated_at = now()
+       returning strategy, preferred_carrier_id, preferred_carrier_name`,
+      [tenantId, input.strategy, input.preferredCarrierId ?? null, input.preferredCarrierName ?? null],
+    );
+    return mapPolicy(rows[0]!);
   }
 }
