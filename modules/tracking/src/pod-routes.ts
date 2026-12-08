@@ -11,6 +11,7 @@ import {
 } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
 import { CreatePodQuerySchema, PodPolicyInputSchema } from "./schemas.ts";
+import { requireUuidParam } from "./route-params.ts";
 
 /** Uniform 404 for every POD access failure so presence is not an oracle. */
 function podNotFound(): AppError {
@@ -76,10 +77,11 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const tenantId = tenantOf(request);
       const principal = principalOf(request);
       const params = request.params as { waybillNo: string; fileId: string };
+      const fileId = requireUuidParam(params.fileId, "pod not found");
 
       const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, params.waybillNo);
       if (!waybill) throw podNotFound();
-      const pod = await service.getPod(tenantId, params.waybillNo, params.fileId);
+      const pod = await service.getPod(tenantId, params.waybillNo, fileId);
       if (!pod) throw podNotFound();
 
       if (principal.customerId) {
@@ -91,7 +93,7 @@ export function registerPodRoutes(app: FastifyInstance, ctx: ModuleContext): voi
         throw new AppError("FORBIDDEN", "missing permission: tracking:read");
       }
 
-      const stored = await ctx.ports.files.get(tenantId, params.fileId);
+      const stored = await ctx.ports.files.get(tenantId, fileId);
       if (!stored) throw podNotFound();
       reply.header("content-type", stored.meta.contentType);
       reply.header(

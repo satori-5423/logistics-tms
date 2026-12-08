@@ -68,6 +68,9 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `POST /api/v1/tracking/geofences/check` - evaluate a waybill position against every fence
   (`tracking:write`).
 
+Malformed uuid path parameters (`:id`, `:fileId`) are checked with `IdSchema.safeParse` before any query and return
+the same `404 NOT_FOUND` as missing resources, never a database error.
+
 ## Proof of delivery and exceptions
 
 - **POD storage.** Images are written through the platform `FilePort` (`ctx.ports.files.save`) with

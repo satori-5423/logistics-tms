@@ -4,6 +4,7 @@ import { AppError } from "@logistics/contracts";
 import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
 import { CheckGeofencesInputSchema, CreateGeofenceInputSchema } from "./schemas.ts";
+import { requireUuidParam } from "./route-params.ts";
 
 export function registerGeofenceRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.tracking as TrackingService;
@@ -33,7 +34,8 @@ export function registerGeofenceRoutes(app: FastifyInstance, ctx: ModuleContext)
     { preHandler: [requirePermission("tracking:write")] },
     async (request, reply) => {
       const params = request.params as { id: string };
-      const deleted = await service.deleteGeofence(tenantOf(request), params.id);
+      const id = requireUuidParam(params.id, "geofence not found");
+      const deleted = await service.deleteGeofence(tenantOf(request), id);
       if (!deleted) throw new AppError("NOT_FOUND", "geofence not found");
       reply.code(204);
       return null;

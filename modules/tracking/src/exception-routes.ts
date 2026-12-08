@@ -3,6 +3,7 @@ import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
+import { requireUuidParam } from "./route-params.ts";
 import {
   ExceptionListQuerySchema,
   ExceptionReportQuerySchema,
@@ -41,7 +42,8 @@ export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext
     { preHandler: [requirePermission("tracking:read")] },
     async (request) => {
       const params = request.params as { id: string };
-      const result = await service.getException(tenantOf(request), params.id);
+      const id = requireUuidParam(params.id, "exception not found");
+      const result = await service.getException(tenantOf(request), id);
       if (!result) throw new AppError("NOT_FOUND", "exception not found");
       return result;
     },
@@ -54,9 +56,10 @@ export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext
       const tenantId = tenantOf(request);
       const principal = principalOf(request);
       const params = request.params as { id: string };
+      const id = requireUuidParam(params.id, "exception not found");
       const input = parseBody(UpdateClaimInputSchema, request.body);
 
-      const result = await service.updateClaim(tenantId, params.id, {
+      const result = await service.updateClaim(tenantId, id, {
         status: input.status,
         note: input.note,
       });
@@ -83,8 +86,9 @@ export function registerExceptionRoutes(app: FastifyInstance, ctx: ModuleContext
     { preHandler: [requirePermission("tracking:write")] },
     async (request, reply) => {
       const params = request.params as { id: string };
+      const id = requireUuidParam(params.id, "exception not found");
       const input = parseBody(RecordExceptionActionInputSchema, request.body);
-      const result = await service.recordExceptionAction(tenantOf(request), params.id, {
+      const result = await service.recordExceptionAction(tenantOf(request), id, {
         action: input.action,
         note: input.note,
         actorUserId: principalOf(request).userId,

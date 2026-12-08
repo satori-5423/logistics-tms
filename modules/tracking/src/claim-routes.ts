@@ -12,6 +12,7 @@ import {
 } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
 import { ClaimListQuerySchema, CreateClaimInputSchema, ResolveClaimInputSchema } from "./schemas.ts";
+import { requireUuidParam } from "./route-params.ts";
 
 export function registerClaimRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.tracking as TrackingService;
@@ -64,9 +65,10 @@ export function registerClaimRoutes(app: FastifyInstance, ctx: ModuleContext): v
       const tenantId = tenantOf(request);
       const principal = principalOf(request);
       const params = request.params as { id: string };
+      const id = requireUuidParam(params.id, "claim not found");
       const input = parseBody(ResolveClaimInputSchema, request.body);
 
-      const claim = await service.resolveClaim(tenantId, params.id, principal.userId, {
+      const claim = await service.resolveClaim(tenantId, id, principal.userId, {
         status: input.status,
         note: input.note,
       });
