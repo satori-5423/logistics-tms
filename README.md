@@ -1,5 +1,7 @@
 # Logistics TMS
 
+[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
 A modular logistics management system: order intake, warehouse operations, transport, tracking, billing, an internal
 operations console and a customer portal. The architecture follows a Linux-kernel style workflow: one architect owns
 contracts and integration, and each business module is implemented by a dedicated agent that only changes files inside
@@ -12,7 +14,7 @@ its own module.
 | Runtime | Node.js 24 (declared in `flake.nix`) |
 | Backend | TypeScript, Fastify 5, zod, Postgres 18 |
 | Frontend | React 19, MUI 7 (Material Design), TanStack Router/Query, Vite |
-| i18n | react-i18next, English / 简体中文 / 日本語 |
+| i18n | react-i18next, English / Simplified Chinese / Japanese |
 | Tests | Vitest (unit), Playwright planned for end-to-end |
 | CI | Forgejo Actions (`forgejo-runner`) |
 
