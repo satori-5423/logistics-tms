@@ -1,5 +1,11 @@
 import type { Db } from "@logistics/contracts";
 import type { Carrier, Customer, Item, Warehouse } from "@logistics/contracts";
+import type {
+  UpdateCarrierInput,
+  UpdateCustomerInput,
+  UpdateItemInput,
+  UpdateWarehouseInput,
+} from "./schemas.ts";
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
@@ -53,6 +59,40 @@ export function mapItem(row: Record<string, unknown>): Item {
   };
 }
 
+type MdmTable = "customer" | "warehouse" | "carrier" | "item";
+
+const CUSTOMER_COLUMNS: Record<string, string> = {
+  code: "code",
+  name: "name",
+  contactName: "contact_name",
+  contactPhone: "contact_phone",
+  email: "email",
+  city: "city",
+};
+
+const WAREHOUSE_COLUMNS: Record<string, string> = {
+  code: "code",
+  name: "name",
+  city: "city",
+  address: "address",
+};
+
+const CARRIER_COLUMNS: Record<string, string> = {
+  code: "code",
+  name: "name",
+  serviceLevel: "service_level",
+};
+
+const ITEM_COLUMNS: Record<string, string> = {
+  sku: "sku",
+  name: "name",
+  unit: "unit",
+  weightKg: "weight_kg",
+  volumeM3: "volume_m3",
+  batchTracked: "batch_tracked",
+  expiryTracked: "expiry_tracked",
+};
+
 export class MdmRepository {
   constructor(private readonly db: Db) {}
 
@@ -94,11 +134,97 @@ export class MdmRepository {
     ids: string[],
   ): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const column = table === "item" ? "name" : "name";
     const { rows } = await this.db.query(
-      `select id, ${column} as name from mdm.${table} where tenant_id = $1 and id = any($2::uuid[])`,
+      `select id, name from mdm.${table} where tenant_id = $1 and id = any($2::uuid[])`,
       [tenantId, ids],
     );
     return new Map(rows.map((row) => [String(row["id"]), String(row["name"])]));
+  }
+
+  async updateCustomer(
+    tenantId: string,
+    id: string,
+    input: UpdateCustomerInput,
+  ): Promise<Customer | null> {
+    const row = await this.update("customer", tenantId, id, input, CUSTOMER_COLUMNS);
+    return row ? mapCustomer(row) : null;
+  }
+
+  async updateWarehouse(
+    tenantId: string,
+    id: string,
+    input: UpdateWarehouseInput,
+  ): Promise<Warehouse | null> {
+    const row = await this.update("warehouse", tenantId, id, input, WAREHOUSE_COLUMNS);
+    return row ? mapWarehouse(row) : null;
+  }
+
+  async updateCarrier(
+    tenantId: string,
+    id: string,
+    input: UpdateCarrierInput,
+  ): Promise<Carrier | null> {
+    const row = await this.update("carrier", tenantId, id, input, CARRIER_COLUMNS);
+    return row ? mapCarrier(row) : null;
+  }
+
+  async updateItem(tenantId: string, id: string, input: UpdateItemInput): Promise<Item | null> {
+    const row = await this.update("item", tenantId, id, input, ITEM_COLUMNS);
+    return row ? mapItem(row) : null;
+  }
+
+  async archiveCustomer(tenantId: string, id: string): Promise<Customer | null> {
+    const row = await this.archive("customer", tenantId, id);
+    return row ? mapCustomer(row) : null;
+  }
+
+  async archiveWarehouse(tenantId: string, id: string): Promise<Warehouse | null> {
+    const row = await this.archive("warehouse", tenantId, id);
+    return row ? mapWarehouse(row) : null;
+  }
+
+  async archiveCarrier(tenantId: string, id: string): Promise<Carrier | null> {
+    const row = await this.archive("carrier", tenantId, id);
+    return row ? mapCarrier(row) : null;
+  }
+
+  async archiveItem(tenantId: string, id: string): Promise<Item | null> {
+    const row = await this.archive("item", tenantId, id);
+    return row ? mapItem(row) : null;
+  }
+
+  private async update(
+    table: MdmTable,
+    tenantId: string,
+    id: string,
+    input: object,
+    columns: Record<string, string>,
+  ): Promise<Record<string, unknown> | null> {
+    const values: unknown[] = [tenantId, id];
+    const assignments: string[] = [];
+    for (const [key, value] of Object.entries(input)) {
+      const column = columns[key];
+      if (!column || value === undefined) continue;
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    }
+    if (assignments.length === 0) return null;
+    const { rows } = await this.db.query(
+      `update mdm.${table} set ${assignments.join(", ")} where tenant_id = $1 and id = $2 returning *`,
+      values,
+    );
+    return rows[0] ?? null;
+  }
+
+  private async archive(
+    table: MdmTable,
+    tenantId: string,
+    id: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `update mdm.${table} set active = false where tenant_id = $1 and id = $2 returning *`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
   }
 }
