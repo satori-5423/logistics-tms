@@ -55,3 +55,11 @@ need. Link it from your own issue with `blocked by #N`. Then tell the architect 
 - Definition of done: implementation + unit tests + integration test where applicable + migration (if data changes) +
   English module docs + `npm run check` green.
 
+## Reading issues and pull requests
+
+Use `scripts/forgejo.sh <api-path>` from your clone. It resolves your token from the clone's git identity.
+
+```sh
+scripts/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
+scripts/forgejo.sh "/repos/logistics/logistics-tms/pulls?state=open"
+```

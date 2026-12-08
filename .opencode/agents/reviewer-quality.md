@@ -24,3 +24,12 @@ Check and report:
 - dead code, unlinked TODOs, secrets, hand-edited generated files
 
 Output a short list: severity, file:line, why. Do not modify files or push.
+
+## Reading issues and pull requests
+
+Use `scripts/forgejo.sh <api-path>` from your clone. It resolves your token from the clone's git identity.
+
+```sh
+scripts/forgejo.sh "/repos/logistics/logistics-tms/issues?assignee=$(git config user.name)&state=open"
+scripts/forgejo.sh "/repos/logistics/logistics-tms/pulls?state=open"
+```
