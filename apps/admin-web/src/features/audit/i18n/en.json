@@ -1,0 +1,31 @@
+{
+  "audit": {
+    "nav": "Audit logs",
+    "title": "Audit logs",
+    "subtitle": "Platform audit trail for privileged operations",
+    "noPermission": "You need the platform:admin permission to view audit logs.",
+    "filterAction": "Action",
+    "filterEntity": "Entity",
+    "filterEntityId": "Entity ID",
+    "filterActor": "Actor user ID",
+    "apply": "Search",
+    "reset": "Reset",
+    "time": "Time",
+    "action": "Action",
+    "entity": "Entity",
+    "entityId": "Entity ID",
+    "actor": "Actor",
+    "data": "Event data",
+    "page": "Page {{page}}",
+    "pageSize": "Page size",
+    "previous": "Previous",
+    "next": "Next",
+    "errors": {
+      "actorInvalid": "Actor user ID must be a UUID."
+    },
+    "expand": "Expand event data",
+    "collapse": "Collapse event data",
+    "empty": "No audit entries",
+    "emptyHint": "Adjust the filters or try again later."
+  }
+}

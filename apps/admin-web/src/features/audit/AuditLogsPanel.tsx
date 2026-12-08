@@ -1,0 +1,267 @@
+import { Fragment, useState } from "react";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
+import {
+  Box,
+  Button,
+  Card,
+  Collapse,
+  IconButton,
+  LinearProgress,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { EmptyState } from "@logistics/ui-kit";
+import { useAuth } from "../../auth.tsx";
+import { ErrorBlock } from "../../components.tsx";
+import {
+  buildAuditQuery,
+  emptyAuditFilters,
+  formatAuditTime,
+  hasNextAuditPage,
+  normalizeAuditFilters,
+  prettyJson,
+  validateAuditFilters,
+  type AuditFilterError,
+  type AuditFilters,
+} from "./audit.ts";
+
+const PAGE_SIZES = [25, 50, 100];
+
+export default function AuditLogsPanel() {
+  const { t, i18n } = useTranslation();
+  const { api } = useAuth();
+  const [draft, setDraft] = useState<AuditFilters>(emptyAuditFilters);
+  const [filters, setFilters] = useState<AuditFilters>(emptyAuditFilters);
+  const [filterError, setFilterError] = useState<AuditFilterError | null>(null);
+  const [limit, setLimit] = useState(50);
+  const [offset, setOffset] = useState(0);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const logs = useQuery({
+    queryKey: ["audit", "logs", filters, limit, offset],
+    queryFn: () => api.platform.listAuditLogs(buildAuditQuery(filters, limit, offset)),
+    placeholderData: keepPreviousData,
+  });
+
+  const items = logs.data?.items ?? [];
+  const hasNext = hasNextAuditPage(items.length, limit);
+
+  function apply(): void {
+    const error = validateAuditFilters(draft);
+    setFilterError(error);
+    if (error) return;
+    setFilters(normalizeAuditFilters(draft));
+    setOffset(0);
+    setExpanded(new Set());
+  }
+
+  function reset(): void {
+    setDraft(emptyAuditFilters());
+    setFilters(emptyAuditFilters());
+    setFilterError(null);
+    setOffset(0);
+    setExpanded(new Set());
+  }
+
+  function toggle(id: string): void {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  return (
+    <Stack spacing={2}>
+      <Card sx={{ p: 2 }}>
+        <Stack
+          component="form"
+          spacing={1.5}
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+        >
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+            <TextField
+              size="small"
+              label={t("audit.filterAction")}
+              value={draft.action}
+              onChange={(event) => setDraft((current) => ({ ...current, action: event.target.value }))}
+              slotProps={{ htmlInput: { maxLength: 100 } }}
+              sx={{ minWidth: 180 }}
+            />
+            <TextField
+              size="small"
+              label={t("audit.filterEntity")}
+              value={draft.entity}
+              onChange={(event) => setDraft((current) => ({ ...current, entity: event.target.value }))}
+              slotProps={{ htmlInput: { maxLength: 100 } }}
+              sx={{ minWidth: 160 }}
+            />
+            <TextField
+              size="small"
+              label={t("audit.filterEntityId")}
+              value={draft.entityId}
+              onChange={(event) => setDraft((current) => ({ ...current, entityId: event.target.value }))}
+              slotProps={{ htmlInput: { maxLength: 200 } }}
+              sx={{ minWidth: 260 }}
+            />
+            <TextField
+              size="small"
+              label={t("audit.filterActor")}
+              value={draft.actorUserId}
+              onChange={(event) => {
+                setDraft((current) => ({ ...current, actorUserId: event.target.value }));
+                setFilterError(null);
+              }}
+              error={filterError === "actorInvalid"}
+              helperText={
+                filterError === "actorInvalid" ? t("audit.errors.actorInvalid") : undefined
+              }
+              sx={{ minWidth: 300 }}
+            />
+          </Stack>
+          <Stack direction="row" spacing={1}>
+            <Button type="submit" variant="contained">
+              {t("audit.apply")}
+            </Button>
+            <Button onClick={reset}>{t("audit.reset")}</Button>
+          </Stack>
+        </Stack>
+      </Card>
+
+      {logs.isError ? <ErrorBlock error={logs.error} /> : null}
+
+      <Card>
+        {logs.isFetching ? <LinearProgress /> : null}
+        {!logs.isLoading && items.length === 0 ? (
+          <EmptyState title={t("audit.empty")} description={t("audit.emptyHint")} />
+        ) : (
+          <TableContainer sx={{ maxHeight: 620 }}>
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t("audit.time")}</TableCell>
+                  <TableCell>{t("audit.action")}</TableCell>
+                  <TableCell>{t("audit.entity")}</TableCell>
+                  <TableCell>{t("audit.entityId")}</TableCell>
+                  <TableCell>{t("audit.actor")}</TableCell>
+                  <TableCell padding="checkbox">{t("audit.data")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {items.map((entry) => {
+                  const isExpanded = expanded.has(entry.id);
+                  return (
+                    <Fragment key={entry.id}>
+                      <TableRow hover onClick={() => toggle(entry.id)} sx={{ cursor: "pointer" }}>
+                        <TableCell>{formatAuditTime(entry.createdAt, i18n.language)}</TableCell>
+                        <TableCell>{entry.action}</TableCell>
+                        <TableCell>{entry.entity}</TableCell>
+                        <TableCell sx={{ fontFamily: "monospace" }}>{entry.entityId ?? "-"}</TableCell>
+                        <TableCell sx={{ fontFamily: "monospace" }}>{entry.actorUserId ?? "-"}</TableCell>
+                        <TableCell padding="checkbox">
+                          <IconButton
+                            size="small"
+                            aria-label={isExpanded ? t("audit.collapse") : t("audit.expand")}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              toggle(entry.id);
+                            }}
+                          >
+                            {isExpanded ? (
+                              <KeyboardArrowDownIcon fontSize="small" />
+                            ) : (
+                              <KeyboardArrowRightIcon fontSize="small" />
+                            )}
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell colSpan={6} sx={{ py: 0, borderBottom: isExpanded ? undefined : 0 }}>
+                          <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                            <Box sx={{ py: 2 }}>
+                              <Box
+                                component="pre"
+                                sx={{
+                                  m: 0,
+                                  p: 1.5,
+                                  maxHeight: 320,
+                                  overflow: "auto",
+                                  bgcolor: "action.hover",
+                                  borderRadius: 1,
+                                  fontSize: 12,
+                                }}
+                              >
+                                {prettyJson(entry.data)}
+                              </Box>
+                            </Box>
+                          </Collapse>
+                        </TableCell>
+                      </TableRow>
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Card>
+
+      <Stack direction="row" spacing={2} justifyContent="flex-end" alignItems="center" flexWrap="wrap">
+        <Typography variant="body2" color="text.secondary">
+          {t("audit.page", { page: Math.floor(offset / limit) + 1 })}
+        </Typography>
+        <TextField
+          select
+          size="small"
+          label={t("audit.pageSize")}
+          value={limit}
+          onChange={(event) => {
+            setLimit(Number(event.target.value));
+            setOffset(0);
+            setExpanded(new Set());
+          }}
+          sx={{ width: 130 }}
+        >
+          {PAGE_SIZES.map((size) => (
+            <MenuItem key={size} value={size}>
+              {size}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Button
+          disabled={offset === 0 || logs.isFetching}
+          onClick={() => {
+            setOffset(Math.max(0, offset - limit));
+            setExpanded(new Set());
+          }}
+        >
+          {t("audit.previous")}
+        </Button>
+        <Button
+          disabled={!hasNext || logs.isFetching}
+          onClick={() => {
+            setOffset(offset + limit);
+            setExpanded(new Set());
+          }}
+        >
+          {t("audit.next")}
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}
