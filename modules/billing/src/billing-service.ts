@@ -24,6 +24,12 @@ function mapCharge(row: ChargeRow): Charge {
     waybillNo: row.waybill_no,
     description: row.description,
     amount: { amount: row.amount, currency: row.currency },
+    rateCardId: null,
+    rateRuleId: null,
+    basis: null,
+    billableQuantity: null,
+    unitPrice: null,
+    minimumApplied: null,
     createdAt: iso(row.created_at),
   };
 }

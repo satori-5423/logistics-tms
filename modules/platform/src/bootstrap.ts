@@ -8,6 +8,7 @@ import { OutboxEventBus } from "./outbox.ts";
 const MODULES_ROOT = fileURLToPath(new URL("../../../modules/", import.meta.url));
 
 const REQUIRED_PORTS = [
+  "orders",
   "stock",
   "outbound",
   "transport",
