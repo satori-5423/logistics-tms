@@ -27,6 +27,7 @@ import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
+import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
 import OrdersGrid from "../features/orders/OrdersGrid.tsx";
 import {
   clampPage,
@@ -82,6 +83,7 @@ export default function OrdersPage() {
   const [batchResult, setBatchResult] = useState<BatchSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
@@ -155,6 +157,7 @@ export default function OrdersPage() {
     },
     onSuccess: async (_result, variables) => {
       setActionError(null);
+      setCancelTarget(null);
       setNotice(ACTION_NOTICE_KEYS[variables.action]);
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
@@ -339,7 +342,7 @@ export default function OrdersPage() {
       </Stack>
 
       {orders.isError ? <ApiErrorAlert error={orders.error} /> : null}
-      {actionError ? <ApiErrorAlert error={actionError} /> : null}
+      {actionError && !cancelTarget ? <ApiErrorAlert error={actionError} /> : null}
       {batchResult ? (
         <Alert
           severity={batchResult.failed > 0 ? "warning" : "success"}
@@ -383,6 +386,11 @@ export default function OrdersPage() {
           onOpen={openOrder}
           onAction={(kind, order) => {
             setActionError(null);
+            if (kind === "cancel") {
+              action.reset();
+              setCancelTarget({ id: order.id, reference: order.reference });
+              return;
+            }
             action.mutate({ action: kind, id: order.id });
           }}
         />
@@ -500,6 +508,19 @@ export default function OrdersPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <CancelOrderDialog
+        target={cancelTarget}
+        pending={action.isPending}
+        error={cancelTarget && actionError ? actionError : undefined}
+        onClose={() => {
+          setCancelTarget(null);
+          setActionError(null);
+        }}
+        onConfirm={() => {
+          if (cancelTarget) action.mutate({ action: "cancel", id: cancelTarget.id });
+        }}
+      />
 
       <Snackbar
         open={notice !== null}
