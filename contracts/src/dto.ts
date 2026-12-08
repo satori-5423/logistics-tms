@@ -297,6 +297,75 @@ export type PublicTracking = z.infer<typeof PublicTrackingSchema>;
 
 /* -------------------------------------------------------------------- billing */
 
+export const CarrierCostSchema = z.object({
+  id: IdSchema,
+  orderId: OrderIdSchema,
+  waybillNo: z.string().nullable(),
+  carrierId: IdSchema.nullable(),
+  carrierName: z.string().nullable(),
+  customerId: CustomerIdSchema,
+  originCity: z.string().nullable(),
+  destinationCity: z.string().nullable(),
+  amount: MoneySchema,
+  incurredOn: DateOnlySchema,
+  description: z.string().nullable(),
+  createdAt: TimestampSchema,
+});
+export type CarrierCost = z.infer<typeof CarrierCostSchema>;
+
+export const CreateCarrierCostInputSchema = z
+  .object({
+    orderId: OrderIdSchema.optional(),
+    waybillNo: z.string().min(1).max(64).optional(),
+    carrierId: IdSchema.nullable().optional(),
+    carrierName: z.string().max(200).nullable().optional(),
+    amount: MoneySchema,
+    incurredOn: DateOnlySchema,
+    description: z.string().max(2000).nullable().optional(),
+  })
+  .refine((value) => value.orderId !== undefined || value.waybillNo !== undefined, {
+    message: "orderId or waybillNo is required",
+    path: ["waybillNo"],
+  });
+export type CreateCarrierCostInput = z.infer<typeof CreateCarrierCostInputSchema>;
+
+export const MarginQuerySchema = z.object({
+  periodStart: DateOnlySchema,
+  periodEnd: DateOnlySchema,
+  customerId: CustomerIdSchema.optional(),
+  originCity: z.string().max(120).optional(),
+  destinationCity: z.string().max(120).optional(),
+  currency: z.string().length(3).optional(),
+});
+export type MarginQuery = z.infer<typeof MarginQuerySchema>;
+
+export const MarginRowSchema = z.object({
+  customerId: CustomerIdSchema,
+  originCity: z.string().nullable(),
+  destinationCity: z.string().nullable(),
+  currency: z.string().length(3),
+  revenue: MoneySchema,
+  cost: MoneySchema,
+  margin: MoneySchema,
+  marginRate: z.number().nullable(),
+  chargeCount: z.number().int().nonnegative(),
+});
+export type MarginRow = z.infer<typeof MarginRowSchema>;
+
+export const MarginReportSchema = z.object({
+  periodStart: DateOnlySchema,
+  periodEnd: DateOnlySchema,
+  currency: z.string().length(3),
+  rows: z.array(MarginRowSchema),
+  totals: z.object({
+    revenue: MoneySchema,
+    cost: MoneySchema,
+    margin: MoneySchema,
+    marginRate: z.number().nullable(),
+  }),
+});
+export type MarginReport = z.infer<typeof MarginReportSchema>;
+
 export const RateBasisSchema = z.enum(["WEIGHT", "VOLUME", "PIECE", "FLAT"]);
 export type RateBasis = z.infer<typeof RateBasisSchema>;
 
@@ -472,6 +541,10 @@ export const ChargeSchema = z.object({
   billableQuantity: z.number().nonnegative().nullable(),
   unitPrice: MoneySchema.nullable(),
   minimumApplied: z.boolean().nullable(),
+  originCity: z.string().nullable(),
+  destinationCity: z.string().nullable(),
+  carrierId: IdSchema.nullable(),
+  carrierName: z.string().nullable(),
   createdAt: TimestampSchema,
 });
 export type Charge = z.infer<typeof ChargeSchema>;
