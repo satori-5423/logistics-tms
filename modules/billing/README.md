@@ -107,7 +107,7 @@ so event replays and statement generation never double count. The rebuild
 method recreates the model from `billing.charge` and `billing.carrier_cost`
 for backfills.
 
-`GET /api/v1/margin` groups by customer and route for a period and currency,
+`GET /api/v1/margins` groups by customer and route for a period and currency,
 returning revenue, cost, margin and `marginRate = margin / revenue` (null when
 revenue is zero).
 
@@ -134,8 +134,8 @@ revenue is zero).
 | GET | `/api/v1/invoices/:id/export` | `billing:read`, or the owning customer | Invoice CSV |
 | POST | `/api/v1/carrier-costs` | `billing:write` | Record a carrier cost line |
 | GET | `/api/v1/carrier-costs` | `billing:read` | List carrier costs |
-| GET | `/api/v1/margin` | `billing:read` | Revenue/cost/margin report |
-| POST | `/api/v1/margin/rebuild` | `billing:write` | Rebuild the margin read model |
+| GET | `/api/v1/margins` | `billing:read` | Revenue/cost/margin report |
+| POST | `/api/v1/margins/rebuild` | `billing:write` | Rebuild the margin read model |
 
 Staff see all charges, statements and invoices of the tenant. A customer account
 only sees records whose `customer_id` matches the account, which is why

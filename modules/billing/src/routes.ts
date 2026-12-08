@@ -371,7 +371,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   );
 
   app.get(
-    "/api/v1/margin",
+    "/api/v1/margins",
     { preHandler: [requirePermission("billing:read")] },
     async (request) => {
       const query = parseQuery(MarginQuerySchema, request.query);
@@ -380,7 +380,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   );
 
   app.post(
-    "/api/v1/margin/rebuild",
+    "/api/v1/margins/rebuild",
     { preHandler: [requirePermission("billing:write")] },
     async (request) => {
       const rebuilt = await margin.rebuild(tenantOf(request));

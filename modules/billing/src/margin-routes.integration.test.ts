@@ -159,7 +159,7 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
     await buildApp(staff);
     const charge = await insertCharge(3000);
 
-    const rebuild = await app.inject({ method: "POST", url: "/api/v1/margin/rebuild" });
+    const rebuild = await app.inject({ method: "POST", url: "/api/v1/margins/rebuild" });
     expect(rebuild.statusCode).toBe(200);
     expect((rebuild.json() as { rebuilt: number }).rebuilt).toBeGreaterThan(0);
 
@@ -191,7 +191,7 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
 
     const report = await app.inject({
       method: "GET",
-      url: "/api/v1/margin?periodStart=2026-03-01&periodEnd=2026-03-31",
+      url: "/api/v1/margins?periodStart=2026-03-01&periodEnd=2026-03-31",
     });
     expect(report.statusCode).toBe(200);
     const body = report.json() as {
@@ -207,11 +207,11 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
   it("filters the margin report by customer, route and currency", async () => {
     await buildApp(staff);
     await insertCharge(1000);
-    await app.inject({ method: "POST", url: "/api/v1/margin/rebuild" });
+    await app.inject({ method: "POST", url: "/api/v1/margins/rebuild" });
 
     const filtered = await app.inject({
       method: "GET",
-      url: `/api/v1/margin?periodStart=2026-03-01&periodEnd=2026-03-31&customerId=${customerId}&originCity=Shanghai&destinationCity=Beijing`,
+      url: `/api/v1/margins?periodStart=2026-03-01&periodEnd=2026-03-31&customerId=${customerId}&originCity=Shanghai&destinationCity=Beijing`,
     });
     expect(filtered.statusCode).toBe(200);
     const body = filtered.json() as { rows: unknown[]; totals: { revenue: { amount: number } } };
@@ -220,7 +220,7 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
 
     const usd = await app.inject({
       method: "GET",
-      url: "/api/v1/margin?periodStart=2026-03-01&periodEnd=2026-03-31&currency=USD",
+      url: "/api/v1/margins?periodStart=2026-03-01&periodEnd=2026-03-31&currency=USD",
     });
     expect(usd.statusCode).toBe(200);
     expect((usd.json() as { rows: unknown[] }).rows).toHaveLength(0);
@@ -228,13 +228,13 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
 
   it("rejects callers without billing permissions", async () => {
     await buildApp(noPermissions);
-    expect((await app.inject({ method: "GET", url: "/api/v1/margin?periodStart=2026-03-01&periodEnd=2026-03-31" })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/v1/margins?periodStart=2026-03-01&periodEnd=2026-03-31" })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: "/api/v1/carrier-costs" })).statusCode).toBe(403);
-    expect((await app.inject({ method: "POST", url: "/api/v1/margin/rebuild" })).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url: "/api/v1/margins/rebuild" })).statusCode).toBe(403);
 
     await app.close();
     await buildApp(readonly);
-    expect((await app.inject({ method: "GET", url: "/api/v1/margin?periodStart=2026-03-01&periodEnd=2026-03-31" })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/v1/margins?periodStart=2026-03-01&periodEnd=2026-03-31" })).statusCode).toBe(200);
     expect(
       (
         await app.inject({
@@ -272,7 +272,7 @@ describe.skipIf(!databaseReady)("billing carrier cost and margin routes", () => 
 
     const badPeriod = await app.inject({
       method: "GET",
-      url: "/api/v1/margin?periodStart=2026-04-01&periodEnd=2026-03-01",
+      url: "/api/v1/margins?periodStart=2026-04-01&periodEnd=2026-03-01",
     });
     expect(badPeriod.statusCode).toBe(400);
   });
