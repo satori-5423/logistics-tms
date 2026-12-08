@@ -9,7 +9,7 @@
     "binding": "Customer binding",
     "bound": "Linked to a customer record",
     "pending": "Pending staff approval",
-    "customerReference": "Customer reference",
-    "notLinked": "Not linked yet"
+    "customerCode": "Customer code",
+    "customerName": "Company"
   }
 }

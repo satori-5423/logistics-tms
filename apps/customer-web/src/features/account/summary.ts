@@ -5,7 +5,6 @@ export type CustomerBinding = "bound" | "pending";
 export interface AccountSummary {
   username: string;
   binding: CustomerBinding;
-  customerReference: string | null;
 }
 
 /**
@@ -18,6 +17,5 @@ export function accountSummary(
   return {
     username: principal.username,
     binding: principal.customerId ? "bound" : "pending",
-    customerReference: principal.customerId ?? null,
   };
 }
