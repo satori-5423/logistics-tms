@@ -48,6 +48,15 @@
     "podUploaded": "POD uploaded",
     "noPods": "No proof of delivery yet",
     "noPodsHint": "Upload a photo, signature or signed document after delivery.",
-    "download": "Download"
+    "download": "Download",
+    "routeMapTitle": "Route map",
+    "routeMapAria": "Waybill route map",
+    "routeMapEmpty": "No route coordinates",
+    "routeMapEmptyHint": "Tracking events do not include coordinates yet.",
+    "routeMapStart": "Start",
+    "routeMapEnd": "End",
+    "routeMapZoomIn": "Zoom in",
+    "routeMapZoomOut": "Zoom out",
+    "routeMapResetZoom": "Reset zoom"
   }
 }
