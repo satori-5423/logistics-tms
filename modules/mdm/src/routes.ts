@@ -10,10 +10,13 @@ import {
   type AddressFilters,
   CarrierContractListQuery,
   type CarrierContractFilters,
+  CarrierQualificationListQuery,
+  type CarrierQualificationFilters,
   CarrierRateListQuery,
   type CarrierRateFilters,
   CreateAddressInput,
   CreateCarrierContractInput,
+  CreateCarrierQualificationInput,
   CreateCarrierInput,
   CreateCarrierRateInput,
   CreateCustomerInput,
@@ -507,6 +510,77 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       await recordAudit(ctx, request, "carrier_contract.archive", "carrier_contract", id, {
         archivedAt: contract.archivedAt,
       });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/carrier-qualifications",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(CarrierQualificationListQuery, request.query);
+      const filters: CarrierQualificationFilters = {
+        ...(query.carrierId ? { carrierId: query.carrierId } : {}),
+        ...(query.active === undefined ? {} : { active: query.active === "true" }),
+      };
+      const items = await repository.listCarrierQualifications(tenantId, filters);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/carrier-qualifications",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateCarrierQualificationInput, request.body);
+      await ensureCarrierExists(repository, tenantId, input.carrierId);
+      assertValidityWindow(input.validFrom, input.validTo);
+      let qualification;
+      try {
+        qualification = await repository.createCarrierQualification(tenantId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "carrier qualification already exists");
+        }
+        throw error;
+      }
+      await recordAudit(
+        ctx,
+        request,
+        "carrier_qualification.create",
+        "carrier_qualification",
+        qualification.id,
+        {
+          carrierId: qualification.carrierId,
+          type: qualification.type,
+          referenceNo: qualification.referenceNo,
+          validFrom: qualification.validFrom,
+          validTo: qualification.validTo,
+        },
+      );
+      reply.code(201);
+      return qualification;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/carrier-qualifications/:id/archive",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const qualification = await repository.archiveCarrierQualification(tenantId, id);
+      if (!qualification) throw new AppError("NOT_FOUND", "carrier qualification not found");
+      await recordAudit(
+        ctx,
+        request,
+        "carrier_qualification.archive",
+        "carrier_qualification",
+        id,
+        { archivedAt: qualification.archivedAt },
+      );
       return { ok: true };
     },
   );

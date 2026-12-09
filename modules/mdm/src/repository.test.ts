@@ -3,6 +3,7 @@ import {
   mapAddress,
   mapCarrier,
   mapCarrierContract,
+  mapCarrierQualification,
   mapCarrierRate,
   mapCustomer,
   mapDriver,
@@ -214,6 +215,34 @@ describe("mdm row mapping", () => {
       factor: 12,
       barcode: null,
       isDefault: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps carrier qualification rows including archive state", () => {
+    expect(
+      mapCarrierQualification({
+        id: "q1",
+        carrier_id: "car1",
+        carrier_name: "Fast",
+        type: "INSURANCE",
+        reference_no: "POL-2026-001",
+        valid_from: "2026-01-01",
+        valid_to: "2026-12-31",
+        notes: null,
+        archived_at: null,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "q1",
+      carrierId: "car1",
+      carrierName: "Fast",
+      type: "INSURANCE",
+      referenceNo: "POL-2026-001",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+      notes: null,
+      archivedAt: null,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

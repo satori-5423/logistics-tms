@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   AddressListQuery,
   CarrierContractListQuery,
+  CarrierQualificationListQuery,
   CarrierRateListQuery,
   CreateAddressInput,
   CreateCarrierContractInput,
+  CreateCarrierQualificationInput,
   CreateCarrierRateInput,
   CreateDriverInput,
   CreateItemPackageInput,
@@ -313,5 +315,64 @@ describe("item package schemas", () => {
     expect(CreateItemPackageInput.safeParse({ unit: " ", factor: 1 }).success).toBe(false);
     expect(UpdateItemPackageInput.safeParse({}).success).toBe(false);
     expect(UpdateItemPackageInput.safeParse({ itemId: "x" }).success).toBe(false);
+  });
+});
+
+describe("carrier qualification schemas", () => {
+  const carrierId = "11111111-1111-4111-8111-111111111111";
+
+  it("accepts qualification creation and filters", () => {
+    expect(
+      CreateCarrierQualificationInput.parse({
+        carrierId,
+        type: "INSURANCE",
+        referenceNo: "POL-2026-001",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+        notes: "cargo insurance",
+      }),
+    ).toEqual({
+      carrierId,
+      type: "INSURANCE",
+      referenceNo: "POL-2026-001",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+      notes: "cargo insurance",
+    });
+    expect(CarrierQualificationListQuery.parse({ active: "true", carrierId })).toEqual({
+      active: "true",
+      carrierId,
+    });
+  });
+
+  it("rejects invalid qualification payloads", () => {
+    expect(
+      CreateCarrierQualificationInput.safeParse({
+        carrierId,
+        type: "PERMIT",
+        referenceNo: "REF-1",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierQualificationInput.safeParse({
+        carrierId,
+        type: "LICENSE",
+        referenceNo: " ",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierQualificationInput.safeParse({
+        carrierId,
+        type: "LICENSE",
+        referenceNo: "REF-1",
+        validFrom: "2026-13-01",
+        validTo: "2026-12-31",
+      }).success,
+    ).toBe(false);
+    expect(CarrierQualificationListQuery.safeParse({ active: "all" }).success).toBe(false);
   });
 });

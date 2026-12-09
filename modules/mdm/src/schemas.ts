@@ -434,3 +434,48 @@ export const UpdateItemPackageInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateItemPackageInput = z.infer<typeof UpdateItemPackageInput>;
+
+/* -------------------------------------------------- carrier qualifications */
+
+export const CarrierQualificationTypeSchema = z.enum(["LICENSE", "INSURANCE", "CERTIFICATE"]);
+export type CarrierQualificationType = z.infer<typeof CarrierQualificationTypeSchema>;
+
+export const CarrierQualificationSchema = z.object({
+  id: z.string().uuid(),
+  carrierId: z.string().uuid(),
+  carrierName: z.string(),
+  type: CarrierQualificationTypeSchema,
+  referenceNo: z.string(),
+  validFrom: DateOnlySchema,
+  validTo: DateOnlySchema,
+  notes: z.string().nullable(),
+  archivedAt: TimestampSchema.nullable(),
+  createdAt: TimestampSchema,
+});
+
+export type CarrierQualification = z.infer<typeof CarrierQualificationSchema>;
+
+export const CarrierQualificationListQuery = z.object({
+  carrierId: z.string().uuid().optional(),
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export type CarrierQualificationListQuery = z.infer<typeof CarrierQualificationListQuery>;
+
+export interface CarrierQualificationFilters {
+  carrierId?: string;
+  active?: boolean;
+}
+
+export const CreateCarrierQualificationInput = z
+  .object({
+    carrierId: z.string().uuid(),
+    type: CarrierQualificationTypeSchema,
+    referenceNo: z.string().trim().min(1).max(64),
+    validFrom: CalendarDateSchema,
+    validTo: CalendarDateSchema,
+    notes: z.string().max(2000).nullable().optional(),
+  })
+  .strict();
+
+export type CreateCarrierQualificationInput = z.infer<typeof CreateCarrierQualificationInput>;
