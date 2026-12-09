@@ -60,3 +60,28 @@ export const UpdateClaimInputSchema = z
   })
   .strict();
 export type UpdateClaimInput = z.infer<typeof UpdateClaimInputSchema>;
+
+/* ---------------------------------------------------------------- geofence */
+
+export const CreateGeofenceInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    radiusM: z.number().positive().max(1_000_000),
+  })
+  .strict();
+export type CreateGeofenceInput = z.infer<typeof CreateGeofenceInputSchema>;
+
+export const CheckGeofencesInputSchema = z
+  .object({
+    waybillNo: z.string().trim().min(1).max(64),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    occurredAt: TimestampSchema.optional(),
+  })
+  .strict();
+export type CheckGeofencesInput = z.infer<typeof CheckGeofencesInputSchema>;
+
+export const GeofenceDirectionSchema = z.enum(["IN", "OUT"]);
+export type GeofenceDirection = z.infer<typeof GeofenceDirectionSchema>;

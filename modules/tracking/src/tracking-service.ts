@@ -2,7 +2,17 @@ import { randomUUID } from "node:crypto";
 import type { Db, EventBus, TrackingEvent, TrackingPort, TransportPort } from "@logistics/contracts";
 import { AppError, EventPayloads } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
-import type { ClaimStatus, ExceptionAction, ExceptionStatus, PodKind, UpdateClaimInput } from "./schemas.ts";
+import type {
+  CheckGeofencesInput,
+  ClaimStatus,
+  CreateGeofenceInput,
+  ExceptionAction,
+  ExceptionStatus,
+  GeofenceDirection,
+  PodKind,
+  UpdateClaimInput,
+} from "./schemas.ts";
+import { distanceMeters } from "./geo.ts";
 
 interface TrackingRow {
   id: string;
@@ -25,6 +35,20 @@ interface PodRow {
   captured_at: Date | string | null;
   uploaded_by: string | null;
   created_at: Date | string;
+}
+
+interface GeofenceRow {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  created_at: Date | string;
+}
+
+interface GeofenceEventRow {
+  geofence_id: string;
+  direction: string;
 }
 
 interface ExceptionRow {
@@ -97,6 +121,40 @@ export function mapPod(row: PodRow): PodRecord {
     uploadedBy: row.uploaded_by,
     createdAt: iso(row.created_at),
   };
+}
+
+export interface GeofenceRecord {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radiusM: number;
+  createdAt: string;
+}
+
+export function mapGeofence(row: GeofenceRow): GeofenceRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    radiusM: row.radius_m,
+    createdAt: iso(row.created_at),
+  };
+}
+
+export interface GeofenceMatch {
+  geofenceId: string;
+  name: string;
+  inside: boolean;
+  /** Transition triggered by this check, null when the state did not change. */
+  direction: GeofenceDirection | null;
+}
+
+export interface GeofenceCheckResult {
+  waybillNo: string;
+  occurredAt: string;
+  fences: GeofenceMatch[];
 }
 
 export interface PodPolicy {
@@ -272,6 +330,91 @@ export class TrackingService implements TrackingPort {
       [tenantId, waybillNo],
     );
     return rows.map(mapTrackingEvent);
+  }
+
+  /* --------------------------------------------------------------- geofence */
+
+  async createGeofence(tenantId: string, input: CreateGeofenceInput): Promise<GeofenceRecord> {
+    const { rows } = await this.db.query<GeofenceRow>(
+      `insert into tracking.geofence (id, tenant_id, name, latitude, longitude, radius_m)
+       values ($1, $2, $3, $4, $5, $6)
+       returning *`,
+      [randomUUID(), tenantId, input.name, input.latitude, input.longitude, input.radiusM],
+    );
+    return mapGeofence(rows[0]!);
+  }
+
+  async listGeofences(tenantId: string): Promise<GeofenceRecord[]> {
+    const { rows } = await this.db.query<GeofenceRow>(
+      `select * from tracking.geofence
+        where tenant_id = $1
+        order by created_at desc`,
+      [tenantId],
+    );
+    return rows.map(mapGeofence);
+  }
+
+  async deleteGeofence(tenantId: string, geofenceId: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from tracking.geofence where tenant_id = $1 and id = $2`,
+      [tenantId, geofenceId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Evaluates every fence of the tenant for a waybill position and records an
+   * IN/OUT event only when the state differs from the last recorded one. A
+   * waybill with no history counts as outside, so the first detection inside a
+   * fence opens with IN.
+   */
+  async checkGeofences(tenantId: string, input: CheckGeofencesInput): Promise<GeofenceCheckResult> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, input.waybillNo);
+    if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+
+    const occurredAt = input.occurredAt ?? new Date().toISOString();
+    const point = { latitude: input.latitude, longitude: input.longitude };
+
+    return withTransaction(this.db, async (client) => {
+      const fences = await client.query<GeofenceRow>(
+        `select * from tracking.geofence
+          where tenant_id = $1
+          order by created_at asc`,
+        [tenantId],
+      );
+      const states = await client.query<GeofenceEventRow>(
+        `select distinct on (geofence_id) geofence_id, direction
+           from tracking.geofence_event
+          where tenant_id = $1 and waybill_no = $2 and occurred_at <= $3
+          order by geofence_id, occurred_at desc, created_at desc`,
+        [tenantId, input.waybillNo, occurredAt],
+      );
+      const previousInside = new Map<string, boolean>(
+        states.rows.map((row) => [row.geofence_id, row.direction === "IN"]),
+      );
+
+      const matches: GeofenceMatch[] = [];
+      for (const fence of fences.rows) {
+        const inside =
+          distanceMeters(point, { latitude: fence.latitude, longitude: fence.longitude }) <= fence.radius_m;
+        const previous = previousInside.get(fence.id);
+        let direction: GeofenceDirection | null = null;
+        if (inside && previous !== true) direction = "IN";
+        else if (!inside && previous === true) direction = "OUT";
+
+        if (direction) {
+          await client.query(
+            `insert into tracking.geofence_event
+               (id, tenant_id, geofence_id, waybill_no, direction, occurred_at)
+             values ($1, $2, $3, $4, $5, $6)`,
+            [randomUUID(), tenantId, fence.id, input.waybillNo, direction, occurredAt],
+          );
+        }
+        matches.push({ geofenceId: fence.id, name: fence.name, inside, direction });
+      }
+
+      return { waybillNo: input.waybillNo, occurredAt, fences: matches };
+    });
   }
 
   /* -------------------------------------------------------------------- POD */
