@@ -16,6 +16,24 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Themes and design tokens
+
+- `designTokens[themeMode]` exposes colors, spacing, radii and typography for `light` and `dark`.
+- `spacingTokens` (`unit`, `xs`..`xxl`) and `radiusTokens` (`sm`, `md`, `lg`) are shared scales; `createAppTheme`
+  feeds the unit into MUI spacing and the medium radius into `theme.shape.borderRadius`.
+- `createAppTheme("light" | "dark")` returns a complete MUI theme. The existing `theme` export stays as the light theme
+  for backwards compatibility; apps can adopt `createAppTheme` when they add a theme switch.
+- Both palettes are covered by contrast tests for semantic colors and primary/secondary text on their surfaces.
+
+```tsx
+import { ThemeProvider } from "@mui/material";
+import { createAppTheme } from "@logistics/ui-kit";
+
+<ThemeProvider theme={createAppTheme("dark")}>{children}</ThemeProvider>;
+```
+
+The apps still render the light theme in this pass; a user-facing switch is a separate task.
+
 ## Dashboard helper
 
 `summarizeDashboard` derives the dashboard KPI values from the existing list endpoints (`orders`, `waybills`, `stock`,

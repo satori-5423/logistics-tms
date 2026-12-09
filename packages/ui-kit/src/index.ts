@@ -1,4 +1,11 @@
-export { theme } from "./theme.ts";
+export {
+  theme,
+  createAppTheme,
+  designTokens,
+  spacingTokens,
+  radiusTokens,
+} from "./theme.ts";
+export type { DesignTokens, ThemeColors, ThemeMode } from "./theme.ts";
 export { default as AppShell } from "./AppShell.tsx";
 export type { NavItem, AppShellProps } from "./AppShell.tsx";
 export { default as Page } from "./Page.tsx";
