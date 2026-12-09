@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  AddressListQuery,
   CarrierContractListQuery,
   CarrierRateListQuery,
+  CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierRateInput,
+  UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
@@ -164,5 +167,46 @@ describe("carrier contract schemas", () => {
       }).success,
     ).toBe(false);
     expect(CarrierContractListQuery.safeParse({ active: "all" }).success).toBe(false);
+  });
+});
+
+describe("address schemas", () => {
+  const ownerId = "11111111-1111-4111-8111-111111111111";
+  const baseAddress = {
+    ownerType: "customer" as const,
+    ownerId,
+    label: "HQ",
+    line1: "1 Road",
+    city: "Shanghai",
+    country: "CN",
+  };
+
+  it("accepts address creation and partial updates", () => {
+    expect(
+      CreateAddressInput.parse({
+        ...baseAddress,
+        latitude: 31.2304,
+        longitude: 121.4737,
+      }),
+    ).toMatchObject({ ...baseAddress, latitude: 31.2304, longitude: 121.4737 });
+    expect(UpdateAddressInput.parse({ line2: null, latitude: null })).toEqual({
+      line2: null,
+      latitude: null,
+    });
+    expect(AddressListQuery.parse({ ownerType: "warehouse", ownerId })).toEqual({
+      ownerType: "warehouse",
+      ownerId,
+    });
+  });
+
+  it("rejects invalid address payloads", () => {
+    expect(
+      CreateAddressInput.safeParse({ ...baseAddress, ownerType: "carrier" }).success,
+    ).toBe(false);
+    expect(CreateAddressInput.safeParse({ ...baseAddress, latitude: 91 }).success).toBe(false);
+    expect(CreateAddressInput.safeParse({ ...baseAddress, longitude: -181 }).success).toBe(false);
+    expect(UpdateAddressInput.safeParse({}).success).toBe(false);
+    expect(UpdateAddressInput.safeParse({ ownerType: "customer" }).success).toBe(false);
+    expect(AddressListQuery.safeParse({ ownerType: "carrier" }).success).toBe(false);
   });
 });

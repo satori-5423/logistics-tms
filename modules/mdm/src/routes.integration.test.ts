@@ -91,6 +91,7 @@ describeWithDb("mdm update and archive routes", () => {
     await app.close();
     for (const cleanupTenant of [tenantId, otherTenantId]) {
       for (const table of [
+        "address",
         "carrier_contract",
         "carrier_rate",
         "customer",
@@ -208,6 +209,45 @@ describeWithDb("mdm update and archive routes", () => {
         overrides.validTo ?? "2026-12-31",
         overrides.notes === undefined ? null : overrides.notes,
         overrides.archivedAt ?? null,
+      ],
+    );
+    return id;
+  }
+
+  async function seedAddress(
+    ownerType: "customer" | "warehouse",
+    ownerId: string,
+    overrides: {
+      tenant?: string;
+      label?: string;
+      line1?: string;
+      line2?: string | null;
+      city?: string;
+      postalCode?: string | null;
+      country?: string;
+      latitude?: number | null;
+      longitude?: number | null;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.address
+         (id, tenant_id, owner_type, owner_id, label, line1, line2, city, postal_code,
+          country, latitude, longitude)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        id,
+        overrides.tenant ?? tenantId,
+        ownerType,
+        ownerId,
+        overrides.label ?? "HQ",
+        overrides.line1 ?? "1 Road",
+        overrides.line2 === undefined ? null : overrides.line2,
+        overrides.city ?? "Shanghai",
+        overrides.postalCode === undefined ? null : overrides.postalCode,
+        overrides.country ?? "CN",
+        overrides.latitude === undefined ? null : overrides.latitude,
+        overrides.longitude === undefined ? null : overrides.longitude,
       ],
     );
     return id;
@@ -740,5 +780,203 @@ describeWithDb("mdm update and archive routes", () => {
       [otherContract],
     );
     expect(other.rows[0]["archived_at"]).toBeNull();
+  });
+
+  it("creates an address and records an audit entry", async () => {
+    const customerId = await seedCustomer();
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: {
+        ownerType: "customer",
+        ownerId: customerId,
+        label: "HQ",
+        line1: "1 Road",
+        line2: "Floor 3",
+        city: "Shanghai",
+        postalCode: "200000",
+        country: "CN",
+        latitude: 31.2304,
+        longitude: 121.4737,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      ownerType: "customer",
+      ownerId: customerId,
+      label: "HQ",
+      line1: "1 Road",
+      line2: "Floor 3",
+      city: "Shanghai",
+      postalCode: "200000",
+      country: "CN",
+      latitude: 31.2304,
+      longitude: 121.4737,
+    });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "address.create",
+      entity: "address",
+      entityId: response.json().id,
+    });
+  });
+
+  it("lists addresses with owner filters", async () => {
+    const customerId = await seedCustomer();
+    const warehouseId = await seedWarehouse();
+    const hq = await seedAddress("customer", customerId, { label: "HQ" });
+    const shipping = await seedAddress("customer", customerId, { label: "Shipping" });
+    const warehouse = await seedAddress("warehouse", warehouseId, { label: "Main" });
+
+    const all = await app.inject({ method: "GET", url: "/api/v1/mdm/addresses" });
+    expect(all.statusCode).toBe(200);
+    expect(all.json().items).toHaveLength(3);
+
+    const customers = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/addresses?ownerType=customer",
+    });
+    expect(customers.statusCode).toBe(200);
+    expect(customers.json().items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([hq, shipping]),
+    );
+
+    const byOwner = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/addresses?ownerId=${warehouseId}`,
+    });
+    expect(byOwner.statusCode).toBe(200);
+    expect(byOwner.json().items).toHaveLength(1);
+    expect(byOwner.json().items[0]).toMatchObject({ id: warehouse, ownerType: "warehouse" });
+  });
+
+  it("updates and deletes an address", async () => {
+    const customerId = await seedCustomer();
+    const addressId = await seedAddress("customer", customerId);
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/addresses/${addressId}`,
+      payload: {
+        label: "Office",
+        line2: "Floor 2",
+        city: "Suzhou",
+        latitude: 31.3,
+        longitude: 120.6,
+      },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toMatchObject({
+      id: addressId,
+      label: "Office",
+      line2: "Floor 2",
+      city: "Suzhou",
+      latitude: 31.3,
+      longitude: 120.6,
+    });
+
+    const clear = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/addresses/${addressId}`,
+      payload: { line2: null, latitude: null, longitude: null },
+    });
+    expect(clear.statusCode).toBe(200);
+    expect(clear.json()).toMatchObject({ line2: null, latitude: null, longitude: null });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/addresses/${addressId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(`select count(*)::int as total from mdm.address where id = $1`, [
+      addressId,
+    ]);
+    expect(stored.rows[0]["total"]).toBe(0);
+
+    const missing = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/addresses/${addressId}`,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(auditRecords.map((record) => record.action)).toEqual([
+      "address.update",
+      "address.update",
+      "address.delete",
+    ]);
+  });
+
+  it("rejects invalid address requests", async () => {
+    const customerId = await seedCustomer();
+    const warehouseId = await seedWarehouse();
+    const existing = await seedAddress("customer", customerId, { label: "HQ" });
+    const base = {
+      ownerType: "customer",
+      ownerId: customerId,
+      label: "New",
+      line1: "2 Road",
+      city: "Shanghai",
+      country: "CN",
+    };
+
+    const unknownOwner = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: { ...base, ownerId: randomUUID() },
+    });
+    expect(unknownOwner.statusCode).toBe(404);
+
+    const badLatitude = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: { ...base, latitude: 91 },
+    });
+    expect(badLatitude.statusCode).toBe(400);
+
+    const badLongitude = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: { ...base, longitude: -181 },
+    });
+    expect(badLongitude.statusCode).toBe(400);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: { ...base, label: "HQ" },
+    });
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json()).toMatchObject({ error: { code: "CONFLICT" } });
+
+    const sameLabelOtherOwner = await app.inject({
+      method: "POST",
+      url: "/api/v1/mdm/addresses",
+      payload: { ...base, ownerType: "warehouse", ownerId: warehouseId, label: "HQ" },
+    });
+    expect(sameLabelOtherOwner.statusCode).toBe(201);
+
+    const emptyPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/addresses/${existing}`,
+      payload: {},
+    });
+    expect(emptyPatch.statusCode).toBe(400);
+
+    const unknownAddress = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/addresses/${randomUUID()}`,
+      payload: { city: "Suzhou" },
+    });
+    expect(unknownAddress.statusCode).toBe(404);
+
+    const badId = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/mdm/addresses/not-a-uuid",
+      payload: { city: "Suzhou" },
+    });
+    expect(badId.statusCode).toBe(400);
   });
 });

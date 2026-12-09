@@ -6,16 +6,20 @@ import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts
 import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
 import { MdmRepository, mapCarrier, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
 import {
+  AddressListQuery,
+  type AddressFilters,
   CarrierContractListQuery,
   type CarrierContractFilters,
   CarrierRateListQuery,
   type CarrierRateFilters,
+  CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierInput,
   CreateCarrierRateInput,
   CreateCustomerInput,
   CreateItemInput,
   CreateWarehouseInput,
+  UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
@@ -82,6 +86,23 @@ async function ensureCarrierExists(
 ): Promise<void> {
   const carrier = await repository.getCarrier(tenantId, carrierId);
   if (!carrier) throw new AppError("NOT_FOUND", "carrier not found");
+}
+
+async function ensureAddressOwner(
+  repository: MdmRepository,
+  tenantId: string,
+  ownerType: "customer" | "warehouse",
+  ownerId: string,
+): Promise<void> {
+  if (ownerType === "customer") {
+    if (!(await repository.getCustomer(tenantId, ownerId))) {
+      throw new AppError("NOT_FOUND", "customer not found");
+    }
+    return;
+  }
+  if (!(await repository.getWarehouse(tenantId, ownerId))) {
+    throw new AppError("NOT_FOUND", "warehouse not found");
+  }
 }
 
 export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -442,6 +463,84 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       await recordAudit(ctx, request, "carrier_contract.archive", "carrier_contract", id, {
         archivedAt: contract.archivedAt,
       });
+      return { ok: true };
+    },
+  );
+
+  app.get(
+    "/api/v1/mdm/addresses",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(AddressListQuery, request.query);
+      const filters: AddressFilters = {
+        ...(query.ownerType ? { ownerType: query.ownerType } : {}),
+        ...(query.ownerId ? { ownerId: query.ownerId } : {}),
+      };
+      const items = await repository.listAddresses(tenantId, filters);
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/addresses",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(CreateAddressInput, request.body);
+      await ensureAddressOwner(repository, tenantId, input.ownerType, input.ownerId);
+      let address;
+      try {
+        address = await repository.createAddress(tenantId, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "address label already exists for this owner");
+        }
+        throw error;
+      }
+      await recordAudit(ctx, request, "address.create", "address", address.id, {
+        ownerType: address.ownerType,
+        ownerId: address.ownerId,
+        label: address.label,
+      });
+      reply.code(201);
+      return address;
+    },
+  );
+
+  app.patch(
+    "/api/v1/mdm/addresses/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const input = parseBody(UpdateAddressInput, request.body);
+      let address;
+      try {
+        address = await repository.updateAddress(tenantId, id, input);
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "address label already exists for this owner");
+        }
+        throw error;
+      }
+      if (!address) throw new AppError("NOT_FOUND", "address not found");
+      await recordAudit(ctx, request, "address.update", "address", id, {
+        fields: Object.keys(input),
+      });
+      return address;
+    },
+  );
+
+  app.delete(
+    "/api/v1/mdm/addresses/:id",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const deleted = await repository.deleteAddress(tenantId, id);
+      if (!deleted) throw new AppError("NOT_FOUND", "address not found");
+      await recordAudit(ctx, request, "address.delete", "address", id, {});
       return { ok: true };
     },
   );

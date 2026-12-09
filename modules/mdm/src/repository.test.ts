@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mapAddress,
   mapCarrier,
   mapCarrierContract,
   mapCarrierRate,
@@ -110,6 +111,38 @@ describe("mdm row mapping", () => {
       validTo: "2026-12-31",
       notes: null,
       archivedAt: null,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps address rows including coordinates", () => {
+    expect(
+      mapAddress({
+        id: "a1",
+        owner_type: "customer",
+        owner_id: "c1",
+        label: "HQ",
+        line1: "1 Road",
+        line2: null,
+        city: "Shanghai",
+        postal_code: null,
+        country: "CN",
+        latitude: "31.230400",
+        longitude: "121.473700",
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "a1",
+      ownerType: "customer",
+      ownerId: "c1",
+      label: "HQ",
+      line1: "1 Road",
+      line2: null,
+      city: "Shanghai",
+      postalCode: null,
+      country: "CN",
+      latitude: 31.2304,
+      longitude: 121.4737,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

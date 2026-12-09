@@ -231,3 +231,70 @@ export const CreateCarrierContractInput = z
   .strict();
 
 export type CreateCarrierContractInput = z.infer<typeof CreateCarrierContractInput>;
+
+/* --------------------------------------------------------------- address book */
+
+export const AddressOwnerTypeSchema = z.enum(["customer", "warehouse"]);
+export type AddressOwnerType = z.infer<typeof AddressOwnerTypeSchema>;
+
+export const AddressSchema = z.object({
+  id: z.string().uuid(),
+  ownerType: AddressOwnerTypeSchema,
+  ownerId: z.string().uuid(),
+  label: z.string(),
+  line1: z.string(),
+  line2: z.string().nullable(),
+  city: z.string(),
+  postalCode: z.string().nullable(),
+  country: z.string(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  createdAt: TimestampSchema,
+});
+
+export type Address = z.infer<typeof AddressSchema>;
+
+export const AddressListQuery = z.object({
+  ownerType: AddressOwnerTypeSchema.optional(),
+  ownerId: z.string().uuid().optional(),
+});
+
+export type AddressListQuery = z.infer<typeof AddressListQuery>;
+
+export interface AddressFilters {
+  ownerType?: AddressOwnerType;
+  ownerId?: string;
+}
+
+export const CreateAddressInput = z
+  .object({
+    ownerType: AddressOwnerTypeSchema,
+    ownerId: z.string().uuid(),
+    label: z.string().trim().min(1).max(80),
+    line1: z.string().trim().min(1).max(200),
+    line2: z.string().trim().max(200).nullable().optional(),
+    city: z.string().trim().min(1).max(120),
+    postalCode: z.string().trim().max(20).nullable().optional(),
+    country: z.string().trim().min(1).max(80),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+  })
+  .strict();
+
+export type CreateAddressInput = z.infer<typeof CreateAddressInput>;
+
+export const UpdateAddressInput = z
+  .object({
+    label: z.string().trim().min(1).max(80).optional(),
+    line1: z.string().trim().min(1).max(200).optional(),
+    line2: z.string().trim().max(200).nullable().optional(),
+    city: z.string().trim().min(1).max(120).optional(),
+    postalCode: z.string().trim().max(20).nullable().optional(),
+    country: z.string().trim().min(1).max(80).optional(),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateAddressInput = z.infer<typeof UpdateAddressInput>;
