@@ -108,14 +108,17 @@ describeWithDb("tracking POD and exception workflow", () => {
     orderCustomers = new Map();
     seedWaybill(tenantId, waybillNo);
 
+    const storedFiles = new Map<string, { meta: FileObject; data: Uint8Array }>();
     saveFile = vi.fn(async (input: { filename: string; contentType: string; data: Uint8Array }) => {
-      return {
+      const meta = {
         id: randomUUID(),
         filename: input.filename,
         contentType: input.contentType,
         sizeBytes: input.data.byteLength,
         createdAt: new Date().toISOString(),
       } satisfies FileObject;
+      storedFiles.set(meta.id, { meta, data: input.data });
+      return meta;
     });
 
     const transport = {
@@ -152,7 +155,10 @@ describeWithDb("tracking POD and exception workflow", () => {
           getOrderCustomer: async (_tenant: string, orderId: string) => orderCustomers.get(orderId) ?? null,
           getShipmentMetrics: async () => null,
         },
-        files: { save: saveFile, get: async () => null },
+        files: {
+          save: saveFile,
+          get: async (_tenant: string, fileId: string) => storedFiles.get(fileId) ?? null,
+        },
       },
     } as unknown as ModuleContext;
 
@@ -354,15 +360,44 @@ describeWithDb("tracking POD and exception workflow", () => {
     );
   });
 
-  it("rejects a customer listing another customer's waybill", async () => {
+  it("hides another customer's waybill behind 404 on the list", async () => {
     const ownWaybill = waybills.get(waybillKey(tenantId, waybillNo))!;
     const otherWaybill = seedWaybill(tenantId, "WB-POD-2");
     expect(otherWaybill.customerId).not.toBe(ownWaybill.customerId);
     asCustomer(ownWaybill.customerId);
 
-    const response = await app.inject({ method: "GET", url: "/api/v1/tracking/WB-POD-2/pods" });
-    expect(response.statusCode).toBe(403);
-    expect(response.json().error.code).toBe("FORBIDDEN");
+    const foreign = await app.inject({ method: "GET", url: "/api/v1/tracking/WB-POD-2/pods" });
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.json().error.code).toBe("NOT_FOUND");
+
+    const missing = await app.inject({ method: "GET", url: "/api/v1/tracking/WB-MISSING/pods" });
+    expect(foreign.statusCode).toBe(missing.statusCode);
+    expect(foreign.body).toBe(missing.body);
+  });
+
+  it("hides another customer's POD behind 404 on the download route", async () => {
+    const ownWaybill = waybills.get(waybillKey(tenantId, waybillNo))!;
+    const otherWaybill = seedWaybill(tenantId, "WB-POD-3");
+    expect(otherWaybill.customerId).not.toBe(ownWaybill.customerId);
+
+    const otherPod = await uploadPod("WB-POD-3");
+    expect(otherPod.statusCode).toBe(201);
+    const otherFileId = (otherPod.json() as { fileId: string }).fileId;
+    const ownPod = await uploadPod();
+    expect(ownPod.statusCode).toBe(201);
+    const ownFileId = (ownPod.json() as { fileId: string }).fileId;
+
+    asCustomer(ownWaybill.customerId);
+
+    const foreign = await app.inject({
+      method: "GET",
+      url: `/api/v1/tracking/WB-POD-3/pods/${otherFileId}`,
+    });
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.json().error.code).toBe("NOT_FOUND");
+
+    const own = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods/${ownFileId}` });
+    expect(own.statusCode).toBe(200);
   });
 
   it("returns not found when a customer lists an unknown waybill", async () => {

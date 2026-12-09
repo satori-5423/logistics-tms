@@ -53,7 +53,7 @@ function principalWith(customerId?: string): Principal {
 describe("POD object level access", () => {
   let app: FastifyInstance;
 
-  async function build(as: Principal | null, podFound = true): Promise<void> {
+  async function build(as: Principal | null, podFound = true, waybillFound = true): Promise<void> {
     app = Fastify();
     app.decorateRequest("principal", null);
     app.addHook("onRequest", async (request) => {
@@ -82,7 +82,7 @@ describe("POD object level access", () => {
         publicTrackingEnabled: true,
       },
       ports: {
-        transport: { getByWaybillNo: async () => waybill },
+        transport: { getByWaybillNo: async () => (waybillFound ? waybill : null) },
         orders: {
           getOrderCustomer: async () => ownerCustomer,
           getShipmentMetrics: async () => null,
@@ -119,11 +119,25 @@ describe("POD object level access", () => {
     await app.close();
   });
 
-  it("rejects another customer", async () => {
+  it("hides another customer's waybill behind 404", async () => {
     await build(principalWith(otherCustomer));
     const response = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods/${fileId}` });
-    expect(response.statusCode).toBe(403);
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe("NOT_FOUND");
     await app.close();
+  });
+
+  it("returns the same response for another customer's waybill and a missing waybill", async () => {
+    await build(principalWith(otherCustomer));
+    const foreign = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods/${fileId}` });
+    await app.close();
+
+    await build(principalWith(otherCustomer), true, false);
+    const missing = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods/${fileId}` });
+    await app.close();
+
+    expect(foreign.statusCode).toBe(missing.statusCode);
+    expect(foreign.body).toBe(missing.body);
   });
 
   it("lets staff with tracking:read download the POD", async () => {
