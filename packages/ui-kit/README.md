@@ -12,6 +12,9 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
 - `EmptyState` - centered placeholder for empty tables, missing permissions or not-yet-loaded data.
 - `DataTable` - MUI Data Grid wrapper that reuses the shared translation keys.
 - `StatusChip` - status chip whose label comes from the `status.*` translation keys.
+- `RouteMap` - dependency-free SVG route map. It fits ordered coordinates into the responsive container, draws the
+  polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
+  supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
 ## Dashboard helper
 
