@@ -1,5 +1,3 @@
-import { ApiError } from "@logistics/api-client";
-
 /** State of the "active" select in the carrier rate filters. */
 export type CarrierRateActiveFilter = "all" | "active" | "archived";
 
@@ -102,13 +100,4 @@ export function isValidTransitDays(value: string): boolean {
   const text = value.trim();
   if (!text) return true;
   return /^\d+$/.test(text) && Number(text) > 0;
-}
-
-/** Error code of an API failure, if the server returned one. */
-export function rateErrorCode(error: unknown): string | undefined {
-  return error instanceof ApiError ? error.code : undefined;
-}
-
-export function rateErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

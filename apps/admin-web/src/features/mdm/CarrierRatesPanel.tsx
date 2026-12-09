@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   Alert,
-  AlertTitle,
   Button,
   Chip,
   Dialog,
@@ -22,6 +21,7 @@ import type { CarrierRate, CarrierRateInput } from "@logistics/api-client";
 import { formatMoney } from "@logistics/i18n";
 import { DataTable } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
+import MdmErrorAlert from "./MdmErrorAlert.tsx";
 import {
   currencyFractionDigits,
   EMPTY_CARRIER_RATE_FILTERS,
@@ -31,8 +31,6 @@ import {
   isValidValidityWindow,
   parseAmountToMinor,
   RATE_CURRENCIES,
-  rateErrorCode,
-  rateErrorMessage,
   toCarrierRateQuery,
   type CarrierRateActiveFilter,
   type CarrierRateFilterState,
@@ -67,21 +65,6 @@ const EMPTY_RATE_FORM: RateFormState = {
   validFrom: "",
   validTo: "",
 };
-
-function RateErrorAlert({ error }: { error: unknown }) {
-  const { t } = useTranslation();
-  const code = rateErrorCode(error);
-  return (
-    <Alert severity="error">
-      {code ? (
-        <AlertTitle>
-          {t(`mdm.rates.errors.${code}`, { defaultValue: code })} ({code})
-        </AlertTitle>
-      ) : null}
-      <Typography variant="body2">{rateErrorMessage(error)}</Typography>
-    </Alert>
-  );
-}
 
 export default function CarrierRatesPanel() {
   const { t, i18n } = useTranslation();
@@ -376,7 +359,7 @@ export default function CarrierRatesPanel() {
         </Stack>
       </Stack>
 
-      {rates.isError ? <RateErrorAlert error={rates.error} /> : null}
+      {rates.isError ? <MdmErrorAlert error={rates.error} /> : null}
       {canWrite && activeCarriers.length === 0 && !carrierSource.isLoading ? (
         <Alert severity="info">{t("mdm.rates.noCarriers")}</Alert>
       ) : null}
@@ -491,7 +474,7 @@ export default function CarrierRatesPanel() {
                 fullWidth
               />
             </Stack>
-            {save.isError ? <RateErrorAlert error={save.error} /> : null}
+            {save.isError ? <MdmErrorAlert error={save.error} /> : null}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -515,7 +498,7 @@ export default function CarrierRatesPanel() {
                   })
                 : null}
             </Typography>
-            {archive.isError ? <RateErrorAlert error={archive.error} /> : null}
+            {archive.isError ? <MdmErrorAlert error={archive.error} /> : null}
           </Stack>
         </DialogContent>
         <DialogActions>

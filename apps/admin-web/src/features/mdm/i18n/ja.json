@@ -10,7 +10,17 @@
     "newCustomer": "顧客を追加",
     "tabs": {
       "customers": "顧客",
-      "rates": "運賃管理"
+      "rates": "運賃管理",
+      "accounts": "承認待ちアカウント"
+    },
+    "errors": {
+      "VALIDATION_FAILED": "入力内容が正しくありません",
+      "UNAUTHORIZED": "セッションが切れました。再度ログインしてください",
+      "FORBIDDEN": "この操作の権限がありません",
+      "NOT_FOUND": "レコードが見つかりません",
+      "CONFLICT": "レコードが更新されました。再読み込みしてください",
+      "UNPROCESSABLE": "現在のステータスでは実行できません",
+      "INTERNAL": "サーバーエラー"
     },
     "rates": {
       "title": "運賃管理",
@@ -51,16 +61,26 @@
       "truncated": "{{shown}} / {{total}} 件を表示しています。フィルタで絞り込んでください。",
       "created": "運賃を作成しました",
       "updated": "運賃を更新しました",
-      "archivedNotice": "運賃をアーカイブしました",
-      "errors": {
-        "VALIDATION_FAILED": "入力内容が正しくありません",
-        "UNAUTHORIZED": "セッションが切れました。再度ログインしてください",
-        "FORBIDDEN": "この操作の権限がありません",
-        "NOT_FOUND": "レコードが見つかりません",
-        "CONFLICT": "レコードが更新されました。再読み込みしてください",
-        "UNPROCESSABLE": "現在のステータスでは実行できません",
-        "INTERNAL": "サーバーエラー"
-      }
+      "archivedNotice": "運賃をアーカイブしました"
+    },
+    "accounts": {
+      "title": "承認待ちアカウント",
+      "subtitle": "顧客プロファイルへの紐付け待ちのセルフ登録アカウント",
+      "username": "ユーザー名",
+      "email": "メールアドレス",
+      "roles": "ロール",
+      "registeredAt": "登録日時",
+      "actions": "操作",
+      "search": "ユーザー名またはメールで検索",
+      "reset": "リセット",
+      "bind": "顧客を紐付け",
+      "bindTitle": "顧客アカウントを紐付け",
+      "bindBody": "{{username}} を顧客プロファイルに紐付けます。紐付け後すぐに有効になります。",
+      "bindConfirm": "紐付け",
+      "bound": "顧客に紐付けました",
+      "customer": "顧客",
+      "noCustomers": "利用可能な顧客プロファイルがありません。",
+      "limitHint": "最新の承認待ちアカウント {{shown}} 件を表示しています。検索条件を絞ってください。"
     }
   }
 }
