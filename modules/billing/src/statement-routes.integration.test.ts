@@ -125,6 +125,9 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
           },
         },
         audit: { record: async () => undefined },
+        orders: {
+          getOrderCustomer: async () => customerA,
+        },
         transport: {
           getByWaybillNo: async () => ({
             customerId: customerA,
@@ -149,7 +152,11 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
     await app.ready();
   }
 
-  async function insertCharge(customerId: string | null, amount: number): Promise<void> {
+  async function insertCharge(
+    customerId: string | null,
+    amount: number,
+    waybillNo: string | null = "WB-2026-000001",
+  ): Promise<void> {
     await pool.query(
       `insert into billing.charge
          (id, tenant_id, customer_id, order_id, waybill_no, description, amount, currency, created_at)
@@ -159,7 +166,7 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
         tenantId,
         customerId,
         randomUUID(),
-        "WB-2026-000001",
+        waybillNo,
         "Freight charge",
         amount,
         "2026-12-05T12:00:00.000Z",
@@ -366,6 +373,18 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
       customerId: string;
     };
     expect(body.customerId).toBe(customerA);
+    expect(body.chargeCount).toBe(1);
+    expect(body.totalAmount.amount).toBe(5000);
+  });
+
+  it("falls back to the order customer when the charge has no waybill", async () => {
+    await buildApp(staff);
+    await insertCharge(null, 5000, null);
+
+    const statementId = await createStatement(customerA);
+    const detail = await app.inject({ method: "GET", url: `/api/v1/statements/${statementId}` });
+    expect(detail.statusCode).toBe(200);
+    const body = detail.json() as { chargeCount: number; totalAmount: { amount: number } };
     expect(body.chargeCount).toBe(1);
     expect(body.totalAmount.amount).toBe(5000);
   });

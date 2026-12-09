@@ -107,17 +107,35 @@ function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyRep
 
 export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const rates = new RateService(new RateRepository(ctx.db));
-  const statements = new StatementService(ctx.db, ctx.ports.reference, ctx.clock, async (tenantId, waybillNo) => {
-    const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, waybillNo);
-    if (!waybill) return null;
-    return {
-      customerId: waybill.customerId,
-      originCity: waybill.originCity,
-      destinationCity: waybill.destinationCity,
-      carrierId: waybill.carrierId,
-      carrierName: waybill.carrierName,
-    };
-  });
+  const statements = new StatementService(
+    ctx.db,
+    ctx.ports.reference,
+    ctx.clock,
+    async (tenantId, charge) => {
+      if (charge.waybillNo) {
+        const waybill = await ctx.ports.transport.getByWaybillNo(tenantId, charge.waybillNo);
+        if (waybill) {
+          return {
+            customerId: waybill.customerId,
+            originCity: waybill.originCity,
+            destinationCity: waybill.destinationCity,
+            carrierId: waybill.carrierId,
+            carrierName: waybill.carrierName,
+          };
+        }
+      }
+      const customerId = await ctx.ports.orders.getOrderCustomer(tenantId, charge.orderId);
+      if (!customerId) return null;
+      return {
+        customerId,
+        originCity: null,
+        destinationCity: null,
+        carrierId: null,
+        carrierName: null,
+      };
+    },
+    ctx.events,
+  );
   const carrierCosts = new CarrierCostService(ctx.db);
   const margin = new MarginService(ctx.db);
 
