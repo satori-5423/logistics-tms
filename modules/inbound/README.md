@@ -3,6 +3,21 @@
 Stock on hand, allocation to orders, and release. This module provides `StockPort`
 (`contracts/src/ports.ts`) and owns the `inbound` Postgres schema.
 
+## Receiving by SKU
+
+`POST /api/v1/inbound/receive-by-sku` (`warehouse:write`) accepts
+`{ warehouseId, sku, quantity, batch?, expiryDate? }` for scanner-driven
+receiving:
+
+1. The warehouse is resolved for the caller's tenant; an unknown warehouse is
+   `404`.
+2. `sku` is trimmed and resolved through `MdmPort.getItemBySku`. An unknown SKU
+   for that tenant is `404`, so a SKU from another tenant is never visible.
+3. `quantity` must be a positive integer, otherwise `400`.
+4. The item id is passed to the same `StockPort.receiveStock` path used by
+   `POST /api/v1/stock/receive`, so batching, expiry and the stock upsert are not
+   duplicated here.
+
 ## Allocation policy
 
 `allocate` serves each order line from lots in `inbound.stock`:
@@ -57,9 +72,12 @@ because no other module consumes dock appointments yet.
 
 - `src/allocation-policy.test.ts` - FEFO ordering and plan splitting (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
+- `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
   release restoring availability, and two concurrent allocations competing for
   the same stock.
+- `src/receive-by-sku.integration.test.ts` - SKU resolution, accumulation,
+  unknown SKU, tenant scoping and permission checks.
 - `src/dock-appointments.integration.test.ts` - create, list, overlap conflicts,
   touching slots, cancelled-slot rebooking, tenant isolation and permissions.
 
