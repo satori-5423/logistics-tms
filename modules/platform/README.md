@@ -15,7 +15,10 @@ All endpoints are under `POST /api/v1/auth` unless noted.
 | `/logout` | `refreshToken` | `204`, revokes the refresh token family |
 | `/password-reset/request` | `email` | `202 { ok: true }`, always generic |
 | `/password-reset/confirm` | `token, password` | `200 { ok: true }` |
-| `/me` | - | `200 { principal }` |
+| `/me` | - | `200 { principal, customer }` |
+
+Login is limited per client IP and per account; registration is limited per client IP. The full route audit, guard
+matrix and residual risks are in [SECURITY.md](./SECURITY.md).
 
 ### Refresh tokens
 
@@ -54,8 +57,8 @@ domain events; it owns the outbox table used by every producer.
 - Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed
   by generated id so user filenames never touch the path.
 - Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
-- Object-level ACL (POD visible to the owning customer only) is still open; track it in issue #48. Do not expose these
-  URLs publicly yet.
+- POD images must be read through the tracking POD routes, which enforce customer ownership. The generic file route is
+  for staff with `files:read` and is not a public download surface.
 
 ## Non-goals
 

@@ -1,0 +1,196 @@
+# Platform security audit
+
+Audited for issue #22 on 2026-12-09. Scope: every HTTP route registered by
+`modules/*/src/routes.ts`, `modules/platform/src/file-routes.ts`, and the API
+shell. The audit checks authentication, permission guards, tenant scoping and
+customer ownership.
+
+## Auth primitives
+
+- `principalOf()` rejects requests without a resolved bearer principal.
+- `requirePermission(code)` rejects authenticated callers without one permission.
+- `tenantOf()` returns the JWT tenant; all module queries must use it.
+- Customer accounts are tenant members with `customerId` and no internal
+  permissions. Customer-scoped routes compare the record's `customer_id` with
+  that id before returning data.
+- Public endpoints are limited to auth entry points, public tracking and health.
+
+## Route inventory
+
+Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
+`customer` means the handler restricts a bound customer to its own records.
+
+### Public
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/health` | Public |
+| GET | `/api/v1/public/tracking/:waybillNo` | Public, per-IP sliding window, uniform 404 |
+| POST | `/api/v1/auth/register` | Public, per-IP registration limit |
+| POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits |
+| POST | `/api/v1/auth/refresh` | Public, opaque rotating refresh token |
+| POST | `/api/v1/auth/logout` | Public, refresh token family revocation |
+| POST | `/api/v1/auth/password-reset/request` | Public, always 202, hashed single-use token |
+| POST | `/api/v1/auth/password-reset/confirm` | Public, hashed single-use token |
+
+### Authenticated, tenant scoped
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/auth/me` | `principalOf`, tenant scoped |
+| GET | `/api/v1/platform/tenants/current` | `principalOf`, tenant scoped |
+
+### Platform administration
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/platform/users` | `platform:admin`, caller tenant only |
+| POST | `/api/v1/platform/users/:id/bind-customer` | `platform:admin`, caller tenant only |
+| POST | `/api/v1/platform/users/:id/roles` | `platform:admin`, target user checked in caller tenant |
+| GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
+
+### Files
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| POST | `/api/v1/files` | `files:write`, tenant scoped |
+| GET | `/api/v1/files/:id` | `files:read`, tenant scoped |
+
+### Orders
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| POST | `/api/v1/orders` | `orders:write` |
+| POST | `/api/v1/orders/import` | `orders:write` |
+| GET | `/api/v1/orders` | `auth`, tenant + customer scope |
+| GET | `/api/v1/orders/:id` | `auth`, tenant + customer scope |
+| POST | `/api/v1/orders/:id/allocate` | `orders:write`, tenant scoped |
+| POST | `/api/v1/orders/:id/ship` | `orders:write`, tenant scoped |
+| POST | `/api/v1/orders/:id/cancel` | `orders:write`, tenant scoped |
+
+### Billing
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/charges` | `auth`, customer scope or `billing:read` |
+| POST | `/api/v1/charges/quote` | `billing:read` |
+| GET | `/api/v1/rate-cards` | `billing:read` |
+| POST | `/api/v1/rate-cards` | `billing:write` |
+| PATCH | `/api/v1/rate-cards/:id` | `billing:write` |
+| GET | `/api/v1/rate-cards/:id/rules` | `billing:read` |
+| POST | `/api/v1/rate-rules` | `billing:write` |
+| PATCH | `/api/v1/rate-rules/:id` | `billing:write` |
+| GET | `/api/v1/statements` | `auth`, customer scope or `billing:read` |
+| POST | `/api/v1/statements` | `billing:write` |
+| GET | `/api/v1/statements/:id` | `auth`, customer ownership or `billing:read` |
+| POST | `/api/v1/statements/:id/lock` | `billing:write` |
+| GET | `/api/v1/statements/:id/export` | `auth`, customer ownership or `billing:read` |
+| POST | `/api/v1/invoices` | `billing:write` |
+| GET | `/api/v1/invoices` | `auth`, customer scope or `billing:read` |
+| GET | `/api/v1/invoices/:id` | `auth`, customer ownership or `billing:read` |
+| GET | `/api/v1/invoices/:id/export` | `auth`, customer ownership or `billing:read` |
+| POST | `/api/v1/carrier-costs` | `billing:write` |
+| GET | `/api/v1/carrier-costs` | `billing:read` |
+| GET | `/api/v1/margins` | `billing:read` |
+| POST | `/api/v1/margins/rebuild` | `billing:write` |
+
+### Master data
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/mdm/customers` | `mdm:read` |
+| POST | `/api/v1/mdm/customers` | `mdm:write` |
+| PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` |
+| POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` |
+| GET | `/api/v1/mdm/warehouses` | `mdm:read` |
+| POST | `/api/v1/mdm/warehouses` | `mdm:write` |
+| PATCH | `/api/v1/mdm/warehouses/:id` | `mdm:write` |
+| POST | `/api/v1/mdm/warehouses/:id/archive` | `mdm:write` |
+| GET | `/api/v1/mdm/carriers` | `mdm:read` |
+| POST | `/api/v1/mdm/carriers` | `mdm:write` |
+| PATCH | `/api/v1/mdm/carriers/:id` | `mdm:write` |
+| POST | `/api/v1/mdm/carriers/:id/archive` | `mdm:write` |
+| GET | `/api/v1/mdm/carrier-rates` | `mdm:read` |
+| POST | `/api/v1/mdm/carrier-rates` | `mdm:write` |
+| PATCH | `/api/v1/mdm/carrier-rates/:id` | `mdm:write` |
+| POST | `/api/v1/mdm/carrier-rates/:id/archive` | `mdm:write` |
+| GET | `/api/v1/mdm/items` | `mdm:read` |
+| POST | `/api/v1/mdm/items` | `mdm:write` |
+| PATCH | `/api/v1/mdm/items/:id` | `mdm:write` |
+| POST | `/api/v1/mdm/items/:id/archive` | `mdm:write` |
+
+### Warehouse and transport
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/stock` | `warehouse:read` |
+| POST | `/api/v1/stock/receive` | `warehouse:write` |
+| GET | `/api/v1/shipments` | `warehouse:read` |
+| GET | `/api/v1/shipments/:id` | `warehouse:read` |
+| GET | `/api/v1/shipments/:id/lines` | `warehouse:read` |
+| PUT | `/api/v1/shipments/:id/lines` | `warehouse:write` |
+| POST | `/api/v1/shipments/:id/pick` | `warehouse:write` |
+| POST | `/api/v1/shipments/:id/pack` | `warehouse:write` |
+| POST | `/api/v1/shipments/:id/dispatch` | `warehouse:write` |
+| GET | `/api/v1/waybills` | `transport:read` |
+| GET | `/api/v1/waybills/:waybillNo` | `transport:read` |
+| GET | `/api/v1/transport/carrier-policy` | `transport:read` |
+| PUT | `/api/v1/transport/carrier-policy` | `transport:write` |
+
+### Tracking
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| POST | `/api/v1/tracking/events` | `tracking:write` |
+| GET | `/api/v1/tracking/:waybillNo` | `tracking:read` |
+| POST | `/api/v1/tracking/:waybillNo/pods` | `tracking:write` |
+| GET | `/api/v1/tracking/:waybillNo/pods` | `auth`, customer ownership or `tracking:read` |
+| GET | `/api/v1/tracking/:waybillNo/pods/:fileId` | `auth`, customer ownership or `tracking:read` |
+| GET | `/api/v1/tracking/pod-policy` | `tracking:read` |
+| PUT | `/api/v1/tracking/pod-policy` | `tracking:write` |
+| GET | `/api/v1/tracking/exceptions` | `tracking:read` |
+| GET | `/api/v1/tracking/exceptions/:id` | `tracking:read` |
+| POST | `/api/v1/tracking/exceptions/:id/actions` | `tracking:write` |
+
+### Reporting
+
+| Method | Path | Guard |
+| --- | --- | --- |
+| GET | `/api/v1/reporting/summary` | `reporting:read` |
+
+## Fixed in this change
+
+- `GET /api/v1/platform/users` now queries the caller's tenant instead of
+  `AppConfig.defaultTenantId`.
+- `POST /api/v1/platform/users/:id/bind-customer` now resolves the customer in
+  the caller's tenant before updating the user.
+- `POST /api/v1/platform/users/:id/roles` now locks and verifies the target
+  user belongs to the caller's tenant before replacing roles.
+- `POST /api/v1/auth/login` is limited per client IP and per normalized login
+  value across IPs.
+- `POST /api/v1/auth/register` is limited per client IP.
+
+Rate limits are in-process sliding windows. Auth throttling returns
+`403 FORBIDDEN` with `Retry-After` because `ApiErrorCodeSchema` has no 429 code.
+
+## Cross-module findings
+
+- #334: orders order lists hydrate customer/warehouse names using the default
+  tenant instead of the caller tenant.
+- #335: tracking POD endpoints return 403 for another customer's existing
+  waybill and 404 for a missing waybill, leaking waybill existence.
+
+Neither module is modified here; they are assigned to their owners.
+
+## Residual risks
+
+- Auth rate limiters are process local. A multi-instance deployment needs a
+  shared store or per-instance limits deliberately accepted.
+- The limiter keys on `request.ip`; deployments behind a proxy must configure
+  Fastify `trustProxy` correctly.
+- Password reset requests are not rate limited yet. They always return 202 and
+  only log the development token, but a shared email provider will need its own
+  throttle.
+- Public tracking intentionally spans tenants. It uses a per-IP limiter and a
+  uniform response so a caller cannot tell unknown waybills from disabled or
+  foreign-tenant lookups.
