@@ -87,6 +87,7 @@ npm run dev:customer   # http://127.0.0.1:18081
 ## ドキュメント
 
 - [アーキテクチャ](docs/architecture.md)
+- [リリース](docs/releases.md)
 - [ADR](docs/adr/)
 - [モジュール仕様](docs/modules/)
 
