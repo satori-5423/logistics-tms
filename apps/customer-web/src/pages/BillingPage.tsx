@@ -112,7 +112,8 @@ export default function BillingPage() {
   }
 
   const invoiceColumns: GridColDef<Invoice>[] = [
-    { field: "invoiceNo", headerName: t("billing.invoiceNo"), flex: 1, minWidth: 170 },
+    { field: "invoiceNo", headerName: t("billing.invoiceNo"), width: 180 },
+    { field: "statementNo", headerName: t("billing.statementNo"), width: 180 },
     {
       field: "period",
       headerName: t("billing.period"),
@@ -122,13 +123,13 @@ export default function BillingPage() {
     {
       field: "totalAmount",
       headerName: t("billing.total"),
-      width: 150,
+      width: 140,
       valueGetter: (_value, row) => formatMoney(row.totalAmount, { locale: i18n.language }),
     },
     {
       field: "status",
       headerName: t("billing.status"),
-      width: 130,
+      width: 120,
       renderCell: (params) => <StatusChip status={params.row.status} />,
     },
     {
@@ -173,24 +174,24 @@ export default function BillingPage() {
   ];
 
   const statementColumns: GridColDef<Statement>[] = [
+    { field: "statementNo", headerName: t("billing.statementNo"), width: 180 },
     {
       field: "period",
       headerName: t("billing.period"),
-      flex: 1,
-      minWidth: 240,
+      width: 240,
       valueGetter: (_value, row) => periodLabel(row.periodStart, row.periodEnd, i18n.language),
     },
     { field: "chargeCount", headerName: t("billing.chargeCount"), width: 110 },
     {
       field: "totalAmount",
       headerName: t("billing.total"),
-      width: 150,
+      width: 140,
       valueGetter: (_value, row) => formatMoney(row.totalAmount, { locale: i18n.language }),
     },
     {
       field: "status",
       headerName: t("billing.status"),
-      width: 130,
+      width: 120,
       renderCell: (params) => <StatusChip status={params.row.status} />,
     },
     {
