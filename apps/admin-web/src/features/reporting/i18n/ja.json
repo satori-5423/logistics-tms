@@ -1,0 +1,28 @@
+{
+  "reporting": {
+    "nav": "レポート",
+    "title": "レポート",
+    "subtitle": "顧客・ルート・日別の運用サマリー",
+    "noPermission": "レポートの表示には reporting:read 権限が必要です。",
+    "from": "開始日",
+    "to": "終了日",
+    "groupBy": "グループ化",
+    "groupCustomer": "顧客",
+    "groupRoute": "ルート",
+    "groupDay": "日別",
+    "search": "検索",
+    "reset": "リセット",
+    "orderCount": "注文数",
+    "deliveredCount": "配達済み",
+    "cancelledCount": "キャンセル",
+    "revenue": "収益",
+    "currency": "通貨",
+    "empty": "レポートデータがありません",
+    "emptyHint": "期間またはグループ化を変更して再検索してください。",
+    "errors": {
+      "fromInvalid": "有効な開始日を入力してください。",
+      "toInvalid": "有効な終了日を入力してください。",
+      "rangeInvalid": "終了日は開始日より前にできません。"
+    }
+  }
+}
