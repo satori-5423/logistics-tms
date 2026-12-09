@@ -86,3 +86,20 @@ const i18n = createI18n(mergeLocaleBundles(featureCatalogs));
 `createI18n` applies the detected language to `document.documentElement.lang` and keeps it in sync on every
 `languageChanged` event. `setLanguage` also updates it immediately, so the admin console and the customer portal expose
 the correct `lang` value without app-specific code.
+
+## Japanese terminology
+
+Translations use polite です・ます prose and the following business terms consistently. Feature catalogs follow the same
+glossary.
+
+| English | Japanese | Notes |
+| --- | --- | --- |
+| Carrier | 運送会社 | Not キャリア |
+| Charge | 費用 | Kept separate from invoice (請求) |
+| Statement | 請求明細書 | Kept separate from line item (明細) |
+| Invoice | 請求書 | |
+| Waybill | 送り状 / 送り状番号 | Document / number |
+| Item | 品目 | |
+| Order (internal) | 受注 | Back-office screens |
+| Order (customer portal) | ご注文 | Customer-facing screens |
+| Proof of delivery | 受領証明 | |
