@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import PodList from "../features/tracking/PodList.tsx";
 
 export default function OrderDetailPage() {
   const { t, i18n } = useTranslation();
@@ -114,6 +115,8 @@ export default function OrderDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {data.waybillNo ? <PodList waybillNo={data.waybillNo} /> : null}
     </Page>
   );
 }

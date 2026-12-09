@@ -7,6 +7,17 @@
     "route": "线路",
     "estimated": "预计送达",
     "notFound": "未找到该运单，请检查单号。",
-    "publicLink": "免登录查询运单"
+    "publicLink": "免登录查询运单",
+    "pods": "签收凭证",
+    "podsHint": "该运单已上传的签收凭证",
+    "noPods": "暂未上传签收凭证",
+    "podKind": {
+      "PHOTO": "照片",
+      "SIGNATURE": "签名",
+      "DOCUMENT": "文件"
+    },
+    "podReceivedBy": "签收人",
+    "podCapturedAt": "签收时间",
+    "downloadPod": "下载"
   }
 }

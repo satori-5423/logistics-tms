@@ -7,6 +7,17 @@
     "route": "経路",
     "estimated": "配達予定日",
     "notFound": "その送り状番号の荷物は見つかりませんでした。",
-    "publicLink": "ログインせずに追跡"
+    "publicLink": "ログインせずに追跡",
+    "pods": "受領証明",
+    "podsHint": "この荷物にアップロードされた受領証明",
+    "noPods": "受領証明はまだアップロードされていません",
+    "podKind": {
+      "PHOTO": "写真",
+      "SIGNATURE": "署名",
+      "DOCUMENT": "書類"
+    },
+    "podReceivedBy": "受領者",
+    "podCapturedAt": "受領日時",
+    "downloadPod": "ダウンロード"
   }
 }
