@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AppShell, LanguageSwitcher, type NavItem } from "@logistics/ui-kit";
 import { useAuth } from "./auth.tsx";
 import { LoadingBlock } from "./components.tsx";
+import { shouldUsePublicLayout } from "./features/navigation/layout.ts";
 import LoginPage from "./pages/LoginPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.tsx";
@@ -47,8 +48,9 @@ function Shell() {
   const { principal, ready, logout } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const isPublic = pathname.startsWith("/track");
+  const isTrackPage = pathname.startsWith("/track");
   const isAuthPage = AUTH_PATHS.has(pathname);
+  const showPublicLayout = shouldUsePublicLayout(pathname, Boolean(principal));
 
   useEffect(() => {
     if (!ready) return;
@@ -56,13 +58,13 @@ function Shell() {
       void navigate({ to: "/orders" });
       return;
     }
-    if (!principal && !isPublic && !isAuthPage) {
+    if (!principal && !isTrackPage && !isAuthPage) {
       void navigate({ to: "/login", replace: true });
     }
-  }, [isAuthPage, isPublic, navigate, pathname, principal, ready]);
+  }, [isAuthPage, isTrackPage, navigate, pathname, principal, ready]);
 
   if (!ready) return <LoadingBlock height={400} />;
-  if (isPublic) {
+  if (showPublicLayout) {
     return (
       <PublicLayout>
         <Outlet />
