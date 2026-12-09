@@ -10,6 +10,12 @@ export {
 } from "./carrier-scorecard.ts";
 export type { CarrierScorecard, CarrierScorecardQuery, ContractSummary, TransitSample } from "./carrier-scorecard.ts";
 export {
+  CreateDeliveryWindowInputSchema,
+  DeliveryWindowService,
+  mapDeliveryWindow,
+} from "./delivery-window.ts";
+export type { CreateDeliveryWindowInput, DeliveryWindow } from "./delivery-window.ts";
+export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
   selectCarrier,
