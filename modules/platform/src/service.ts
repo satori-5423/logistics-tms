@@ -3,6 +3,7 @@ import { jwtVerify, SignJWT } from "jose";
 import type { AppConfig, Db, Principal, Role } from "@logistics/contracts";
 import { permissionsFor, RoleSchema } from "@logistics/contracts";
 import { hashPassword, verifyPassword } from "./password.ts";
+import { matchesApiKeySecret, parseApiKeyToken } from "./api-key.ts";
 import { withTransaction } from "./tx.ts";
 
 export const ACCESS_TOKEN_TTL = "12h";
@@ -135,6 +136,15 @@ interface IssuedRefreshToken {
   expiresAt: Date;
 }
 
+interface ApiKeyRow {
+  id: string;
+  tenant_id: string;
+  customer_id: string | null;
+  name: string;
+  roles: string[];
+  secret_hash: string;
+}
+
 async function insertRefreshToken(
   db: Db,
   userId: string,
@@ -211,6 +221,36 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
       .sign(secret);
   }
 
+  async function authenticateApiKey(token: string): Promise<Principal | null> {
+    const parsed = parseApiKeyToken(token);
+    if (!parsed) return null;
+    const { rows } = await db.query<ApiKeyRow>(
+      `select id, tenant_id, customer_id, name, roles, secret_hash
+         from platform.api_key
+        where prefix = $1 and revoked_at is null
+        limit 1`,
+      [parsed.prefix],
+    );
+    const row = rows[0];
+    if (!row || !matchesApiKeySecret(parsed.secret, row.secret_hash)) return null;
+
+    const roles = row.roles.filter((role): role is Role =>
+      (RoleSchema as readonly string[]).includes(role),
+    );
+    const principal: Principal = {
+      userId: row.id,
+      tenantId: row.tenant_id,
+      username: row.name,
+      roles,
+      permissions: permissionsFor(roles),
+    };
+    if (row.customer_id) principal.customerId = row.customer_id;
+    await db
+      .query(`update platform.api_key set last_used_at = now() where id = $1`, [row.id])
+      .catch(() => undefined);
+    return principal;
+  }
+
   return {
     hashPassword,
     verifyPassword,
@@ -254,7 +294,7 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
         }
         return principal;
       } catch {
-        return null;
+        return authenticateApiKey(token);
       }
     },
 

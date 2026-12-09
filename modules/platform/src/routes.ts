@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext, Principal, Role } from "@logistics/contracts";
@@ -18,6 +19,7 @@ import {
   loginRateLimitKey,
 } from "./auth-rate-limit.ts";
 import { AUDIT_EXPORT_MAX_ROWS, auditCsv, type AuditExportItem } from "./audit-export.ts";
+import { generateApiKey } from "./api-key.ts";
 import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "./totp.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
@@ -43,6 +45,12 @@ const LoginInput = z.object({
 
 const TotpCodeInput = z.object({
   code: z.string().regex(/^\d{6}$/, "code must be six digits"),
+});
+
+const ApiKeyInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  roles: z.array(z.enum(RoleSchema)).min(1).default(["customer"]),
+  customerId: z.string().uuid().optional(),
 });
 
 const BindCustomerInput = z.object({
@@ -389,6 +397,102 @@ export function registerPlatformRoutes(
     },
   );
 
+  app.get(
+    "/api/v1/platform/api-keys",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const { rows } = await ctx.db.query(
+        `select id, name, prefix, customer_id, roles, created_at, last_used_at, revoked_at
+           from platform.api_key
+          where tenant_id = $1
+          order by created_at desc
+          limit 200`,
+        [principal.tenantId],
+      );
+      return { items: rows.map(toApiKey) };
+    },
+  );
+
+  app.post(
+    "/api/v1/platform/api-keys",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request, reply) => {
+      const principal = principalOf(request);
+      const input = parseBody(ApiKeyInput, request.body);
+      const roles = input.roles ?? ["customer"];
+      if (input.customerId && !roles.includes("customer")) {
+        throw new AppError("VALIDATION_FAILED", "customerId requires the customer role");
+      }
+      if (input.customerId) {
+        const customer = await ctx.ports.mdm.getCustomer(principal.tenantId, input.customerId);
+        if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      }
+
+      const generated = generateApiKey();
+      const id = randomUUID();
+      const { rows } = await ctx.db.query(
+        `insert into platform.api_key
+           (id, tenant_id, customer_id, name, prefix, secret_hash, roles)
+         values ($1, $2, $3, $4, $5, $6, $7)
+         returning id, name, prefix, customer_id, roles, created_at, last_used_at, revoked_at`,
+        [
+          id,
+          principal.tenantId,
+          input.customerId ?? null,
+          input.name,
+          generated.prefix,
+          generated.secretHash,
+          roles,
+        ],
+      );
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "api_key.create",
+        entity: "api_key",
+        entityId: id,
+        data: {
+          name: input.name,
+          prefix: generated.prefix,
+          roles,
+          customerId: input.customerId ?? null,
+        },
+      });
+      reply.code(201);
+      return { ...toApiKey(rows[0]!), token: generated.token };
+    },
+  );
+
+  app.delete(
+    "/api/v1/platform/api-keys/:id",
+    { preHandler: [requirePermission("platform:admin")] },
+    async (request) => {
+      const principal = principalOf(request);
+      const params = request.params as { id?: string };
+      const parsedId = z.string().uuid().safeParse(params.id);
+      if (!parsedId.success) {
+        throw new AppError("VALIDATION_FAILED", "invalid api key id", parsedId.error.issues);
+      }
+      const { rowCount } = await ctx.db.query(
+        `update platform.api_key
+            set revoked_at = coalesce(revoked_at, now())
+          where tenant_id = $1 and id = $2
+          returning id`,
+        [principal.tenantId, parsedId.data],
+      );
+      if (!rowCount) throw new AppError("NOT_FOUND", "api key not found");
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "api_key.revoke",
+        entity: "api_key",
+        entityId: parsedId.data,
+      });
+      return { ok: true };
+    },
+  );
+
   const AuditFilters = z.object({
     action: z.string().trim().max(100).optional(),
     entity: z.string().max(100).optional(),
@@ -497,6 +601,24 @@ export function registerPlatformRoutes(
     if (!row) throw new AppError("NOT_FOUND", "tenant not found");
     return { id: row["id"], slug: row["slug"], name: row["name"] };
   });
+}
+
+function isoDateTime(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
+}
+
+function toApiKey(row: Record<string, unknown>) {
+  return {
+    id: String(row["id"]),
+    name: String(row["name"]),
+    prefix: String(row["prefix"]),
+    customerId: row["customer_id"] == null ? null : String(row["customer_id"]),
+    roles: Array.isArray(row["roles"]) ? row["roles"].map(String) : [],
+    createdAt: isoDateTime(row["created_at"]),
+    lastUsedAt:
+      row["last_used_at"] == null ? null : isoDateTime(row["last_used_at"]),
+    revokedAt: row["revoked_at"] == null ? null : isoDateTime(row["revoked_at"]),
+  };
 }
 
 function toPrincipal(user: {
