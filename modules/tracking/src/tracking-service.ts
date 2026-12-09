@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db, EventBus, TrackingEvent, TrackingPort, TransportPort } from "@logistics/contracts";
 import { AppError, EventPayloads } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
-import type { ExceptionAction, ExceptionStatus, PodKind } from "./schemas.ts";
+import type { ClaimStatus, ExceptionAction, ExceptionStatus, PodKind, UpdateClaimInput } from "./schemas.ts";
 
 interface TrackingRow {
   id: string;
@@ -37,6 +37,9 @@ interface ExceptionRow {
   note: string | null;
   opened_at: Date | string;
   resolved_at: Date | string | null;
+  claim_status: string | null;
+  claim_note: string | null;
+  claim_updated_at: Date | string | null;
   updated_at: Date | string;
 }
 
@@ -110,6 +113,9 @@ export interface TrackingExceptionRecord {
   note: string | null;
   openedAt: string;
   resolvedAt: string | null;
+  claimStatus: ClaimStatus;
+  claimNote: string | null;
+  claimUpdatedAt: string | null;
   updatedAt: string;
 }
 
@@ -124,6 +130,9 @@ export function mapException(row: ExceptionRow): TrackingExceptionRecord {
     note: row.note,
     openedAt: iso(row.opened_at),
     resolvedAt: isoOrNull(row.resolved_at),
+    claimStatus: (row.claim_status ?? "NONE") as ClaimStatus,
+    claimNote: row.claim_note,
+    claimUpdatedAt: isoOrNull(row.claim_updated_at),
     updatedAt: iso(row.updated_at),
   };
 }
@@ -412,6 +421,48 @@ export class TrackingService implements TrackingPort {
       [tenantId, exceptionId],
     );
     return { exception: mapException(row), actions: actions.rows.map(mapExceptionAction) };
+  }
+
+  /**
+   * Compensation claim lifecycle on an exception: NONE -> OPEN, then
+   * OPEN -> APPROVED or REJECTED. Terminal claims cannot be reopened.
+   */
+  async updateClaim(
+    tenantId: string,
+    exceptionId: string,
+    input: UpdateClaimInput,
+  ): Promise<{ exception: TrackingExceptionRecord; previous: ClaimStatus } | null> {
+    return withTransaction(this.db, async (client) => {
+      const { rows } = await client.query<ExceptionRow>(
+        `select * from tracking.exception
+          where tenant_id = $1 and id = $2
+          for update`,
+        [tenantId, exceptionId],
+      );
+      const current = rows[0];
+      if (!current) return null;
+
+      const previous = (current.claim_status ?? "NONE") as ClaimStatus;
+      const allowed =
+        previous === "NONE"
+          ? input.status === "OPEN"
+          : previous === "OPEN" && (input.status === "APPROVED" || input.status === "REJECTED");
+      if (!allowed) {
+        throw new AppError("CONFLICT", `claim cannot move from ${previous} to ${input.status}`);
+      }
+
+      const updated = await client.query<ExceptionRow>(
+        `update tracking.exception
+            set claim_status = $3,
+                claim_note = coalesce($4, claim_note),
+                claim_updated_at = now(),
+                updated_at = now()
+          where tenant_id = $1 and id = $2
+          returning *`,
+        [tenantId, exceptionId, input.status, input.note ?? null],
+      );
+      return { exception: mapException(updated.rows[0]!), previous };
+    });
   }
 
   async recordExceptionAction(
