@@ -57,6 +57,16 @@
     "routeMapEnd": "End",
     "routeMapZoomIn": "Zoom in",
     "routeMapZoomOut": "Zoom out",
-    "routeMapResetZoom": "Reset zoom"
+    "routeMapResetZoom": "Reset zoom",
+    "tableView": "Table",
+    "boardView": "Board",
+    "boardEmpty": "No waybills",
+    "board": {
+      "todo": "To dispatch",
+      "assigned": "Assigned",
+      "inTransit": "In transit",
+      "delivered": "Delivered",
+      "exception": "Exception"
+    }
   }
 }

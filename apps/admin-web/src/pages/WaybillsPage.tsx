@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Alert, Button } from "@mui/material";
+import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import type { Waybill } from "@logistics/contracts";
 import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/transport/errors.ts";
+import WaybillBoard from "../features/transport/WaybillBoard.tsx";
 import WaybillDetailDrawer from "../features/transport/WaybillDetailDrawer.tsx";
 
 export default function WaybillsPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
   const [selectedWaybillNo, setSelectedWaybillNo] = useState<string | null>(null);
+  const [view, setView] = useState<"table" | "board">("table");
   const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
   const forbidden = isForbidden(waybills.error);
   const selected =
@@ -52,18 +54,41 @@ export default function WaybillsPage() {
   ];
 
   return (
-    <Page title={t("transport.title")} subtitle={t("transport.subtitle")}>
+    <Page
+      title={t("transport.title")}
+      subtitle={t("transport.subtitle")}
+      actions={
+        forbidden ? undefined : (
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={view}
+            onChange={(_event, next) => {
+              if (next === "table" || next === "board") setView(next);
+            }}
+          >
+            <ToggleButton value="table">{t("transport.tableView")}</ToggleButton>
+            <ToggleButton value="board">{t("transport.boardView")}</ToggleButton>
+          </ToggleButtonGroup>
+        )
+      }
+    >
       {forbidden ? (
         <Alert severity="warning">{t("common.noPermission")}</Alert>
       ) : waybills.isError ? (
         <ErrorBlock error={waybills.error} />
       ) : waybills.isLoading ? (
         <LoadingBlock />
-      ) : (
+      ) : view === "table" ? (
         <DataTable
           rows={waybills.data?.items ?? []}
           columns={columns}
           onRowClick={(row) => setSelectedWaybillNo(row.waybillNo)}
+        />
+      ) : (
+        <WaybillBoard
+          waybills={waybills.data?.items ?? []}
+          onOpen={(waybill) => setSelectedWaybillNo(waybill.waybillNo)}
         />
       )}
       {forbidden ? null : (

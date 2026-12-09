@@ -57,6 +57,16 @@
     "routeMapEnd": "终点",
     "routeMapZoomIn": "放大",
     "routeMapZoomOut": "缩小",
-    "routeMapResetZoom": "重置缩放"
+    "routeMapResetZoom": "重置缩放",
+    "tableView": "表格",
+    "boardView": "看板",
+    "boardEmpty": "暂无运单",
+    "board": {
+      "todo": "待分配",
+      "assigned": "已分配",
+      "inTransit": "运输中",
+      "delivered": "已送达",
+      "exception": "异常"
+    }
   }
 }
