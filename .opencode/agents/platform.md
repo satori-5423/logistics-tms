@@ -34,7 +34,7 @@ Read first: `docs/architecture.md`, `docs/workflow.md`, `docs/modules/platform.m
 2. Branch: `feat/platform/<issue>-<slug>` or `fix/...`.
 3. Implement only inside `modules/platform/`. The API/worker shell, contracts, scripts and root config belong to
    `logistics-architect`; open an issue instead of editing them.
-4. Run `nix develop -c npm run check` (never use the host node/npm).
+4. Run `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` (never use the host node/npm).
 5. Commit in ASCII conventional commits, push, open a PR with `Closes #<issue>` and a Chinese description.
 6. Do not merge; the architect reviews and squashes.
 

@@ -38,6 +38,8 @@
               PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
               DATABASE_URL = "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
               API_PORT = "18082";
+              # Keep shell/build temp files out of the small /tmp tmpfs.
+              TMPDIR = "/var/tmp/nix-shell";
               NODE_ENV = "development";
               # The customer portal talks to the API on this address.
               VITE_API_URL = "http://127.0.0.1:18082";
@@ -49,6 +51,7 @@
             };
 
             shellHook = ''
+              mkdir -p /var/tmp/nix-shell
               echo "Logistics TMS dev shell"
               echo "  node   $(node --version)"
               echo "  psql   $(psql --version)"
