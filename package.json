@@ -24,7 +24,8 @@
     "dev:worker": "npm -w @logistics/worker run dev",
     "dev:admin": "npm -w @logistics/admin-web run dev",
     "dev:customer": "npm -w @logistics/customer-web run dev",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:backfill:reporting": "tsx scripts/reporting-backfill.ts"
   },
   "engines": {
     "node": ">=22"
