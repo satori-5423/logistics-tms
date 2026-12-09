@@ -284,4 +284,32 @@ describeWithDb("platform route security", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ id: tenantB });
   });
+
+  it("filters audit actions by case-insensitive substring in the caller tenant", async () => {
+    for (const action of ["stock.receive", "stock.adjust", "order.created"]) {
+      await pool.query(
+        `insert into platform.audit_log (id, tenant_id, action, entity) values ($1, $2, $3, 'test')`,
+        [randomUUID(), tenantA, action],
+      );
+    }
+    await pool.query(
+      `insert into platform.audit_log (id, tenant_id, action, entity) values ($1, $2, $3, 'test')`,
+      [randomUUID(), tenantB, "stock.receive"],
+    );
+
+    const search = async (action: string) => {
+      const response = await app.inject({
+        method: "GET",
+        url: `/api/v1/platform/audit-logs?action=${encodeURIComponent(action)}`,
+        headers: auth(adminAToken),
+      });
+      expect(response.statusCode).toBe(200);
+      return (response.json().items as Array<{ action: string }>).map((item) => item.action);
+    };
+
+    expect((await search("stock")).sort()).toEqual(["stock.adjust", "stock.receive"]);
+    expect((await search("STOCK")).sort()).toEqual(["stock.adjust", "stock.receive"]);
+    expect(await search("receive")).toEqual(["stock.receive"]);
+    expect(await search("missing")).toEqual([]);
+  });
 });
