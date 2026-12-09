@@ -32,3 +32,33 @@ access-token renewal, logout revocation and the password reset endpoints exposed
 
 `ui-kit/i18n/{en,zh-CN,ja}.json` holds shell and dashboard strings. `main.tsx` merges `uiKitResources` into the feature
 catalogs before creating i18next, so the same parity check covers these files.
+
+## Accessibility (WCAG 2.1 AA audit, 2026-12-09)
+
+Scope: `AppShell`, `DataTable`, MUI form controls and dialogs used by the admin shell, and the shared state components.
+
+Fixed in this pass:
+
+- Palette contrast: `secondary`, `info` and `warning` were darkened so normal text meets 4.5:1 on both
+  `background.default` and `background.paper`. `theme.test.ts` now guards the six semantic colors.
+- `LanguageSwitcher` now uses the localized `common.language` key instead of a hard-coded English `aria-label`.
+- `Page` renders its title as the page `h1`; `EmptyState` renders its title as `h2` and marks decorative icons
+  `aria-hidden`.
+- `AppShell` wraps navigation in a `nav` landmark, exposes `aria-expanded`/`aria-controls` on the mobile menu button,
+  keeps `aria-current="page"` on the active item and gives the drawer an `id`.
+- `DataTable` accepts an optional `ariaLabel` and forwards it to the Data Grid root.
+- `MetricCard` exposes `aria-busy` while its value is loading.
+
+Verified and left unchanged:
+
+- MUI `TextField` associates visible labels with inputs; callers keep using the `label` prop.
+- MUI `DialogTitle` is an `h2` and `Dialog` derives `aria-labelledby` from it; dialogs in pages use `DialogTitle`.
+- MUI's default `:focus-visible` rings are not overridden by the theme.
+- Icon-only controls in `AppShell` and `RouteMap` have accessible names.
+
+Remaining follow-ups:
+
+- `DataGrid` row activation is pointer-oriented; pages that need row navigation should keep an explicit link or button
+  in a cell for keyboard users.
+- No automated axe/browser audit is wired in because the repository does not add UI test dependencies yet.
+- Form controls and dialogs are page-level MUI primitives, so new shared wrappers need a repeat review when introduced.

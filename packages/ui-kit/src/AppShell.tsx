@@ -66,22 +66,24 @@ export default function AppShell({
   const drawerContent = (
     <>
       <Toolbar />
-      <List sx={{ px: 1 }}>
-        {navItems.map((item) => {
-          const selected = activePath === item.path || activePath.startsWith(`${item.path}/`);
-          return (
-            <ListItemButton
-              key={item.key}
-              selected={selected}
-              aria-current={selected ? "page" : undefined}
-              onClick={() => navigate(item.path)}
-              sx={{ borderRadius: 1, mb: 0.5 }}
-            >
-              <ListItemText primary={item.label} />
-            </ListItemButton>
-          );
-        })}
-      </List>
+      <Box component="nav">
+        <List sx={{ px: 1 }}>
+          {navItems.map((item) => {
+            const selected = activePath === item.path || activePath.startsWith(`${item.path}/`);
+            return (
+              <ListItemButton
+                key={item.key}
+                selected={selected}
+                aria-current={selected ? "page" : undefined}
+                onClick={() => navigate(item.path)}
+                sx={{ borderRadius: 1, mb: 0.5 }}
+              >
+                <ListItemText primary={item.label} />
+              </ListItemButton>
+            );
+          })}
+        </List>
+      </Box>
       <Box sx={{ flexGrow: 1 }} />
       <Divider />
       <Box sx={{ p: 2 }}>
@@ -108,6 +110,8 @@ export default function AppShell({
             color="inherit"
             aria-label={menuLabel ?? brand}
             title={menuLabel ?? brand}
+            aria-expanded={mobileOpen}
+            aria-controls="app-navigation"
             onClick={() => setMobileOpen((open) => !open)}
             sx={{ display: { md: "none" } }}
           >
@@ -147,6 +151,7 @@ export default function AppShell({
       </AppBar>
       {isMobile ? (
         <Drawer
+          id="app-navigation"
           variant="temporary"
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
@@ -157,6 +162,7 @@ export default function AppShell({
         </Drawer>
       ) : (
         <Drawer
+          id="app-navigation"
           variant="permanent"
           sx={{
             width: DRAWER_WIDTH,

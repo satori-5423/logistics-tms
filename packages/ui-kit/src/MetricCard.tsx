@@ -14,7 +14,7 @@ export interface MetricCardProps {
 
 export default function MetricCard({ label, value, hint, icon, loading }: MetricCardProps) {
   return (
-    <Card sx={{ height: "100%" }}>
+    <Card sx={{ height: "100%" }} aria-busy={loading || undefined}>
       <CardContent>
         <Stack direction="row" spacing={1.5} alignItems="flex-start">
           {icon ? (

@@ -13,7 +13,9 @@ export default function Page({ title, subtitle, actions, children }: PageProps) 
     <Stack spacing={2}>
       <Stack direction="row" alignItems="flex-start" spacing={2}>
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h4">{title}</Typography>
+          <Typography variant="h4" component="h1">
+            {title}
+          </Typography>
           {subtitle ? (
             <Typography variant="body2" color="text.secondary">
               {subtitle}

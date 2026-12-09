@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES, setLanguage, type LanguageCode } from "@logistics/i18n";
 
 export default function LanguageSwitcher() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const current = SUPPORTED_LANGUAGES.find((item) => item.code === i18n.language)?.code ?? "en";
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
@@ -14,7 +14,7 @@ export default function LanguageSwitcher() {
         variant="standard"
         value={current}
         onChange={(event) => setLanguage(i18n, event.target.value as LanguageCode)}
-        inputProps={{ "aria-label": "language" }}
+        inputProps={{ "aria-label": t("common.language") }}
         sx={{ fontSize: 14 }}
       >
         {SUPPORTED_LANGUAGES.map((item) => (

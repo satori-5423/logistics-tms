@@ -8,11 +8,12 @@ export const theme = createTheme({
   palette: {
     mode: "light",
     primary: { main: "#1f4e8c", light: "#4a7ab8", dark: "#123763" },
-    secondary: { main: "#00897b" },
+    secondary: { main: "#00695c" },
     background: { default: "#f4f6f9", paper: "#ffffff" },
     success: { main: "#2e7d32" },
-    warning: { main: "#ed6c02" },
+    warning: { main: "#b45309" },
     error: { main: "#c62828" },
+    info: { main: "#01579b" },
   },
   shape: { borderRadius: 10 },
   typography: {
