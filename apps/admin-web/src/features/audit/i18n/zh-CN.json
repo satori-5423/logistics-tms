@@ -68,6 +68,8 @@
       "carrier_rate": "承运商运价",
       "item": "物料"
     },
-    "systemActor": "系统"
+    "systemActor": "系统",
+    "exportCsv": "导出 CSV",
+    "exportJson": "导出 JSON"
   }
 }

@@ -68,6 +68,8 @@
       "carrier_rate": "Carrier rate",
       "item": "Item"
     },
-    "systemActor": "System"
+    "systemActor": "System",
+    "exportCsv": "Export CSV",
+    "exportJson": "Export JSON"
   }
 }

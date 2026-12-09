@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  auditExportFilename,
   buildAuditQuery,
   emptyAuditFilters,
   hasNextAuditPage,
@@ -92,5 +93,16 @@ describe("prettyJson", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
     expect(prettyJson(circular)).toBe("[object Object]");
+  });
+});
+
+describe("auditExportFilename", () => {
+  it("uses the Shanghai date for both formats", () => {
+    expect(auditExportFilename("csv", new Date("2026-12-09T12:00:00.000Z"))).toBe(
+      "audit-2026-12-09.csv",
+    );
+    expect(auditExportFilename("json", new Date("2026-12-31T16:30:00.000Z"))).toBe(
+      "audit-2027-01-01.json",
+    );
   });
 });

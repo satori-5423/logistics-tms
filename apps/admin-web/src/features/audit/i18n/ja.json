@@ -68,6 +68,8 @@
       "carrier_rate": "運送会社運賃",
       "item": "品目"
     },
-    "systemActor": "システム"
+    "systemActor": "システム",
+    "exportCsv": "CSV 出力",
+    "exportJson": "JSON 出力"
   }
 }

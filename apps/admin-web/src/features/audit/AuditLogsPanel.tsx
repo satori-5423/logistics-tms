@@ -19,12 +19,13 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
 import {
+  auditExportFilename,
   buildAuditQuery,
   emptyAuditFilters,
   formatAuditTime,
@@ -42,6 +43,7 @@ import {
   fallbackEntityId,
   uniqueEntityIds,
 } from "./labels.ts";
+import { downloadBlob } from "./download.ts";
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -129,6 +131,24 @@ export default function AuditLogsPanel() {
     setExpanded(new Set());
   }
 
+  const exportCsv = useMutation({
+    mutationFn: () => api.platform.exportAuditLogsCsv(buildAuditQuery(filters, 5000, 0)),
+    onSuccess: (csv) =>
+      downloadBlob(
+        auditExportFilename("csv"),
+        new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      ),
+  });
+
+  const exportJson = useMutation({
+    mutationFn: async () =>
+      JSON.stringify(await api.platform.exportAuditLogsJson(buildAuditQuery(filters, 5000, 0)), null, 2),
+    onSuccess: (json) =>
+      downloadBlob(auditExportFilename("json"), new Blob([json], { type: "application/json" })),
+  });
+
+  const exporting = exportCsv.isPending || exportJson.isPending;
+
   function toggle(id: string): void {
     setExpanded((current) => {
       const next = new Set(current);
@@ -189,15 +209,34 @@ export default function AuditLogsPanel() {
               sx={{ minWidth: 300 }}
             />
           </Stack>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Button type="submit" variant="contained">
               {t("audit.apply")}
             </Button>
             <Button onClick={reset}>{t("audit.reset")}</Button>
+            <Box sx={{ flexGrow: 1 }} />
+            <Button
+              type="button"
+              variant="outlined"
+              disabled={exporting}
+              onClick={() => exportCsv.mutate()}
+            >
+              {t("audit.exportCsv")}
+            </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              disabled={exporting}
+              onClick={() => exportJson.mutate()}
+            >
+              {t("audit.exportJson")}
+            </Button>
           </Stack>
         </Stack>
       </Card>
 
+      {exportCsv.isError ? <ErrorBlock error={exportCsv.error} /> : null}
+      {exportJson.isError ? <ErrorBlock error={exportJson.error} /> : null}
       {logs.isError ? <ErrorBlock error={logs.error} /> : null}
 
       <Card sx={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
