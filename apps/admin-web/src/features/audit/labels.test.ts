@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AuditLogEntry } from "@logistics/api-client";
 import {
   actionLabelKey,
+  actorLabel,
   entityLabelKey,
   fallbackEntityId,
   isUuid,
@@ -67,5 +68,14 @@ describe("uniqueEntityIds", () => {
         "statement",
       ),
     ).toEqual([uuid]);
+  });
+});
+
+describe("actorLabel", () => {
+  it("labels system actors and resolves usernames with a short id fallback", () => {
+    const names = new Map([["user-1", "alice"]]);
+    expect(actorLabel(null, names, "System")).toBe("System");
+    expect(actorLabel("user-1", names, "System")).toBe("alice");
+    expect(actorLabel(uuid, names, "System")).toBe("8a7b6c5d");
   });
 });

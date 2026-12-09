@@ -67,6 +67,7 @@
       "carrier": "運送会社",
       "carrier_rate": "運送会社運賃",
       "item": "品目"
-    }
+    },
+    "systemActor": "システム"
   }
 }

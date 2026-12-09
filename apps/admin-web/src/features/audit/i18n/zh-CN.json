@@ -67,6 +67,7 @@
       "carrier": "承运商",
       "carrier_rate": "承运商运价",
       "item": "物料"
-    }
+    },
+    "systemActor": "系统"
   }
 }
