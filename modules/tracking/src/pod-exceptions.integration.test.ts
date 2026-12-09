@@ -49,6 +49,7 @@ describeWithDb("tracking POD and exception workflow", () => {
   let app: FastifyInstance;
   let principal: Principal;
   let waybills: Map<string, Waybill>;
+  let orderCustomers: Map<string, string>;
   let saveFile: ReturnType<typeof vi.fn>;
 
   const waybillKey = (tenant: string, no: string): string => `${tenant}:${no}`;
@@ -69,6 +70,7 @@ describeWithDb("tracking POD and exception workflow", () => {
       createdAt: new Date().toISOString(),
     };
     waybills.set(waybillKey(tenant, no), waybill);
+    orderCustomers.set(waybill.orderId, waybill.customerId);
     return waybill;
   }
 
@@ -103,6 +105,7 @@ describeWithDb("tracking POD and exception workflow", () => {
       permissions: ["tracking:read", "tracking:write"],
     };
     waybills = new Map();
+    orderCustomers = new Map();
     seedWaybill(tenantId, waybillNo);
 
     saveFile = vi.fn(async (input: { filename: string; contentType: string; data: Uint8Array }) => {
@@ -145,6 +148,10 @@ describeWithDb("tracking POD and exception workflow", () => {
       ports: {
         transport,
         tracking: new TrackingService(pool, transport as never, { publish: async () => undefined }),
+        orders: {
+          getOrderCustomer: async (_tenant: string, orderId: string) => orderCustomers.get(orderId) ?? null,
+          getShipmentMetrics: async () => null,
+        },
         files: { save: saveFile, get: async () => null },
       },
     } as unknown as ModuleContext;
@@ -316,6 +323,66 @@ describeWithDb("tracking POD and exception workflow", () => {
       payload: { action: "NOTE", note: "check" },
     });
     expect(response.statusCode).toBe(404);
+  });
+
+  function asCustomer(customerId: string): void {
+    principal = {
+      userId: randomUUID(),
+      tenantId,
+      username: "customer",
+      roles: ["customer"],
+      permissions: [],
+      customerId,
+    };
+  }
+
+  function asStaff(permissions: Principal["permissions"]): void {
+    principal = { userId: randomUUID(), tenantId, username: "staff", roles: ["staff"], permissions };
+  }
+
+  it("lets a bound customer list the PODs of their own waybill", async () => {
+    expect((await uploadPod()).statusCode).toBe(201);
+    const waybill = waybills.get(waybillKey(tenantId, waybillNo))!;
+    asCustomer(waybill.customerId);
+
+    const response = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods` });
+    expect(response.statusCode).toBe(200);
+    const items = (response.json() as { items: Array<Record<string, unknown>> }).items;
+    expect(items).toHaveLength(1);
+    expect(Object.keys(items[0]!).sort()).toEqual(
+      ["capturedAt", "createdAt", "fileId", "id", "kind", "note", "receivedBy", "uploadedBy", "waybillNo"].sort(),
+    );
+  });
+
+  it("rejects a customer listing another customer's waybill", async () => {
+    const ownWaybill = waybills.get(waybillKey(tenantId, waybillNo))!;
+    const otherWaybill = seedWaybill(tenantId, "WB-POD-2");
+    expect(otherWaybill.customerId).not.toBe(ownWaybill.customerId);
+    asCustomer(ownWaybill.customerId);
+
+    const response = await app.inject({ method: "GET", url: "/api/v1/tracking/WB-POD-2/pods" });
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe("FORBIDDEN");
+  });
+
+  it("returns not found when a customer lists an unknown waybill", async () => {
+    asCustomer(randomUUID());
+    const response = await app.inject({ method: "GET", url: "/api/v1/tracking/WB-MISSING/pods" });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("rejects staff without tracking:read", async () => {
+    asStaff(["billing:read"]);
+    const response = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods` });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("lets staff with tracking:read list PODs", async () => {
+    expect((await uploadPod()).statusCode).toBe(201);
+    asStaff(["tracking:read"]);
+    const response = await app.inject({ method: "GET", url: `/api/v1/tracking/${waybillNo}/pods` });
+    expect(response.statusCode).toBe(200);
+    expect((response.json() as { items: unknown[] }).items).toHaveLength(1);
   });
 
   it("resolves open exceptions when the waybill is delivered", async () => {
