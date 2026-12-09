@@ -11,6 +11,7 @@ import type {
   Item,
   Order,
   Page,
+  Pod,
   PublicTracking,
   Statement,
   StatementDetail,
@@ -133,6 +134,20 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       throw new ApiError(response.status, parsed as ApiErrorBody | null);
     }
     return text;
+  }
+
+  async function requestBlob(path: string): Promise<Blob> {
+    const token = getToken?.() ?? null;
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      const parsed = text ? (JSON.parse(text) as unknown) : null;
+      throw new ApiError(response.status, parsed as ApiErrorBody | null);
+    }
+    return response.blob();
   }
 
   const statementQuery = (query: { status?: string; customerId?: string } = {}) => {
@@ -269,6 +284,45 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         get<{ waybill: Waybill; events: TrackingEvent[] }>(`/api/v1/tracking/${waybillNo}`),
       addEvent: (input: CreateTrackingEventInput) => post<TrackingEvent>("/api/v1/tracking/events", input),
       publicGet: (waybillNo: string) => get<PublicTracking>(`/api/v1/public/tracking/${waybillNo}`),
+      listPods: (waybillNo: string) =>
+        get<{ items: Pod[] }>(`/api/v1/tracking/${encodeURIComponent(waybillNo)}/pods`),
+      downloadPod: (waybillNo: string, fileId: string) =>
+        requestBlob(
+          `/api/v1/tracking/${encodeURIComponent(waybillNo)}/pods/${encodeURIComponent(fileId)}`,
+        ),
+      uploadPod: async (
+        waybillNo: string,
+        input: {
+          file: Blob;
+          filename?: string;
+          kind?: Pod["kind"];
+          note?: string;
+          receivedBy?: string;
+          capturedAt?: string;
+        },
+      ) => {
+        const params = new URLSearchParams();
+        if (input.kind) params.set("kind", input.kind);
+        if (input.note) params.set("note", input.note);
+        if (input.receivedBy) params.set("receivedBy", input.receivedBy);
+        if (input.capturedAt) params.set("capturedAt", input.capturedAt);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        const form = new FormData();
+        form.append("file", input.file, input.filename ?? "pod");
+        const token = getToken?.() ?? null;
+        const response = await fetch(
+          `${baseUrl}/api/v1/tracking/${encodeURIComponent(waybillNo)}/pods${suffix}`,
+          {
+            method: "POST",
+            body: form,
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+        );
+        const text = await response.text();
+        const parsed = text ? (JSON.parse(text) as unknown) : null;
+        if (!response.ok) throw new ApiError(response.status, parsed as ApiErrorBody | null);
+        return parsed as Pod;
+      },
     },
     charges: {
       list: () => get<{ items: Charge[] }>("/api/v1/charges"),
