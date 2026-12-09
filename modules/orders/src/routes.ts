@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import { createHash, randomUUID } from "node:crypto";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { CreateOrderInput, ModuleContext, Order, OrderLine, Principal } from "@logistics/contracts";
 import {
@@ -38,6 +38,21 @@ const ListOrdersQuery = PageQuerySchema.extend({
 const ImportOrdersBody = z.object({
   csv: z.string().min(1),
 });
+
+const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
+const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
+
+interface IdempotencyRow {
+  order_id: string;
+  request_hash: string;
+}
+
+interface CreateOrderOptions {
+  idempotency?: {
+    key: string;
+    requestHash: string;
+  };
+}
 
 interface OrderRow {
   id: string;
@@ -108,6 +123,91 @@ function customerScope(principal: Principal): string | null {
   throw new AppError("FORBIDDEN", "missing permission: orders:read");
 }
 
+function idempotencyKeyOf(request: FastifyRequest): string | null {
+  const raw = request.headers[IDEMPOTENCY_KEY_HEADER];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || value === "") return null;
+  if (value.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw new AppError(
+      "VALIDATION_FAILED",
+      `Idempotency-Key must be at most ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+    );
+  }
+  return value;
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map((key) => [key, canonicalize(record[key])]));
+  }
+  return value;
+}
+
+function requestHashOf(input: CreateOrderInput): string {
+  return createHash("sha256").update(JSON.stringify(canonicalize(input))).digest("hex");
+}
+
+async function findIdempotency(
+  ctx: ModuleContext,
+  tenantId: string,
+  key: string,
+): Promise<IdempotencyRow | null> {
+  const { rows } = await ctx.db.query<IdempotencyRow>(
+    `select order_id, request_hash from orders.idempotency where tenant_id = $1 and key = $2`,
+    [tenantId, key],
+  );
+  return rows[0] ?? null;
+}
+
+async function loadOrderById(ctx: ModuleContext, tenantId: string, orderId: string): Promise<Order | null> {
+  const { rows } = await ctx.db.query<OrderRow>(
+    `select * from orders.sales_order where tenant_id = $1 and id = $2`,
+    [tenantId, orderId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+
+  const { rows: lineRows } = await ctx.db.query<LineRow>(
+    `select l.*
+       from orders.sales_order_line l
+       join orders.sales_order o on o.id = l.order_id
+      where o.tenant_id = $1 and l.order_id = $2
+      order by l.item_name asc`,
+    [tenantId, orderId],
+  );
+  const [customerNames, warehouseNames] = await Promise.all([
+    ctx.ports.mdm.customerNames(tenantId, [row.customer_id]),
+    ctx.ports.mdm.warehouseNames(tenantId, [row.warehouse_id]),
+  ]);
+  return mapOrder(
+    row,
+    lineRows.map(mapLine),
+    customerNames.get(row.customer_id) ?? row.customer_id,
+    warehouseNames.get(row.warehouse_id) ?? row.warehouse_id,
+  );
+}
+
+async function createOrderIdempotent(
+  ctx: ModuleContext,
+  tenantId: string,
+  input: CreateOrderInput,
+  key: string,
+): Promise<Order> {
+  const requestHash = requestHashOf(input);
+  const existing = await findIdempotency(ctx, tenantId, key);
+  if (existing) {
+    if (existing.request_hash !== requestHash) {
+      throw new AppError("CONFLICT", "idempotency key was already used with a different request");
+    }
+    const order = await loadOrderById(ctx, tenantId, existing.order_id);
+    if (!order) throw new AppError("CONFLICT", "idempotent order no longer exists");
+    return order;
+  }
+  return createOrder(ctx, tenantId, input, { idempotency: { key, requestHash } });
+}
+
 /**
  * Shared by single-order creation and CSV import so both paths run exactly the
  * same mdm checks, CreateOrderInput validation and order.created event.
@@ -116,6 +216,7 @@ export async function createOrder(
   ctx: ModuleContext,
   tenantId: string,
   input: CreateOrderInput,
+  options: CreateOrderOptions = {},
 ): Promise<Order> {
   const [customer, warehouse] = await Promise.all([
     ctx.ports.mdm.getCustomer(tenantId, input.customerId),
@@ -137,6 +238,43 @@ export async function createOrder(
   );
 
   return withTransaction(ctx.db, async (client) => {
+    if (options.idempotency) {
+      const { key, requestHash } = options.idempotency;
+      const inserted = await client.query<{ order_id: string }>(
+        `insert into orders.idempotency (tenant_id, key, order_id, request_hash)
+         values ($1, $2, $3, $4)
+         on conflict (tenant_id, key) do nothing
+         returning order_id`,
+        [tenantId, key, orderId, requestHash],
+      );
+      if (inserted.rowCount === 0) {
+        const { rows } = await client.query<IdempotencyRow>(
+          `select order_id, request_hash from orders.idempotency where tenant_id = $1 and key = $2`,
+          [tenantId, key],
+        );
+        const existing = rows[0];
+        if (!existing) throw new AppError("INTERNAL", "idempotency record disappeared");
+        if (existing.request_hash !== requestHash) {
+          throw new AppError("CONFLICT", "idempotency key was already used with a different request");
+        }
+        const { rows: orderRows } = await client.query<OrderRow>(
+          `select * from orders.sales_order where tenant_id = $1 and id = $2`,
+          [tenantId, existing.order_id],
+        );
+        const existingOrder = orderRows[0];
+        if (!existingOrder) throw new AppError("CONFLICT", "idempotent order no longer exists");
+        const { rows: lineRows } = await client.query<LineRow>(
+          `select l.*
+             from orders.sales_order_line l
+             join orders.sales_order o on o.id = l.order_id
+            where o.tenant_id = $1 and l.order_id = $2
+            order by l.item_name asc`,
+          [tenantId, existing.order_id],
+        );
+        return mapOrder(existingOrder, lineRows.map(mapLine), customer.name, warehouse.name);
+      }
+    }
+
     const { rows } = await client.query<OrderRow>(
       `insert into orders.sales_order
          (id, tenant_id, reference, customer_id, warehouse_id, status, requested_date, remark)
@@ -231,8 +369,11 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     { preHandler: [requirePermission("orders:write")] },
     async (request, reply) => {
       const tenantId = principalOf(request).tenantId;
+      const idempotencyKey = idempotencyKeyOf(request);
       const input = parseBody(CreateOrderInputSchema, request.body);
-      const order = await createOrder(ctx, tenantId, input);
+      const order = idempotencyKey
+        ? await createOrderIdempotent(ctx, tenantId, input, idempotencyKey)
+        : await createOrder(ctx, tenantId, input);
       reply.code(201);
       return order;
     },
