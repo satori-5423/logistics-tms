@@ -1,8 +1,8 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers, carrier rates and items in schema `mdm`. Other
-modules store master-data ids only and read records through `MdmPort`; they never
-query `mdm.*` tables.
+Owns customers, warehouses, carriers, carrier rates, carrier contracts and items in
+schema `mdm`. Other modules store master-data ids only and read records through
+`MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -24,6 +24,9 @@ query `mdm.*` tables.
 | POST | `/api/v1/mdm/carrier-rates` | `mdm:write` | Create a carrier rate |
 | PATCH | `/api/v1/mdm/carrier-rates/:id` | `mdm:write` | Update a carrier rate |
 | POST | `/api/v1/mdm/carrier-rates/:id/archive` | `mdm:write` | Archive a carrier rate |
+| GET | `/api/v1/mdm/carrier-contracts` | `mdm:read` | List carrier contracts with filters |
+| POST | `/api/v1/mdm/carrier-contracts` | `mdm:write` | Create a carrier contract |
+| PATCH | `/api/v1/mdm/carrier-contracts/:id/archive` | `mdm:write` | Archive a carrier contract |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -75,16 +78,33 @@ Archive sets `active=false` only. All create, update and archive calls write an 
 entry with action `carrier_rate.create`, `carrier_rate.update` or
 `carrier_rate.archive`.
 
+## Carrier contracts
+
+`mdm.carrier_contract` stores contract numbers, validity windows and notes per
+carrier. `contract_no` is unique per tenant and `valid_from` must not be after
+`valid_to`; both dates are required. Creating a contract requires an existing carrier
+in the same tenant.
+
+`GET /api/v1/mdm/carrier-contracts` supports optional `carrierId` and `active`
+(`true` / `false`) filters and returns `{ items }`. `POST` creates a contract with
+`carrierId`, `contractNo`, `validFrom`, `validTo` and optional `notes`.
+
+`PATCH /:id/archive` sets `archived_at` to the current time without deleting the row.
+Archiving is idempotent: a second call keeps the original timestamp. Create and
+archive calls write audit entries with action `carrier_contract.create` and
+`carrier_contract.archive`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
 - `0002_mdm_active.sql` adds `active` to customers and items.
 - `0003_carrier_rate.sql` creates `mdm.carrier_rate` and its lane index.
+- `0004_carrier_contract.sql` creates `mdm.carrier_contract` and its carrier index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update and carrier-rate body/query validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates.
+- `src/schemas.test.ts` covers update, carrier-rate and carrier-contract validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates and contracts.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

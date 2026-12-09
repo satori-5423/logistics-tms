@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { mapCarrier, mapCarrierRate, mapCustomer, mapItem, mapWarehouse } from "./repository.ts";
+import {
+  mapCarrier,
+  mapCarrierContract,
+  mapCarrierRate,
+  mapCustomer,
+  mapItem,
+  mapWarehouse,
+} from "./repository.ts";
 
 describe("mdm row mapping", () => {
   it("maps nullable customer columns to null", () => {
@@ -77,6 +84,32 @@ describe("mdm row mapping", () => {
       validFrom: "2026-01-01",
       validTo: null,
       active: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps carrier contract rows including archive state", () => {
+    expect(
+      mapCarrierContract({
+        id: "ct1",
+        carrier_id: "car1",
+        carrier_name: "Fast",
+        contract_no: "CT-2026-001",
+        valid_from: "2026-01-01",
+        valid_to: "2026-12-31",
+        notes: null,
+        archived_at: null,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "ct1",
+      carrierId: "car1",
+      carrierName: "Fast",
+      contractNo: "CT-2026-001",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+      notes: null,
+      archivedAt: null,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

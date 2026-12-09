@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CarrierContractListQuery,
   CarrierRateListQuery,
+  CreateCarrierContractInput,
   CreateCarrierRateInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
@@ -110,5 +112,57 @@ describe("carrier rate schemas", () => {
       pageSize: 50,
     });
     expect(CarrierRateListQuery.safeParse({ active: "all" }).success).toBe(false);
+  });
+});
+
+describe("carrier contract schemas", () => {
+  const carrierId = "11111111-1111-4111-8111-111111111111";
+
+  it("accepts contract creation and list filters", () => {
+    expect(
+      CreateCarrierContractInput.parse({
+        carrierId,
+        contractNo: "CT-2026-001",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+        notes: "annual",
+      }),
+    ).toEqual({
+      carrierId,
+      contractNo: "CT-2026-001",
+      validFrom: "2026-01-01",
+      validTo: "2026-12-31",
+      notes: "annual",
+    });
+    expect(CarrierContractListQuery.parse({ active: "false" })).toEqual({ active: "false" });
+  });
+
+  it("rejects malformed contract payloads", () => {
+    expect(
+      CreateCarrierContractInput.safeParse({
+        carrierId,
+        contractNo: " ",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierContractInput.safeParse({
+        carrierId,
+        contractNo: "CT-1",
+        validFrom: "2026-13-01",
+        validTo: "2026-12-31",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateCarrierContractInput.safeParse({
+        carrierId,
+        contractNo: "CT-1",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+        archivedAt: null,
+      }).success,
+    ).toBe(false);
+    expect(CarrierContractListQuery.safeParse({ active: "all" }).success).toBe(false);
   });
 });
