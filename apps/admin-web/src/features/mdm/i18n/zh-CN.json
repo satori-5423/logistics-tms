@@ -49,9 +49,11 @@
       "unit": "单位",
       "actions": "操作",
       "barcode": "条码",
-      "barcodeTitle": "Code 128 条码",
+      "barcodeTitle": "Code 128 条码"
+    },
+    "barcode": {
       "print": "打印",
-      "unsupported": "该 SKU 含有 Code 128 无法编码的字符。"
+      "unsupported": "该内容含有 Code 128 无法编码的字符。"
     },
     "rates": {
       "title": "运价管理",

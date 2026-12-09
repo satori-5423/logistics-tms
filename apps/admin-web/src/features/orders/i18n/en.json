@@ -23,6 +23,8 @@
     "tracking": "Tracking",
     "noTracking": "No waybill yet",
     "waybill": "Waybill",
+    "barcode": "Barcode",
+    "waybillBarcodeTitle": "Waybill barcode",
     "actions": "Actions",
     "filterStatus": "Status",
     "allStatuses": "All statuses",

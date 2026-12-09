@@ -8,6 +8,7 @@ import { formatDateTime } from "@logistics/i18n";
 import { useAuth } from "../auth.tsx";
 import { LoadingBlock } from "../components.tsx";
 import ApiErrorAlert from "../features/orders/ApiErrorAlert.tsx";
+import BarcodeDialog from "../features/mdm/BarcodeDialog.tsx";
 import CancelOrderDialog, { type CancelTarget } from "../features/orders/CancelOrderDialog.tsx";
 import { isForbidden, type OrderAction } from "../features/orders/lib.ts";
 
@@ -25,6 +26,7 @@ export default function OrderDetailPage() {
   const { orderId } = useParams({ from: "/orders/$orderId" });
   const [notice, setNotice] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [barcodeOpen, setBarcodeOpen] = useState(false);
 
   const order = useQuery({ queryKey: ["orders", orderId], queryFn: () => api.orders.get(orderId) });
   const tracking = useQuery({
@@ -114,7 +116,14 @@ export default function OrderDetailPage() {
               <Typography variant="caption" color="text.secondary">
                 {t("orders.waybill")}
               </Typography>
-              <Typography>{data.waybillNo ?? "-"}</Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography>{data.waybillNo ?? "-"}</Typography>
+                {data.waybillNo ? (
+                  <Button size="small" onClick={() => setBarcodeOpen(true)}>
+                    {t("orders.barcode")}
+                  </Button>
+                ) : null}
+              </Stack>
             </Stack>
             <Stack>
               <Typography variant="caption" color="text.secondary">
@@ -184,6 +193,15 @@ export default function OrderDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <BarcodeDialog
+        open={barcodeOpen}
+        onClose={() => setBarcodeOpen(false)}
+        title={t("orders.waybillBarcodeTitle")}
+        heading={data.reference}
+        label={t("orders.waybill")}
+        value={data.waybillNo ?? ""}
+      />
 
       <CancelOrderDialog
         target={cancelTarget}

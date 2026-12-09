@@ -23,6 +23,8 @@
     "tracking": "追跡",
     "noTracking": "送り状はまだありません",
     "waybill": "送り状番号",
+    "barcode": "バーコード",
+    "waybillBarcodeTitle": "送り状バーコード",
     "actions": "操作",
     "filterStatus": "ステータス",
     "allStatuses": "すべてのステータス",

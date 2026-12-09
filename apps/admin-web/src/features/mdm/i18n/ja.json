@@ -49,9 +49,11 @@
       "unit": "単位",
       "actions": "操作",
       "barcode": "バーコード",
-      "barcodeTitle": "Code 128 バーコード",
+      "barcodeTitle": "Code 128 バーコード"
+    },
+    "barcode": {
       "print": "印刷",
-      "unsupported": "この SKU には Code 128 でエンコードできない文字が含まれています。"
+      "unsupported": "この値には Code 128 でエンコードできない文字が含まれています。"
     },
     "rates": {
       "title": "運賃管理",

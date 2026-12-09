@@ -49,9 +49,11 @@
       "unit": "Unit",
       "actions": "Actions",
       "barcode": "Barcode",
-      "barcodeTitle": "Code 128 barcode",
+      "barcodeTitle": "Code 128 barcode"
+    },
+    "barcode": {
       "print": "Print",
-      "unsupported": "This SKU contains characters that Code 128 cannot encode."
+      "unsupported": "This value contains characters that Code 128 cannot encode."
     },
     "rates": {
       "title": "Carrier rates",
