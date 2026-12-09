@@ -20,6 +20,7 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
 import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
 
@@ -74,15 +75,20 @@ export default function CustomersPage() {
         accountsTab ? t("mdm.accounts.subtitle") : ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")
       }
       actions={
-        ratesTab || accountsTab ? null : (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            disabled={customers.isError}
-            onClick={() => setOpen(true)}
-          >
-            {t("mdm.newCustomer")}
-          </Button>
+        accountsTab ? null : (
+          <Stack direction="row" spacing={1}>
+            <MdmExportMenu />
+            {ratesTab ? null : (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                disabled={customers.isError}
+                onClick={() => setOpen(true)}
+              >
+                {t("mdm.newCustomer")}
+              </Button>
+            )}
+          </Stack>
         )
       }
     >
