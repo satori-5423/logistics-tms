@@ -396,6 +396,24 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         return get<{ items: Invoice[] }>(`/api/v1/invoices${suffix}`);
       },
       getInvoice: (id: string) => get<InvoiceDetail>(`/api/v1/invoices/${id}`),
+      aging: (asOf?: string) => {
+        const params = new URLSearchParams();
+        if (asOf) params.set("asOf", asOf);
+        const suffix = params.toString() ? `?${params.toString()}` : "";
+        return get<{
+          asOf: string;
+          netDays: number;
+          rows: Array<{
+            customerId: string;
+            currency: string;
+            days0To30: number;
+            days31To60: number;
+            days61To90: number;
+            daysOver90: number;
+            total: number;
+          }>;
+        }>(`/api/v1/billing/aging${suffix}`);
+      },
       createInvoice: (input: CreateInvoiceInput) => post<Invoice>("/api/v1/invoices", input),
       exportInvoiceCsv: (id: string) => requestText("GET", `/api/v1/invoices/${id}/export`),
     },
