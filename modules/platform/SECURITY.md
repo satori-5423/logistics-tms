@@ -48,6 +48,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/platform/users/:id/bind-customer` | `platform:admin`, caller tenant only |
 | POST | `/api/v1/platform/users/:id/roles` | `platform:admin`, target user checked in caller tenant |
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
+| GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
 
 ### Files
 
