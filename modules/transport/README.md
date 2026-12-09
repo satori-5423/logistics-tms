@@ -58,6 +58,13 @@ module's waybills plus the tracking port.
 - At most `SCORECARD_SAMPLE_LIMIT` (200) delivered waybills, newest first, are
   sampled so the endpoint stays cheap; `measuredDeliveries` reports the sample
   that actually had a delivery timestamp.
+- `contractNo`, `contractValidTo` and `contractActive` come from
+  `MdmPort.getActiveCarrierContract`, resolved once per request (never per
+  waybill, and never by reading mdm tables). The judgement day is `to` when the
+  query has one, otherwise today (UTC); a carrier without a contract gets
+  `contractActive = false` and null contract fields instead of an error.
+  `contractValidTo` is the end of the active contract, so it always covers the
+  judgement day.
 - An unknown or malformed carrier id returns `NOT_FOUND`.
 
 ## HTTP API

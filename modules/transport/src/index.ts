@@ -5,8 +5,10 @@ export {
   CarrierScorecardService,
   SCORECARD_SAMPLE_LIMIT,
   averageTransitHours,
+  contractJudgementDay,
+  contractSummary,
 } from "./carrier-scorecard.ts";
-export type { CarrierScorecard, CarrierScorecardQuery, TransitSample } from "./carrier-scorecard.ts";
+export type { CarrierScorecard, CarrierScorecardQuery, ContractSummary, TransitSample } from "./carrier-scorecard.ts";
 export {
   CARRIER_SELECTION_STRATEGIES,
   CarrierPolicyInputSchema,
