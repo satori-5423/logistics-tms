@@ -151,15 +151,15 @@ export default function AuditLogsPanel() {
           <EmptyState title={t("audit.empty")} description={t("audit.emptyHint")} />
         ) : (
           <TableContainer sx={{ maxHeight: 620 }}>
-            <Table stickyHeader size="small">
+            <Table stickyHeader size="small" sx={{ tableLayout: "fixed", minWidth: 1230 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>{t("audit.time")}</TableCell>
-                  <TableCell>{t("audit.action")}</TableCell>
-                  <TableCell>{t("audit.entity")}</TableCell>
-                  <TableCell>{t("audit.entityId")}</TableCell>
-                  <TableCell>{t("audit.actor")}</TableCell>
-                  <TableCell padding="checkbox">{t("audit.data")}</TableCell>
+                  <TableCell sx={{ width: 190, whiteSpace: "nowrap" }}>{t("audit.time")}</TableCell>
+                  <TableCell sx={{ width: 180, whiteSpace: "nowrap" }}>{t("audit.action")}</TableCell>
+                  <TableCell sx={{ width: 140, whiteSpace: "nowrap" }}>{t("audit.entity")}</TableCell>
+                  <TableCell sx={{ width: 280, whiteSpace: "nowrap" }}>{t("audit.entityId")}</TableCell>
+                  <TableCell sx={{ width: 280, whiteSpace: "nowrap" }}>{t("audit.actor")}</TableCell>
+                  <TableCell sx={{ width: 160, whiteSpace: "nowrap" }}>{t("audit.data")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -168,12 +168,44 @@ export default function AuditLogsPanel() {
                   return (
                     <Fragment key={entry.id}>
                       <TableRow hover onClick={() => toggle(entry.id)} sx={{ cursor: "pointer" }}>
-                        <TableCell>{formatAuditTime(entry.createdAt, i18n.language)}</TableCell>
-                        <TableCell>{entry.action}</TableCell>
-                        <TableCell>{entry.entity}</TableCell>
-                        <TableCell sx={{ fontFamily: "monospace" }}>{entry.entityId ?? "-"}</TableCell>
-                        <TableCell sx={{ fontFamily: "monospace" }}>{entry.actorUserId ?? "-"}</TableCell>
-                        <TableCell padding="checkbox">
+                        <TableCell sx={{ whiteSpace: "nowrap" }}>
+                          {formatAuditTime(entry.createdAt, i18n.language)}
+                        </TableCell>
+                        <TableCell
+                          title={entry.action}
+                          sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                        >
+                          {entry.action}
+                        </TableCell>
+                        <TableCell
+                          title={entry.entity}
+                          sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                        >
+                          {entry.entity}
+                        </TableCell>
+                        <TableCell
+                          title={entry.entityId ?? ""}
+                          sx={{
+                            fontFamily: "monospace",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {entry.entityId ?? "-"}
+                        </TableCell>
+                        <TableCell
+                          title={entry.actorUserId ?? ""}
+                          sx={{
+                            fontFamily: "monospace",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {entry.actorUserId ?? "-"}
+                        </TableCell>
+                        <TableCell sx={{ width: 160 }}>
                           <IconButton
                             size="small"
                             aria-label={isExpanded ? t("audit.collapse") : t("audit.expand")}
@@ -203,6 +235,7 @@ export default function AuditLogsPanel() {
                                   overflow: "auto",
                                   bgcolor: "action.hover",
                                   borderRadius: 1,
+                                  whiteSpace: "pre",
                                   fontSize: 12,
                                 }}
                               >
