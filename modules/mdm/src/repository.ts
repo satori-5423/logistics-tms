@@ -380,6 +380,29 @@ export class MdmRepository {
     return this.getCarrierRate(tenantId, id);
   }
 
+  async getActiveCarrierContract(
+    tenantId: string,
+    carrierId: string,
+    on?: string,
+  ): Promise<CarrierContract | null> {
+    const day = on ?? new Date().toISOString().slice(0, 10);
+    const { rows } = await this.db.query(
+      `select ct.*, c.name as carrier_name
+         from mdm.carrier_contract ct
+         join mdm.carrier c
+           on c.id = ct.carrier_id and c.tenant_id = ct.tenant_id
+        where ct.tenant_id = $1
+          and ct.carrier_id = $2
+          and ct.archived_at is null
+          and ct.valid_from <= $3::date
+          and ct.valid_to >= $3::date
+        order by ct.valid_to desc, ct.created_at desc
+        limit 1`,
+      [tenantId, carrierId, day],
+    );
+    return rows[0] ? mapCarrierContract(rows[0]) : null;
+  }
+
   async listCarrierContracts(
     tenantId: string,
     query: CarrierContractFilters,

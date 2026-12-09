@@ -1,5 +1,6 @@
 import type {
   Carrier,
+  CarrierContract,
   CarrierRateQuery,
   CarrierRateQuote,
   FileObject,
@@ -120,6 +121,12 @@ export interface MdmPort {
   getItem(tenantId: string, itemId: string): Promise<Item | null>;
   getDefaultCarrier(tenantId: string): Promise<Carrier | null>;
   getCarrier(tenantId: string, carrierId: string): Promise<Carrier | null>;
+  /** Latest non-archived contract covering `on` (UTC calendar day, default today). */
+  getActiveCarrierContract(
+    tenantId: string,
+    carrierId: string,
+    on?: string,
+  ): Promise<CarrierContract | null>;
   quoteCarrierRates(tenantId: string, query: CarrierRateQuery): Promise<CarrierRateQuote[]>;
   itemNames(tenantId: string, itemIds: string[]): Promise<Map<string, string>>;
   customerNames(tenantId: string, customerIds: string[]): Promise<Map<string, string>>;

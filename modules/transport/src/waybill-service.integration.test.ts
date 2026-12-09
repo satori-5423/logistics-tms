@@ -64,6 +64,7 @@ describeWithDb("transport carrier policy and selection", () => {
       getItem: async () => null,
       getDefaultCarrier: async () => defaultCarrier,
       getCarrier: async (_tenantId, carrierId) => (carrierId === defaultCarrier.id ? defaultCarrier : null),
+      getActiveCarrierContract: async () => null,
       quoteCarrierRates: async (_tenantId, query) => {
         quoteLanes.push({ originCity: query.originCity, destinationCity: query.destinationCity });
         return quotes;

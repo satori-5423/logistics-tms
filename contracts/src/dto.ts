@@ -75,6 +75,19 @@ export const CarrierRateQuoteSchema = z.object({
   validFrom: DateOnlySchema.nullable(),
   validTo: DateOnlySchema.nullable(),
 });
+export const CarrierContractSchema = z.object({
+  id: IdSchema,
+  carrierId: IdSchema,
+  carrierName: z.string(),
+  contractNo: z.string(),
+  validFrom: DateOnlySchema,
+  validTo: DateOnlySchema,
+  notes: z.string().nullable(),
+  archivedAt: TimestampSchema.nullable(),
+  createdAt: TimestampSchema,
+});
+export type CarrierContract = z.infer<typeof CarrierContractSchema>;
+
 export type CarrierRateQuote = z.infer<typeof CarrierRateQuoteSchema>;
 
 /* --------------------------------------------------------------------- orders */
