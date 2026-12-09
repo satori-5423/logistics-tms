@@ -48,7 +48,7 @@ async function prepareDatabase(): Promise<boolean> {
 const databaseReady = await prepareDatabase();
 const repository = new RateRepository(pool);
 const rates = new RateService(repository);
-const billing = new BillingService(pool);
+const billing = new BillingService(pool, { publish: async () => undefined });
 
 afterAll(async () => {
   if (databaseReady && tenants.length > 0) {

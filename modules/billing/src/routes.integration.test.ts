@@ -85,7 +85,7 @@ describeWithDb("billing charge scoping", () => {
         corsOrigins: [],
         publicTrackingEnabled: true,
       },
-      ports: { billing: new BillingService(pool) },
+      ports: { billing: new BillingService(pool, { publish: async () => undefined }) },
     } as unknown as ModuleContext;
     registerBillingRoutes(app, ctx);
     await app.ready();

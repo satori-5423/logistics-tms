@@ -16,7 +16,7 @@ export const billingModule: AppModule = {
   migrationsDir: fileURLToPath(new URL("../db/migrations", import.meta.url)),
 
   createPorts(base) {
-    return { billing: new BillingService(base.db) };
+    return { billing: new BillingService(base.db, base.events) };
   },
 
   registerRoutes(app, ctx) {

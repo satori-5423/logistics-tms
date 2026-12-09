@@ -89,7 +89,7 @@ function makeContext(
   metrics: ShipmentMetrics | null,
   waybill: Partial<Waybill> | null,
 ): ModuleContext {
-  const billing = new BillingService(pool);
+  const billing = new BillingService(pool, { publish: async () => undefined });
   const carrierId = randomUUID();
   return {
     db: pool,

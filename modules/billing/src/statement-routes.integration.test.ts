@@ -117,7 +117,7 @@ describe.skipIf(!databaseReady)("billing statement and invoice routes", () => {
         publicTrackingEnabled: true,
       },
       ports: {
-        billing: new BillingService(pool),
+        billing: new BillingService(pool, { publish: async () => undefined }),
         reference: {
           next: async () => {
             invoiceSequence += 1;
