@@ -5,7 +5,16 @@ import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AppConfig, ModuleContext, Permission, Ports, Principal, ShipmentDetail } from "@logistics/contracts";
+import type {
+  AppConfig,
+  Customer,
+  ModuleContext,
+  Permission,
+  Ports,
+  Principal,
+  ShipmentDetail,
+  Warehouse,
+} from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { registerOutboundRoutes } from "./routes.ts";
 import { ShipmentService } from "./shipment-service.ts";
@@ -17,6 +26,29 @@ const tenantId = randomUUID();
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const now = "2026-12-09T00:00:00.000Z";
 const permissions: Permission[] = ["warehouse:read", "warehouse:write"];
+const customerId = "33333333-3333-4333-8333-333333333333";
+const warehouseId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+const customer: Customer = {
+  id: customerId,
+  code: "CUS-1",
+  name: 'ACME, "North" Ltd',
+  contactName: "Li, Wei",
+  contactPhone: "+86 138",
+  email: null,
+  city: "Shanghai",
+  createdAt: now,
+};
+
+const warehouse: Warehouse = {
+  id: warehouseId,
+  code: "WH-1",
+  name: "Shanghai DC",
+  city: "Shanghai",
+  address: "123 Dock Road",
+  active: true,
+  createdAt: now,
+};
 
 const config: AppConfig = {
   nodeEnv: "test",
@@ -43,12 +75,20 @@ describeWithDb("outbound HTTP integration", () => {
     service = new ShipmentService(pool);
 
     const principal: Principal = { userId, tenantId, username: "warehouse-user", roles: ["warehouse"], permissions };
+    const orders = {
+      getOrderCustomer: async () => customerId,
+      getShipmentMetrics: async () => null,
+    } as unknown as Ports["orders"];
+    const mdm = {
+      getCustomer: async () => customer,
+      getWarehouse: async () => warehouse,
+    } as unknown as Ports["mdm"];
     const ctx = {
       db: pool,
       events: { publish: async () => undefined },
       clock: { now: () => new Date(now) },
       config,
-      ports: { outbound: service } as unknown as Ports,
+      ports: { outbound: service, orders, mdm } as unknown as Ports,
     } satisfies ModuleContext;
 
     app = Fastify({ logger: false });
@@ -169,10 +209,46 @@ describeWithDb("outbound HTTP integration", () => {
     expect(final.json<ShipmentDetail>()).toMatchObject({ id: shipment.id, status: "DISPATCHED" });
   });
 
+  it("returns a handover manifest and an escaped CSV", async () => {
+    const shipment = await service.createShipment({
+      tenantId,
+      orderId: randomUUID(),
+      warehouseId,
+      lines: [{ itemId: randomUUID(), itemName: "Bolt, 10mm", quantity: 3 }],
+    });
+
+    const json = await app.inject({ method: "GET", url: `/api/v1/shipments/${shipment.id}/handover` });
+    expect(json.statusCode).toBe(200);
+    expect(json.json()).toMatchObject({
+      shipmentId: shipment.id,
+      orderId: shipment.orderId,
+      status: "CREATED",
+      recipient: { id: customerId, name: 'ACME, "North" Ltd', contactName: "Li, Wei", city: "Shanghai" },
+      warehouse: { id: warehouseId, name: "Shanghai DC", address: "123 Dock Road" },
+      lines: [{ itemName: "Bolt, 10mm", quantity: 3, pickedQuantity: 0, packedQuantity: 0 }],
+      totals: { lineCount: 1, quantity: 3, pickedQuantity: 0, packedQuantity: 0 },
+    });
+
+    const csv = await app.inject({ method: "GET", url: `/api/v1/shipments/${shipment.id}/handover.csv` });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers["content-type"]).toBe("text/csv; charset=utf-8");
+    expect(csv.headers["content-disposition"]).toBe(`attachment; filename="handover-${shipment.id}.csv"`);
+    expect(csv.body.startsWith("\uFEFF")).toBe(true);
+    expect(csv.body).toContain('"ACME, ""North"" Ltd"');
+    expect(csv.body).toContain('"Bolt, 10mm"');
+  });
+
   it("rejects unknown shipments and unknown lines", async () => {
-    const missing = await app.inject({ method: "GET", url: `/api/v1/shipments/${randomUUID()}` });
+    const missingId = randomUUID();
+    const missing = await app.inject({ method: "GET", url: `/api/v1/shipments/${missingId}` });
     expect(missing.statusCode).toBe(404);
     expect(missing.json().error).toMatchObject({ code: "NOT_FOUND", message: "shipment not found" });
+
+    const missingHandover = await app.inject({ method: "GET", url: `/api/v1/shipments/${missingId}/handover` });
+    expect(missingHandover.statusCode).toBe(404);
+
+    const missingCsv = await app.inject({ method: "GET", url: `/api/v1/shipments/${missingId}/handover.csv` });
+    expect(missingCsv.statusCode).toBe(404);
 
     const shipment = await service.createShipment({ tenantId, orderId: randomUUID(), warehouseId: randomUUID() });
     await app.inject({

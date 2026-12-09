@@ -6,6 +6,23 @@ import {
   SetShipmentLinesInputSchema,
 } from "@logistics/contracts";
 import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import { buildHandover, handoverCsv, type HandoverManifest } from "./handover.ts";
+
+async function loadHandover(
+  ctx: ModuleContext,
+  tenantId: string,
+  shipmentId: string,
+): Promise<HandoverManifest> {
+  const shipment = await ctx.ports.outbound.getShipment(tenantId, shipmentId);
+  if (!shipment) throw new AppError("NOT_FOUND", "shipment not found");
+
+  const [customerId, warehouse] = await Promise.all([
+    ctx.ports.orders.getOrderCustomer(tenantId, shipment.orderId),
+    ctx.ports.mdm.getWarehouse(tenantId, shipment.warehouseId),
+  ]);
+  const customer = customerId ? await ctx.ports.mdm.getCustomer(tenantId, customerId) : null;
+  return buildHandover(shipment, { customerId, customer, warehouse });
+}
 
 export function registerOutboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   app.get("/api/v1/shipments", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
@@ -34,6 +51,28 @@ export function registerOutboundRoutes(app: FastifyInstance, ctx: ModuleContext)
         if (!shipment) throw new AppError("NOT_FOUND", "shipment not found");
       }
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/shipments/:id/handover",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const params = request.params as { id: string };
+      return loadHandover(ctx, tenantOf(request), params.id);
+    },
+  );
+
+  app.get(
+    "/api/v1/shipments/:id/handover.csv",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request, reply) => {
+      const params = request.params as { id: string };
+      const manifest = await loadHandover(ctx, tenantOf(request), params.id);
+      // The BOM keeps non-ASCII customer names readable in spreadsheet tools.
+      reply.header("content-type", "text/csv; charset=utf-8");
+      reply.header("content-disposition", `attachment; filename="handover-${manifest.shipmentId}.csv"`);
+      return reply.send(`\uFEFF${handoverCsv(manifest)}`);
     },
   );
 
