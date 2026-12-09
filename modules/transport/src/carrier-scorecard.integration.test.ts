@@ -74,6 +74,7 @@ describeWithDb("carrier scorecard route", () => {
       getCustomer: async () => null,
       getWarehouse: async () => null,
       getItem: async () => null,
+      getItemBySku: async () => null,
       getDefaultCarrier: async () => carrier,
       getCarrier: async (_tenantId, carrierId) => (carrierId === carrier.id ? carrier : null),
       getActiveCarrierContract: async (_tenantId, _carrierId, on) => {

@@ -62,6 +62,7 @@ describeWithDb("transport carrier policy and selection", () => {
       getCustomer: async () => null,
       getWarehouse: async () => null,
       getItem: async () => null,
+      getItemBySku: async () => null,
       getDefaultCarrier: async () => defaultCarrier,
       getCarrier: async (_tenantId, carrierId) => (carrierId === defaultCarrier.id ? defaultCarrier : null),
       getActiveCarrierContract: async () => null,

@@ -781,6 +781,14 @@ export class MdmRepository {
     return rows[0] ? mapCarrier(rows[0]) : null;
   }
 
+  async getItemBySku(tenantId: string, sku: string): Promise<Item | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item where tenant_id = $1 and sku = $2 limit 1`,
+      [tenantId, sku],
+    );
+    return rows[0] ? mapItem(rows[0]) : null;
+  }
+
   async getItem(tenantId: string, id: string): Promise<Item | null> {
     const { rows } = await this.db.query(`select * from mdm.item where tenant_id = $1 and id = $2`, [
       tenantId,
