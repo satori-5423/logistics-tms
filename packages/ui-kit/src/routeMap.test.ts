@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidRoutePoint, projectRoute, unwrapLongitudes } from "./routeMap.ts";
+import { isValidRoutePoint, projectRoute, routeProgressAt, unwrapLongitudes } from "./routeMap.ts";
 
 describe("unwrapLongitudes", () => {
   it("keeps a route that crosses the antimeridian continuous", () => {
@@ -89,5 +89,60 @@ describe("projectRoute", () => {
     expect(narrow.points[0]!.x).not.toEqual(wide.points[0]!.x);
     expect(wide.points[0]!.x).toBeGreaterThanOrEqual(0);
     expect(wide.points[0]!.x).toBeLessThanOrEqual(1200);
+  });
+});
+
+describe("routeProgressAt", () => {
+  const points = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+  ];
+
+  it("clamps progress and treats NaN as zero", () => {
+    const low = routeProgressAt(points, -0.5)!;
+    expect(low.progress).toBe(0);
+    expect(low.point).toEqual({ x: 0, y: 0 });
+    expect(low.path).toBe("M0.00,0.00");
+
+    const high = routeProgressAt(points, 2)!;
+    expect(high.progress).toBe(1);
+    expect(high.point).toEqual({ x: 100, y: 100 });
+    expect(high.path).toBe("M0.00,0.00 L100.00,0.00 L100.00,100.00");
+
+    const nan = routeProgressAt(points, Number.NaN)!;
+    expect(nan.progress).toBe(0);
+    expect(nan.point).toEqual({ x: 0, y: 0 });
+  });
+
+  it("interpolates by total polyline length", () => {
+    const quarter = routeProgressAt(points, 0.25)!;
+    expect(quarter.point).toEqual({ x: 50, y: 0 });
+    expect(quarter.path).toBe("M0.00,0.00 L50.00,0.00");
+
+    const middle = routeProgressAt(points, 0.5)!;
+    expect(middle.point).toEqual({ x: 100, y: 0 });
+    expect(middle.path).toBe("M0.00,0.00 L100.00,0.00");
+
+    const threeQuarter = routeProgressAt(points, 0.75)!;
+    expect(threeQuarter.point).toEqual({ x: 100, y: 50 });
+    expect(threeQuarter.path).toBe("M0.00,0.00 L100.00,0.00 L100.00,50.00");
+  });
+
+  it("keeps endpoints exact at 0 and 1 and handles degenerate routes", () => {
+    expect(routeProgressAt(points, 0)!.point).toEqual({ x: 0, y: 0 });
+    expect(routeProgressAt(points, 1)!.point).toEqual({ x: 100, y: 100 });
+    expect(routeProgressAt([], 0.5)).toBeNull();
+    expect(routeProgressAt([{ x: 5, y: 5 }], 0.5)).toBeNull();
+
+    const same = [
+      { x: 5, y: 5 },
+      { x: 5, y: 5 },
+    ];
+    expect(routeProgressAt(same, 0.5)).toEqual({
+      progress: 0.5,
+      point: { x: 5, y: 5 },
+      path: "M5.00,5.00",
+    });
   });
 });

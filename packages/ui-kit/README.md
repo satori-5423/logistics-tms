@@ -14,7 +14,17 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
 - `StatusChip` - status chip whose label comes from the `status.*` translation keys.
 - `RouteMap` - dependency-free SVG route map. It fits ordered coordinates into the responsive container, draws the
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
-  supplied placeholder or `EmptyState`; all visible labels come from `labels`.
+  supplied placeholder or `EmptyState`; all visible labels come from `labels`. It also accepts optional replay
+  `progress` and `progressLabel` props; see the route map replay section below.
+
+## Route map replay
+
+`RouteMap` accepts optional `progress` (a fraction from 0 to 1) and optional `progressLabel`. When `progress` is
+provided, the complete route is drawn in the muted `text.disabled` stroke while the traveled portion and an
+interpolated circular marker use the primary color. Values outside 0..1 are clamped and `NaN` renders as 0. The
+marker carries a `data-progress` attribute for tests and an accessible `aria-label` when `progressLabel` is supplied.
+Progress 0 and 1 place the marker on the first and last points respectively. Omitting `progress` keeps the original
+single-color path and markers unchanged. The fewer-than-two-points empty state and zoom/reset controls are unaffected.
 
 ## Print layouts
 

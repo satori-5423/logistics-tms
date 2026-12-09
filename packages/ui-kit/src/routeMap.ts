@@ -124,3 +124,92 @@ export function projectRoute(
     padding: appliedPadding,
   };
 }
+
+const PROGRESS_EPSILON = 1e-9;
+
+function clampProgress(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+function routeCommand(command: "M" | "L", point: { x: number; y: number }): string {
+  return `${command}${point.x.toFixed(2)},${point.y.toFixed(2)}`;
+}
+
+/**
+ * Builds the highlighted path and interpolated marker for replay progress.
+ * Progress is a fraction of total polyline length; NaN is treated as 0 and
+ * values outside 0..1 are clamped. Returns null for fewer than two points.
+ */
+export function routeProgressAt(
+  points: readonly { x: number; y: number }[],
+  value: number,
+): { progress: number; point: { x: number; y: number }; path: string } | null {
+  if (points.length < 2) return null;
+  const progress = clampProgress(value);
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+
+  if (progress <= 0) {
+    return {
+      progress,
+      point: { x: first.x, y: first.y },
+      path: routeCommand("M", first),
+    };
+  }
+  if (progress >= 1) {
+    return {
+      progress,
+      point: { x: last.x, y: last.y },
+      path: points
+        .map((point, index) => routeCommand(index === 0 ? "M" : "L", point))
+        .join(" "),
+    };
+  }
+
+  const segmentLengths = points.slice(1).map((point, index) => {
+    const previous = points[index]!;
+    return Math.hypot(point.x - previous.x, point.y - previous.y);
+  });
+  const totalLength = segmentLengths.reduce((sum, length) => sum + length, 0);
+  if (totalLength <= 0) {
+    return {
+      progress,
+      point: { x: first.x, y: first.y },
+      path: routeCommand("M", first),
+    };
+  }
+
+  const target = totalLength * progress;
+  const commands = [routeCommand("M", first)];
+  let traversed = 0;
+
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = points[index - 1]!;
+    const current = points[index]!;
+    const segmentLength = segmentLengths[index - 1]!;
+    if (segmentLength > 0 && traversed + segmentLength < target - PROGRESS_EPSILON) {
+      commands.push(routeCommand("L", current));
+      traversed += segmentLength;
+      continue;
+    }
+    if (segmentLength <= 0) {
+      if (traversed < target) continue;
+      commands.push(routeCommand("L", previous));
+      return { progress, point: { x: previous.x, y: previous.y }, path: commands.join(" ") };
+    }
+    const ratio = Math.min(1, Math.max(0, (target - traversed) / segmentLength));
+    const marker = {
+      x: previous.x + (current.x - previous.x) * ratio,
+      y: previous.y + (current.y - previous.y) * ratio,
+    };
+    commands.push(routeCommand("L", marker));
+    return { progress, point: marker, path: commands.join(" ") };
+  }
+
+  return {
+    progress,
+    point: { x: last.x, y: last.y },
+    path: commands.join(" "),
+  };
+}

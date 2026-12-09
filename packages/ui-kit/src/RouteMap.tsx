@@ -4,7 +4,7 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import EmptyState from "./EmptyState.tsx";
-import { projectRoute, type RouteMapCoordinate } from "./routeMap.ts";
+import { projectRoute, routeProgressAt, type RouteMapCoordinate } from "./routeMap.ts";
 
 interface RouteMapLabels {
   emptyTitle: string;
@@ -26,6 +26,10 @@ interface RouteMapProps {
   padding?: number;
   emptyState?: ReactNode;
   ariaLabel?: string;
+  /** Optional replay progress from 0 to 1; clamped, with NaN treated as 0. */
+  progress?: number;
+  /** Accessible label for the replay marker when progress is supplied. */
+  progressLabel?: string;
 }
 
 const FALLBACK_WIDTH = 640;
@@ -44,6 +48,8 @@ export default function RouteMap({
   padding = 28,
   emptyState,
   ariaLabel,
+  progress,
+  progressLabel,
 }: RouteMapProps) {
   const theme = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +73,10 @@ export default function RouteMap({
     [height, padding, points, width],
   );
   const hasRoute = (projection?.points.length ?? 0) >= 2;
+  const progressState = useMemo(
+    () => (progress === undefined || !projection ? null : routeProgressAt(projection.points, progress)),
+    [progress, projection],
+  );
 
   const viewBox = useMemo(() => {
     if (!projection) return `0 0 ${width} ${height}`;
@@ -124,12 +134,23 @@ export default function RouteMap({
           <path
             d={projection.path}
             fill="none"
-            stroke={theme.palette.primary.main}
+            stroke={progress === undefined ? theme.palette.primary.main : theme.palette.text.disabled}
             strokeWidth={2.5}
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
+          {progressState ? (
+            <path
+              d={progressState.path}
+              fill="none"
+              stroke={theme.palette.primary.main}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          ) : null}
           {projection.points.map((point, index) => {
             const endpoint = index === 0 || index === projection.points.length - 1;
             const color =
@@ -150,6 +171,19 @@ export default function RouteMap({
               />
             );
           })}
+          {progressState ? (
+            <circle
+              cx={progressState.point.x}
+              cy={progressState.point.y}
+              r={8 / zoom}
+              fill={theme.palette.primary.main}
+              stroke={theme.palette.background.paper}
+              strokeWidth={2.5 / zoom}
+              data-progress={progressState.progress}
+              role={progressLabel ? "img" : undefined}
+              aria-label={progressLabel}
+            />
+          ) : null}
           {labels.start ? (
             <text
               x={first.x + labelOffset}
