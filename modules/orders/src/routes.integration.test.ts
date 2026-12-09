@@ -14,8 +14,11 @@ const describeWithDb = databaseUrl ? describe : describe.skip;
 
 describeWithDb("order list customer filter", () => {
   const tenantId = randomUUID();
+  const otherTenantId = randomUUID();
   const customerA = randomUUID();
   const customerB = randomUUID();
+  const otherCustomerId = randomUUID();
+  const otherWarehouseId = randomUUID();
   const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
   let pool: Pool;
@@ -37,6 +40,13 @@ describeWithDb("order list customer filter", () => {
     permissions: [],
     customerId: customerA,
   };
+  const otherStaff: Principal = {
+    userId: randomUUID(),
+    tenantId: otherTenantId,
+    username: "other-staff",
+    roles: ["staff"],
+    permissions: ["orders:read", "orders:write"],
+  };
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -51,10 +61,16 @@ describeWithDb("order list customer filter", () => {
         [randomUUID(), tenantId, `ORD-${customerId.slice(0, 6)}`, customerId, randomUUID()],
       );
     }
+    await pool.query(
+      `insert into orders.sales_order
+         (id, tenant_id, reference, customer_id, warehouse_id, status)
+       values ($1, $2, $3, $4, $5, 'CREATED')`,
+      [randomUUID(), otherTenantId, "ORD-OTHER", otherCustomerId, otherWarehouseId],
+    );
   });
 
   afterAll(async () => {
-    await pool.query(`delete from orders.sales_order where tenant_id = $1`, [tenantId]);
+    await pool.query(`delete from orders.sales_order where tenant_id in ($1, $2)`, [tenantId, otherTenantId]);
     await pool.end();
   });
 
@@ -93,9 +109,10 @@ describeWithDb("order list customer filter", () => {
       },
       ports: {
         mdm: {
-          customerNames: async (_tenantId: string, ids: string[]) =>
-            new Map(ids.map((id) => [id, `customer-${id.slice(0, 4)}`])),
-          warehouseNames: async (_tenantId: string, ids: string[]) => new Map(ids.map((id) => [id, "wh"])),
+          customerNames: async (mdmTenantId: string, ids: string[]) =>
+            new Map(ids.map((id) => [id, `${mdmTenantId}:customer-${id.slice(0, 4)}`])),
+          warehouseNames: async (mdmTenantId: string, ids: string[]) =>
+            new Map(ids.map((id) => [id, `${mdmTenantId}:warehouse-${id.slice(0, 4)}`])),
         },
       },
     } as unknown as ModuleContext;
@@ -117,5 +134,19 @@ describeWithDb("order list customer filter", () => {
     const response = await app.inject({ method: "GET", url: `/api/v1/orders?customerId=${customerB}` });
     expect(response.statusCode).toBe(200);
     expect((response.json() as { items: unknown[] }).items).toHaveLength(0);
+  });
+
+  it("resolves master data names with the caller tenant", async () => {
+    await buildApp(otherStaff);
+    const response = await app.inject({ method: "GET", url: "/api/v1/orders" });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      items: Array<{ customerId: string; customerName: string; warehouseName: string }>;
+    };
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.customerId).toBe(otherCustomerId);
+    expect(body.items[0]?.customerName).toBe(`${otherTenantId}:customer-${otherCustomerId.slice(0, 4)}`);
+    expect(body.items[0]?.warehouseName).toBe(`${otherTenantId}:warehouse-${otherWarehouseId.slice(0, 4)}`);
+    expect(body.items[0]?.customerName).not.toContain(tenantId);
   });
 });

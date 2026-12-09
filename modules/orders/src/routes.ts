@@ -190,12 +190,16 @@ export async function createOrder(
 export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const db = ctx.db;
 
-  async function loadLines(orderIds: string[]): Promise<Map<string, OrderLine[]>> {
+  async function loadLines(tenantId: string, orderIds: string[]): Promise<Map<string, OrderLine[]>> {
     const out = new Map<string, OrderLine[]>();
     if (orderIds.length === 0) return out;
     const { rows } = await db.query<LineRow>(
-      `select * from orders.sales_order_line where order_id = any($1::uuid[]) order by item_name asc`,
-      [orderIds],
+      `select l.*
+         from orders.sales_order_line l
+         join orders.sales_order o on o.id = l.order_id
+        where o.tenant_id = $1 and l.order_id = any($2::uuid[])
+        order by l.item_name asc`,
+      [tenantId, orderIds],
     );
     for (const row of rows) {
       const list = out.get(row.order_id) ?? [];
@@ -205,11 +209,10 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     return out;
   }
 
-  async function hydrate(rows: OrderRow[]): Promise<Order[]> {
-    const tenantId = ctx.config.defaultTenantId;
+  async function hydrate(rows: OrderRow[], tenantId: string): Promise<Order[]> {
     const orderIds = rows.map((r) => r.id);
     const [lines, customerNames, warehouseNames] = await Promise.all([
-      loadLines(orderIds),
+      loadLines(tenantId, orderIds),
       ctx.ports.mdm.customerNames(tenantId, [...new Set(rows.map((r) => r.customer_id))]),
       ctx.ports.mdm.warehouseNames(tenantId, [...new Set(rows.map((r) => r.warehouse_id))]),
     ]);
@@ -362,7 +365,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           and ($5::uuid is null or customer_id = $5)`,
       [principal.tenantId, status, scope, like, customerFilter],
     );
-    const items = await hydrate(rows);
+    const items = await hydrate(rows, principal.tenantId);
     return { items, page: query.page ?? 1, pageSize: query.pageSize ?? 20, total: Number(countRows[0]?.["total"] ?? 0) };
   });
 
@@ -377,7 +380,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
     );
     const row = rows[0];
     if (!row) throw new AppError("NOT_FOUND", "order not found");
-    const [order] = await hydrate([row]);
+    const [order] = await hydrate([row], principal.tenantId);
     return order;
   });
 
@@ -394,7 +397,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
       const order = rows[0];
       if (!order) throw new AppError("NOT_FOUND", "order not found");
       if (order.status === "ALLOCATED") {
-        const [hydrated] = await hydrate([order]);
+        const [hydrated] = await hydrate([order], tenantId);
         return hydrated;
       }
       if (order.status !== "CREATED") throw new AppError("CONFLICT", `cannot allocate order in status ${order.status}`);
@@ -430,7 +433,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
         tenantId,
         payload: EventPayloads["order.allocated"].parse({ orderId: order.id, reference: order.reference }),
       });
-      const [hydrated] = await hydrate([updated.rows[0]!]);
+      const [hydrated] = await hydrate([updated.rows[0]!], tenantId);
       return hydrated;
     },
   );
@@ -494,7 +497,7 @@ export function registerOrderRoutes(app: FastifyInstance, ctx: ModuleContext): v
           waybillNo: waybill.waybillNo,
         }),
       });
-      const [hydrated] = await hydrate([updatedRows[0]!]);
+      const [hydrated] = await hydrate([updatedRows[0]!], tenantId);
       return hydrated;
     },
   );
