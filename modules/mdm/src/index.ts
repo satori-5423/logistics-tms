@@ -8,6 +8,7 @@ export {
   mapCustomer,
   mapDriver,
   mapItem,
+  mapItemPackage,
   mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";

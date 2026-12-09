@@ -7,6 +7,7 @@ import {
   CreateCarrierContractInput,
   CreateCarrierRateInput,
   CreateDriverInput,
+  CreateItemPackageInput,
   CreateVehicleTypeInput,
   UpdateAddressInput,
   UpdateCarrierInput,
@@ -14,6 +15,7 @@ import {
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateItemInput,
+  UpdateItemPackageInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   DriverListQuery,
@@ -286,5 +288,30 @@ describe("driver schemas", () => {
     expect(UpdateDriverInput.safeParse({ active: false }).success).toBe(false);
     expect(DriverListQuery.safeParse({ active: "all" }).success).toBe(false);
     expect(DriverListQuery.safeParse({ expiringBefore: "not-a-date" }).success).toBe(false);
+  });
+});
+
+describe("item package schemas", () => {
+  it("accepts create and partial update payloads", () => {
+    expect(
+      CreateItemPackageInput.parse({
+        unit: "BOX",
+        factor: 12,
+        barcode: "6900000000000",
+        isDefault: true,
+      }),
+    ).toEqual({ unit: "BOX", factor: 12, barcode: "6900000000000", isDefault: true });
+    expect(UpdateItemPackageInput.parse({ factor: 24, isDefault: false })).toEqual({
+      factor: 24,
+      isDefault: false,
+    });
+  });
+
+  it("rejects invalid item package payloads", () => {
+    expect(CreateItemPackageInput.safeParse({ unit: "BOX", factor: 0 }).success).toBe(false);
+    expect(CreateItemPackageInput.safeParse({ unit: "BOX", factor: -1 }).success).toBe(false);
+    expect(CreateItemPackageInput.safeParse({ unit: " ", factor: 1 }).success).toBe(false);
+    expect(UpdateItemPackageInput.safeParse({}).success).toBe(false);
+    expect(UpdateItemPackageInput.safeParse({ itemId: "x" }).success).toBe(false);
   });
 });
