@@ -103,8 +103,26 @@ export function registerPlatformRoutes(
     );
     const user = await service.findUserByLogin(ctx.config.defaultTenantId, input.login);
     if (!user || !user.active) throw new AppError("UNAUTHORIZED", "invalid credentials");
+    if (accountLocked(user.locked_until)) throw new AppError("UNAUTHORIZED", "invalid credentials");
     const ok = await service.verifyPassword(input.password, user.password_hash);
-    if (!ok) throw new AppError("UNAUTHORIZED", "invalid credentials");
+    if (!ok) {
+      const failure = await service.recordLoginFailure(user.tenant_id, user.id);
+      if (failure.lockedNow) {
+        await ctx.ports.audit.record({
+          tenantId: user.tenant_id,
+          actorUserId: user.id,
+          action: "auth.lockout",
+          entity: "user",
+          entityId: user.id,
+          data: {
+            failedAttempts: failure.failedAttempts,
+            lockedUntil: failure.lockedUntil?.toISOString() ?? null,
+          },
+        });
+      }
+      throw new AppError("UNAUTHORIZED", "invalid credentials");
+    }
+    await service.recordLoginSuccess(user.tenant_id, user.id);
     const tokens = await service.issueSession({
       id: user.id,
       tenantId: user.tenant_id,
@@ -364,6 +382,10 @@ function toPrincipal(user: {
     principal.customerId = user.customer_id;
   }
   return principal;
+}
+
+function accountLocked(lockedUntil: Date | null): boolean {
+  return lockedUntil !== null && lockedUntil.getTime() > Date.now();
 }
 
 function isUniqueViolation(error: unknown): boolean {

@@ -8,6 +8,8 @@ import { withTransaction } from "./tx.ts";
 export const ACCESS_TOKEN_TTL = "12h";
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+export const LOGIN_FAILURE_LIMIT = 5;
+export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
 
 export interface UserRow {
   id: string;
@@ -19,7 +21,15 @@ export interface UserRow {
   active: boolean;
   customer_id: string | null;
   customer_status: string;
+  failed_attempts: number;
+  locked_until: Date | null;
   roles: Role[];
+}
+
+export interface LoginFailureState {
+  failedAttempts: number;
+  lockedUntil: Date | null;
+  lockedNow: boolean;
 }
 
 export interface SessionTokens {
@@ -51,6 +61,8 @@ export interface PlatformService {
   authenticate(token: string): Promise<Principal | null>;
   rotateRefreshToken(token: string): Promise<RotatedSession | null>;
   revokeRefreshToken(token: string): Promise<void>;
+  recordLoginFailure(tenantId: string, userId: string): Promise<LoginFailureState>;
+  recordLoginSuccess(tenantId: string, userId: string): Promise<void>;
   requestPasswordReset(tenantId: string, email: string): Promise<PasswordResetIssued | null>;
   resetPassword(token: string, newPassword: string): Promise<PasswordResetResult | null>;
   findUser(tenantId: string, userId: string): Promise<UserRow | null>;
@@ -81,13 +93,20 @@ function rowToUser(row: Record<string, unknown>): UserRow {
     active: Boolean(row["active"]),
     customer_id: row["customer_id"] == null ? null : String(row["customer_id"]),
     customer_status: String(row["customer_status"] ?? "none"),
+    failed_attempts: Number(row["failed_attempts"] ?? 0),
+    locked_until:
+      row["locked_until"] == null
+        ? null
+        : row["locked_until"] instanceof Date
+          ? row["locked_until"]
+          : new Date(String(row["locked_until"])),
     roles,
   };
 }
 
 const USER_SELECT = `
   select u.id, u.tenant_id, u.username, u.email, u.password_hash, u.display_name,
-         u.active, u.customer_id, u.customer_status,
+         u.active, u.customer_id, u.customer_status, u.failed_attempts, u.locked_until,
          coalesce(string_agg(r.role, ',' order by r.role), '') as roles
     from platform.app_user u
     left join platform.user_role r on r.user_id = u.id
@@ -304,6 +323,57 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
       });
     },
 
+    async recordLoginFailure(tenantId, userId) {
+      return withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `select failed_attempts, locked_until
+             from platform.app_user
+            where tenant_id = $1 and id = $2
+            for update`,
+          [tenantId, userId],
+        );
+        const row = rows[0];
+        if (!row) return { failedAttempts: 0, lockedUntil: null, lockedNow: false };
+
+        const now = Date.now();
+        const lockedUntil =
+          row["locked_until"] == null ? null : new Date(String(row["locked_until"]));
+        if (lockedUntil !== null && lockedUntil.getTime() > now) {
+          return {
+            failedAttempts: Number(row["failed_attempts"] ?? 0),
+            lockedUntil,
+            lockedNow: true,
+          };
+        }
+
+        // An expired lock starts a fresh window, otherwise keep counting.
+        const attempts = (lockedUntil === null ? Number(row["failed_attempts"] ?? 0) : 0) + 1;
+        const nextLockedUntil =
+          attempts >= LOGIN_FAILURE_LIMIT ? new Date(now + LOGIN_LOCKOUT_MS) : null;
+        await client.query(
+          `update platform.app_user
+              set failed_attempts = $1, locked_until = $2
+            where tenant_id = $3 and id = $4`,
+          [attempts, nextLockedUntil, tenantId, userId],
+        );
+        return {
+          failedAttempts: attempts,
+          lockedUntil: nextLockedUntil,
+          lockedNow: attempts >= LOGIN_FAILURE_LIMIT,
+        };
+      });
+    },
+
+    async recordLoginSuccess(tenantId, userId) {
+      await db.query(
+        `update platform.app_user
+            set failed_attempts = 0, locked_until = null
+          where tenant_id = $1 and id = $2
+            and (failed_attempts <> 0 or locked_until is not null)`,
+        [tenantId, userId],
+      );
+    },
+
     async requestPasswordReset(tenantId, email) {
       const user = await findUserByEmail(tenantId, email);
       if (!user || !user.active) return null;
@@ -347,7 +417,7 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
 
         await client.query(
           `update platform.app_user
-              set password_hash = $1
+              set password_hash = $1, failed_attempts = 0, locked_until = null
             where id = $2 and tenant_id = $3`,
           [passwordHash, user.id, tenantId],
         );
