@@ -7,7 +7,7 @@
     "filterAction": "アクション",
     "filterEntity": "エンティティ",
     "filterEntityId": "エンティティ ID",
-    "filterActor": "操作者ユーザー ID",
+    "filterActor": "操作ユーザー ID",
     "apply": "検索",
     "reset": "リセット",
     "time": "日時",
@@ -21,7 +21,7 @@
     "previous": "前へ",
     "next": "次へ",
     "errors": {
-      "actorInvalid": "操作者ユーザー ID は UUID である必要があります。"
+      "actorInvalid": "操作ユーザー ID は UUID である必要があります。"
     },
     "expand": "イベントデータを展開",
     "collapse": "イベントデータを折りたたむ",
