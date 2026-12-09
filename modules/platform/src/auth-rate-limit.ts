@@ -34,6 +34,29 @@ export interface AuthRateLimiters {
   register: SlidingWindowRateLimiter;
 }
 
+function positiveEnv(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : undefined;
+}
+
+/**
+ * Reads optional limit overrides. Deployments can raise the limits without a
+ * code change; tests keep the secure defaults. Windows stay at their defaults.
+ */
+export function authRateLimitConfigFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): AuthRateLimiterConfig {
+  const loginIp = positiveEnv(env["AUTH_LOGIN_IP_LIMIT"]);
+  const loginAccount = positiveEnv(env["AUTH_LOGIN_ACCOUNT_LIMIT"]);
+  const register = positiveEnv(env["AUTH_REGISTER_LIMIT"]);
+  return {
+    ...(loginIp ? { loginIp: { ...DEFAULT_LOGIN_IP_LIMITS, limit: loginIp } } : {}),
+    ...(loginAccount ? { loginAccount: { ...DEFAULT_LOGIN_ACCOUNT_LIMITS, limit: loginAccount } } : {}),
+    ...(register ? { register: { ...DEFAULT_REGISTER_LIMITS, limit: register } } : {}),
+  };
+}
+
 export function createAuthRateLimiters(config: AuthRateLimiterConfig = {}): AuthRateLimiters {
   const clock = config.now;
   return {

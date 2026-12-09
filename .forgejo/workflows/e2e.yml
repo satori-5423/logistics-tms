@@ -1,0 +1,61 @@
+name: e2e
+
+on:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: docker
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: logistics_app
+          POSTGRES_PASSWORD: logistics_dev_pw
+          POSTGRES_DB: logistics
+        options: >-
+          --health-cmd "pg_isready -U logistics_app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://logistics_app:logistics_dev_pw@postgres:5432/logistics
+      VITE_API_URL: http://127.0.0.1:18082
+      API_PORT: "18082"
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Migrate and seed
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Start the stack
+        run: |
+          npm run dev:api > /tmp/api.log 2>&1 &
+          npm run dev:admin > /tmp/admin.log 2>&1 &
+          npm run dev:customer > /tmp/customer.log 2>&1 &
+          for url in http://127.0.0.1:18082/health http://127.0.0.1:18080 http://127.0.0.1:18081; do
+            for attempt in $(seq 1 60); do
+              curl -fsS "$url" >/dev/null 2>&1 && break
+              sleep 2
+            done
+          done
+
+      - name: Playwright smoke tests
+        run: npm run test:e2e
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/

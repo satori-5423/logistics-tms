@@ -41,6 +41,11 @@
               NODE_ENV = "development";
               # The customer portal talks to the API on this address.
               VITE_API_URL = "http://127.0.0.1:18082";
+              # Browser tests and manual QA log in repeatedly from loopback.
+              # CI and production keep the secure defaults.
+              AUTH_LOGIN_IP_LIMIT = "1000";
+              AUTH_LOGIN_ACCOUNT_LIMIT = "1000";
+              AUTH_REGISTER_LIMIT = "1000";
             };
 
             shellHook = ''
