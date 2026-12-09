@@ -5,6 +5,7 @@ import {
   mapCarrierContract,
   mapCarrierRate,
   mapCustomer,
+  mapDriver,
   mapItem,
   mapVehicleType,
   mapWarehouse,
@@ -165,6 +166,30 @@ describe("mdm row mapping", () => {
       name: "Van",
       maxWeightKg: 1500,
       maxVolumeM3: 8.5,
+      active: true,
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps driver rows including expiry dates", () => {
+    expect(
+      mapDriver({
+        id: "d1",
+        code: "DRV-001",
+        name: "Li Wei",
+        phone: null,
+        license_no: "DL-123456",
+        license_expires_on: "2026-12-31",
+        active: true,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "d1",
+      code: "DRV-001",
+      name: "Li Wei",
+      phone: null,
+      licenseNo: "DL-123456",
+      licenseExpiresOn: "2026-12-31",
       active: true,
       createdAt: "2026-01-02T03:04:05.000Z",
     });

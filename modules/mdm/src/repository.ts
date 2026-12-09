@@ -11,6 +11,9 @@ import type {
 import type {
   Address,
   AddressFilters,
+  CreateDriverInput,
+  Driver,
+  DriverFilters,
   CarrierContract,
   CarrierContractFilters,
   CarrierRate,
@@ -20,6 +23,7 @@ import type {
   CreateCarrierRateInput,
   UpdateAddressInput,
   UpdateCarrierInput,
+  UpdateDriverInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
@@ -93,7 +97,14 @@ export function mapItem(row: Record<string, unknown>): Item {
   };
 }
 
-type MdmTable = "customer" | "warehouse" | "carrier" | "item" | "address" | "vehicle_type";
+type MdmTable =
+  | "customer"
+  | "warehouse"
+  | "carrier"
+  | "item"
+  | "address"
+  | "vehicle_type"
+  | "driver";
 
 const CUSTOMER_COLUMNS: Record<string, string> = {
   code: "code",
@@ -143,6 +154,14 @@ const VEHICLE_TYPE_COLUMNS: Record<string, string> = {
   name: "name",
   maxWeightKg: "max_weight_kg",
   maxVolumeM3: "max_volume_m3",
+};
+
+const DRIVER_COLUMNS: Record<string, string> = {
+  code: "code",
+  name: "name",
+  phone: "phone",
+  licenseNo: "license_no",
+  licenseExpiresOn: "license_expires_on",
 };
 
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
@@ -200,6 +219,19 @@ export function mapVehicleType(row: Record<string, unknown>): VehicleType {
     name: String(row["name"]),
     maxWeightKg: Number(row["max_weight_kg"]),
     maxVolumeM3: Number(row["max_volume_m3"]),
+    active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapDriver(row: Record<string, unknown>): Driver {
+  return {
+    id: String(row["id"]),
+    code: String(row["code"]),
+    name: String(row["name"]),
+    phone: row["phone"] == null ? null : String(row["phone"]),
+    licenseNo: String(row["license_no"]),
+    licenseExpiresOn: dateOnly(row["license_expires_on"]) ?? "",
     active: Boolean(row["active"]),
     createdAt: iso(row["created_at"]),
   };
@@ -580,6 +612,58 @@ export class MdmRepository {
   async archiveVehicleType(tenantId: string, id: string): Promise<VehicleType | null> {
     const row = await this.archive("vehicle_type", tenantId, id);
     return row ? mapVehicleType(row) : null;
+  }
+
+  async listDrivers(tenantId: string, query: DriverFilters): Promise<Driver[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.driver
+        where tenant_id = $1
+          and ($2::boolean is null or active = $2)
+          and ($3::date is null or license_expires_on <= $3)
+        order by license_expires_on asc, created_at asc
+        limit 200`,
+      [tenantId, query.active ?? null, query.expiringBefore ?? null],
+    );
+    return rows.map(mapDriver);
+  }
+
+  async getDriver(tenantId: string, id: string): Promise<Driver | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.driver where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapDriver(rows[0]) : null;
+  }
+
+  async createDriver(tenantId: string, input: CreateDriverInput): Promise<Driver> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.driver
+         (id, tenant_id, code, name, phone, license_no, license_expires_on)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        input.code,
+        input.name,
+        input.phone ?? null,
+        input.licenseNo,
+        input.licenseExpiresOn,
+      ],
+    );
+    const driver = await this.getDriver(tenantId, id);
+    if (!driver) throw new Error("driver was not persisted");
+    return driver;
+  }
+
+  async updateDriver(tenantId: string, id: string, input: UpdateDriverInput): Promise<Driver | null> {
+    const row = await this.update("driver", tenantId, id, input, DRIVER_COLUMNS);
+    return row ? mapDriver(row) : null;
+  }
+
+  async archiveDriver(tenantId: string, id: string): Promise<Driver | null> {
+    const row = await this.archive("driver", tenantId, id);
+    return row ? mapDriver(row) : null;
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

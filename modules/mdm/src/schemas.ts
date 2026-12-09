@@ -345,3 +345,55 @@ export const UpdateVehicleTypeInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateVehicleTypeInput = z.infer<typeof UpdateVehicleTypeInput>;
+
+/* -------------------------------------------------------------------- drivers */
+
+export const DriverSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  licenseNo: z.string(),
+  licenseExpiresOn: DateOnlySchema,
+  active: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type Driver = z.infer<typeof DriverSchema>;
+
+export const DriverListQuery = z.object({
+  active: z.enum(["true", "false"]).optional(),
+  expiringBefore: CalendarDateSchema.optional(),
+});
+
+export type DriverListQuery = z.infer<typeof DriverListQuery>;
+
+export interface DriverFilters {
+  active?: boolean;
+  expiringBefore?: string;
+}
+
+export const CreateDriverInput = z
+  .object({
+    code: z.string().trim().min(1).max(32),
+    name: z.string().trim().min(1).max(120),
+    phone: z.string().trim().max(40).nullable().optional(),
+    licenseNo: z.string().trim().min(1).max(64),
+    licenseExpiresOn: CalendarDateSchema,
+  })
+  .strict();
+
+export type CreateDriverInput = z.infer<typeof CreateDriverInput>;
+
+export const UpdateDriverInput = z
+  .object({
+    code: z.string().trim().min(1).max(32).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    licenseNo: z.string().trim().min(1).max(64).optional(),
+    licenseExpiresOn: CalendarDateSchema.optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateDriverInput = z.infer<typeof UpdateDriverInput>;

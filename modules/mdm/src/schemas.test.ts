@@ -6,14 +6,17 @@ import {
   CreateAddressInput,
   CreateCarrierContractInput,
   CreateCarrierRateInput,
+  CreateDriverInput,
   CreateVehicleTypeInput,
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
   UpdateCustomerInput,
+  UpdateDriverInput,
   UpdateItemInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
+  DriverListQuery,
   VehicleTypeListQuery,
 } from "./schemas.ts";
 
@@ -248,5 +251,40 @@ describe("vehicle type schemas", () => {
     expect(UpdateVehicleTypeInput.safeParse({}).success).toBe(false);
     expect(UpdateVehicleTypeInput.safeParse({ active: false }).success).toBe(false);
     expect(VehicleTypeListQuery.safeParse({ active: "all" }).success).toBe(false);
+  });
+});
+
+describe("driver schemas", () => {
+  const baseDriver = {
+    code: "DRV-001",
+    name: "Li Wei",
+    licenseNo: "DL-123456",
+    licenseExpiresOn: "2026-12-31",
+  };
+
+  it("accepts driver creation, updates and expiry filters", () => {
+    expect(CreateDriverInput.parse({ ...baseDriver, phone: "13800000000" })).toMatchObject({
+      ...baseDriver,
+      phone: "13800000000",
+    });
+    expect(UpdateDriverInput.parse({ phone: null, licenseExpiresOn: "2027-01-31" })).toEqual({
+      phone: null,
+      licenseExpiresOn: "2027-01-31",
+    });
+    expect(DriverListQuery.parse({ active: "true", expiringBefore: "2026-06-30" })).toEqual({
+      active: "true",
+      expiringBefore: "2026-06-30",
+    });
+  });
+
+  it("rejects invalid driver payloads", () => {
+    expect(CreateDriverInput.safeParse({ ...baseDriver, licenseExpiresOn: "2026-13-01" }).success).toBe(
+      false,
+    );
+    expect(CreateDriverInput.safeParse({ ...baseDriver, code: " " }).success).toBe(false);
+    expect(UpdateDriverInput.safeParse({}).success).toBe(false);
+    expect(UpdateDriverInput.safeParse({ active: false }).success).toBe(false);
+    expect(DriverListQuery.safeParse({ active: "all" }).success).toBe(false);
+    expect(DriverListQuery.safeParse({ expiringBefore: "not-a-date" }).success).toBe(false);
   });
 });

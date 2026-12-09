@@ -6,6 +6,7 @@ export {
   mapCarrierContract,
   mapCarrierRate,
   mapCustomer,
+  mapDriver,
   mapItem,
   mapVehicleType,
   mapWarehouse,
