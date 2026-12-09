@@ -1,15 +1,10 @@
 import { fileURLToPath } from "node:url";
 import type { AppModule, EventHandler } from "@logistics/contracts";
+import { FLAT_FREIGHT_FEE } from "./billing-defaults.ts";
 import { BillingService } from "./billing-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
 import { registerBillingRoutes } from "./routes.ts";
-
-/**
- * Fallback when no rate rule matches, or when the order metrics cannot be
- * resolved. Rate cards take precedence as soon as a rule matches.
- */
-const FLAT_FREIGHT_FEE = { amount: 5000, currency: "CNY" };
 
 export const billingModule: AppModule = {
   name: "billing",

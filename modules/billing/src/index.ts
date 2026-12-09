@@ -1,5 +1,6 @@
 export { billingModule, default } from "./module.ts";
 export { BillingService, type CreateChargeInput } from "./billing-service.ts";
+export { ChargePreviewService } from "./charge-preview-service.ts";
 export { RateRepository } from "./rate-repository.ts";
 export { RateService } from "./rate-service.ts";
 export {

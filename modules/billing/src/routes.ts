@@ -5,6 +5,7 @@ import {
   AppError,
   CreateCarrierCostInputSchema,
   CreateInvoiceInputSchema,
+  CreateOrderInputSchema,
   CreateRateCardInputSchema,
   CreateRateRuleInputSchema,
   CreateStatementInputSchema,
@@ -12,6 +13,7 @@ import {
   DateOnlySchema,
   IdSchema,
   MarginQuerySchema,
+  OrderIdSchema,
   QuoteFreightInputSchema,
   StatementStatusSchema,
   UpdateRateCardInputSchema,
@@ -26,6 +28,7 @@ import {
   tenantOf,
 } from "@logistics/module-platform";
 import type { BillingService } from "./billing-service.ts";
+import { ChargePreviewService } from "./charge-preview-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
@@ -49,6 +52,11 @@ const CarrierCostQuery = z.object({
   customerId: CustomerIdSchema.optional(),
   waybillNo: z.string().max(64).optional(),
 });
+
+const PreviewInput = z.union([
+  z.object({ orderId: OrderIdSchema }),
+  CreateOrderInputSchema,
+]);
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -135,6 +143,14 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       };
     },
     ctx.events,
+  );
+  const previews = new ChargePreviewService(
+    rates,
+    ctx.ports.orders,
+    ctx.ports.transport,
+    ctx.ports.outbound,
+    ctx.ports.mdm,
+    ctx.clock,
   );
   const carrierCosts = new CarrierCostService(ctx.db);
   const margin = new MarginService(ctx.db);
@@ -258,6 +274,19 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       );
       if (!quote) throw new AppError("UNPROCESSABLE", "no matching rate rule");
       return quote;
+    },
+  );
+
+  app.post(
+    "/api/v1/charges/preview",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const body = parseBody(PreviewInput, request.body);
+      if ("orderId" in body) {
+        return previews.previewByOrder(tenantId, body.orderId);
+      }
+      return previews.previewDraft(tenantId, body);
     },
   );
 
