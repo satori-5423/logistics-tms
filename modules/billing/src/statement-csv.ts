@@ -65,9 +65,34 @@ function catalog(language: string | undefined): CsvCatalog {
   return CATALOGS[(language as CsvLanguage) ?? "en"] ?? CATALOGS.en;
 }
 
+const FRACTION_DIGITS = new Map<string, number>();
+
+/**
+ * ISO 4217 minor-unit digits, resolved the same way as `formatMoney`
+ * (`Intl.NumberFormat` currency metadata). Results are cached; unknown codes
+ * fall back to 2 digits.
+ */
+export function currencyFractionDigits(currency: string): number {
+  const code = currency.toUpperCase();
+  const cached = FRACTION_DIGITS.get(code);
+  if (cached !== undefined) return cached;
+
+  let digits = 2;
+  try {
+    digits =
+      new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions()
+        .maximumFractionDigits ?? 2;
+  } catch {
+    digits = 2;
+  }
+  FRACTION_DIGITS.set(code, digits);
+  return digits;
+}
+
 function cell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const safe = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 function row(values: unknown[]): string {
@@ -75,7 +100,8 @@ function row(values: unknown[]): string {
 }
 
 function amount(value: Money): string {
-  return (value.amount / 100).toFixed(2);
+  const digits = currencyFractionDigits(value.currency);
+  return (value.amount / 10 ** digits).toFixed(digits);
 }
 
 function header(catalogValue: CsvCatalog, columns: readonly string[]): string {
