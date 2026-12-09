@@ -33,9 +33,9 @@
       "statusRequired": "ステータスを選択してください。",
       "podFileRequired": "アップロードするファイルを選択してください。"
     },
-    "pods": "受領証明",
-    "podUpload": "受領証明をアップロード",
-    "podUploadHint": "受領時の写真・署名・書類を添付してください。",
+    "pods": "配達証明",
+    "podUpload": "配達証明をアップロード",
+    "podUploadHint": "配達時の写真・署名・書類を添付してください。",
     "chooseFile": "ファイルを選択",
     "podKindLabel": "種類",
     "podKind": {
@@ -45,8 +45,8 @@
     },
     "receivedBy": "受領者",
     "upload": "アップロード",
-    "podUploaded": "受領証明をアップロードしました",
-    "noPods": "受領証明はまだありません",
+    "podUploaded": "配達証明をアップロードしました",
+    "noPods": "配達証明はまだありません",
     "noPodsHint": "配達後に写真・署名・書類をアップロードしてください。",
     "download": "ダウンロード",
     "routeMapTitle": "ルート地図",

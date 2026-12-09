@@ -102,4 +102,4 @@ glossary.
 | Item | 品目 | |
 | Order (internal) | 受注 | Back-office screens |
 | Order (customer portal) | ご注文 | Customer-facing screens |
-| Proof of delivery | 受領証明 | |
+| Proof of delivery | 配達証明 | |

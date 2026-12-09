@@ -3,8 +3,8 @@
     "dashboard": "ダッシュボード"
   },
   "dashboard": {
-    "title": "オペレーションダッシュボード",
-    "subtitle": "受注・在庫・輸送・費用のライブ概況",
+    "title": "運用ダッシュボード",
+    "subtitle": "受注・在庫・輸送・費用のリアルタイムの概況",
     "openMenu": "ナビゲーションを開く",
     "orders": "受注総数",
     "activeWaybills": "輸送中の送り状",
