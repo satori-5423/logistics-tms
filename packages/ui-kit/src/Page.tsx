@@ -11,8 +11,12 @@ export interface PageProps {
 export default function Page({ title, subtitle, actions, children }: PageProps) {
   return (
     <Stack spacing={2}>
-      <Stack direction="row" alignItems="flex-start" spacing={2}>
-        <Box sx={{ flexGrow: 1 }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        alignItems="flex-start"
+        spacing={2}
+      >
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Typography variant="h4" component="h1">
             {title}
           </Typography>
@@ -22,7 +26,9 @@ export default function Page({ title, subtitle, actions, children }: PageProps) 
             </Typography>
           ) : null}
         </Box>
-        {actions}
+        {actions ? (
+          <Box sx={{ flexShrink: 0, maxWidth: "100%", width: { xs: "100%", sm: "auto" } }}>{actions}</Box>
+        ) : null}
       </Stack>
       {children}
     </Stack>

@@ -62,3 +62,27 @@ Remaining follow-ups:
   in a cell for keyboard users.
 - No automated axe/browser audit is wired in because the repository does not add UI test dependencies yet.
 - Form controls and dialogs are page-level MUI primitives, so new shared wrappers need a repeat review when introduced.
+
+## Responsive audit (390px, 2026-12-09)
+
+Scope: `AppShell` drawer, `DataTable`, `Page` header, and the MUI forms/dialogs used by the apps.
+
+Fixed in this pass:
+
+- `Page` stacks title and actions below the `sm` breakpoint; the action slot is capped to the content width instead of
+  forcing a horizontal row.
+- `AppShell` uses tighter `xs` padding and top offset, and the mobile drawer is capped at `min(86vw, 236px)` so it
+  cannot overflow a 390px viewport.
+- `DataTable` fills the available width with `minWidth: 0`; the Data Grid keeps its own horizontal scroll rather than
+  widening the page.
+
+Verified and left unchanged:
+
+- MUI dialogs keep viewport margins and pages use `fullWidth`/`maxWidth`; there is no shared dialog wrapper to adjust.
+- Page forms use full-width `TextField` controls; labels and helper text wrap inside the available width.
+
+Remaining follow-ups:
+
+- Wide tables still rely on horizontal scrolling; a stacked card view for narrow screens is not implemented.
+- The Data Grid footer density is fixed, so very narrow screens may still scroll the footer together with the table.
+- Page-level forms/dialogs remain business-page responsibility; new shared wrappers need a repeat responsive review.
