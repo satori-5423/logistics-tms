@@ -48,6 +48,11 @@ export function formatRevenue(amount: number, currency: string, locale = "en"): 
   return formatMoney({ amount, currency }, { locale });
 }
 
+/** Route rows for orders without both cities are rendered as a stable label. */
+export function isUnroutedRouteLabel(label: string): boolean {
+  return label.trim() === "? -> ?";
+}
+
 /** Permission failures need a localized block instead of the raw API message. */
 export function isForbidden(error: unknown): boolean {
   return error instanceof ApiError && error.code === "FORBIDDEN";

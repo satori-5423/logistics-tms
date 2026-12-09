@@ -24,6 +24,7 @@ import {
   defaultReportingPeriod,
   formatRevenue,
   isForbidden,
+  isUnroutedRouteLabel,
   REPORTING_GROUP_BYS,
   validateReportingRange,
   type ReportingGroupByValue,
@@ -184,7 +185,11 @@ export default function ReportingPanel() {
               <TableBody>
                 {rows.map((row: ReportingSummaryRow, index) => (
                   <TableRow key={`${row.key}-${row.currency}-${index}`}>
-                    <TableCell>{row.label}</TableCell>
+                    <TableCell>
+                      {groupBy === "route" && isUnroutedRouteLabel(row.label)
+                        ? t("reporting.unrouted")
+                        : row.label}
+                    </TableCell>
                     <TableCell align="right">{row.orderCount}</TableCell>
                     <TableCell align="right">{row.deliveredCount}</TableCell>
                     <TableCell align="right">{row.cancelledCount}</TableCell>
