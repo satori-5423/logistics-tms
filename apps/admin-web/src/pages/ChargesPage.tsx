@@ -3,11 +3,12 @@ import { Alert, Tab, Tabs } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
+import AgingPanel from "../features/billing/AgingPanel.tsx";
 import ChargesPanel from "../features/billing/ChargesPanel.tsx";
 import InvoicesPanel from "../features/billing/InvoicesPanel.tsx";
 import StatementsPanel from "../features/billing/StatementsPanel.tsx";
 
-type BillingTab = "charges" | "statements" | "invoices";
+type BillingTab = "charges" | "statements" | "invoices" | "aging";
 
 export default function ChargesPage() {
   const { t } = useTranslation();
@@ -33,10 +34,12 @@ export default function ChargesPage() {
         <Tab value="charges" label={t("billing.tabs.charges")} />
         <Tab value="statements" label={t("billing.tabs.statements")} />
         <Tab value="invoices" label={t("billing.tabs.invoices")} />
+        <Tab value="aging" label={t("billing.tabs.aging")} />
       </Tabs>
       {tab === "charges" ? <ChargesPanel /> : null}
       {tab === "statements" ? <StatementsPanel /> : null}
       {tab === "invoices" ? <InvoicesPanel /> : null}
+      {tab === "aging" ? <AgingPanel /> : null}
     </Page>
   );
 }
