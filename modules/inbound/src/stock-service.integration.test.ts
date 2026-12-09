@@ -1,17 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { StockService } from "./stock-service.ts";
+import { createTestPool, deleteTenantData, prepareInboundDatabase } from "./test-database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-const connectionString =
-  process.env["DATABASE_URL"] ??
-  "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
-
-const pool = new pg.Pool({ connectionString, max: 8 });
+const pool = createTestPool();
 const tenants: string[] = [];
 
 function newTenant(): string {
@@ -20,27 +12,7 @@ function newTenant(): string {
   return tenantId;
 }
 
-/** Apply the module migrations so the test also works before `db:migrate` (CI). */
-async function prepareDatabase(): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    const files = readdirSync(migrationsDir)
-      .filter((name) => name.endsWith(".sql"))
-      .sort();
-    for (const file of files) {
-      await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-    }
-    return true;
-  } catch (error) {
-    console.warn(`inbound integration tests skipped: ${error instanceof Error ? error.message : String(error)}`);
-    return false;
-  } finally {
-    client?.release();
-  }
-}
-
-const databaseReady = await prepareDatabase();
+const databaseReady = await prepareInboundDatabase(pool);
 const service = new StockService(pool, async (_tenantId, ids) => new Map(ids.map((id) => [id, id])));
 
 interface StockSeed {
@@ -115,9 +87,8 @@ async function allocationsFor(tenantId: string, orderId: string): Promise<Array<
 }
 
 afterAll(async () => {
-  if (databaseReady && tenants.length > 0) {
-    await pool.query("delete from inbound.allocation where tenant_id = any($1::uuid[])", [tenants]);
-    await pool.query("delete from inbound.stock where tenant_id = any($1::uuid[])", [tenants]);
+  if (databaseReady) {
+    await deleteTenantData(pool, tenants);
   }
   await pool.end();
 });
