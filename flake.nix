@@ -46,8 +46,6 @@
               AUTH_LOGIN_IP_LIMIT = "1000";
               AUTH_LOGIN_ACCOUNT_LIMIT = "1000";
               AUTH_REGISTER_LIMIT = "1000";
-              # The small tmpfs on /tmp fills up during parallel test runs.
-              TMPDIR = "/var/tmp";
             };
 
             shellHook = ''
