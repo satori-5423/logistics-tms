@@ -9,6 +9,8 @@ export {
 } from "./tracking-service.ts";
 export type {
   CreatePodInput,
+  EtaBasis,
+  EtaForecast,
   ExceptionActionRecord,
   GeofenceCheckResult,
   GeofenceMatch,

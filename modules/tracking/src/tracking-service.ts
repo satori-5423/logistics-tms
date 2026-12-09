@@ -157,6 +157,15 @@ export interface GeofenceCheckResult {
   fences: GeofenceMatch[];
 }
 
+export type EtaBasis = "DELIVERED" | "ESTIMATE" | "UNKNOWN";
+
+export interface EtaForecast {
+  waybillNo: string;
+  /** ISO timestamp when delivered, calendar date when estimated, null when unknown. */
+  eta: string | null;
+  basis: EtaBasis;
+}
+
 export interface PodPolicy {
   requirePodOnDelivery: boolean;
 }
@@ -330,6 +339,31 @@ export class TrackingService implements TrackingPort {
       [tenantId, waybillNo],
     );
     return rows.map(mapTrackingEvent);
+  }
+
+  /**
+   * Minimal ETA forecast. A delivered waybill uses the latest DELIVERED
+   * timeline event, otherwise the transport estimate, otherwise unknown.
+   */
+  async getEta(tenantId: string, waybillNo: string): Promise<EtaForecast | null> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, waybillNo);
+    if (!waybill) return null;
+
+    if (waybill.status === "DELIVERED") {
+      const { rows } = await this.db.query<{ occurred_at: Date | string }>(
+        `select occurred_at from tracking.event
+          where tenant_id = $1 and waybill_no = $2 and status = 'DELIVERED'
+          order by occurred_at desc, created_at desc
+          limit 1`,
+        [tenantId, waybillNo],
+      );
+      if (rows[0]) return { waybillNo, eta: iso(rows[0].occurred_at), basis: "DELIVERED" };
+    }
+
+    if (waybill.estimatedDelivery) {
+      return { waybillNo, eta: waybill.estimatedDelivery, basis: "ESTIMATE" };
+    }
+    return { waybillNo, eta: null, basis: "UNKNOWN" };
   }
 
   /* --------------------------------------------------------------- geofence */

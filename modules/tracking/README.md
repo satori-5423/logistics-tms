@@ -18,6 +18,7 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 - `POST /api/v1/tracking/events` - append a timeline event (`tracking:write`).
 - `GET /api/v1/tracking/:waybillNo` - tenant scoped waybill plus timeline (`tracking:read`).
+- `GET /api/v1/tracking/:waybillNo/eta` - ETA forecast (`tracking:read`).
 - `GET /api/v1/public/tracking/:waybillNo` - unauthenticated customer lookup.
 - `POST /api/v1/tracking/:waybillNo/pods` - multipart POD capture, field `file`; optional query `kind`
   (`PHOTO` default, `SIGNATURE`, `DOCUMENT`), `note`, `receivedBy`, `capturedAt` (`tracking:write`).
@@ -67,6 +68,18 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
   -90..90 and -180..180). Authenticated reads return them or `null` when absent, including rows written before
   migration `0003_event_coordinates.sql`. The public tracking response allowlists event fields, so coordinates are
   never exposed there.
+
+## ETA forecast
+
+`GET /api/v1/tracking/:waybillNo/eta` returns `{ waybillNo, eta, basis }` using the first applicable rule:
+
+1. `DELIVERED` - the waybill is delivered and has a `DELIVERED` timeline event; `eta` is the latest such event
+   timestamp (ISO).
+2. `ESTIMATE` - the transport waybill carries `estimatedDelivery`; `eta` is that calendar date (`YYYY-MM-DD`).
+3. `UNKNOWN` - `eta: null`.
+
+The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
+is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
 
 ## Geofences
 
