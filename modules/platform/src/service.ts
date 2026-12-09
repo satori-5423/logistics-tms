@@ -23,6 +23,8 @@ export interface UserRow {
   customer_status: string;
   failed_attempts: number;
   locked_until: Date | null;
+  totp_secret: string | null;
+  totp_enabled: boolean;
   roles: Role[];
 }
 
@@ -63,6 +65,9 @@ export interface PlatformService {
   revokeRefreshToken(token: string): Promise<void>;
   recordLoginFailure(tenantId: string, userId: string): Promise<LoginFailureState>;
   recordLoginSuccess(tenantId: string, userId: string): Promise<void>;
+  setTotpSecret(tenantId: string, userId: string, secret: string): Promise<boolean>;
+  enableTotp(tenantId: string, userId: string): Promise<boolean>;
+  disableTotp(tenantId: string, userId: string): Promise<boolean>;
   requestPasswordReset(tenantId: string, email: string): Promise<PasswordResetIssued | null>;
   resetPassword(token: string, newPassword: string): Promise<PasswordResetResult | null>;
   findUser(tenantId: string, userId: string): Promise<UserRow | null>;
@@ -100,6 +105,8 @@ function rowToUser(row: Record<string, unknown>): UserRow {
         : row["locked_until"] instanceof Date
           ? row["locked_until"]
           : new Date(String(row["locked_until"])),
+    totp_secret: row["totp_secret"] == null ? null : String(row["totp_secret"]),
+    totp_enabled: Boolean(row["totp_enabled"]),
     roles,
   };
 }
@@ -107,6 +114,7 @@ function rowToUser(row: Record<string, unknown>): UserRow {
 const USER_SELECT = `
   select u.id, u.tenant_id, u.username, u.email, u.password_hash, u.display_name,
          u.active, u.customer_id, u.customer_status, u.failed_attempts, u.locked_until,
+         u.totp_secret, u.totp_enabled,
          coalesce(string_agg(r.role, ',' order by r.role), '') as roles
     from platform.app_user u
     left join platform.user_role r on r.user_id = u.id
@@ -372,6 +380,37 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
             and (failed_attempts <> 0 or locked_until is not null)`,
         [tenantId, userId],
       );
+    },
+
+    async setTotpSecret(tenantId, userId, secret) {
+      const { rowCount } = await db.query(
+        `update platform.app_user
+            set totp_secret = $1, totp_enabled = false
+          where tenant_id = $2 and id = $3 and totp_enabled = false`,
+        [secret, tenantId, userId],
+      );
+      return Boolean(rowCount);
+    },
+
+    async enableTotp(tenantId, userId) {
+      const { rowCount } = await db.query(
+        `update platform.app_user
+            set totp_enabled = true
+          where tenant_id = $1 and id = $2
+            and totp_enabled = false and totp_secret is not null`,
+        [tenantId, userId],
+      );
+      return Boolean(rowCount);
+    },
+
+    async disableTotp(tenantId, userId) {
+      const { rowCount } = await db.query(
+        `update platform.app_user
+            set totp_secret = null, totp_enabled = false
+          where tenant_id = $1 and id = $2 and totp_enabled = true`,
+        [tenantId, userId],
+      );
+      return Boolean(rowCount);
     },
 
     async requestPasswordReset(tenantId, email) {

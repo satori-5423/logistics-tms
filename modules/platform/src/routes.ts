@@ -9,7 +9,7 @@ import {
   RefreshTokenInputSchema,
   RoleSchema,
 } from "@logistics/contracts";
-import { parseBody, parseQuery, principalOf, requirePermission } from "./http.ts";
+import { parseBody, parseQuery, principalOf, requireAuth, requirePermission } from "./http.ts";
 import type { AuthRateLimiters } from "./auth-rate-limit.ts";
 import {
   assertAuthRateLimit,
@@ -18,6 +18,7 @@ import {
   loginRateLimitKey,
 } from "./auth-rate-limit.ts";
 import { AUDIT_EXPORT_MAX_ROWS, auditCsv, type AuditExportItem } from "./audit-export.ts";
+import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "./totp.ts";
 import { withTransaction } from "./tx.ts";
 import { createPlatformService } from "./service.ts";
 
@@ -35,6 +36,13 @@ const RegisterInput = z.object({
 const LoginInput = z.object({
   login: z.string().min(1).max(200),
   password: z.string().min(1).max(200),
+  // Keep malformed or missing codes on the UNAUTHORIZED path instead of
+  // returning a validation error that reveals TOTP is enabled.
+  totpCode: z.string().max(20).optional(),
+});
+
+const TotpCodeInput = z.object({
+  code: z.string().regex(/^\d{6}$/, "code must be six digits"),
 });
 
 const BindCustomerInput = z.object({
@@ -123,6 +131,12 @@ export function registerPlatformRoutes(
       }
       throw new AppError("UNAUTHORIZED", "invalid credentials");
     }
+    if (user.totp_enabled) {
+      const code = input.totpCode?.trim();
+      if (!code || !user.totp_secret || !verifyTotpCode(user.totp_secret, code)) {
+        throw new AppError("UNAUTHORIZED", "invalid credentials");
+      }
+    }
     await service.recordLoginSuccess(user.tenant_id, user.id);
     const tokens = await service.issueSession({
       id: user.id,
@@ -135,6 +149,83 @@ export function registerPlatformRoutes(
       principal: toPrincipal(user),
     };
   });
+
+  app.post(
+    "/api/v1/auth/totp/setup",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      assertTotpEligible(principal);
+      const user = await service.findUser(principal.tenantId, principal.userId);
+      if (!user) throw new AppError("UNAUTHORIZED", "authentication required");
+      if (user.totp_enabled) throw new AppError("CONFLICT", "TOTP is already enabled");
+
+      const secret = generateTotpSecret();
+      const saved = await service.setTotpSecret(principal.tenantId, principal.userId, secret);
+      if (!saved) throw new AppError("CONFLICT", "TOTP is already enabled");
+      return {
+        secret,
+        otpauthUri: buildTotpUri({ secret, username: user.username }),
+      };
+    },
+  );
+
+  app.post(
+    "/api/v1/auth/totp/confirm",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      assertTotpEligible(principal);
+      const input = parseBody(TotpCodeInput, request.body);
+      const user = await service.findUser(principal.tenantId, principal.userId);
+      if (!user) throw new AppError("UNAUTHORIZED", "authentication required");
+      if (user.totp_enabled) throw new AppError("CONFLICT", "TOTP is already enabled");
+      if (!user.totp_secret) throw new AppError("CONFLICT", "TOTP setup has not been started");
+      if (!verifyTotpCode(user.totp_secret, input.code)) {
+        throw new AppError("UNAUTHORIZED", "invalid TOTP code");
+      }
+      if (!(await service.enableTotp(principal.tenantId, principal.userId))) {
+        throw new AppError("CONFLICT", "TOTP setup has not been started");
+      }
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "auth.totp.enable",
+        entity: "user",
+        entityId: principal.userId,
+      });
+      return { ok: true };
+    },
+  );
+
+  app.post(
+    "/api/v1/auth/totp/disable",
+    { preHandler: [requireAuth()] },
+    async (request) => {
+      const principal = principalOf(request);
+      assertTotpEligible(principal);
+      const input = parseBody(TotpCodeInput, request.body);
+      const user = await service.findUser(principal.tenantId, principal.userId);
+      if (!user) throw new AppError("UNAUTHORIZED", "authentication required");
+      if (!user.totp_enabled || !user.totp_secret) {
+        throw new AppError("CONFLICT", "TOTP is not enabled");
+      }
+      if (!verifyTotpCode(user.totp_secret, input.code)) {
+        throw new AppError("UNAUTHORIZED", "invalid TOTP code");
+      }
+      if (!(await service.disableTotp(principal.tenantId, principal.userId))) {
+        throw new AppError("CONFLICT", "TOTP is not enabled");
+      }
+      await ctx.ports.audit.record({
+        tenantId: principal.tenantId,
+        actorUserId: principal.userId,
+        action: "auth.totp.disable",
+        entity: "user",
+        entityId: principal.userId,
+      });
+      return { ok: true };
+    },
+  );
 
   app.post("/api/v1/auth/refresh", async (request) => {
     const input = parseBody(RefreshTokenInputSchema, request.body);
@@ -431,6 +522,12 @@ function toPrincipal(user: {
 
 function accountLocked(lockedUntil: Date | null): boolean {
   return lockedUntil !== null && lockedUntil.getTime() > Date.now();
+}
+
+function assertTotpEligible(principal: Principal): void {
+  if (!principal.roles.includes("admin") && !principal.roles.includes("finance")) {
+    throw new AppError("FORBIDDEN", "TOTP is only available for admin and finance accounts");
+  }
 }
 
 function isUniqueViolation(error: unknown): boolean {
