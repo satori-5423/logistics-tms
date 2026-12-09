@@ -26,6 +26,47 @@
     "expand": "展开事件数据",
     "collapse": "收起事件数据",
     "empty": "暂无审计记录",
-    "emptyHint": "请调整筛选条件或稍后重试。"
+    "emptyHint": "请调整筛选条件或稍后重试。",
+    "actionLabels": {
+      "stock_receive": "入库收货",
+      "password_reset": "重置密码",
+      "customer_bind": "绑定客户",
+      "roles_update": "更新角色",
+      "rate_card_create": "创建运价卡",
+      "rate_card_update": "更新运价卡",
+      "rate_rule_create": "创建运价规则",
+      "rate_rule_update": "更新运价规则",
+      "statement_generate": "生成对账单",
+      "statement_lock": "锁定对账单",
+      "invoice_issue": "开具发票",
+      "carrier_cost_create": "创建承运商成本",
+      "margin_rebuild": "重建毛利",
+      "customer_update": "更新客户",
+      "customer_archive": "归档客户",
+      "warehouse_update": "更新仓库",
+      "warehouse_archive": "归档仓库",
+      "carrier_update": "更新承运商",
+      "carrier_archive": "归档承运商",
+      "carrier_rate_create": "创建承运商运价",
+      "carrier_rate_update": "更新承运商运价",
+      "carrier_rate_archive": "归档承运商运价",
+      "item_update": "更新物料",
+      "item_archive": "归档物料"
+    },
+    "entityLabels": {
+      "stock": "库存",
+      "user": "用户",
+      "rate_card": "运价卡",
+      "rate_rule": "运价规则",
+      "statement": "对账单",
+      "invoice": "发票",
+      "carrier_cost": "承运商成本",
+      "margin": "毛利",
+      "customer": "客户",
+      "warehouse": "仓库",
+      "carrier": "承运商",
+      "carrier_rate": "承运商运价",
+      "item": "物料"
+    }
   }
 }

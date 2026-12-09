@@ -19,7 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
@@ -35,6 +35,13 @@ import {
   type AuditFilterError,
   type AuditFilters,
 } from "./audit.ts";
+import {
+  actionLabelKey,
+  entityLabelKey,
+  fallbackEntityId,
+  shortId,
+  uniqueEntityIds,
+} from "./labels.ts";
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -56,6 +63,58 @@ export default function AuditLogsPanel() {
 
   const items = logs.data?.items ?? [];
   const hasNext = hasNextAuditPage(items.length, limit);
+
+  const users = useQuery({
+    queryKey: ["platform", "users", "audit"],
+    queryFn: () => api.platform.listUsers(),
+  });
+  const customers = useQuery({
+    queryKey: ["customers"],
+    queryFn: () => api.mdm.listCustomers(),
+  });
+  const statementIds = uniqueEntityIds(items, "statement");
+  const invoiceIds = uniqueEntityIds(items, "invoice");
+  const statementQueries = useQueries({
+    queries: statementIds.map((id) => ({
+      queryKey: ["billing", "statement", id],
+      queryFn: () => api.billing.getStatement(id),
+    })),
+  });
+  const invoiceQueries = useQueries({
+    queries: invoiceIds.map((id) => ({
+      queryKey: ["billing", "invoice", id],
+      queryFn: () => api.billing.getInvoice(id),
+    })),
+  });
+
+  const userNames = new Map((users.data?.items ?? []).map((user) => [user.id, user.username]));
+  const customerCodes = new Map(
+    (customers.data?.items ?? []).map((customer) => [customer.id, customer.code]),
+  );
+  const statementNos = new Map<string, string>();
+  statementIds.forEach((id, index) => {
+    const statement = statementQueries[index]?.data;
+    if (statement) statementNos.set(id, statement.statementNo);
+  });
+  const invoiceNos = new Map<string, string>();
+  invoiceIds.forEach((id, index) => {
+    const invoice = invoiceQueries[index]?.data;
+    if (invoice) invoiceNos.set(id, invoice.invoiceNo);
+  });
+
+  function entityDisplayId(entity: string, entityId: string | null): string {
+    if (!entityId) return "-";
+    if (entity === "statement") return statementNos.get(entityId) ?? fallbackEntityId(entityId);
+    if (entity === "invoice") return invoiceNos.get(entityId) ?? fallbackEntityId(entityId);
+    if (entity === "customer") return customerCodes.get(entityId) ?? fallbackEntityId(entityId);
+    if (entity === "user") return userNames.get(entityId) ?? fallbackEntityId(entityId);
+    return fallbackEntityId(entityId);
+  }
+
+  function actorDisplayName(actorUserId: string | null): string {
+    if (!actorUserId) return "-";
+    return userNames.get(actorUserId) ?? shortId(actorUserId);
+  }
 
   function apply(): void {
     const error = validateAuditFilters(draft);
@@ -183,13 +242,17 @@ export default function AuditLogsPanel() {
                           title={entry.action}
                           sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                         >
-                          {entry.action}
+                          {t(`audit.actionLabels.${actionLabelKey(entry.action)}`, {
+                            defaultValue: entry.action,
+                          })}
                         </TableCell>
                         <TableCell
                           title={entry.entity}
                           sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                         >
-                          {entry.entity}
+                          {t(`audit.entityLabels.${entityLabelKey(entry.entity)}`, {
+                            defaultValue: entry.entity,
+                          })}
                         </TableCell>
                         <TableCell
                           title={entry.entityId ?? ""}
@@ -200,7 +263,7 @@ export default function AuditLogsPanel() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {entry.entityId ?? "-"}
+                          {entityDisplayId(entry.entity, entry.entityId)}
                         </TableCell>
                         <TableCell
                           title={entry.actorUserId ?? ""}
@@ -211,7 +274,7 @@ export default function AuditLogsPanel() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {entry.actorUserId ?? "-"}
+                          {actorDisplayName(entry.actorUserId)}
                         </TableCell>
                         <TableCell sx={{ width: 160 }}>
                           <IconButton

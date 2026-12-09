@@ -26,6 +26,47 @@
     "expand": "Expand event data",
     "collapse": "Collapse event data",
     "empty": "No audit entries",
-    "emptyHint": "Adjust the filters or try again later."
+    "emptyHint": "Adjust the filters or try again later.",
+    "actionLabels": {
+      "stock_receive": "Receive stock",
+      "password_reset": "Reset password",
+      "customer_bind": "Bind customer",
+      "roles_update": "Update roles",
+      "rate_card_create": "Create rate card",
+      "rate_card_update": "Update rate card",
+      "rate_rule_create": "Create rate rule",
+      "rate_rule_update": "Update rate rule",
+      "statement_generate": "Generate statement",
+      "statement_lock": "Lock statement",
+      "invoice_issue": "Issue invoice",
+      "carrier_cost_create": "Create carrier cost",
+      "margin_rebuild": "Rebuild margin",
+      "customer_update": "Update customer",
+      "customer_archive": "Archive customer",
+      "warehouse_update": "Update warehouse",
+      "warehouse_archive": "Archive warehouse",
+      "carrier_update": "Update carrier",
+      "carrier_archive": "Archive carrier",
+      "carrier_rate_create": "Create carrier rate",
+      "carrier_rate_update": "Update carrier rate",
+      "carrier_rate_archive": "Archive carrier rate",
+      "item_update": "Update item",
+      "item_archive": "Archive item"
+    },
+    "entityLabels": {
+      "stock": "Stock",
+      "user": "User",
+      "rate_card": "Rate card",
+      "rate_rule": "Rate rule",
+      "statement": "Statement",
+      "invoice": "Invoice",
+      "carrier_cost": "Carrier cost",
+      "margin": "Margin",
+      "customer": "Customer",
+      "warehouse": "Warehouse",
+      "carrier": "Carrier",
+      "carrier_rate": "Carrier rate",
+      "item": "Item"
+    }
   }
 }
