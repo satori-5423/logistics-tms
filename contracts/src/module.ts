@@ -51,6 +51,7 @@ export const MODULE_NAMES = [
   "transport",
   "tracking",
   "billing",
+  "reporting",
 ] as const;
 export type ModuleName = (typeof MODULE_NAMES)[number];
 

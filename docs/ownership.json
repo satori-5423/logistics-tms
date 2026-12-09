@@ -26,6 +26,10 @@
   ],
   "owners": [
     {
+      "path": "modules/reporting/",
+      "owner": "logistics-architect"
+    },
+    {
       "path": "apps/admin-web/src/features/audit/",
       "owner": "logistics-agent-ui-admin-ops"
     },

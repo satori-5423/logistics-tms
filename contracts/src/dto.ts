@@ -566,3 +566,34 @@ export const ChargeSchema = z.object({
   createdAt: TimestampSchema,
 });
 export type Charge = z.infer<typeof ChargeSchema>;
+
+/* ------------------------------------------------------------------ reporting */
+
+export const ReportingGroupBySchema = z.enum(["customer", "route", "day"]);
+export type ReportingGroupBy = z.infer<typeof ReportingGroupBySchema>;
+
+export const ReportingSummaryQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  groupBy: ReportingGroupBySchema.default("customer"),
+});
+export type ReportingSummaryQuery = z.infer<typeof ReportingSummaryQuerySchema>;
+
+export const ReportingSummaryRowSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  orderCount: z.number().int().nonnegative(),
+  deliveredCount: z.number().int().nonnegative(),
+  cancelledCount: z.number().int().nonnegative(),
+  revenueAmount: z.number().int(),
+  currency: z.string().length(3),
+});
+export type ReportingSummaryRow = z.infer<typeof ReportingSummaryRowSchema>;
+
+export const ReportingSummarySchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  groupBy: ReportingGroupBySchema,
+  rows: z.array(ReportingSummaryRowSchema),
+});
+export type ReportingSummary = z.infer<typeof ReportingSummarySchema>;
