@@ -12,6 +12,7 @@ import EventReportDialog from "../features/tasks/EventReportDialog.tsx";
 import ExpensesSection from "../features/tasks/ExpensesSection.tsx";
 import MessagesSection from "../features/tasks/MessagesSection.tsx";
 import PodCaptureDialog from "../features/tasks/PodCaptureDialog.tsx";
+import { podDisplayTime } from "../features/tasks/pod-time.ts";
 
 export default function TaskDetailPage() {
   const { t, i18n } = useTranslation();
@@ -152,9 +153,7 @@ export default function TaskDetailPage() {
                     ) : null}
                     <Typography variant="caption" color="text.secondary">
                       {t("tasks.capturedAt")}:{" "}
-                      {pod.capturedAt
-                        ? formatDateTime(pod.capturedAt, { locale: i18n.language })
-                        : "-"}
+                      {formatDateTime(podDisplayTime(pod), { locale: i18n.language })}
                     </Typography>
                   </Stack>
                 </Box>

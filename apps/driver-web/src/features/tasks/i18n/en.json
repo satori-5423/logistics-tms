@@ -36,7 +36,7 @@
     "podCapture": "Capture POD",
     "podCaptureTitle": "Capture proof of delivery",
     "podChooseFile": "Choose file",
-    "podKind": "Type",
+    "podKindLabel": "Type",
     "podNote": "Note",
     "podReceivedBy": "Received by",
     "podFileRequired": "Choose a file.",

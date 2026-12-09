@@ -36,7 +36,7 @@
     "podCapture": "拍摄签收凭证",
     "podCaptureTitle": "上传签收凭证",
     "podChooseFile": "选择文件",
-    "podKind": "类型",
+    "podKindLabel": "类型",
     "podNote": "备注",
     "podReceivedBy": "签收人",
     "podFileRequired": "请选择文件。",

@@ -114,7 +114,7 @@ export default function PodCaptureDialog({ waybillNo, onClose, onCaptured }: Pod
             ) : null}
             <TextField
               select
-              label={t("tasks.podKind")}
+              label={t("tasks.podKindLabel")}
               value={form.kind}
               onChange={(event) => set("kind", event.target.value as PodKind)}
               fullWidth

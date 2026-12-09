@@ -36,7 +36,7 @@
     "podCapture": "受領証明を撮影",
     "podCaptureTitle": "受領証明をアップロード",
     "podChooseFile": "ファイルを選択",
-    "podKind": "種類",
+    "podKindLabel": "種類",
     "podNote": "備考",
     "podReceivedBy": "受領者",
     "podFileRequired": "ファイルを選択してください。",
