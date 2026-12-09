@@ -19,10 +19,10 @@ void i18n.use(initReactI18next).init({
             sourcingLoading: "Checking availability...",
             sourcingUnavailable: "Availability check unavailable",
             noSuggestions: "No warehouse suggestions yet",
-            noAvailableWarehouse: "No warehouse can fully cover this order; closest options are shown.",
+            noAvailableWarehouse:
+              "Insufficient stock: no warehouse can fully cover this order. Closest options are shown.",
             warehouseAvailable: "Available",
-            warehouseShortage: "Shortage",
-            shortageSummary: "{{units}} units short across {{items}} items",
+            warehouseShortage: "Insufficient stock",
             useWarehouse: "Use",
             selected: "Selected",
           },
@@ -45,20 +45,21 @@ function warehouse(id: string, name: string): Warehouse {
   };
 }
 
-const available: WarehouseSourcingItem = {
+const available = {
   warehouse: warehouse("alpha", "Alpha DC"),
   available: true,
   shortages: [],
-};
+} as WarehouseSourcingItem;
 
-const short: WarehouseSourcingItem = {
+// Even if a stale payload still carried shortage details, the UI must not show them.
+const short = {
   warehouse: warehouse("beta", "Beta DC"),
   available: false,
   shortages: [
     { itemId: "item-1", requested: 5, available: 2 },
     { itemId: "item-2", requested: 3, available: 0 },
   ],
-};
+} as WarehouseSourcingItem;
 
 function render(
   status: "idle" | "loading" | "ready" | "error",
@@ -78,19 +79,20 @@ function render(
 }
 
 describe("SourcingSuggestions", () => {
-  it("lists available and shortage options with summaries", () => {
+  it("lists warehouse availability without leaking shortage quantities", () => {
     const html = render("ready", [available, short]);
     expect(html).toContain("Alpha DC");
     expect(html).toContain("Available");
     expect(html).toContain("Beta DC");
-    expect(html).toContain("Shortage");
-    expect(html).toContain("6 units short across 2 items");
+    expect(html).toContain("Insufficient stock");
     expect(html).toContain("Use");
+    expect(html).not.toContain("units short");
+    expect(html).not.toContain("shortageSummary");
   });
 
-  it("shows the no-available-warehouse hint when every option is short", () => {
+  it("shows the generic insufficient stock hint when no warehouse can fully cover the order", () => {
     const html = render("ready", [short]);
-    expect(html).toContain("No warehouse can fully cover this order");
+    expect(html).toContain("Insufficient stock: no warehouse can fully cover this order");
   });
 
   it("marks the selected warehouse and limits suggestions to three", () => {
@@ -98,7 +100,12 @@ describe("SourcingSuggestions", () => {
     expect(selected).toContain("Selected");
     const many = render(
       "ready",
-      [available, short, { ...available, warehouse: warehouse("gamma", "Gamma DC") }, { ...available, warehouse: warehouse("delta", "Delta DC") }],
+      [
+        available,
+        short,
+        { ...available, warehouse: warehouse("gamma", "Gamma DC") },
+        { ...available, warehouse: warehouse("delta", "Delta DC") },
+      ],
     );
     expect(many).toContain("Alpha DC");
     expect(many).toContain("Beta DC");

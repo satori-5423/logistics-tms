@@ -66,8 +66,10 @@ valid, `Download quote` fetches a PDF from `api.customer.orders.quotePdf` named
 `freight-quote-YYYY-MM-DD.pdf`.
 
 While lines are complete, the dialog also checks multi-warehouse availability with
-`api.customer.orders.source`, lists up to three suggestions with shortage summaries and lets
-the customer apply a suggested warehouse with one click.
+`api.customer.orders.source`, lists up to three suggestions with generic availability labels
+(no shortage quantities are displayed) and lets the customer apply a suggested warehouse with
+one click. When no warehouse can fully cover the order, a generic insufficient-stock notice is
+shown.
 
 ## Dock appointments
 

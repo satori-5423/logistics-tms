@@ -1,7 +1,6 @@
 import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { WarehouseSourcingItem } from "@logistics/api-client";
-import { summarizeShortages } from "./sourcing.ts";
 
 export type SourcingStatus = "idle" | "loading" | "ready" | "error";
 
@@ -43,7 +42,6 @@ export default function SourcingSuggestions({
         <Stack spacing={1}>
           {noneAvailable ? <Alert severity="warning">{t("orders.form.noAvailableWarehouse")}</Alert> : null}
           {suggestions.map((item) => {
-            const shortage = summarizeShortages(item.shortages);
             const selected = item.warehouse.id === selectedWarehouseId;
             return (
               <Box key={item.warehouse.id} sx={{ p: 1, border: 1, borderColor: "divider", borderRadius: 1 }}>
@@ -72,12 +70,6 @@ export default function SourcingSuggestions({
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {item.warehouse.city}
-                      {shortage.units > 0
-                        ? ` - ${t("orders.form.shortageSummary", {
-                            units: shortage.units,
-                            items: shortage.items,
-                          })}`
-                        : ""}
                     </Typography>
                   </Box>
                   <Button
