@@ -13,6 +13,7 @@ import {
   DateOnlySchema,
   IdSchema,
   MarginQuerySchema,
+  MoneySchema,
   OrderIdSchema,
   QuoteFreightInputSchema,
   StatementStatusSchema,
@@ -30,6 +31,7 @@ import {
 import type { BillingService } from "./billing-service.ts";
 import { AgingService } from "./aging-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
+import { CreditNoteService } from "./credit-note-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
@@ -61,6 +63,11 @@ const PreviewInput = z.union([
 
 const AgingQuery = z.object({
   asOf: DateOnlySchema.optional(),
+});
+
+const CreditNoteInput = z.object({
+  amount: MoneySchema,
+  reason: z.string().trim().min(1).max(2000),
 });
 
 function parseId(params: unknown): string {
@@ -160,6 +167,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const carrierCosts = new CarrierCostService(ctx.db);
   const margin = new MarginService(ctx.db);
   const aging = new AgingService(ctx.db);
+  const creditNotes = new CreditNoteService(ctx.db, ctx.ports.reference, ctx.clock);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -433,6 +441,33 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
         statementNo,
       });
       return sendCsv(reply, `${invoice.invoiceNo}.csv`, csv);
+    },
+  );
+
+  app.post(
+    "/api/v1/invoices/:id/credit-notes",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const tenantId = tenantOf(request);
+      const invoiceId = parseId(request.params);
+      const input = parseBody(CreditNoteInput, request.body);
+      const note = await creditNotes.create(tenantId, invoiceId, input);
+      await recordAudit(ctx, request, "credit_note.create", "credit_note", note.id, {
+        invoiceId,
+        creditNo: note.creditNo,
+        amount: note.amount,
+      });
+      reply.code(201);
+      return note;
+    },
+  );
+
+  app.get(
+    "/api/v1/invoices/:id/credit-notes",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const items = await creditNotes.list(tenantOf(request), parseId(request.params));
+      return { items };
     },
   );
 

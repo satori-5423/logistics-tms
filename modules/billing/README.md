@@ -14,6 +14,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.statement_line` | Charge snapshots included in a statement |
 | `billing.invoice` | Invoice issued from a locked statement |
 | `billing.carrier_cost` | Carrier invoice lines attributed to a billed shipment |
+| `billing.credit_note` | Red invoice / credit note against an issued invoice |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -116,6 +117,17 @@ margin row or outbox event. The body is either `{ "orderId": "..." }` or a
   flat fallback with null card/rule ids and basis `FLAT`.
 - The endpoint requires `billing:write` but is read-only.
 
+## Credit notes
+
+`POST /api/v1/invoices/:id/credit-notes` issues a red invoice for a partial or
+full credit. Notes are numbered `CN-<year>-<sequence>` per tenant, use the
+invoice currency, and require a reason. The cumulative amount of all credit
+notes may not exceed the invoice total; the original invoice is never mutated.
+Only issued invoices can be credited.
+
+`GET /api/v1/invoices/:id/credit-notes` lists the notes for an invoice. Both
+endpoints are staff-only: `billing:write` / `billing:read`.
+
 ## Aging
 
 `GET /api/v1/billing/aging?asOf=YYYY-MM-DD` returns unpaid receivables grouped by
@@ -183,6 +195,8 @@ revenue is zero).
 | GET | `/api/v1/invoices` | `billing:read`, or a bound customer | List invoices |
 | GET | `/api/v1/invoices/:id` | `billing:read`, or the owning customer | Invoice detail with lines |
 | GET | `/api/v1/invoices/:id/export` | `billing:read`, or the owning customer | Invoice CSV |
+| POST | `/api/v1/invoices/:id/credit-notes` | `billing:write` | Issue a credit note |
+| GET | `/api/v1/invoices/:id/credit-notes` | `billing:read` | List credit notes |
 | POST | `/api/v1/carrier-costs` | `billing:write` | Record a carrier cost line |
 | GET | `/api/v1/carrier-costs` | `billing:read` | List carrier costs |
 | GET | `/api/v1/margins` | `billing:read` | Revenue/cost/margin report |
@@ -205,6 +219,8 @@ statement generation/locking and invoicing are staff-only.
   input, fallback, 404, permissions and no-write assertions.
 - `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
   statements without invoices, default date and permissions.
+- `src/credit-notes.integration.test.ts`: partial/full credits, cumulative cap,
+  currency, validation, 404 and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
