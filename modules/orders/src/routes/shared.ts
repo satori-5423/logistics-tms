@@ -416,7 +416,7 @@ export function aggregateSourceLines(lines: OrderLineInput[]): OrderLineInput[] 
   return [...aggregated.values()];
 }
 
-export async function sourceWarehouses(ctx: ModuleContext, tenantId: string, lines: OrderLineInput[]) {
+async function rankSourceWarehouses(ctx: ModuleContext, tenantId: string, lines: OrderLineInput[]) {
   const listWarehouses = ctx.ports.mdm.listWarehouses;
   if (!listWarehouses) {
     throw new AppError("UNPROCESSABLE", "warehouse sourcing is unavailable");
@@ -445,11 +445,31 @@ export async function sourceWarehouses(ctx: ModuleContext, tenantId: string, lin
     return left.warehouse.name.localeCompare(right.warehouse.name);
   });
 
+  return items;
+}
+
+export async function sourceWarehouses(ctx: ModuleContext, tenantId: string, lines: OrderLineInput[]) {
+  const items = await rankSourceWarehouses(ctx, tenantId, lines);
   return {
     items: items.map((item) => ({
       warehouse: item.warehouse,
       available: item.available,
       shortages: item.shortages,
+    })),
+  };
+}
+
+/** Customer-facing sourcing hides raw stock levels and exact shortages. */
+export async function sourceWarehousesForCustomer(
+  ctx: ModuleContext,
+  tenantId: string,
+  lines: OrderLineInput[],
+) {
+  const items = await rankSourceWarehouses(ctx, tenantId, lines);
+  return {
+    items: items.map((item) => ({
+      warehouse: item.warehouse,
+      available: item.available,
     })),
   };
 }

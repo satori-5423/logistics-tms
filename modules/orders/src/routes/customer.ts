@@ -29,7 +29,7 @@ import {
   loadOrderById,
   parseIdParam,
   prepareOrder,
-  sourceWarehouses,
+  sourceWarehousesForCustomer,
 } from "./shared.ts";
 
 const CustomerCreateOrderBody = CreateOrderInputSchema.omit({ customerId: true });
@@ -278,7 +278,7 @@ export function registerCustomerOrderRoutes(app: FastifyInstance, runtime: Route
   app.post("/api/v1/customer/orders/source", { preHandler: [requireAuth()] }, async (request) => {
     const { principal } = requireCustomerPrincipal(request);
     const body = parseBody(SourceOrdersBody, request.body);
-    return sourceWarehouses(ctx, principal.tenantId, body.lines);
+    return sourceWarehousesForCustomer(ctx, principal.tenantId, body.lines);
   });
 
   app.post("/api/v1/customer/orders/drafts", { preHandler: [requireAuth()] }, async (request, reply) => {

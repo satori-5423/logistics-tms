@@ -182,14 +182,23 @@ warehouses can fill a set of lines:
 Both take `{ "lines": [{ "itemId", "quantity", "batch?", "expiryDate?" }] }`
 with 1 to 500 lines. Lines with the same `itemId` and `batch` are summed before
 the stock check, so duplicate rows cannot each claim the full available stock.
-The response is `{ "items": [{ "warehouse", "available", "shortages" }] }`,
-where `warehouse` is the active warehouse record and `shortages` is the stock
-port result.
+
+The staff endpoint `POST /api/v1/orders/source` requires `orders:read` and
+returns the full stock check:
+`{ "items": [{ "warehouse", "available", "shortages" }] }`, where `warehouse`
+is the active warehouse record and `shortages` is the stock port result.
+
+The customer endpoint `POST /api/v1/customer/orders/source` requires a bound
+customer account and hides tenant-wide stock levels. Each suggestion returns
+only `{ "warehouse", "available" }`: the warehouse public record and whether
+that warehouse can fully cover the requested lines. Raw per-warehouse stock
+quantities and exact shortage details are not included.
 
 Items are sorted with fully available warehouses first, then by the total
-shortage quantity ascending, then by warehouse name. Inactive warehouses are
-excluded. If the mdm port does not expose `listWarehouses`, the endpoint
-returns `422 UNPROCESSABLE`.
+shortage quantity ascending, then by warehouse name. Customer suggestions use
+the same internal ranking but do not expose the shortage quantities. Inactive
+warehouses are excluded. If the mdm port does not expose `listWarehouses`, the
+endpoint returns `422 UNPROCESSABLE`.
 
 ## Customer self-service
 

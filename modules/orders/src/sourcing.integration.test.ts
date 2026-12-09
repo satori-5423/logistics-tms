@@ -157,11 +157,23 @@ describe("multi-warehouse sourcing", () => {
     }
   });
 
-  it("serves customer and staff routes with the same result", async () => {
+  it("redacts raw stock levels and shortages from customer sourcing only", async () => {
     const availability = new Map<string, Availability>([
-      [warehouseA, { ok: true, shortages: [] }],
+      [
+        warehouseA,
+        {
+          ok: false,
+          shortages: [{ itemId: itemA, requested: 3, available: 0 }],
+        },
+      ],
       [warehouseB, { ok: true, shortages: [] }],
-      [warehouseC, { ok: true, shortages: [] }],
+      [
+        warehouseC,
+        {
+          ok: false,
+          shortages: [{ itemId: itemA, requested: 3, available: 1 }],
+        },
+      ],
     ]);
     const staffApp = await buildApp(staffA, { availability });
     const customerApp = await buildApp(customer, { availability });
@@ -178,7 +190,29 @@ describe("multi-warehouse sourcing", () => {
       });
       expect(staff.statusCode).toBe(200);
       expect(portal.statusCode).toBe(200);
-      expect(portal.json()).toEqual(staff.json());
+
+      const staffBody = staff.json() as {
+        items: Array<{
+          warehouse: Warehouse;
+          available: boolean;
+          shortages: Array<{ itemId: string; requested: number; available: number }>;
+        }>;
+      };
+      expect(staffBody.items.map((item) => item.warehouse.id)).toEqual([warehouseB, warehouseC, warehouseA]);
+      expect(staffBody.items[1]?.shortages).toEqual([{ itemId: itemA, requested: 3, available: 1 }]);
+      expect(staffBody.items[2]?.shortages).toEqual([{ itemId: itemA, requested: 3, available: 0 }]);
+
+      const portalBody = portal.json() as { items: Array<Record<string, unknown>> };
+      expect(portalBody).toEqual({
+        items: [
+          { warehouse: warehousesA[1], available: true },
+          { warehouse: warehousesA[2], available: false },
+          { warehouse: warehousesA[0], available: false },
+        ],
+      });
+      expect(portalBody.items.every((item) => !("shortages" in item))).toBe(true);
+      expect(portal.body).not.toContain("shortages");
+      expect(portal.body).not.toContain("requested");
     } finally {
       await staffApp.close();
       await customerApp.close();
