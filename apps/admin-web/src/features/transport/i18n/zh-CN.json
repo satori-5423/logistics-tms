@@ -67,6 +67,17 @@
       "inTransit": "运输中",
       "delivered": "已送达",
       "exception": "异常"
-    }
+    },
+    "carrierScorecard": "承运商评分",
+    "scorecardTotal": "运单总数",
+    "scorecardDelivered": "已送达",
+    "scorecardExceptions": "异常",
+    "scorecardAverageTransit": "平均运输时长",
+    "scorecardHours": "{{hours}} 小时",
+    "noContract": "无有效合同",
+    "contractNo": "合同编号",
+    "contractValidTo": "有效期至",
+    "contractActive": "有效",
+    "contractInactive": "已失效"
   }
 }

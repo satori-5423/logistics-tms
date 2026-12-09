@@ -67,6 +67,17 @@
       "inTransit": "In transit",
       "delivered": "Delivered",
       "exception": "Exception"
-    }
+    },
+    "carrierScorecard": "Carrier scorecard",
+    "scorecardTotal": "Waybills",
+    "scorecardDelivered": "Delivered",
+    "scorecardExceptions": "Exceptions",
+    "scorecardAverageTransit": "Avg. transit",
+    "scorecardHours": "{{hours}} h",
+    "noContract": "No active contract",
+    "contractNo": "Contract No.",
+    "contractValidTo": "Valid to",
+    "contractActive": "Active",
+    "contractInactive": "Expired"
   }
 }
