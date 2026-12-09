@@ -272,6 +272,8 @@ export const CreateTrackingEventInputSchema = z.object({
   location: z.string().max(200).optional(),
   note: z.string().max(1000).optional(),
   occurredAt: TimestampSchema.optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 });
 export type CreateTrackingEventInput = z.infer<typeof CreateTrackingEventInputSchema>;
 
@@ -282,6 +284,8 @@ export const TrackingEventSchema = z.object({
   location: z.string().nullable(),
   note: z.string().nullable(),
   occurredAt: TimestampSchema,
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
 });
 export type TrackingEvent = z.infer<typeof TrackingEventSchema>;
 
