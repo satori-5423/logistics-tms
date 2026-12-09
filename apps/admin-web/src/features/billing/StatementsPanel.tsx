@@ -10,6 +10,7 @@ import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import CreateStatementDialog from "./CreateStatementDialog.tsx";
 import { downloadCsv } from "./csv.ts";
+import { statementCsvFilename } from "./filename.ts";
 import { formatMoney, formatPeriod } from "./format.ts";
 import StatementDetailDrawer from "./StatementDetailDrawer.tsx";
 import StatementStatusChip from "./StatementStatusChip.tsx";
@@ -32,10 +33,11 @@ export default function StatementsPanel() {
 
   const exportStatement = useMutation({
     mutationFn: async (statement: Statement) => ({
-      id: statement.id,
+      statementNo: statement.statementNo,
       csv: await api.billing.exportStatementCsv(statement.id),
     }),
-    onSuccess: ({ id, csv }) => downloadCsv(`statement-${id}.csv`, csv),
+    onSuccess: ({ statementNo, csv }) =>
+      downloadCsv(statementCsvFilename(statementNo), csv),
   });
 
   const columns: GridColDef<Statement>[] = [

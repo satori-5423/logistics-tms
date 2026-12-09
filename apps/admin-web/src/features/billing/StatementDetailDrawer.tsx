@@ -23,6 +23,7 @@ import { DataTable } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { downloadCsv } from "./csv.ts";
+import { invoiceCsvFilename, statementCsvFilename } from "./filename.ts";
 import Field from "./Field.tsx";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
 import StatementStatusChip from "./StatementStatusChip.tsx";
@@ -90,10 +91,11 @@ export default function StatementDetailDrawer({
 
   const exportStatement = useMutation({
     mutationFn: async () => {
-      const id = statementId!;
-      return { id, csv: await api.billing.exportStatementCsv(id) };
+      if (!statement) throw new Error("statement not loaded");
+      return { statementNo: statement.statementNo, csv: await api.billing.exportStatementCsv(statement.id) };
     },
-    onSuccess: ({ id, csv }) => downloadCsv(`statement-${id}.csv`, csv),
+    onSuccess: ({ statementNo, csv }) =>
+      downloadCsv(statementCsvFilename(statementNo), csv),
   });
 
   const exportInvoice = useMutation({
@@ -101,7 +103,7 @@ export default function StatementDetailDrawer({
       if (!invoice) throw new Error("invoice not loaded");
       return { invoiceNo: invoice.invoiceNo, csv: await api.billing.exportInvoiceCsv(invoice.id) };
     },
-    onSuccess: ({ invoiceNo, csv }) => downloadCsv(`invoice-${invoiceNo}.csv`, csv),
+    onSuccess: ({ invoiceNo, csv }) => downloadCsv(invoiceCsvFilename(invoiceNo), csv),
   });
 
   const lineColumns: GridColDef<StatementLine>[] = [

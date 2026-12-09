@@ -8,6 +8,7 @@ import { DataTable } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { downloadCsv } from "./csv.ts";
+import { invoiceCsvFilename } from "./filename.ts";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
 import InvoiceDetailDrawer from "./InvoiceDetailDrawer.tsx";
 
@@ -29,7 +30,7 @@ export default function InvoicesPanel() {
       invoiceNo: invoice.invoiceNo,
       csv: await api.billing.exportInvoiceCsv(invoice.id),
     }),
-    onSuccess: ({ invoiceNo, csv }) => downloadCsv(`invoice-${invoiceNo}.csv`, csv),
+    onSuccess: ({ invoiceNo, csv }) => downloadCsv(invoiceCsvFilename(invoiceNo), csv),
   });
 
   const columns: GridColDef<Invoice>[] = [

@@ -18,6 +18,7 @@ import { DataTable } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { downloadCsv } from "./csv.ts";
+import { invoiceCsvFilename } from "./filename.ts";
 import Field from "./Field.tsx";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
 
@@ -51,7 +52,7 @@ export default function InvoiceDetailDrawer({
       if (!invoice) throw new Error("invoice not loaded");
       return { invoiceNo: invoice.invoiceNo, csv: await api.billing.exportInvoiceCsv(invoice.id) };
     },
-    onSuccess: ({ invoiceNo, csv }) => downloadCsv(`invoice-${invoiceNo}.csv`, csv),
+    onSuccess: ({ invoiceNo, csv }) => downloadCsv(invoiceCsvFilename(invoiceNo), csv),
   });
 
   const lineColumns: GridColDef<StatementLine>[] = [
