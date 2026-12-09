@@ -30,7 +30,8 @@
     "tabs": {
       "customers": "客户",
       "rates": "运价管理",
-      "accounts": "待审核账号"
+      "accounts": "待审核账号",
+      "items": "货物"
     },
     "errors": {
       "VALIDATION_FAILED": "输入内容无效",
@@ -40,6 +41,17 @@
       "CONFLICT": "记录已变更，请刷新后重试",
       "UNPROCESSABLE": "当前状态无法执行该操作",
       "INTERNAL": "服务器错误"
+    },
+    "items": {
+      "title": "货物",
+      "subtitle": "货物主数据，可为 SKU 生成并打印 Code 128 条码",
+      "sku": "SKU",
+      "unit": "单位",
+      "actions": "操作",
+      "barcode": "条码",
+      "barcodeTitle": "Code 128 条码",
+      "print": "打印",
+      "unsupported": "该 SKU 含有 Code 128 无法编码的字符。"
     },
     "rates": {
       "title": "运价管理",

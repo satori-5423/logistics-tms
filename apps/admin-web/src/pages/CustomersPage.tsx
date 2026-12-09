@@ -20,11 +20,12 @@ import { DataTable, Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
+import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
 import PendingAccountsPanel from "../features/mdm/PendingAccountsPanel.tsx";
 import { isForbidden } from "../features/orders/lib.ts";
 
-type MdmTab = "customers" | "rates" | "accounts";
+type MdmTab = "customers" | "items" | "rates" | "accounts";
 
 export default function CustomersPage() {
   const { t } = useTranslation();
@@ -62,23 +63,26 @@ export default function CustomersPage() {
     { field: "email", headerName: t("auth.email"), width: 220 },
   ];
 
+  const itemsTab = tab === "items";
   const ratesTab = tab === "rates";
   const accountsTab = tab === "accounts";
   const canAdmin = hasPermission(principal, "platform:admin");
+  const heading: Record<MdmTab, { title: string; subtitle: string }> = {
+    customers: { title: t("mdm.title"), subtitle: t("mdm.subtitle") },
+    items: { title: t("mdm.items.title"), subtitle: t("mdm.items.subtitle") },
+    rates: { title: t("mdm.rates.title"), subtitle: t("mdm.rates.subtitle") },
+    accounts: { title: t("mdm.accounts.title"), subtitle: t("mdm.accounts.subtitle") },
+  };
 
   return (
     <Page
-      title={
-        accountsTab ? t("mdm.accounts.title") : ratesTab ? t("mdm.rates.title") : t("mdm.title")
-      }
-      subtitle={
-        accountsTab ? t("mdm.accounts.subtitle") : ratesTab ? t("mdm.rates.subtitle") : t("mdm.subtitle")
-      }
+      title={heading[tab].title}
+      subtitle={heading[tab].subtitle}
       actions={
         accountsTab ? null : (
           <Stack direction="row" spacing={1}>
             <MdmExportMenu />
-            {ratesTab ? null : (
+            {tab === "customers" ? (
               <Button
                 variant="contained"
                 startIcon={<AddIcon />}
@@ -87,19 +91,22 @@ export default function CustomersPage() {
               >
                 {t("mdm.newCustomer")}
               </Button>
-            )}
+            ) : null}
           </Stack>
         )
       }
     >
       <Tabs value={tab} onChange={(_event, value: MdmTab) => setTab(value)} sx={{ borderBottom: 1, borderColor: "divider" }}>
         <Tab value="customers" label={t("mdm.tabs.customers")} />
+        <Tab value="items" label={t("mdm.tabs.items")} />
         <Tab value="rates" label={t("mdm.tabs.rates")} />
         {canAdmin ? <Tab value="accounts" label={t("mdm.tabs.accounts")} /> : null}
       </Tabs>
 
       {accountsTab && canAdmin ? (
         <PendingAccountsPanel />
+      ) : itemsTab ? (
+        <ItemsPanel />
       ) : ratesTab ? (
         <CarrierRatesPanel />
       ) : (
