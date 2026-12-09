@@ -1,4 +1,7 @@
 {
+  "common": {
+    "skipToContent": "メインコンテンツへスキップ"
+  },
   "nav": {
     "dashboard": "ダッシュボード"
   },

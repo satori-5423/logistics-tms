@@ -94,6 +94,24 @@ Remaining follow-ups:
 Remaining: pages that want the full-page skeleton need to pass `loading` to `Page`; the business pages are intentionally
 left untouched in this pass.
 
+## Keyboard navigation (2026-12-09)
+
+- `AppShell` accepts optional `skipToContentLabel`. When provided it renders a focus-only skip link targeting
+  `#main-content`, and the main landmark is programmatically focusable (`tabIndex={-1}`). Navigation items remain
+  regular `ListItemButton`s, so Tab/Enter/Space work without custom key handling. The admin shell passes the localized
+  label; the customer shell can adopt it when it wires the same prop.
+- `DataTable` handles Enter/Space on a focused cell and calls `onRowClick` unless the event target is an interactive
+  control (button, link, input, contenteditable or an ARIA control). Arrow navigation and cell focus come from the
+  Data Grid. Mouse behavior is unchanged.
+- `createAppTheme` adds a visible 2px `Mui-focusVisible` outline for `ButtonBase` descendants (buttons, list items,
+  menu items and their shared handlers).
+- MUI `Dialog`, `Menu` and `Button` already provide focus trapping, Esc close, arrow navigation and Enter/Space
+  activation; the audit confirms the theme does not disable those styles.
+
+Remaining: Data Grid rows themselves are not a Tab stop; keyboard users move between cells and activate with
+Enter/Space as above. Browser-level keyboard regression tests are not wired in because the repository avoids UI test
+dependencies. The customer portal still needs to pass `skipToContentLabel` to get the skip link.
+
 ## Responsive audit (390px, 2026-12-09)
 
 Scope: `AppShell` drawer, `DataTable`, `Page` header, and the MUI forms/dialogs used by the apps.

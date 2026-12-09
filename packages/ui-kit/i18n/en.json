@@ -1,4 +1,7 @@
 {
+  "common": {
+    "skipToContent": "Skip to main content"
+  },
   "nav": {
     "dashboard": "Dashboard"
   },

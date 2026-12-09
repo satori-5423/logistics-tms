@@ -99,6 +99,7 @@ function Shell() {
       roleLabel={principal.roles.map((role) => t(`role.${role}`, { defaultValue: role })).join(", ")}
       logoutLabel={t("actions.logout")}
       menuLabel={t("dashboard.openMenu")}
+      skipToContentLabel={t("common.skipToContent")}
       onLogout={logout}
     >
       <Outlet />

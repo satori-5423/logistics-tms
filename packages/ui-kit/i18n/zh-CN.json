@@ -1,4 +1,7 @@
 {
+  "common": {
+    "skipToContent": "跳转到主要内容"
+  },
   "nav": {
     "dashboard": "运营看板"
   },

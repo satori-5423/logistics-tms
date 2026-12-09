@@ -140,6 +140,16 @@ export function createAppTheme(mode: ThemeMode): Theme {
         styleOverrides: { root: { border: `1px solid ${tokens.colors.border}` } },
       },
       MuiButton: { defaultProps: { disableElevation: true } },
+      MuiButtonBase: {
+        styleOverrides: {
+          root: {
+            "&.Mui-focusVisible": {
+              outline: `2px solid ${tokens.colors.primary}`,
+              outlineOffset: 2,
+            },
+          },
+        },
+      },
       MuiTableCell: { styleOverrides: { head: { fontWeight: 600 } } },
     },
   });
