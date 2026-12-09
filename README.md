@@ -3,9 +3,9 @@
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 A modular logistics management system: order intake, warehouse operations, transport, tracking, billing, an internal
-operations console and a customer portal. Modules have explicit contracts and ownership boundaries; one architect owns
-the shared contracts and integration, and each business module is implemented by a dedicated agent that only changes
-files inside its own module.
+operations console and a customer portal.
+
+This project is developed by AI agents under human architectural review.
 
 ## Stack
 
@@ -21,7 +21,7 @@ files inside its own module.
 ## Layout
 
 ```
-contracts/          shared DTOs, events, ports, permissions (architect owned)
+contracts/          shared DTOs, events, ports, permissions
 modules/
   platform/         tenancy, users, auth, audit, outbox, sequences
   mdm/              customers, warehouses, carriers, items
@@ -40,13 +40,9 @@ packages/
   api-client/       typed HTTP client for the API
   ui-kit/           MUI theme, layout and shared components
   i18n/             i18n core and shared locale bundles
-docs/               architecture, workflow, ADRs, module specs, agent briefings
-scripts/            migrations, seed, boundary/i18n/docs checks
+docs/               architecture, ADRs, module specs
+scripts/            migrations, seed, boundary/i18n/ascii checks
 ```
-
-Each module owns its Postgres schema (`platform`, `mdm`, `orders`, `inbound`, `outbound`, `transport`, `tracking`,
-`billing`). Modules never import each other's code and never read each other's tables; they communicate through the
-ports and domain events declared in `contracts/`.
 
 ## Quick start
 
@@ -91,9 +87,6 @@ The seed data supports the full flow:
 ## Documentation
 
 - [Architecture](docs/architecture.md)
-- [Development workflow](docs/workflow.md)
-- [Module ownership](docs/ownership.json)
 - [ADRs](docs/adr/)
 - [Module specifications](docs/modules/)
-- [Agent briefings](docs/agents/)
 

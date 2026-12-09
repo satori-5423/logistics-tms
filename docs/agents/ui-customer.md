@@ -1,6 +1,6 @@
 # ui-customer
 
-Frontend maintainer: 客户门户.
+Frontend maintainer: customer portal.
 
 Customer portal: registration, login, my orders, order tracking and the public tracking page.
 

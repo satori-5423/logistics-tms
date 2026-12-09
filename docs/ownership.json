@@ -18,6 +18,8 @@
     ".envrc",
     ".gitignore",
     "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
     "packages/api-client/",
     "AGENTS.md",
     "PULL_REQUEST_TEMPLATE.md"
