@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext, Waybill } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import { CarrierScorecardQuerySchema, CarrierScorecardService } from "./carrier-scorecard.ts";
 import type { CarrierPolicy, CarrierPolicyInput } from "./carrier-selection.ts";
 import { CarrierPolicyInputSchema } from "./carrier-selection.ts";
 import type { WaybillService } from "./waybill-service.ts";
@@ -23,6 +24,7 @@ function toResponse(policy: CarrierPolicy | null): CarrierPolicyResponse {
 
 export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const service = ctx.ports.transport as WaybillService;
+  const scorecards = new CarrierScorecardService(ctx.db, ctx.ports.tracking, ctx.ports.mdm);
 
   app.get("/api/v1/waybills", { preHandler: [requirePermission("transport:read")] }, async (request) => {
     const items = await service.list(tenantOf(request));
@@ -52,6 +54,19 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
     async (request): Promise<CarrierPolicyResponse> => {
       const input: CarrierPolicyInput = parseBody(CarrierPolicyInputSchema, request.body);
       return toResponse(await service.setPolicy(tenantOf(request), input));
+    },
+  );
+
+  app.get(
+    "/api/v1/carriers/:id/scorecard",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const params = request.params as { id: string };
+      const query = parseQuery(CarrierScorecardQuerySchema, request.query);
+      return scorecards.get(tenantOf(request), params.id, {
+        from: query.from ?? null,
+        to: query.to ?? null,
+      });
     },
   );
 }
