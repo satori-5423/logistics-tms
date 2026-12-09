@@ -2,12 +2,12 @@
   "audit": {
     "nav": "監査ログ",
     "title": "監査ログ",
-    "subtitle": "特権操作のプラットフォーム監査証跡",
+    "subtitle": "特権操作の監査証跡",
     "noPermission": "監査ログの表示には platform:admin 権限が必要です。",
     "filterAction": "アクション",
     "filterEntity": "エンティティ",
     "filterEntityId": "エンティティ ID",
-    "filterActor": "操作ユーザー ID",
+    "filterActor": "操作者ユーザー ID",
     "apply": "検索",
     "reset": "リセット",
     "time": "日時",
@@ -21,7 +21,7 @@
     "previous": "前へ",
     "next": "次へ",
     "errors": {
-      "actorInvalid": "操作ユーザー ID は UUID である必要があります。"
+      "actorInvalid": "操作者ユーザー ID は UUID である必要があります。"
     },
     "expand": "イベントデータを展開",
     "collapse": "イベントデータを折りたたむ",
@@ -36,8 +36,8 @@
       "rate_card_update": "運賃カード更新",
       "rate_rule_create": "運賃ルール作成",
       "rate_rule_update": "運賃ルール更新",
-      "statement_generate": "請求明細生成",
-      "statement_lock": "請求明細確定",
+      "statement_generate": "請求明細書生成",
+      "statement_lock": "請求明細書確定",
       "invoice_issue": "請求書発行",
       "carrier_cost_create": "運送コスト作成",
       "margin_rebuild": "粗利再構築",
@@ -58,7 +58,7 @@
       "user": "ユーザー",
       "rate_card": "運賃カード",
       "rate_rule": "運賃ルール",
-      "statement": "請求明細",
+      "statement": "請求明細書",
       "invoice": "請求書",
       "carrier_cost": "運送コスト",
       "margin": "粗利",

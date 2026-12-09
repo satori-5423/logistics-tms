@@ -9,7 +9,7 @@
   },
   "billing": {
     "title": "請求と請求書",
-    "subtitle": "ご注文に関連する費用、明細書、請求書",
+    "subtitle": "ご注文に関連する費用、請求明細書、請求書",
     "charges": "費用明細",
     "chargesHint": "ご注文に記録された運送費用",
     "description": "内容",
@@ -21,16 +21,16 @@
     "period": "対象期間",
     "total": "合計",
     "invoicesTitle": "請求書",
-    "invoicesHint": "明細書に基づいて発行された請求書",
+    "invoicesHint": "請求明細書に基づいて発行された請求書",
     "invoiceNo": "請求書番号",
-    "statementNo": "明細書番号",
+    "statementNo": "請求明細書番号",
     "invoiceDetailTitle": "請求書 {{number}}",
     "emptyInvoices": "発行済みの請求書はありません",
-    "statementsTitle": "明細書",
-    "statementsHint": "期間ごとに集計された費用明細書",
+    "statementsTitle": "請求明細書",
+    "statementsHint": "期間ごとに集計された費用の請求明細書",
     "chargeCount": "費用件数",
-    "statementDetailTitle": "明細書 {{period}}",
-    "emptyStatements": "作成済みの明細書はありません",
+    "statementDetailTitle": "請求明細書 {{period}}",
+    "emptyStatements": "作成済みの請求明細書はありません",
     "viewDetail": "明細を表示",
     "downloadCsv": "CSV をダウンロード",
     "lines": "明細",
@@ -38,6 +38,6 @@
     "close": "閉じる",
     "downloadFailed": "CSV のダウンロードに失敗しました。しばらくしてから再度お試しください。",
     "notAvailable": "請求データを読み込めませんでした。しばらくしてから再度お試しください。",
-    "pendingBody": "担当者がアカウントを企業に紐付けると、費用・明細書・請求書がここに表示されます。"
+    "pendingBody": "担当者がアカウントを企業に紐付けると、費用・請求明細書・請求書がここに表示されます。"
   }
 }
