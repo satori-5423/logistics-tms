@@ -28,6 +28,7 @@ import {
   tenantOf,
 } from "@logistics/module-platform";
 import type { BillingService } from "./billing-service.ts";
+import { AgingService } from "./aging-service.ts";
 import { ChargePreviewService } from "./charge-preview-service.ts";
 import { CarrierCostService, MarginService } from "./margin-service.ts";
 import { RateRepository } from "./rate-repository.ts";
@@ -57,6 +58,10 @@ const PreviewInput = z.union([
   z.object({ orderId: OrderIdSchema }),
   CreateOrderInputSchema,
 ]);
+
+const AgingQuery = z.object({
+  asOf: DateOnlySchema.optional(),
+});
 
 function parseId(params: unknown): string {
   const result = IdParams.safeParse(params);
@@ -154,6 +159,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   );
   const carrierCosts = new CarrierCostService(ctx.db);
   const margin = new MarginService(ctx.db);
+  const aging = new AgingService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -287,6 +293,16 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
         return previews.previewByOrder(tenantId, body.orderId);
       }
       return previews.previewDraft(tenantId, body);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/aging",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const query = parseQuery(AgingQuery, request.query);
+      const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
+      return aging.report(tenantOf(request), asOf);
     },
   );
 

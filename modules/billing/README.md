@@ -116,6 +116,25 @@ margin row or outbox event. The body is either `{ "orderId": "..." }` or a
   flat fallback with null card/rule ids and basis `FLAT`.
 - The endpoint requires `billing:write` but is read-only.
 
+## Aging
+
+`GET /api/v1/billing/aging?asOf=YYYY-MM-DD` returns unpaid receivables grouped by
+customer and currency. Until a payment ledger exists, every issued invoice and
+every locked statement without an invoice is treated as fully unpaid.
+
+Buckets are measured from `issuedAt` (or `lockedAt` for statements without an
+invoice) up to `asOf`, inclusive:
+
+| Bucket | Days since issuance |
+| --- | --- |
+| `days0To30` | 0-30 |
+| `days31To60` | 31-60 |
+| `days61To90` | 61-90 |
+| `daysOver90` | more than 90 |
+
+The response also reports `netDays: 30` and amounts in minor currency units.
+Future-dated documents are excluded; `asOf` defaults to the current date.
+
 ## Carrier costs and margin
 
 The delivery handler also snapshots `origin_city`, `destination_city`,
@@ -148,6 +167,7 @@ revenue is zero).
 | GET | `/api/v1/charges` | `billing:read`, or a bound customer | List charges |
 | POST | `/api/v1/charges/quote` | `billing:read` | Quote shipment metrics without an order |
 | POST | `/api/v1/charges/preview` | `billing:write` | Dry-run quote by order id or draft order input |
+| GET | `/api/v1/billing/aging` | `billing:read` | Unpaid receivables by customer, currency and age bucket |
 | GET | `/api/v1/rate-cards` | `billing:read` | List rate cards |
 | POST | `/api/v1/rate-cards` | `billing:write` | Create a rate card |
 | PATCH | `/api/v1/rate-cards/:id` | `billing:write` | Update or deactivate a card |
@@ -183,6 +203,8 @@ statement generation/locking and invoicing are staff-only.
   quoting, 422 for no match and 403 for missing permissions.
 - `src/charge-preview.integration.test.ts`: dry-run preview by order and draft
   input, fallback, 404, permissions and no-write assertions.
+- `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
+  statements without invoices, default date and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.
