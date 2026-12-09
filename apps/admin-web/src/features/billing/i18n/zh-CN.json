@@ -57,6 +57,7 @@
       "periodEndInvalid": "请输入有效的结束日期。",
       "periodOrder": "结束日期不能早于开始日期。",
       "currencyInvalid": "请输入三位币种代码。"
-    }
+    },
+    "statementNo": "对账单编号"
   }
 }

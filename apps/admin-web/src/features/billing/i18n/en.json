@@ -57,6 +57,7 @@
       "periodEndInvalid": "Enter a valid end date.",
       "periodOrder": "The end date must not be before the start date.",
       "currencyInvalid": "Enter a three-letter currency code."
-    }
+    },
+    "statementNo": "Statement No."
   }
 }

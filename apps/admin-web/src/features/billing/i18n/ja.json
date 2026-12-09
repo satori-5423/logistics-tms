@@ -57,6 +57,7 @@
       "periodEndInvalid": "有効な終了日を入力してください。",
       "periodOrder": "終了日は開始日より前にできません。",
       "currencyInvalid": "3 文字の通貨コードを入力してください。"
-    }
+    },
+    "statementNo": "請求明細番号"
   }
 }
