@@ -23,7 +23,11 @@ import type {
   UpdateCarrierRateInput,
   UpdateCustomerInput,
   UpdateItemInput,
+  UpdateVehicleTypeInput,
   UpdateWarehouseInput,
+  VehicleType,
+  VehicleTypeFilters,
+  CreateVehicleTypeInput,
 } from "./schemas.ts";
 
 function iso(value: unknown): string {
@@ -89,7 +93,7 @@ export function mapItem(row: Record<string, unknown>): Item {
   };
 }
 
-type MdmTable = "customer" | "warehouse" | "carrier" | "item" | "address";
+type MdmTable = "customer" | "warehouse" | "carrier" | "item" | "address" | "vehicle_type";
 
 const CUSTOMER_COLUMNS: Record<string, string> = {
   code: "code",
@@ -132,6 +136,13 @@ const ADDRESS_COLUMNS: Record<string, string> = {
   country: "country",
   latitude: "latitude",
   longitude: "longitude",
+};
+
+const VEHICLE_TYPE_COLUMNS: Record<string, string> = {
+  code: "code",
+  name: "name",
+  maxWeightKg: "max_weight_kg",
+  maxVolumeM3: "max_volume_m3",
 };
 
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
@@ -178,6 +189,18 @@ export function mapAddress(row: Record<string, unknown>): Address {
     country: String(row["country"]),
     latitude: row["latitude"] == null ? null : Number(row["latitude"]),
     longitude: row["longitude"] == null ? null : Number(row["longitude"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapVehicleType(row: Record<string, unknown>): VehicleType {
+  return {
+    id: String(row["id"]),
+    code: String(row["code"]),
+    name: String(row["name"]),
+    maxWeightKg: Number(row["max_weight_kg"]),
+    maxVolumeM3: Number(row["max_volume_m3"]),
+    active: Boolean(row["active"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -487,6 +510,53 @@ export class MdmRepository {
       [tenantId, id],
     );
     return Boolean(rowCount);
+  }
+
+  async listVehicleTypes(tenantId: string, query: VehicleTypeFilters): Promise<VehicleType[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.vehicle_type
+        where tenant_id = $1
+          and ($2::boolean is null or active = $2)
+        order by created_at asc
+        limit 200`,
+      [tenantId, query.active ?? null],
+    );
+    return rows.map(mapVehicleType);
+  }
+
+  async getVehicleType(tenantId: string, id: string): Promise<VehicleType | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.vehicle_type where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapVehicleType(rows[0]) : null;
+  }
+
+  async createVehicleType(tenantId: string, input: CreateVehicleTypeInput): Promise<VehicleType> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.vehicle_type
+         (id, tenant_id, code, name, max_weight_kg, max_volume_m3)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [id, tenantId, input.code, input.name, input.maxWeightKg, input.maxVolumeM3],
+    );
+    const vehicleType = await this.getVehicleType(tenantId, id);
+    if (!vehicleType) throw new Error("vehicle type was not persisted");
+    return vehicleType;
+  }
+
+  async updateVehicleType(
+    tenantId: string,
+    id: string,
+    input: UpdateVehicleTypeInput,
+  ): Promise<VehicleType | null> {
+    const row = await this.update("vehicle_type", tenantId, id, input, VEHICLE_TYPE_COLUMNS);
+    return row ? mapVehicleType(row) : null;
+  }
+
+  async archiveVehicleType(tenantId: string, id: string): Promise<VehicleType | null> {
+    const row = await this.archive("vehicle_type", tenantId, id);
+    return row ? mapVehicleType(row) : null;
   }
 
   async getDefaultCarrier(tenantId: string): Promise<Carrier | null> {

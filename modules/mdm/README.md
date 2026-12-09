@@ -1,8 +1,8 @@
 # Master data module (mdm)
 
-Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses and
-items in schema `mdm`. Other modules store master-data ids only and read records
-through `MdmPort`; they never query `mdm.*` tables.
+Owns customers, warehouses, carriers, carrier rates, carrier contracts, addresses,
+vehicle types and items in schema `mdm`. Other modules store master-data ids only and
+read records through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -31,6 +31,10 @@ through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/addresses` | `mdm:write` | Create an address |
 | PATCH | `/api/v1/mdm/addresses/:id` | `mdm:write` | Update an address |
 | DELETE | `/api/v1/mdm/addresses/:id` | `mdm:write` | Delete an address |
+| GET | `/api/v1/mdm/vehicle-types` | `mdm:read` | List vehicle types with active filter |
+| POST | `/api/v1/mdm/vehicle-types` | `mdm:write` | Create a vehicle type |
+| PATCH | `/api/v1/mdm/vehicle-types/:id` | `mdm:write` | Update a vehicle type |
+| PATCH | `/api/v1/mdm/vehicle-types/:id/archive` | `mdm:write` | Archive a vehicle type |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
@@ -115,6 +119,18 @@ removes the address because addresses are not referenced by other aggregates.
 Create, update and delete write audit entries with action `address.create`,
 `address.update` and `address.delete`.
 
+## Vehicle types
+
+`mdm.vehicle_type` is the vehicle dictionary used by load planning. `code` is unique
+per tenant; `max_weight_kg` and `max_volume_m3` are required and must be positive.
+Archiving sets `active=false` without deleting the row.
+
+`GET /api/v1/mdm/vehicle-types` accepts an optional `active=true|false` filter and
+returns `{ items }`. `POST` creates a vehicle type, `PATCH /:id` updates code, name or
+capacities, and `PATCH /:id/archive` archives it. Create, update and archive write
+audit entries with action `vehicle_type.create`, `vehicle_type.update` and
+`vehicle_type.archive`.
+
 ## Migrations
 
 - `0001_mdm.sql` creates the four master-data tables.
@@ -122,11 +138,12 @@ Create, update and delete write audit entries with action `address.create`,
 - `0003_carrier_rate.sql` creates `mdm.carrier_rate` and its lane index.
 - `0004_carrier_contract.sql` creates `mdm.carrier_contract` and its carrier index.
 - `0005_address.sql` creates `mdm.address` and its owner index.
+- `0006_vehicle_type.sql` creates `mdm.vehicle_type` and its active index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract and address validation.
-- `src/repository.test.ts` covers row mapping, including carrier rates, contracts and addresses.
+- `src/schemas.test.ts` covers update, carrier-rate, carrier-contract, address and vehicle-type validation.
+- `src/repository.test.ts` covers row mapping, including carrier rates, contracts, addresses and vehicle types.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

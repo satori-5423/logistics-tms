@@ -298,3 +298,50 @@ export const UpdateAddressInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateAddressInput = z.infer<typeof UpdateAddressInput>;
+
+/* ------------------------------------------------------------- vehicle types */
+
+export const VehicleTypeSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  maxWeightKg: z.number().positive(),
+  maxVolumeM3: z.number().positive(),
+  active: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type VehicleType = z.infer<typeof VehicleTypeSchema>;
+
+export const VehicleTypeListQuery = z.object({
+  active: z.enum(["true", "false"]).optional(),
+});
+
+export type VehicleTypeListQuery = z.infer<typeof VehicleTypeListQuery>;
+
+export interface VehicleTypeFilters {
+  active?: boolean;
+}
+
+export const CreateVehicleTypeInput = z
+  .object({
+    code: z.string().trim().min(1).max(32),
+    name: z.string().trim().min(1).max(120),
+    maxWeightKg: z.number().positive(),
+    maxVolumeM3: z.number().positive(),
+  })
+  .strict();
+
+export type CreateVehicleTypeInput = z.infer<typeof CreateVehicleTypeInput>;
+
+export const UpdateVehicleTypeInput = z
+  .object({
+    code: z.string().trim().min(1).max(32).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    maxWeightKg: z.number().positive().optional(),
+    maxVolumeM3: z.number().positive().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateVehicleTypeInput = z.infer<typeof UpdateVehicleTypeInput>;
