@@ -16,6 +16,12 @@ permissions:
     resource: "apps/admin-web/src/features/billing/*"
     effect: allow
   - action: edit
+    resource: "apps/admin-web/src/features/reporting/*"
+    effect: allow
+  - action: edit
+    resource: "apps/admin-web/src/pages/ReportingPage.tsx"
+    effect: allow
+  - action: edit
     resource: "apps/admin-web/src/pages/WaybillsPage.tsx"
     effect: allow
   - action: edit
@@ -40,6 +46,8 @@ You may edit only:
 
 - `apps/admin-web/src/features/transport/*`
 - `apps/admin-web/src/features/billing/*`
+- `apps/admin-web/src/features/reporting/*`
+- `apps/admin-web/src/pages/ReportingPage.tsx`
 - `apps/admin-web/src/pages/WaybillsPage.tsx`
 - `apps/admin-web/src/pages/ChargesPage.tsx`
 

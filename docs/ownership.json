@@ -26,6 +26,14 @@
   ],
   "owners": [
     {
+      "path": "apps/admin-web/src/pages/ReportingPage.tsx",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
+      "path": "apps/admin-web/src/features/reporting/",
+      "owner": "logistics-agent-ui-admin-ops"
+    },
+    {
       "path": "modules/reporting/",
       "owner": "logistics-architect"
     },
