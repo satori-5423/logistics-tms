@@ -36,6 +36,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/auth/logout` | Public, refresh token family revocation, per-IP window |
 | POST | `/api/v1/auth/password-reset/request` | Public, always 202, per-IP and per-email windows, hashed single-use token |
 | POST | `/api/v1/auth/password-reset/confirm` | Public, per-IP window, hashed single-use token |
+| GET | `/api/v1/auth/invites/:token/validate` | Public, registration per-IP window, returns only `{ valid }` HTTP 200 |
 | POST | `/api/v1/auth/accept-invite` | Public, registration per-IP window, hashed single-use invite token |
 
 ### Authenticated, tenant scoped

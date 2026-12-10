@@ -499,4 +499,108 @@ describeWithDb("platform user invites", () => {
       await prodApp.close();
     }
   });
+
+  it("validates invite tokens publicly without leaking details or auditing", async () => {
+    const invite = await createInvite(adminAToken, { roles: ["staff", "driver"] });
+    const token = tokenFrom(invite);
+    const validate = (value: string) =>
+      app.inject({
+        method: "GET",
+        url: `/api/v1/auth/invites/${encodeURIComponent(value)}/validate`,
+      });
+
+    const valid = await validate(token);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.json()).toEqual({ valid: true });
+    expect(valid.body).not.toContain(invite.email);
+    expect(valid.body).not.toContain("staff");
+
+    const padded = await validate(`  ${token}  `);
+    expect(padded.statusCode).toBe(200);
+    expect(padded.json()).toEqual({ valid: true });
+
+    const altered = token === token.toUpperCase() ? token.toLowerCase() : token.toUpperCase();
+    expect((await validate(altered)).json()).toEqual({ valid: false });
+    expect((await validate("unknown-token-xyz")).json()).toEqual({ valid: false });
+    expect((await validate("   ")).json()).toEqual({ valid: false });
+    expect((await validate("x".repeat(501))).json()).toEqual({ valid: false });
+
+    const revokedInvite = await createInvite(adminAToken);
+    const revokedToken = tokenFrom(revokedInvite);
+    await app.inject({
+      method: "DELETE",
+      url: `/api/v1/platform/invites/${revokedInvite.id}`,
+      headers: auth(adminAToken),
+    });
+    expect((await validate(revokedToken)).json()).toEqual({ valid: false });
+
+    const expiredInvite = await createInvite(adminAToken);
+    const expiredToken = tokenFrom(expiredInvite);
+    await pool.query(
+      `update platform.user_invite set expires_at = now() - interval '1 minute' where id = $1`,
+      [expiredInvite.id],
+    );
+    expect((await validate(expiredToken)).json()).toEqual({ valid: false });
+
+    const acceptedInvite = await createInvite(adminAToken);
+    const acceptedToken = tokenFrom(acceptedInvite);
+    const accepted = await acceptInvite(
+      acceptedToken,
+      `validated-${randomUUID().slice(0, 8)}`,
+    );
+    expect(accepted.statusCode).toBe(200);
+    expect((await validate(acceptedToken)).json()).toEqual({ valid: false });
+
+    const auditBefore = await pool.query<{ count: number }>(
+      `select count(*)::int as count from platform.audit_log where tenant_id = $1`,
+      [tenantA],
+    );
+    expect((await validate(token)).json()).toEqual({ valid: true });
+    expect((await validate("still-unknown")).json()).toEqual({ valid: false });
+    const auditAfter = await pool.query<{ count: number }>(
+      `select count(*)::int as count from platform.audit_log where tenant_id = $1`,
+      [tenantA],
+    );
+    expect(auditAfter.rows[0]!.count).toBe(auditBefore.rows[0]!.count);
+  });
+
+  it("rate limits invite validation with the registration limiter", async () => {
+    const limitedApp = createTestApp({ service });
+    const limitedCtx = createTestContext({
+      db: pool,
+      config,
+      ports: { audit: new AuditService(pool) },
+    });
+    registerPlatformRoutes(limitedApp, limitedCtx, {
+      rateLimiters: {
+        register: new SlidingWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      },
+    });
+    await limitedApp.ready();
+    try {
+      const url = `/api/v1/auth/invites/${encodeURIComponent("unknown-token")}/validate`;
+      const first = await limitedApp.inject({
+        method: "GET",
+        url,
+        remoteAddress: "198.51.100.100",
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({ valid: false });
+      const blocked = await limitedApp.inject({
+        method: "GET",
+        url,
+        remoteAddress: "198.51.100.100",
+      });
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.headers["retry-after"]).toBeDefined();
+      const otherIp = await limitedApp.inject({
+        method: "GET",
+        url,
+        remoteAddress: "198.51.100.101",
+      });
+      expect(otherIp.statusCode).toBe(200);
+    } finally {
+      await limitedApp.close();
+    }
+  });
 });

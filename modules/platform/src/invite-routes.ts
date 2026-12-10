@@ -209,6 +209,29 @@ export function registerInviteRoutes(
     },
   );
 
+  app.get("/api/v1/auth/invites/*", async (request, reply) => {
+    assertAuthRateLimit(request, reply, options.registerLimiter.check(request.ip), "registration");
+    const wildcard = String((request.params as { "*"?: string })["*"] ?? "");
+    const suffix = "/validate";
+    if (!wildcard.endsWith(suffix)) {
+      throw new AppError("NOT_FOUND", "not found");
+    }
+    const token = wildcard.slice(0, -suffix.length).trim();
+    if (token.length < 1 || token.length > 500) {
+      return { valid: false };
+    }
+    const { rowCount } = await ctx.db.query(
+      `select 1
+         from platform.user_invite
+        where token_hash = $1
+          and accepted_at is null
+          and revoked_at is null
+          and expires_at > now()`,
+      [hashInviteToken(token)],
+    );
+    return { valid: Boolean(rowCount) };
+  });
+
   app.post("/api/v1/auth/accept-invite", async (request, reply) => {
     assertAuthRateLimit(request, reply, options.registerLimiter.check(request.ip), "registration");
     const input = parseBody(AcceptInviteInput, request.body);

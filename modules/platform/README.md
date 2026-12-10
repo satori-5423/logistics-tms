@@ -134,7 +134,10 @@ returns `409` for already accepted, revoked or expired invites; unknown or cross
 `{ token, username, password }`. It validates the hashed one-time token atomically inside a transaction, creates the
 user with the invited email and roles using the existing scrypt password hash, and marks the invite accepted.
 Invalid, expired, revoked or already-used tokens share one `400` response; username or email conflicts return `409`
-without consuming the invite. Mutations write `invite.create`, `invite.revoke` and `invite.accept` audit entries.
+without consuming the invite. `GET /api/v1/auth/invites/:token/validate` is public and returns `{ valid: true }` only
+when the trimmed token hashes to a pending, unexpired invite, otherwise `{ valid: false }` with HTTP `200`; it returns
+no email, roles or other invite details, writes no audit entry, and shares the registration per-IP limiter. Mutations
+write `invite.create`, `invite.revoke` and `invite.accept` audit entries.
 
 ### Driver users
 
