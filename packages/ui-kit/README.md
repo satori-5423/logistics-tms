@@ -174,8 +174,12 @@ access-token renewal, logout revocation and the password reset endpoints exposed
 
 `createAuthCore` builds an app-scoped `AuthProvider` / `useAuth` pair around `@logistics/api-client`. It handles:
 
-- prefixed token storage (`<prefix>.token`, `<prefix>.refreshToken`; admin keeps `logistics.admin.*`),
-- `me()` bootstrap where only `401`/`403` clears the session, while network/5xx keeps the token,
+- prefixed session storage (`<prefix>.token`, `<prefix>.refreshToken`, `<prefix>.principal`; admin keeps
+  `logistics.admin.*`),
+- minimal principal caching: login/register/refresh and a successful `/me` persist the validated principal in its own
+  key, reads re-run `validatePrincipal`, and `clearSession`/logout removes the token, refresh token and principal key,
+- `me()` bootstrap where only `401`/`403` clears the session, while network/5xx keeps the token and cached principal so
+  offline reloads stay on the current page; legacy token-only storage without a cached principal is still accepted,
 - single-flight refresh wired through `withRefreshRetry`,
 - login/register/logout and password reset helpers,
 - configurable principal validation (`isInternalPrincipal`, `isDriverPrincipal`, `allowAnyPrincipal`),
