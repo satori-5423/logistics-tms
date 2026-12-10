@@ -7,6 +7,7 @@ import {
   isEditableRole,
   isSelfUser,
   mergeUserRoles,
+  roleLabelKey,
   toUserListQuery,
 } from "./users.ts";
 
@@ -67,5 +68,13 @@ describe("role and binding guards", () => {
     expect(canBindCustomer({ roles: ["staff"], customerStatus: "pending" })).toBe(true);
     expect(canBindCustomer({ roles: ["admin"], customerStatus: "none" })).toBe(false);
     expect(canBindCustomer({ roles: [], customerStatus: "none" })).toBe(false);
+  });
+});
+
+describe("roleLabelKey", () => {
+  it("maps role codes to the settings role i18n namespace", () => {
+    expect(roleLabelKey("staff")).toBe("settings.role.staff");
+    expect(roleLabelKey("driver")).toBe("settings.role.driver");
+    expect(roleLabelKey("auditor")).toBe("settings.role.auditor");
   });
 });

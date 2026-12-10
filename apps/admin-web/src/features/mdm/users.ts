@@ -54,3 +54,8 @@ export function canBindCustomer(
 ): boolean {
   return user.roles.includes("customer") || user.customerStatus !== "none";
 }
+
+/** i18n key for a role display name; unknown roles fall back to the raw code. */
+export function roleLabelKey(role: string): string {
+  return `settings.role.${role}`;
+}

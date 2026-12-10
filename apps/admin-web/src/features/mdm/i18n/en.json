@@ -331,6 +331,15 @@
       "approvedNotice": "Change request approved",
       "rejectedNotice": "Change request rejected",
       "empty": "No change requests match the filter."
+    },
+    "role": {
+      "staff": "Staff",
+      "warehouse": "Warehouse",
+      "finance": "Finance",
+      "admin": "Admin",
+      "driver": "Driver",
+      "customer": "Customer",
+      "partner": "Partner"
     }
   }
 }

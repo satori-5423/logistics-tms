@@ -32,6 +32,7 @@ import {
   isEditableRole,
   isSelfUser,
   mergeUserRoles,
+  roleLabelKey,
   toUserListQuery,
   type UserStatusFilter,
 } from "./users.ts";
@@ -198,7 +199,12 @@ export default function UserRolesPanel() {
                           </Typography>
                         ) : (
                           user.roles.map((role) => (
-                            <Chip key={role} size="small" variant="outlined" label={role} />
+                            <Chip
+                              key={role}
+                              size="small"
+                              variant="outlined"
+                              label={t(roleLabelKey(role), { defaultValue: role })}
+                            />
                           ))
                         )}
                       </Stack>
@@ -264,12 +270,16 @@ export default function UserRolesPanel() {
                     onChange={() => toggleRole(role)}
                   />
                 }
-                label={role}
+                label={t(roleLabelKey(role), { defaultValue: role })}
               />
             ))}
             {preservedRoles.length > 0 ? (
               <Typography variant="caption" color="text.secondary">
-                {t("settings.users.keepRoles", { roles: preservedRoles.join(", ") })}
+                {t("settings.users.keepRoles", {
+                  roles: preservedRoles
+                    .map((role) => t(roleLabelKey(role), { defaultValue: role }))
+                    .join(", "),
+                })}
               </Typography>
             ) : null}
             {roles.isError ? <ErrorBlock error={roles.error} /> : null}

@@ -57,11 +57,26 @@ vi.mock("../../auth.tsx", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      options ? `${key}:${Object.values(options).join(",")}` : key,
+    t: (key: string, options?: Record<string, unknown>) => {
+      if (key.startsWith("settings.role.")) {
+        const role = key.slice("settings.role.".length);
+        return ROLE_LABELS[role] ?? options?.defaultValue ?? key;
+      }
+      return options ? `${key}:${Object.values(options).join(",")}` : key;
+    },
     i18n: { language: "en" },
   }),
 }));
+
+const ROLE_LABELS: Record<string, string> = {
+  staff: "Staff",
+  warehouse: "Warehouse",
+  finance: "Finance",
+  admin: "Admin",
+  driver: "Driver",
+  customer: "Customer",
+  partner: "Partner",
+};
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: { queryKey: unknown[] }) => {
@@ -179,11 +194,30 @@ describe("InvitationsPanel", () => {
     expect(html).toContain("settings.invites.status.ACCEPTED");
     expect(html).toContain("settings.invites.status.REVOKED");
     expect(html).toContain("settings.invites.status.EXPIRED");
-    expect(html).toContain("staff");
-    expect(html).toContain("driver");
+    expect(html).toContain("Staff");
+    expect(html).toContain("Driver");
+    expect(html).not.toContain(">staff<");
     expect(html.match(/settings\.invites\.revoke/g)?.length).toBe(1);
     expect(html.match(/settings\.invites\.expires/g)?.length).toBe(4);
     expect(html.match(/settings\.invites\.accepted[^e]/g)?.length).toBe(1);
+  });
+
+  it("falls back to the raw code for unknown roles", () => {
+    state.invites = [
+      {
+        id: "i9",
+        email: "unknown@example.com",
+        roles: ["staff", "auditor"],
+        status: "PENDING",
+        expiresAt: "2026-12-22T00:00:00.000Z",
+        createdAt: "2026-12-15T00:00:00.000Z",
+        acceptedAt: null,
+      },
+    ];
+    const html = render(["platform:admin"]);
+    expect(html).toContain("Staff");
+    expect(html).toContain("auditor");
+    expect(html).not.toContain(">staff<");
   });
 
   it("is limited to platform admins", () => {

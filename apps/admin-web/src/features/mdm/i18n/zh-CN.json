@@ -331,6 +331,15 @@
       "approvedNotice": "变更申请已通过",
       "rejectedNotice": "变更申请已驳回",
       "empty": "没有匹配的变更申请。"
+    },
+    "role": {
+      "staff": "运营",
+      "warehouse": "仓库",
+      "finance": "财务",
+      "admin": "管理员",
+      "driver": "司机",
+      "customer": "客户",
+      "partner": "合作伙伴"
     }
   }
 }

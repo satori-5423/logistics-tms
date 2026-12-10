@@ -51,10 +51,25 @@ vi.mock("../../auth.tsx", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      options ? `${key}:${Object.values(options).join(",")}` : key,
+    t: (key: string, options?: Record<string, unknown>) => {
+      if (key.startsWith("settings.role.")) {
+        const role = key.slice("settings.role.".length);
+        return ROLE_LABELS[role] ?? options?.defaultValue ?? key;
+      }
+      return options ? `${key}:${Object.values(options).join(",")}` : key;
+    },
   }),
 }));
+
+const ROLE_LABELS: Record<string, string> = {
+  staff: "Staff",
+  warehouse: "Warehouse",
+  finance: "Finance",
+  admin: "Admin",
+  driver: "Driver",
+  customer: "Customer",
+  partner: "Partner",
+};
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: { queryKey: unknown[] }) => {
@@ -145,8 +160,10 @@ describe("UserRolesPanel", () => {
     expect(html).toContain("alice");
     expect(html).toContain("alice@example.com");
     expect(html).toContain("bob@example.com");
-    expect(html).toContain("admin");
-    expect(html).toContain("customer");
+    expect(html).toContain("Admin");
+    expect(html).toContain("Customer");
+    expect(html).toContain("Staff");
+    expect(html).not.toContain(">admin<");
     expect(html).toContain("settings.users.active");
     expect(html).toContain("settings.users.inactive");
     expect(html).toContain("Aurora Retail");
@@ -163,6 +180,24 @@ describe("UserRolesPanel", () => {
     expect(html).toContain("settings.users.changeCustomer");
     expect(html).toContain("settings.users.bindCustomer");
     expect(html.match(/settings\.users\.(bind|change)Customer/g)?.length).toBe(2);
+  });
+
+  it("falls back to the raw code for unknown roles", () => {
+    state.users = [
+      {
+        id: "u9",
+        username: "dave",
+        email: "dave@example.com",
+        active: true,
+        customerId: null,
+        customerStatus: "none",
+        roles: ["auditor"],
+        createdAt: "2026-12-13T00:00:00.000Z",
+      },
+    ];
+    const html = render(["platform:admin"]);
+    expect(html).toContain("auditor");
+    expect(html).toContain("<span>auditor</span>");
   });
 
   it("is limited to platform admins", () => {

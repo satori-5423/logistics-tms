@@ -331,6 +331,15 @@
       "approvedNotice": "変更リクエストを承認しました",
       "rejectedNotice": "変更リクエストを却下しました",
       "empty": "条件に一致する変更リクエストがありません。"
+    },
+    "role": {
+      "staff": "スタッフ",
+      "warehouse": "倉庫",
+      "finance": "財務",
+      "admin": "管理者",
+      "driver": "ドライバー",
+      "customer": "顧客",
+      "partner": "パートナー"
     }
   }
 }

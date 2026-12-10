@@ -23,6 +23,7 @@ import { formatDateTime } from "@logistics/i18n";
 import { hasPermission, useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
+import { roleLabelKey } from "./users.ts";
 import {
   buildInviteInput,
   canRevokeInvite,
@@ -209,7 +210,12 @@ export default function InvitationsPanel() {
                           label={t(`settings.invites.status.${invite.status}`)}
                         />
                         {invite.roles.map((role) => (
-                          <Chip key={role} size="small" variant="outlined" label={role} />
+                          <Chip
+                            key={role}
+                            size="small"
+                            variant="outlined"
+                            label={t(roleLabelKey(role), { defaultValue: role })}
+                          />
                         ))}
                       </Stack>
                       <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
@@ -272,7 +278,7 @@ export default function InvitationsPanel() {
                       onChange={() => toggleRole(role)}
                     />
                   }
-                  label={role}
+                  label={t(roleLabelKey(role), { defaultValue: role })}
                 />
               ))}
             </Stack>
