@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -29,8 +29,10 @@ import {
   changeEntries,
   CHANGE_REQUEST_FILTERS,
   changeRequestStatusColor,
+  handleRejectEscape,
   listChangeRequestsQuery,
   REJECT_NOTE_MAX,
+  shouldCloseRejectDialog,
   userLabel,
   type ChangeRequestStatusFilter,
 } from "./changeRequests.ts";
@@ -98,11 +100,21 @@ export default function ChangeRequestsPanel() {
     },
   });
 
+  const rejecting = rejectTarget !== null;
+
+  useEffect(() => {
+    if (!rejecting) return;
+    function onKeyDown(event: KeyboardEvent) {
+      handleRejectEscape(event, reject.isPending, () => setRejectTarget(null));
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [rejecting, reject.isPending]);
+
   if (!isAdmin) return null;
 
   const rows = requests.data?.items ?? [];
   const usernames = new Map((users.data?.items ?? []).map((user) => [user.id, user.username]));
-  const rejecting = rejectTarget !== null;
   const noteValidation = buildRejectNoteInput(note);
   const busy = approve.isPending || reject.isPending;
 
@@ -269,7 +281,14 @@ export default function ChangeRequestsPanel() {
         </CardContent>
       </Card>
 
-      <Dialog open={rejecting} onClose={() => setRejectTarget(null)} fullWidth maxWidth="sm">
+      <Dialog
+        open={rejecting}
+        onClose={(_event, reason) => {
+          if (shouldCloseRejectDialog(reason, reject.isPending)) setRejectTarget(null);
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
         <DialogTitle>{t("settings.changeRequests.rejectTitle")}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
@@ -295,7 +314,12 @@ export default function ChangeRequestsPanel() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRejectTarget(null)} disabled={reject.isPending}>
+          <Button
+            onClick={() => {
+              if (shouldCloseRejectDialog("cancel", reject.isPending)) setRejectTarget(null);
+            }}
+            disabled={reject.isPending}
+          >
             {t("actions.cancel")}
           </Button>
           <Button

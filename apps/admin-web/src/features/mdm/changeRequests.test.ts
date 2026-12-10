@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildRejectNoteInput,
   canReviewChangeRequest,
@@ -6,8 +6,11 @@ import {
   changeRequestStatusColor,
   CHANGE_REQUEST_STATUSES,
   formatChangeValue,
+  handleRejectEscape,
+  isEscapeDismiss,
   listChangeRequestsQuery,
   REJECT_NOTE_MAX,
+  shouldCloseRejectDialog,
   userLabel,
 } from "./changeRequests.ts";
 
@@ -70,5 +73,38 @@ describe("change request helpers", () => {
     expect(userLabel("u1", names)).toBe("alice");
     expect(userLabel("u2", names)).toBe("u2");
     expect(userLabel(null, names)).toBe("-");
+  });
+});
+
+describe("reject dialog escape handling", () => {
+  it("dismisses on Escape unless the reject is pending or an IME is composing", () => {
+    expect(isEscapeDismiss({ key: "Escape" }, false)).toBe(true);
+    expect(isEscapeDismiss({ key: "Escape" }, true)).toBe(false);
+    expect(isEscapeDismiss({ key: "Escape", isComposing: true }, false)).toBe(false);
+    expect(isEscapeDismiss({ key: "Escape", keyCode: 229 }, false)).toBe(false);
+    expect(isEscapeDismiss({ key: "Enter" }, false)).toBe(false);
+  });
+
+  it("invokes the close callback only when Escape should dismiss", () => {
+    const onClose = vi.fn();
+    expect(handleRejectEscape({ key: "Escape" }, false, onClose)).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockClear();
+    expect(handleRejectEscape({ key: "Escape" }, true, onClose)).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+
+    expect(handleRejectEscape({ key: "Escape", isComposing: true }, false, onClose)).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("applies the pending guard to cancel, escape and backdrop closes", () => {
+    expect(shouldCloseRejectDialog("escapeKeyDown", false)).toBe(true);
+    expect(shouldCloseRejectDialog("backdropClick", false)).toBe(true);
+    expect(shouldCloseRejectDialog("cancel", false)).toBe(true);
+    expect(shouldCloseRejectDialog("escapeKeyDown", true)).toBe(false);
+    expect(shouldCloseRejectDialog("backdropClick", true)).toBe(false);
+    expect(shouldCloseRejectDialog("cancel", true)).toBe(false);
+    expect(shouldCloseRejectDialog("somethingElse", false)).toBe(false);
   });
 });
