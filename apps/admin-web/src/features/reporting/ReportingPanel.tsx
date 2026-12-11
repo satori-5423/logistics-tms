@@ -21,6 +21,7 @@ import type { ReportingSummaryRow } from "@logistics/contracts";
 import { downloadBlob, EmptyState } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
+import ReportingCharts from "./ReportingCharts.tsx";
 import {
   downloadCsv,
   reportingCsvFilename,
@@ -215,58 +216,63 @@ export default function ReportingPanel({ initial, onViewChange }: ReportingPanel
         )
       ) : summary.isLoading ? (
         <LoadingBlock />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t("reporting.empty")} description={t("reporting.emptyHint")} />
       ) : (
-        <Card sx={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
-          <TableContainer
-            sx={{
-              width: "100%",
-              maxWidth: "100%",
-              overflowX: "auto",
-              overflowY: "auto",
-            }}
-          >
-            <Table stickyHeader size="small" sx={{ minWidth: 840 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>{groupLabel}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    {t("reporting.orderCount")}
-                  </TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    {t("reporting.deliveredCount")}
-                  </TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    {t("reporting.cancelledCount")}
-                  </TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    {t("reporting.revenue")}
-                  </TableCell>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>{t("reporting.currency")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row: ReportingSummaryRow, index) => (
-                  <TableRow key={`${row.key}-${row.currency}-${index}`}>
-                    <TableCell>
-                      {groupBy === "route" && isUnroutedRouteLabel(row.label)
-                        ? t("reporting.unrouted")
-                        : row.label}
-                    </TableCell>
-                    <TableCell align="right">{row.orderCount}</TableCell>
-                    <TableCell align="right">{row.deliveredCount}</TableCell>
-                    <TableCell align="right">{row.cancelledCount}</TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                      {formatRevenue(row.revenueAmount, row.currency, i18n.language)}
-                    </TableCell>
-                    <TableCell>{row.currency}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Card>
+        <Stack spacing={2}>
+          <ReportingCharts rows={rows} groupBy={groupBy} />
+          {rows.length === 0 ? (
+            <EmptyState title={t("reporting.empty")} description={t("reporting.emptyHint")} />
+          ) : (
+            <Card sx={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
+              <TableContainer
+                sx={{
+                  width: "100%",
+                  maxWidth: "100%",
+                  overflowX: "auto",
+                  overflowY: "auto",
+                }}
+              >
+                <Table stickyHeader size="small" sx={{ minWidth: 840 }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{groupLabel}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {t("reporting.orderCount")}
+                      </TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {t("reporting.deliveredCount")}
+                      </TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {t("reporting.cancelledCount")}
+                      </TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {t("reporting.revenue")}
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{t("reporting.currency")}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {rows.map((row: ReportingSummaryRow, index) => (
+                      <TableRow key={`${row.key}-${row.currency}-${index}`}>
+                        <TableCell>
+                          {groupBy === "route" && isUnroutedRouteLabel(row.label)
+                            ? t("reporting.unrouted")
+                            : row.label}
+                        </TableCell>
+                        <TableCell align="right">{row.orderCount}</TableCell>
+                        <TableCell align="right">{row.deliveredCount}</TableCell>
+                        <TableCell align="right">{row.cancelledCount}</TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                          {formatRevenue(row.revenueAmount, row.currency, i18n.language)}
+                        </TableCell>
+                        <TableCell>{row.currency}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Card>
+          )}
+        </Stack>
       )}
     </Stack>
   );
