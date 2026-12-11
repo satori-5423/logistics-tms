@@ -29,7 +29,7 @@ If the dev shell is not materialised yet, the first `nix develop` downloads it; 
 
 Tools:
 
-- `/home/satori/.config/logistics-agents/bin/forgejo.sh <api-path>`: authenticated GET against the Forgejo API (`/repos/logistics/logistics-tms/...`).
-- `/home/satori/.config/logistics-agents/bin/open-pr.sh "<ascii title>" <body-file>`: open the current branch as a PR into `main`.
+- `/var/tmp/GitHub/logistics-tms/ops/bin/forgejo.sh <api-path>`: authenticated GET against the Forgejo API (`/repos/logistics/logistics-tms/...`).
+- `/var/tmp/GitHub/logistics-tms/ops/bin/open-pr.sh "<ascii title>" <body-file>`: open the current branch as a PR into `main`.
 
 The architect reviews every PR and merges with squash. Follow the review codes in `docs/workflow.md`.
