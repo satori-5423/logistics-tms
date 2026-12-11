@@ -202,6 +202,44 @@ the same internal ranking but do not expose the shortage quantities. Inactive
 warehouses are excluded. If the mdm port does not expose `listWarehouses`, the
 endpoint returns `422 UNPROCESSABLE`.
 
+## Backorders
+
+`orders.backorder` persists shortage tasks generated from an order's lines and
+the stock availability port. Each backorder exposes `id`, `orderId`, `itemId`,
+`itemName`, `requested`, `available`, `shortfall`, `status`, `createdAt` and
+`updatedAt`. The schema requires `requested > 0`, `available >= 0` and
+`shortfall > 0`. A partial unique index allows only one `OPEN` row per
+`(tenant_id, order_id, item_id)` while keeping `CANCELLED` history.
+
+- `POST /api/v1/orders/:id/backorder` requires `orders:write`. Unknown,
+  cross-tenant or malformed order ids return `404 NOT_FOUND`. The order must be
+  in `CREATED` status, otherwise the endpoint returns `409 CONFLICT`. Order
+  lines are aggregated by `itemId` (summing quantities across duplicate lines)
+  and checked with `stock.checkAvailability` against the order warehouse. If
+  there is no shortage, it returns `409 CONFLICT` with `no backorder shortage`.
+  Otherwise, in one transaction, the order's `OPEN` rows are refreshed to match
+  the current shortages: an existing `OPEN` row for the same item updates
+  `requested`, `available` and `shortfall` while keeping its `id`, new shortage
+  items insert new rows, and stale `OPEN` rows are removed. `itemName` comes
+  from the order line snapshot, falling back to the `itemId`. The response is
+  `200 { "items": [...] }` sorted by `itemName` then `id`. It writes an
+  `order.backorder.create` audit entry with `{ orderId, itemCount,
+  shortfallTotal }`.
+- `GET /api/v1/orders/:id/backorders` follows the order visibility rules of
+  `GET /api/v1/orders/:id` (staff need `orders:read`; bound customers only see
+  their own orders). It accepts an optional `status` query filter (`OPEN` or
+  `CANCELLED`) and returns `{ "items": [...] }` sorted by `itemName` then `id`.
+  Unknown, cross-tenant or invisible orders return `404 NOT_FOUND`; invalid
+  status values return `400 VALIDATION_FAILED`.
+- `POST /api/v1/orders/:id/backorders/:backorderId/cancel` requires
+  `orders:write`. Malformed, unknown or cross-tenant order/backorder ids return
+  `404 NOT_FOUND`. Only `OPEN` backorders can be cancelled; cancelling a
+  `CANCELLED` backorder returns `409 CONFLICT`. A successful cancel sets the
+  status to `CANCELLED`, updates `updated_at`, writes an
+  `order.backorder.cancel` audit entry and returns the updated backorder.
+
+Automatic fulfilment when stock arrives is a later phase.
+
 ## Customer self-service
 
 Customer portal accounts (`roles` containing `customer` and a bound

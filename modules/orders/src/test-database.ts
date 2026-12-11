@@ -87,14 +87,14 @@ export function createTestContext(options: TestContextOptions): ModuleContext {
 }
 
 export type OrdersTestApp = FastifyInstance & {
-  setPrincipal(principal: Principal): void;
+  setPrincipal(principal: Principal | null): void;
 };
 
 export async function createOrdersTestApp(
   ctx: ModuleContext,
   initialPrincipal: Principal,
 ): Promise<OrdersTestApp> {
-  let principal = initialPrincipal;
+  let principal: Principal | null = initialPrincipal;
   const app = Fastify() as unknown as OrdersTestApp;
   app.decorateRequest("principal", null);
   app.addHook("onRequest", async (request) => {
@@ -116,7 +116,7 @@ export async function createOrdersTestApp(
       },
     });
   });
-  app.setPrincipal = (next: Principal) => {
+  app.setPrincipal = (next: Principal | null) => {
     principal = next;
   };
   registerOrderRoutes(app, ctx);
