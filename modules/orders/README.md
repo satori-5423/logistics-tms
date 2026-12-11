@@ -87,6 +87,23 @@ case-insensitive and stays inside the authenticated tenant.
 through the mdm port. It composes with the existing `status`, `customerId` and
 pagination parameters. Results keep the existing `created_at desc` ordering.
 
+## Revisions
+
+Every successful order status or line change writes a row to
+`orders.order_revision`: allocate, ship, delivery, cancel, the source order of
+a split, and every source order of a merge. Revisions are numbered per order
+starting at 1 and store a JSON snapshot of the changed order header and its
+lines, the actor user id and the creation time. Delivery-driven revisions have
+no actor user id.
+
+`GET /api/v1/orders/:id/revisions` returns revisions newest first. Both that
+list and `GET /api/v1/orders/:id/revisions/:revision` use the same access rules
+as `GET /api/v1/orders/:id`, including customer scoping for portal users.
+
+The snapshot is the order DTO shape without customer/warehouse display names:
+`id`, `reference`, `customerId`, `warehouseId`, `status`, `requestedDate`,
+`remark`, `waybillNo`, `lineCount`, `lines`, `createdAt` and `updatedAt`.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts
