@@ -37,6 +37,46 @@ Each effective cancellation writes an audit entry through `ctx.ports.audit`
 with action `order.cancel`, entity `order`, the order id and the reason when
 present. The `order.cancelled` event carries the same optional reason.
 
+## Split and merge
+
+Both operations only accept `CREATED` orders and keep the existing order lines
+as the source of truth. No master data lookups are needed because line item
+names are already snapshotted.
+
+### Split
+
+`POST /api/v1/orders/:id/split` moves selected quantities to a new `CREATED`
+order:
+
+```json
+{ "lines": [{ "lineId": "<uuid>", "quantity": 2 }] }
+```
+
+Each line id must belong to the source order, line ids must be unique, and the
+requested quantity must not exceed the current line quantity. The source order
+keeps the remaining quantities; a fully moved line is removed. At least one
+line must remain on the source order. The response is
+`{ "sourceOrder": ..., "newOrder": ... }`.
+
+### Merge
+
+`POST /api/v1/orders/merge` combines at least two `CREATED` orders:
+
+```json
+{ "orderIds": ["<uuid>", "<uuid>"] }
+```
+
+All source orders must belong to the same customer and warehouse. The new
+`CREATED` order aggregates lines with the same item, batch and expiry date.
+Its requested date is the earliest non-null source date, and its remark is
+copied only when all source remarks are identical. Source orders become
+`CANCELLED`. The response is
+`{ "order": ..., "cancelledOrderIds": [...] }`.
+
+Split writes an `order.split` audit entry and publishes `order.created` for the
+new order. Merge writes an `order.merge` audit entry, publishes `order.created`
+for the new order and `order.cancelled` for every source order.
+
 ## CSV import
 
 `POST /api/v1/orders/import` requires the `orders:write` permission and accepts
