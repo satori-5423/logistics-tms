@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
+import NotificationPreferences from "../features/account/NotificationPreferences.tsx";
 import { accountSummary } from "../features/account/summary.ts";
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -62,6 +63,8 @@ export default function AccountPage() {
           )}
         </CardContent>
       </Card>
+
+      <NotificationPreferences />
     </Page>
   );
 }

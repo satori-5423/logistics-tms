@@ -10,6 +10,16 @@
     "bound": "已绑定客户档案",
     "pending": "等待工作人员审核",
     "customerCode": "客户编号",
-    "customerName": "公司名称"
+    "customerName": "公司名称",
+    "notificationsTitle": "通知偏好",
+    "notificationsHint": "选择您希望接收运单通知的方式。",
+    "inApp": "站内",
+    "email": "邮件",
+    "saving": "保存中...",
+    "notificationSaved": "通知偏好已保存。",
+    "noNotifiableEvents": "暂无可配置的通知类型。",
+    "notificationTypes": {
+      "shipment.delivered": "运单已签收"
+    }
   }
 }

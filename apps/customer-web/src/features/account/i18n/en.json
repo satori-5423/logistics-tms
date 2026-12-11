@@ -10,6 +10,16 @@
     "bound": "Linked to a customer record",
     "pending": "Pending staff approval",
     "customerCode": "Customer code",
-    "customerName": "Company"
+    "customerName": "Company",
+    "notificationsTitle": "Notification preferences",
+    "notificationsHint": "Choose how we contact you about shipment events.",
+    "inApp": "In-app",
+    "email": "Email",
+    "saving": "Saving...",
+    "notificationSaved": "Notification preferences saved.",
+    "noNotifiableEvents": "No notifiable events are available yet.",
+    "notificationTypes": {
+      "shipment.delivered": "Shipment delivered"
+    }
   }
 }
