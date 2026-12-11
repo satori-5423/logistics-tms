@@ -13,11 +13,14 @@ import type {
   AddressFilters,
   CreateCustomerContactInput,
   CreateDriverInput,
+  CreateHolidayInput,
   CreateServiceAreaInput,
   CreateItemPackageInput,
   CustomerContact,
   Driver,
   DriverFilters,
+  Holiday,
+  HolidayFilters,
   ItemPackage,
   ServiceArea,
   ServiceAreaFilters,
@@ -34,6 +37,7 @@ import type {
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateDriverInput,
+  UpdateHolidayInput,
   UpdateCarrierRateInput,
   UpdateCustomerContactInput,
   UpdateCustomerInput,
@@ -117,7 +121,8 @@ type MdmTable =
   | "item"
   | "address"
   | "vehicle_type"
-  | "driver";
+  | "driver"
+  | "holiday";
 
 const CUSTOMER_COLUMNS: Record<string, string> = {
   code: "code",
@@ -197,6 +202,12 @@ const SERVICE_AREA_COLUMNS: Record<string, string> = {
   region: "region",
   radiusKm: "radius_km",
   active: "active",
+};
+
+const HOLIDAY_COLUMNS: Record<string, string> = {
+  region: "region",
+  date: "date",
+  name: "name",
 };
 
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
@@ -320,6 +331,16 @@ export function mapServiceArea(row: Record<string, unknown>): ServiceArea {
     region: String(row["region"]),
     radiusKm: Number(row["radius_km"]),
     active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapHoliday(row: Record<string, unknown>): Holiday {
+  return {
+    id: String(row["id"]),
+    region: String(row["region"]),
+    date: dateOnly(row["date"]) ?? "",
+    name: String(row["name"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -750,6 +771,57 @@ export class MdmRepository {
       `delete from mdm.service_area
         where tenant_id = $1 and carrier_id = $2 and id = $3`,
       [tenantId, carrierId, areaId],
+    );
+    return Boolean(rowCount);
+  }
+
+  async listHolidays(tenantId: string, query: HolidayFilters): Promise<Holiday[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.holiday
+        where tenant_id = $1
+          and ($2::text is null or region = $2)
+          and ($3::date is null or date >= $3)
+          and ($4::date is null or date <= $4)
+        order by date asc, region asc
+        limit 500`,
+      [tenantId, query.region ?? null, query.from ?? null, query.to ?? null],
+    );
+    return rows.map(mapHoliday);
+  }
+
+  async getHoliday(tenantId: string, id: string): Promise<Holiday | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.holiday where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapHoliday(rows[0]) : null;
+  }
+
+  async createHoliday(tenantId: string, input: CreateHolidayInput): Promise<Holiday> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.holiday (id, tenant_id, region, date, name)
+       values ($1, $2, $3, $4, $5)`,
+      [id, tenantId, input.region, input.date, input.name],
+    );
+    const holiday = await this.getHoliday(tenantId, id);
+    if (!holiday) throw new Error("holiday was not persisted");
+    return holiday;
+  }
+
+  async updateHoliday(
+    tenantId: string,
+    id: string,
+    input: UpdateHolidayInput,
+  ): Promise<Holiday | null> {
+    const row = await this.update("holiday", tenantId, id, input, HOLIDAY_COLUMNS);
+    return row ? mapHoliday(row) : null;
+  }
+
+  async deleteHoliday(tenantId: string, id: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.holiday where tenant_id = $1 and id = $2`,
+      [tenantId, id],
     );
     return Boolean(rowCount);
   }
