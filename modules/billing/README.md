@@ -17,6 +17,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | `billing.credit_note` | Red invoice / credit note against an issued invoice |
 | `billing.surcharge_rule` | Customer/route/date surcharge applied as its own charge line |
 | `billing.budget` | Period/currency budget used by the budget-vs-actual report |
+| `billing.dispute` | Customer dispute against an invoice and optional charge line |
 | `billing.margin_daily` | Daily revenue/cost read model by customer and route |
 
 `rate_card.customer_id = null` makes the card the tenant default. A card may
@@ -146,6 +147,30 @@ Currencies that only have actuals (no budget) are included with budget 0.
 Actuals use the charge date and carrier-cost incurred date, matching other
 billing reports. No documents are modified.
 
+## Disputes
+
+Customers can dispute an issued invoice, optionally pointing at one charge
+line. Disputes are tenant-scoped: the invoice and charge must belong to the
+current tenant or the request returns `NOT_FOUND`.
+
+Status flow:
+
+```
+OPEN -> UNDER_REVIEW -> ACCEPTED
+                     -> REJECTED
+```
+
+Creation starts at `OPEN`. Invalid transitions (for example `OPEN` straight to
+`ACCEPTED`, or reopening a closed dispute) return `CONFLICT`. A resolution note
+can be set or changed without a status change.
+
+- `GET /api/v1/billing/disputes?status=&invoiceId=` lists disputes, newest first.
+- `POST /api/v1/billing/disputes` creates one from `{ invoiceId, chargeId?, reason }`.
+- `PATCH /api/v1/billing/disputes/:id` applies `{ status?, resolutionNote? }`.
+
+All endpoints require billing permissions and write `dispute.create` /
+`dispute.update` audit entries. No invoice or charge document is modified.
+
 ## Rate card versions
 
 A new card is created as version 1 and `ACTIVE`. Existing cards were backfilled as
@@ -254,6 +279,9 @@ revenue is zero).
 | PATCH | `/api/v1/billing/budgets/:id` | `billing:write` | Update a budget |
 | DELETE | `/api/v1/billing/budgets/:id` | `billing:write` | Delete a budget |
 | GET | `/api/v1/billing/budget-vs-actual` | `billing:read` | Budget vs actual by currency |
+| GET | `/api/v1/billing/disputes` | `billing:read` | List disputes |
+| POST | `/api/v1/billing/disputes` | `billing:write` | Create a dispute |
+| PATCH | `/api/v1/billing/disputes/:id` | `billing:write` | Advance status or add a resolution note |
 | GET | `/api/v1/billing/surcharge-rules` | `billing:read` | List surcharge rules |
 | POST | `/api/v1/billing/surcharge-rules` | `billing:write` | Create a surcharge rule |
 | PATCH | `/api/v1/billing/surcharge-rules/:id/archive` | `billing:write` | Deactivate a surcharge rule |
@@ -312,6 +340,8 @@ statement generation/locking and invoicing are staff-only.
   revenue/cost flags, multi-currency, date/carrier filters and permissions.
 - `src/budget.integration.test.ts`: budget CRUD, duplicate/validation handling,
   budget-vs-actual totals, utilization, no-budget currencies and empty data.
+- `src/dispute.integration.test.ts`: dispute creation, tenant isolation, status
+  transitions, filters and permissions.
 - `src/module.integration.test.ts`: `shipment.delivered` pricing and the flat
   fallback.
 - `src/routes.integration.test.ts`: charge list scoping for staff and customers.

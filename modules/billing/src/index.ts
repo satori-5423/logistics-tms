@@ -12,6 +12,14 @@ export {
 export { ChargePreviewService } from "./charge-preview-service.ts";
 export { CreditNoteService, type CreditNote, type CreateCreditNoteInput } from "./credit-note-service.ts";
 export {
+  DisputeService,
+  type CreateDisputeInput,
+  type Dispute,
+  type DisputeFilter,
+  type DisputeStatus,
+  type UpdateDisputeInput,
+} from "./dispute-service.ts";
+export {
   CarrierReconciliationService,
   type CarrierReconciliationQuery,
   type CarrierReconciliationReport,
