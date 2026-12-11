@@ -12,6 +12,7 @@ import {
 import { registerPodRoutes } from "./pod-routes.ts";
 import { registerExceptionRoutes } from "./exception-routes.ts";
 import { registerGeofenceRoutes } from "./geofence-routes.ts";
+import { registerDeliveryAttemptRoutes } from "./delivery-attempt-routes.ts";
 
 export interface TrackingRouteDeps {
   /** Shared per-process limiter; tests inject one with a controllable clock. */
@@ -25,6 +26,7 @@ export function registerTrackingRoutes(app: FastifyInstance, ctx: ModuleContext,
   registerPodRoutes(app, ctx);
   registerExceptionRoutes(app, ctx);
   registerGeofenceRoutes(app, ctx);
+  registerDeliveryAttemptRoutes(app, ctx);
 
   app.post(
     "/api/v1/tracking/events",

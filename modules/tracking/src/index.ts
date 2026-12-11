@@ -1,6 +1,7 @@
 export { trackingModule, default } from "./module.ts";
 export {
   TrackingService,
+  mapDeliveryAttempt,
   mapException,
   mapExceptionAction,
   mapGeofence,
@@ -9,6 +10,7 @@ export {
 } from "./tracking-service.ts";
 export type {
   CreatePodInput,
+  DeliveryAttemptRecord,
   EtaBasis,
   EtaForecast,
   SlaReport,
@@ -24,8 +26,10 @@ export type {
 export {
   CheckGeofencesInputSchema,
   ClaimStatusSchema,
+  CreateDeliveryAttemptInputSchema,
   CreateGeofenceInputSchema,
   CreatePodQuerySchema,
+  DeliveryAttemptOutcomeSchema,
   ExceptionActionSchema,
   ExceptionListQuerySchema,
   ExceptionStatusSchema,

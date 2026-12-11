@@ -85,3 +85,18 @@ export type CheckGeofencesInput = z.infer<typeof CheckGeofencesInputSchema>;
 
 export const GeofenceDirectionSchema = z.enum(["IN", "OUT"]);
 export type GeofenceDirection = z.infer<typeof GeofenceDirectionSchema>;
+
+/* -------------------------------------------------------- delivery attempts */
+
+export const DeliveryAttemptOutcomeSchema = z.enum(["DELIVERED", "FAILED"]);
+export type DeliveryAttemptOutcome = z.infer<typeof DeliveryAttemptOutcomeSchema>;
+
+export const CreateDeliveryAttemptInputSchema = z
+  .object({
+    attemptedAt: TimestampSchema.optional(),
+    outcome: DeliveryAttemptOutcomeSchema,
+    reason: z.string().trim().max(500).optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type CreateDeliveryAttemptInput = z.infer<typeof CreateDeliveryAttemptInputSchema>;

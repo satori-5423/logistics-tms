@@ -5,7 +5,9 @@ import { withTransaction } from "@logistics/module-platform";
 import type {
   CheckGeofencesInput,
   ClaimStatus,
+  CreateDeliveryAttemptInput,
   CreateGeofenceInput,
+  DeliveryAttemptOutcome,
   ExceptionAction,
   ExceptionStatus,
   GeofenceDirection,
@@ -34,6 +36,16 @@ interface PodRow {
   received_by: string | null;
   captured_at: Date | string | null;
   uploaded_by: string | null;
+  created_at: Date | string;
+}
+
+interface DeliveryAttemptRow {
+  id: string;
+  waybill_no: string;
+  attempted_at: Date | string;
+  outcome: string;
+  reason: string | null;
+  note: string | null;
   created_at: Date | string;
 }
 
@@ -119,6 +131,28 @@ export function mapPod(row: PodRow): PodRecord {
     receivedBy: row.received_by,
     capturedAt: isoOrNull(row.captured_at),
     uploadedBy: row.uploaded_by,
+    createdAt: iso(row.created_at),
+  };
+}
+
+export interface DeliveryAttemptRecord {
+  id: string;
+  waybillNo: string;
+  attemptedAt: string;
+  outcome: DeliveryAttemptOutcome;
+  reason: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export function mapDeliveryAttempt(row: DeliveryAttemptRow): DeliveryAttemptRecord {
+  return {
+    id: row.id,
+    waybillNo: row.waybill_no,
+    attemptedAt: iso(row.attempted_at),
+    outcome: row.outcome as DeliveryAttemptOutcome,
+    reason: row.reason,
+    note: row.note,
     createdAt: iso(row.created_at),
   };
 }
@@ -434,6 +468,52 @@ export class TrackingService implements TrackingPort {
       breached,
       hoursLate: breached ? roundHours(effective - deadline) : 0,
     };
+  }
+
+  /* ------------------------------------------------------ delivery attempts */
+
+  async listDeliveryAttempts(tenantId: string, waybillNo: string): Promise<DeliveryAttemptRecord[]> {
+    const { rows } = await this.db.query<DeliveryAttemptRow>(
+      `select * from tracking.delivery_attempt
+        where tenant_id = $1 and waybill_no = $2
+        order by attempted_at desc, created_at desc`,
+      [tenantId, waybillNo],
+    );
+    return rows.map(mapDeliveryAttempt);
+  }
+
+  /**
+   * Records a last mile attempt. A DELIVERED attempt reuses appendEvent so the
+   * delivery policy, timeline and shipment.delivered signal behave exactly like
+   * a manual delivery event; the attempt row is only written if that succeeds.
+   */
+  async recordDeliveryAttempt(
+    tenantId: string,
+    waybillNo: string,
+    input: CreateDeliveryAttemptInput,
+  ): Promise<DeliveryAttemptRecord> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, waybillNo);
+    if (!waybill) throw new AppError("NOT_FOUND", "waybill not found");
+
+    const attemptedAt = input.attemptedAt ?? this.clock.now().toISOString();
+    if (input.outcome === "DELIVERED") {
+      await this.appendEvent(tenantId, {
+        waybillNo,
+        status: "DELIVERED",
+        location: null,
+        note: input.note ?? input.reason ?? null,
+        occurredAt: attemptedAt,
+      });
+    }
+
+    const { rows } = await this.db.query<DeliveryAttemptRow>(
+      `insert into tracking.delivery_attempt
+         (id, tenant_id, waybill_no, attempted_at, outcome, reason, note)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       returning *`,
+      [randomUUID(), tenantId, waybillNo, attemptedAt, input.outcome, input.reason ?? null, input.note ?? null],
+    );
+    return mapDeliveryAttempt(rows[0]!);
   }
 
   /* --------------------------------------------------------------- geofence */
