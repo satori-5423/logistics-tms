@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@logistics/api-client";
+import { commonResources } from "@logistics/i18n";
+import { uiKitResources } from "@logistics/ui-kit";
 import { InternalAccessDeniedError, isPublicAuthPath, shouldRedirectToLogin } from "../auth.tsx";
 import {
   acceptInviteErrorMessage,
+  acceptInviteView,
+  checkInviteToken,
   loginErrorMessage,
   validateAcceptInviteInput,
 } from "./LoginPage.tsx";
@@ -89,6 +93,113 @@ describe("acceptInviteErrorMessage", () => {
 
   it("falls back to a generic activation error", () => {
     expect(acceptInviteErrorMessage(new Error("network"), t)).toBe("auth.acceptInviteFailed");
+  });
+});
+
+describe("checkInviteToken", () => {
+  it("accepts a token the API reports as valid", async () => {
+    await expect(checkInviteToken(async () => ({ valid: true }), t)).resolves.toEqual({
+      status: "valid",
+      warning: null,
+    });
+  });
+
+  it("reports an invalid or expired invite immediately", async () => {
+    await expect(checkInviteToken(async () => ({ valid: false }), t)).resolves.toEqual({
+      status: "invalid",
+      warning: null,
+    });
+  });
+
+  it("falls back to an unverified warning when validation cannot complete", async () => {
+    await expect(
+      checkInviteToken(async () => {
+        throw new ApiError(429, null);
+      }, t),
+    ).resolves.toEqual({ status: "unverified", warning: "auth.tooManyAttempts" });
+    await expect(
+      checkInviteToken(async () => {
+        throw new TypeError("offline");
+      }, t),
+    ).resolves.toEqual({ status: "unverified", warning: "auth.acceptInviteFailed" });
+  });
+});
+
+describe("acceptInviteView", () => {
+  it("shows a loading state while checking the token", () => {
+    expect(acceptInviteView("checking", t)).toEqual({
+      loading: true,
+      showForm: false,
+      canSubmit: false,
+      error: null,
+    });
+  });
+
+  it("shows the invalid link error without a form for missing or invalid tokens", () => {
+    for (const status of ["missing", "invalid"] as const) {
+      expect(acceptInviteView(status, t)).toEqual({
+        loading: false,
+        showForm: false,
+        canSubmit: false,
+        error: "auth.inviteLinkInvalid",
+      });
+    }
+  });
+
+  it("keeps the form submittable for valid and unverified tokens", () => {
+    for (const status of ["valid", "unverified"] as const) {
+      expect(acceptInviteView(status, t)).toEqual({
+        loading: false,
+        showForm: true,
+        canSubmit: true,
+        error: null,
+      });
+    }
+  });
+});
+
+describe("accept invite locale keys", () => {
+  const keys = [
+    "auth.acceptInviteTitle",
+    "auth.acceptInviteHint",
+    "auth.acceptInviteSubmit",
+    "auth.acceptInviteSuccess",
+    "auth.inviteLinkInvalid",
+    "auth.inviteInvalid",
+    "auth.inviteConflict",
+    "auth.inviteUsernameInvalid",
+    "auth.acceptInviteFailed",
+    "auth.tooManyAttempts",
+    "auth.backToLogin",
+  ];
+
+  function resolve(bundle: Record<string, unknown>, key: string): unknown {
+    return key.split(".").reduce<unknown>((current, part) => {
+      if (current && typeof current === "object" && part in current) {
+        return (current as Record<string, unknown>)[part];
+      }
+      return undefined;
+    }, bundle);
+  }
+
+  it("defines accept-invite copy in all three locales", () => {
+    for (const [locale, kit] of Object.entries(uiKitResources)) {
+      const common = commonResources[locale] ?? {};
+      const bundle = {
+        ...common,
+        ...kit,
+        auth: {
+          ...((common.auth as Record<string, unknown> | undefined) ?? {}),
+          ...((kit.auth as Record<string, unknown> | undefined) ?? {}),
+        },
+      };
+      for (const key of keys) {
+        const value = resolve(bundle, key);
+        expect(value, `${locale}:${key}`).toBeTypeOf("string");
+        expect(value, `${locale}:${key}`).not.toBe("");
+        expect(value, `${locale}:${key}`).not.toBe(key);
+      }
+    }
   });
 });
 

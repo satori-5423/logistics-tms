@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Box, Button, Card, CardContent, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@logistics/api-client";
 import {
   LanguageSwitcher,
+  LoadingBlock,
   PASSWORD_MAX_LENGTH,
   confirmPasswordProblem,
   isRequiredText,
@@ -49,6 +50,49 @@ export function validateAcceptInviteInput(
     return t("auth.passwordMismatch");
   }
   return null;
+}
+
+interface InviteTokenCheck {
+  status: "valid" | "invalid" | "unverified";
+  warning: string | null;
+}
+
+type InviteTokenStatus = "missing" | "checking" | InviteTokenCheck["status"];
+
+interface AcceptInviteView {
+  loading: boolean;
+  showForm: boolean;
+  canSubmit: boolean;
+  error: string | null;
+}
+
+export function acceptInviteView(status: InviteTokenStatus, t: Translate): AcceptInviteView {
+  if (status === "checking") {
+    return { loading: true, showForm: false, canSubmit: false, error: null };
+  }
+  if (status === "missing" || status === "invalid") {
+    return {
+      loading: false,
+      showForm: false,
+      canSubmit: false,
+      error: t("auth.inviteLinkInvalid"),
+    };
+  }
+  return { loading: false, showForm: true, canSubmit: true, error: null };
+}
+
+export async function checkInviteToken(
+  validate: () => Promise<{ valid: boolean }>,
+  t: Translate,
+): Promise<InviteTokenCheck> {
+  try {
+    const result = await validate();
+    return result.valid
+      ? { status: "valid", warning: null }
+      : { status: "invalid", warning: null };
+  } catch (cause) {
+    return { status: "unverified", warning: acceptInviteErrorMessage(cause, t) };
+  }
 }
 
 export function acceptInviteErrorMessage(error: unknown, t: Translate): string {
@@ -323,10 +367,42 @@ export function AcceptInvitePage() {
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
   const token = inviteTokenFromLocation();
+  const [inviteStatus, setInviteStatus] = useState<InviteTokenStatus>(
+    token ? "checking" : "missing",
+  );
+  const [inviteWarning, setInviteWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) {
+      setInviteStatus("missing");
+      setInviteWarning(null);
+      setError(null);
+      return;
+    }
+    let cancelled = false;
+    setInviteStatus("checking");
+    setInviteWarning(null);
+    setError(null);
+    void checkInviteToken(() => api.auth.validateInvite(token), t).then((result) => {
+      if (cancelled) return;
+      setInviteStatus(result.status);
+      setInviteWarning(result.warning);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, t, token]);
+
+  const view = acceptInviteView(inviteStatus, t);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setInviteWarning(null);
+    if (!view.canSubmit) {
+      if (view.error) setError(view.error);
+      return;
+    }
     const validation = validateAcceptInviteInput(
       { token, username, password, confirmPassword },
       t,
@@ -347,11 +423,32 @@ export function AcceptInvitePage() {
     }
   }
 
+  if (view.loading) {
+    return (
+      <AuthFrame title={t("auth.acceptInviteTitle")} subtitle={t("auth.acceptInviteHint")}>
+        <LoadingBlock height={160} />
+      </AuthFrame>
+    );
+  }
+
+  if (!view.showForm) {
+    return (
+      <AuthFrame title={t("auth.acceptInviteTitle")} subtitle={t("auth.acceptInviteHint")}>
+        <Stack spacing={2}>
+          <Alert severity="error">{view.error}</Alert>
+          <MuiLink component={Link} to="/login" variant="body2">
+            {t("auth.backToLogin")}
+          </MuiLink>
+        </Stack>
+      </AuthFrame>
+    );
+  }
+
   return (
     <AuthFrame title={t("auth.acceptInviteTitle")} subtitle={t("auth.acceptInviteHint")}>
       <form onSubmit={submit}>
         <Stack spacing={2}>
-          {!token ? <Alert severity="warning">{t("auth.inviteLinkInvalid")}</Alert> : null}
+          {inviteWarning ? <Alert severity="warning">{inviteWarning}</Alert> : null}
           {success ? <Alert severity="success">{t("auth.acceptInviteSuccess")}</Alert> : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
           <TextField
@@ -362,7 +459,7 @@ export function AcceptInvitePage() {
             autoComplete="username"
             required
             fullWidth
-            disabled={success || !token}
+            disabled={success}
           />
           <TextField
             label={t("auth.newPassword")}
@@ -372,7 +469,7 @@ export function AcceptInvitePage() {
             autoComplete="new-password"
             required
             fullWidth
-            disabled={success || !token}
+            disabled={success}
           />
           <TextField
             label={t("auth.confirmPassword")}
@@ -382,7 +479,7 @@ export function AcceptInvitePage() {
             autoComplete="new-password"
             required
             fullWidth
-            disabled={success || !token}
+            disabled={success}
           />
           {success ? (
             <Button
@@ -393,7 +490,7 @@ export function AcceptInvitePage() {
               {t("auth.backToLogin")}
             </Button>
           ) : (
-            <Button type="submit" variant="contained" size="large" disabled={busy || !token}>
+            <Button type="submit" variant="contained" size="large" disabled={busy}>
               {t("auth.acceptInviteSubmit")}
             </Button>
           )}
