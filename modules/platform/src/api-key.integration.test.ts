@@ -9,6 +9,7 @@ import type { AppConfig, ModuleContext, Ports } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { parseApiKeyToken } from "./api-key.ts";
 import { AuditService } from "./ports.ts";
+import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
 
@@ -39,9 +40,15 @@ describeWithDb("platform API keys", () => {
   let adminA: UserRow;
   let adminB: UserRow;
   let staffA: UserRow;
+  let customerAUser: UserRow;
+  let customerBUser: UserRow;
+  let unboundCustomer: UserRow;
   let adminAToken: string;
   let adminBToken: string;
   let staffAToken: string;
+  let customerAUserToken: string;
+  let customerBUserToken: string;
+  let unboundCustomerToken: string;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -64,9 +71,23 @@ describeWithDb("platform API keys", () => {
     adminA = await createUser(tenantA, "admin-a", ["admin"]);
     adminB = await createUser(tenantB, "admin-b", ["admin"]);
     staffA = await createUser(tenantA, "staff-a", ["staff"]);
+    customerAUser = await createUser(tenantA, "customer-a", ["customer"]);
+    customerBUser = await createUser(tenantB, "customer-b", ["customer"]);
+    unboundCustomer = await createUser(tenantA, "unbound-customer", ["customer"]);
+    await pool.query(
+      `update platform.app_user set customer_id = $1, customer_status = 'active' where id = $2`,
+      [customerAId, customerAUser.id],
+    );
+    await pool.query(
+      `update platform.app_user set customer_id = $1, customer_status = 'active' where id = $2`,
+      [customerBId, customerBUser.id],
+    );
     adminAToken = await tokenFor(adminA);
     adminBToken = await tokenFor(adminB);
     staffAToken = await tokenFor(staffA);
+    customerAUserToken = await tokenFor(customerAUser);
+    customerBUserToken = await tokenFor(customerBUser);
+    unboundCustomerToken = await tokenFor(unboundCustomer);
 
     const customers = new Map<string, Map<string, unknown>>([
       [
@@ -137,6 +158,7 @@ describeWithDb("platform API keys", () => {
       } as unknown as Ports,
     } as unknown as ModuleContext;
     registerPlatformRoutes(app, ctx);
+    registerCustomerApiKeyRoutes(app, ctx);
     await app.ready();
   });
 
@@ -154,7 +176,7 @@ describeWithDb("platform API keys", () => {
   async function createUser(
     tenantId: string,
     prefix: string,
-    roles: Array<"admin" | "staff">,
+    roles: Array<"admin" | "staff" | "customer">,
   ): Promise<UserRow> {
     const suffix = randomUUID().slice(0, 8);
     return service.createUser({
@@ -332,5 +354,110 @@ describeWithDb("platform API keys", () => {
       payload: { name: "Other customer", roles: ["customer"], customerId: customerBId },
     });
     expect(otherTenantCustomer.statusCode).toBe(404);
+  });
+
+  it("supports customer self-service keys with forced customer scope", async () => {
+    const unbound = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(unboundCustomerToken),
+    });
+    expect(unbound.statusCode).toBe(403);
+
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerAUserToken),
+      payload: {
+        name: "Self service",
+        roles: ["admin"],
+        customerId: customerBId,
+      },
+    });
+    expect(create.statusCode).toBe(201);
+    const created = create.json() as {
+      id: string;
+      token: string;
+      roles: string[];
+      customerId: string | null;
+      revokedAt: string | null;
+    };
+    expect(created.token).toMatch(/^ltms_/);
+    expect(created).toMatchObject({
+      roles: ["customer"],
+      customerId: customerAId,
+      revokedAt: null,
+    });
+
+    const listA = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerAUserToken),
+    });
+    expect(listA.statusCode).toBe(200);
+    expect(listA.json().items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: created.id, customerId: customerAId }),
+      ]),
+    );
+
+    const listB = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerBUserToken),
+    });
+    expect(listB.json().items).toEqual([]);
+
+    const me = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(created.token),
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({
+      principal: {
+        userId: created.id,
+        roles: ["customer"],
+        customerId: customerAId,
+      },
+    });
+
+    const crossCustomerDelete = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/customer/api-keys/${created.id}`,
+      headers: auth(customerBUserToken),
+    });
+    expect(crossCustomerDelete.statusCode).toBe(404);
+
+    const stillActive = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(created.token),
+    });
+    expect(stillActive.statusCode).toBe(200);
+
+    const deleteOwn = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/customer/api-keys/${created.id}`,
+      headers: auth(customerAUserToken),
+    });
+    expect(deleteOwn.statusCode).toBe(200);
+
+    const revoked = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/me",
+      headers: auth(created.token),
+    });
+    expect(revoked.statusCode).toBe(401);
+
+    const listAfter = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/api-keys",
+      headers: auth(customerAUserToken),
+    });
+    const item = (listAfter.json().items as Array<Record<string, unknown>>).find(
+      (entry) => entry["id"] === created.id,
+    )!;
+    expect(item["revokedAt"]).toEqual(expect.any(String));
   });
 });

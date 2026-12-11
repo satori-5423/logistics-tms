@@ -46,6 +46,9 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/notifications/read-all` | `auth`, current user only |
 | GET | `/api/v1/notifications/preferences` | `auth`, current user only |
 | PUT | `/api/v1/notifications/preferences/:type` | `auth`, current user only |
+| GET | `/api/v1/customer/api-keys` | `auth`, bound customer only |
+| POST | `/api/v1/customer/api-keys` | `auth`, bound customer only, roles forced to customer |
+| DELETE | `/api/v1/customer/api-keys/:id` | `auth`, bound customer only, own keys only |
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |
