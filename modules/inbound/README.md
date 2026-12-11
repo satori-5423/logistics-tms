@@ -45,6 +45,36 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## ASN and arrival scheduling
+
+`inbound.asn` stores supplier advance ship notices and their expected arrival
+window; `inbound.asn_line` stores the expected lines and how much has been
+received. The routes are:
+
+- `GET /api/v1/inbound/asns?warehouseId=&status=` (`warehouse:read`)
+- `POST /api/v1/inbound/asns` (`warehouse:write`)
+- `GET /api/v1/inbound/asns/:id` (`warehouse:read`)
+- `POST /api/v1/inbound/asns/:id/receive` (`warehouse:write`)
+- `PATCH /api/v1/inbound/asns/:id/cancel` (`warehouse:write`)
+
+An ASN has a tenant-unique `asnNo`, a warehouse, a supplier name, an expected
+arrival timestamp and at least one line. `POST` validates the warehouse and every
+item through `MdmPort`, and creates the ASN in `EXPECTED`.
+
+`POST /:id/receive` takes `{ lines: [{ lineId, quantity }] }`. Each line must
+belong to the ASN and the requested quantity may not exceed its remaining
+quantity. For every accepted line the route calls `StockPort.receiveStock` with
+the line's item, batch and expiry date, then increments `received_quantity`. The
+ASN status becomes `PARTIAL` after a partial receipt and `RECEIVED` once every
+line is complete; receiving a cancelled or completed ASN is a conflict. The ASN
+and its lines are row-locked while quantities are validated, so concurrent
+receipts cannot over-receive a line. Stock writes go through the stock port's own
+connection, so the line counters are updated after each successful port call.
+
+`PATCH /:id/cancel` cancels an `EXPECTED` or `PARTIAL` ASN, is idempotent, and
+refuses a `RECEIVED` ASN. Every query is tenant scoped: another tenant's ASN is
+reported as `404` and never listed.
+
 ## Dock appointments
 
 `inbound.dock_appointment` reserves a loading/unloading window on a warehouse
@@ -73,11 +103,15 @@ because no other module consumes dock appointments yet.
 - `src/allocation-policy.test.ts` - FEFO ordering and plan splitting (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
+- `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
   release restoring availability, and two concurrent allocations competing for
   the same stock.
 - `src/receive-by-sku.integration.test.ts` - SKU resolution, accumulation,
   unknown SKU, tenant scoping and permission checks.
+- `src/asns.integration.test.ts` - create/list/detail, duplicate numbers,
+  partial and complete receiving through the stock port, over-receive,
+  cancellation transitions, tenant scoping and permissions.
 - `src/dock-appointments.integration.test.ts` - create, list, overlap conflicts,
   touching slots, cancelled-slot rebooking, tenant isolation and permissions.
 

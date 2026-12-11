@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
+import { toIso } from "./dates.ts";
 
 /**
  * Dock appointments are a module-local resource: they do not appear in
@@ -68,10 +69,6 @@ interface DockAppointmentRow {
   waybill_no: string | null;
   status: DockAppointmentStatus;
   created_at: Date | string;
-}
-
-function toIso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapRow(row: DockAppointmentRow): DockAppointment {
