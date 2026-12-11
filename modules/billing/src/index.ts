@@ -4,6 +4,13 @@ export { AgingService, type AgingReport, type AgingRow } from "./aging-service.t
 export { ChargePreviewService } from "./charge-preview-service.ts";
 export { CreditNoteService, type CreditNote, type CreateCreditNoteInput } from "./credit-note-service.ts";
 export {
+  CarrierReconciliationService,
+  type CarrierReconciliationQuery,
+  type CarrierReconciliationReport,
+  type CarrierReconciliationRow,
+  type CarrierReconciliationTotal,
+} from "./carrier-reconciliation-service.ts";
+export {
   SurchargeService,
   type CreateSurchargeRuleInput,
   type SurchargeRule,
