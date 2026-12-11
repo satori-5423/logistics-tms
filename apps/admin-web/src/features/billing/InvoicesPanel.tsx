@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Button } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { GridColDef } from "@mui/x-data-grid";
@@ -9,6 +8,8 @@ import { useAuth } from "../../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { downloadCsv } from "./csv.ts";
 import { invoiceCsvFilename } from "./filename.ts";
+import { INVOICE_COLUMN_ORDER, type InvoiceColumnField } from "./invoice-layout.ts";
+import InvoiceRowActions from "./InvoiceRowActions.tsx";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
 import InvoiceDetailDrawer from "./InvoiceDetailDrawer.tsx";
 
@@ -33,63 +34,49 @@ export default function InvoicesPanel() {
     onSuccess: ({ invoiceNo, csv }) => downloadCsv(invoiceCsvFilename(invoiceNo), csv),
   });
 
-  const columns: GridColDef<Invoice>[] = [
-    { field: "invoiceNo", headerName: t("billing.invoiceNo"), width: 180 },
-    {
+  const definitions: Record<InvoiceColumnField, GridColDef<Invoice>> = {
+    actions: {
+      field: "actions",
+      headerName: t("billing.actions"),
+      width: 110,
+      sortable: false,
+      filterable: false,
+      renderCell: (params) => (
+        <InvoiceRowActions
+          invoice={params.row}
+          onView={(invoice) => setSelectedId(invoice.id)}
+          onExport={(invoice) => exportInvoice.mutate(invoice)}
+        />
+      ),
+    },
+    invoiceNo: { field: "invoiceNo", headerName: t("billing.invoiceNo"), width: 180 },
+    customerId: {
       field: "customerId",
       headerName: t("billing.customer"),
       width: 200,
       valueGetter: (_value, row) => customerName(row.customerId),
     },
-    {
+    period: {
       field: "period",
       headerName: t("billing.period"),
       width: 210,
       sortable: false,
       valueGetter: (_value, row) => formatPeriod(row.periodStart, row.periodEnd),
     },
-    {
+    totalAmount: {
       field: "totalAmount",
       headerName: t("billing.total"),
       width: 150,
       valueGetter: (_value, row) => formatMoney(row.totalAmount),
     },
-    {
+    issuedAt: {
       field: "issuedAt",
       headerName: t("billing.issuedAt"),
       width: 200,
       valueGetter: (_value, row) => formatTimestamp(row.issuedAt, i18n.language),
     },
-    {
-      field: "actions",
-      headerName: t("billing.actions"),
-      width: 210,
-      sortable: false,
-      filterable: false,
-      renderCell: (params) => (
-        <>
-          <Button
-            size="small"
-            onClick={(event) => {
-              event.stopPropagation();
-              setSelectedId(params.row.id);
-            }}
-          >
-            {t("billing.view")}
-          </Button>
-          <Button
-            size="small"
-            onClick={(event) => {
-              event.stopPropagation();
-              exportInvoice.mutate(params.row);
-            }}
-          >
-            {t("billing.exportCsv")}
-          </Button>
-        </>
-      ),
-    },
-  ];
+  };
+  const columns = INVOICE_COLUMN_ORDER.map((field) => definitions[field]);
 
   return (
     <>
