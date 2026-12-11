@@ -197,6 +197,33 @@ reports location capacity vs on-hand stock:
   `zone` is an optional exact trimmed match. Items are ordered by warehouse and
   code; an empty scope returns empty items and zero totals.
 
+## Stock cost and valuation
+
+`inbound.stock_cost` stores one unit cost per stock row in minor currency units
+(`unit_cost >= 0`, maximum `2147483647`; three-letter uppercase
+`currency`). The row is keyed by `stock_id` and removed with the stock cascade.
+
+- `PUT /api/v1/inbound/stock/:stockId/cost` (`warehouse:write`) - body
+  `{ unitCost, currency }`. `currency` is trimmed and uppercased before the
+  uppercase three-letter check. Unknown, malformed or foreign-tenant stock ids
+  return `404`. The cost is upserted per stock row, audited as
+  `stock_cost.set` with `{ stockId, unitCost, currency }`, and returned as
+  `{ stockId, warehouseId, itemId, unitCost, currency, updatedAt }`.
+- `GET /api/v1/inbound/stock-valuation?warehouseId=&itemId=`
+  (`warehouse:read`) - joins `inbound.stock` with its tenant cost row and
+  returns `{ items, totals, unvalued }`:
+  - each item has `stockId`, `warehouseId`, `itemId`, `batch`, `qtyOnHand`,
+    `qtyAllocated`, `unitCost`, `currency` and `value =
+    qtyOnHand * unitCost` (null when the stock has no cost), ordered by
+    warehouse, item, batch then stock id;
+  - `totals` sums valued items per currency, ordered by currency code;
+  - `unvalued` counts stock rows without a cost and sums their on-hand
+    quantity; zero-quantity valued rows still contribute their currency with
+    value `0`;
+  - optional `warehouseId` is validated through `MdmPort` (unknown = `404`),
+    `itemId` filters directly; an empty scope returns empty arrays and zero
+    unvalued counters.
+
 ## Warehouse flow and dwell
 
 `GET /api/v1/inbound/warehouse-flow?from=&to=&warehouseId=` (`warehouse:read`,
@@ -517,6 +544,7 @@ because no other module consumes dock appointments yet.
 - `src/labor.test.ts` - labor shift and hours payload validation (no database).
 - `src/scan.test.ts` - scan query validation (no database).
 - `src/serials.test.ts` - serial receive and list payload validation (no database).
+- `src/stock-cost.test.ts` - stock cost and valuation query validation (no database).
 - `src/warehouse-capacity.test.ts` - warehouse capacity query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
@@ -568,6 +596,9 @@ because no other module consumes dock appointments yet.
 - `src/serials.integration.test.ts` - serial receive/list/detail, conflict and
   batch rollback, unknown stock, validation, status filters, tenant isolation,
   audit and permissions.
+- `src/stock-cost.integration.test.ts` - cost upsert/currency normalization,
+  validation, valuation math, multi-currency totals, unvalued bucket, filters,
+  tenant isolation, audit, permissions and stock-delete cascade.
 - `src/warehouse-capacity.integration.test.ts` - per-location usage, null/zero
   capacity, over-capacity, totals/unassigned, zone/warehouse filters, tenant
   isolation and permissions.
