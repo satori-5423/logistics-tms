@@ -31,7 +31,7 @@
     "addressEmpty": "暂未保存地址。",
     "addressSaved": "地址已保存。",
     "addressDeleted": "地址已删除。",
-    "addressRequired": "标签、地址行 1、城市和国家为必填项。",
+    "addressRequiredField": "此项为必填项。",
     "addressLatitudeInvalid": "纬度必须是 -90 到 90 之间的数字。",
     "addressLongitudeInvalid": "经度必须是 -180 到 180 之间的数字。",
     "addressLabel": "标签",

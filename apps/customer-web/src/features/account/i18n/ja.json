@@ -31,7 +31,7 @@
     "addressEmpty": "保存された住所はありません。",
     "addressSaved": "住所を保存しました。",
     "addressDeleted": "住所を削除しました。",
-    "addressRequired": "ラベル、住所1、都市、国は必須です。",
+    "addressRequiredField": "この項目は必須です。",
     "addressLatitudeInvalid": "緯度は -90 から 90 の数値で入力してください。",
     "addressLongitudeInvalid": "経度は -180 から 180 の数値で入力してください。",
     "addressLabel": "ラベル",
