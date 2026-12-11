@@ -16,6 +16,7 @@ import { registerAsnRoutes } from "./routes/asns.ts";
 import { registerDockAppointmentRoutes } from "./routes/dock-appointments.ts";
 import { registerLaborRoutes } from "./routes/labor.ts";
 import { registerScanRoutes } from "./routes/scan.ts";
+import { registerSerialRoutes } from "./routes/serials.ts";
 
 export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   registerStockRoutes(app, ctx);
@@ -34,4 +35,5 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   registerDockAppointmentRoutes(app, ctx);
   registerLaborRoutes(app, ctx);
   registerScanRoutes(app, ctx);
+  registerSerialRoutes(app, ctx);
 }

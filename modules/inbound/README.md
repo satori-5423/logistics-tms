@@ -337,6 +337,32 @@ order `item` -> `location` -> `asn` (at most 5 per kind, 15 total).
 - No match is a `200` with an empty array; the endpoint is read-only and writes
   no audit records. All lookups are tenant scoped.
 
+## Serial numbers
+
+Phase 1 records serials received against an existing stock row and exposes
+inbound read endpoints (outbound and return linkage arrive later). Schema:
+`inbound.serial_number` with unique `(tenant_id, serial_no)` and indexes on
+`(tenant_id, stock_id, status)` and `(tenant_id, item_id, serial_no)`.
+
+- `POST /api/v1/inbound/serials` (`warehouse:write`) - body
+  `{ stockId, serials }`. `stockId` must be a stock row in the caller tenant
+  (otherwise `404`). `serials` holds 1..200 entries, each trimmed and 1..120
+  chars. Duplicates inside the request or serials already present in the
+  tenant return `409` with `error.details.serials` listing the conflicts, and
+  the whole batch is rolled back. Registration runs in one transaction under a
+  per-tenant advisory lock; a stock row can be registered repeatedly. Returns
+  `201 { items }` in request order and audits `serial.receive` with
+  `{ stockId, count }`.
+- `GET /api/v1/inbound/serials?serialNo=&stockId=&itemId=&warehouseId=&status=`
+  (`warehouse:read`) - tenant-scoped filter (`serialNo` exact after trim,
+  `status` is `IN_STOCK` or `VOID`), ordered by `serial_no` then `id`, maximum
+  200 rows.
+- `GET /api/v1/inbound/serials/:serialNo` (`warehouse:read`) - trims the
+  parameter and looks up the serial in the caller tenant; `404` when absent.
+
+New serials always start as `IN_STOCK`; no status update endpoint exists in
+this phase.
+
 ## Batch traceability
 
 `inbound.batch_movement` records a signed movement for every operation that
@@ -490,6 +516,7 @@ because no other module consumes dock appointments yet.
 - `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
 - `src/labor.test.ts` - labor shift and hours payload validation (no database).
 - `src/scan.test.ts` - scan query validation (no database).
+- `src/serials.test.ts` - serial receive and list payload validation (no database).
 - `src/warehouse-capacity.test.ts` - warehouse capacity query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
 - `src/batch-traceability.test.ts` - batch path validation and tracking event ordering/cap (no database).
@@ -538,6 +565,9 @@ because no other module consumes dock appointments yet.
   permissions.
 - `src/scan.integration.test.ts` - item/location/ASN ordering, case/trim
   matching, warehouse filters, tenant isolation, empty results and permissions.
+- `src/serials.integration.test.ts` - serial receive/list/detail, conflict and
+  batch rollback, unknown stock, validation, status filters, tenant isolation,
+  audit and permissions.
 - `src/warehouse-capacity.integration.test.ts` - per-location usage, null/zero
   capacity, over-capacity, totals/unassigned, zone/warehouse filters, tenant
   isolation and permissions.
