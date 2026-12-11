@@ -15,6 +15,7 @@ entries record only entity ids and field names, never proposed values.
 | Method | Path | Guard |
 | --- | --- | --- |
 | GET | `/api/v1/mdm/customers` | `mdm:read` |
+| GET | `/api/v1/mdm/customers/:id` | `mdm:read` |
 | POST | `/api/v1/mdm/customers` | `mdm:write` |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` |

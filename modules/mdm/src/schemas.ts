@@ -25,6 +25,8 @@ export const CreateCustomerInput = z
   })
   .strict();
 
+export type CreateCustomerInput = z.infer<typeof CreateCustomerInput>;
+
 export const UpdateCustomerInput = z
   .object({
     code: z.string().max(32).optional(),
@@ -808,3 +810,11 @@ export const UpdateDriverScheduleInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateDriverScheduleInput = z.infer<typeof UpdateDriverScheduleInput>;
+
+/* ------------------------------------------------ customer as-of query (SCD2) */
+
+export const CustomerAsOfQuery = z.object({
+  asOf: CalendarDateSchema.optional(),
+});
+
+export type CustomerAsOfQuery = z.infer<typeof CustomerAsOfQuery>;

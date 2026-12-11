@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, formatReference, PageQuerySchema } from "@logistics/contracts";
@@ -9,10 +8,12 @@ import {
 import { detectCustomerDuplicates } from "../duplicates.ts";
 import { MdmRepository, mapCustomer } from "../repository.ts";
 import {
-  CreateCustomerContactInput, CreateCustomerInput, UpdateCustomerContactInput,
+  CreateCustomerContactInput, CreateCustomerInput, CustomerAsOfQuery, UpdateCustomerContactInput,
   UpdateCustomerCreditLimitInput, UpdateCustomerInput,
 } from "../schemas.ts";
-import { parseId, parseContactId, isUniqueViolation, recordAudit, ensureCustomerExists } from "./shared.ts";
+import {
+  parseId, parseContactId, isUniqueViolation, recordAudit, ensureCustomerExists, businessDateOf,
+} from "./shared.ts";
 
 export function registerCustomerRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const db = ctx.db;
@@ -59,31 +60,36 @@ export function registerCustomerRoutes(app: FastifyInstance, ctx: ModuleContext)
     },
   );
 
+  app.get(
+    "/api/v1/mdm/customers/:id",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = parseId(request.params);
+      const query = parseQuery(CustomerAsOfQuery, request.query);
+      const customer = query.asOf
+        ? await repository.getCustomerAsOf(tenantId, id, query.asOf)
+        : await repository.getCustomer(tenantId, id);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      return customer;
+    },
+  );
+
   app.post(
     "/api/v1/mdm/customers",
     { preHandler: [requirePermission("mdm:write")] },
     async (request, reply) => {
       const tenantId = tenantOf(request);
       const input = parseBody(CreateCustomerInput, request.body);
-      const id = randomUUID();
       const code =
         input.code ?? formatReference("CUS", new Date().getUTCFullYear(), await ctx.ports.reference.next(tenantId, "customer"));
-      const { rows } = await db.query(
-        `insert into mdm.customer (id, tenant_id, code, name, contact_name, contact_phone, email, city)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-        [
-          id,
-          tenantId,
-          code,
-          input.name,
-          input.contactName ?? null,
-          input.contactPhone ?? null,
-          input.email ?? null,
-          input.city ?? null,
-        ],
-      );
+      const effectiveDate = businessDateOf(ctx.clock);
+      const customer = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.createCustomer(tenantId, input, code, effectiveDate);
+      });
       reply.code(201);
-      return mapCustomer(rows[0]!);
+      return customer;
     },
   );
 
@@ -94,9 +100,13 @@ export function registerCustomerRoutes(app: FastifyInstance, ctx: ModuleContext)
       const tenantId = tenantOf(request);
       const id = parseId(request.params);
       const input = parseBody(UpdateCustomerInput, request.body);
+      const effectiveDate = businessDateOf(ctx.clock);
       let customer;
       try {
-        customer = await repository.updateCustomer(tenantId, id, input);
+        customer = await withTransaction(ctx.db, async (client) => {
+          const txRepository = new MdmRepository(client);
+          return txRepository.updateCustomer(tenantId, id, input, effectiveDate);
+        });
       } catch (error) {
         if (isUniqueViolation(error)) throw new AppError("CONFLICT", "customer code already exists");
         throw error;

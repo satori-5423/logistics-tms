@@ -9,6 +9,7 @@ import {
   mapCustomer,
   mapCustomerContact,
   mapCustomerCreditLimit,
+  mapCustomerVersion,
   mapDriver,
   mapDriverSchedule,
   mapHoliday,
@@ -419,6 +420,31 @@ describe("mdm row mapping", () => {
       createdBy: "u1",
       createdAt: "2026-05-01T03:04:05.000Z",
       updatedAt: "2026-05-01T03:04:05.000Z",
+    });
+  });
+
+  it("maps customer version rows to the Customer shape", () => {
+    expect(
+      mapCustomerVersion({
+        id: "ver1",
+        customer_id: "c1",
+        code: "CUS-1",
+        name: "Old Name",
+        contact_name: null,
+        contact_phone: "+86",
+        email: "old@example.com",
+        city: "Shanghai",
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "c1",
+      code: "CUS-1",
+      name: "Old Name",
+      contactName: null,
+      contactPhone: "+86",
+      email: "old@example.com",
+      city: "Shanghai",
+      createdAt: "2026-01-02T03:04:05.000Z",
     });
   });
 });

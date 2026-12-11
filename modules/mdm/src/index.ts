@@ -10,6 +10,7 @@ export {
   mapCustomer,
   mapCustomerContact,
   mapCustomerCreditLimit,
+  mapCustomerVersion,
   mapDriver,
   mapDriverSchedule,
   mapHoliday,

@@ -11,6 +11,7 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/mdm/customers` | `mdm:read` | Paged customer search |
+| GET | `/api/v1/mdm/customers/:id` | `mdm:read` | Read the current customer or version at `asOf` |
 | POST | `/api/v1/mdm/customers` | `mdm:write` | Create a customer |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` | Update customer fields |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` | Archive a customer |
@@ -94,6 +95,29 @@ schema `mdm`. Other modules store master-data ids only and read records through
   returns `CONFLICT` (409).
 - Successful updates write an audit entry through `ctx.ports.audit` with action
   `<entity>.update` and the changed field names.
+
+## Customer versioning (SCD2)
+
+`mdm.customer_version` stores immutable customer master snapshots with half-open
+validity windows `[effective_from, effective_to)`. Existing customers are backfilled
+with version 1 effective from `1970-01-01`; creating a customer writes version 1
+effective from the current business date (`ctx.clock.now()` as `YYYY-MM-DD`).
+
+Customer updates - direct `PATCH /api/v1/mdm/customers/:id` and approved customer
+change requests - run in one transaction and only touch versions when a master field
+(`code`, `name`, `contactName`, `contactPhone`, `email`, `city`) actually changes:
+
+- if the new business date is after the open version's `effective_from`, the open
+  version is closed with `effective_to = new date` and a new `version + 1` snapshot is
+  opened from that date;
+- if the new business date is on or before the open version's `effective_from`, the
+  open version's fields are overwritten (same-day updates keep one version).
+
+`GET /api/v1/mdm/customers/:id` returns the current customer. With
+`?asOf=YYYY-MM-DD` it validates a real calendar date and returns the version matching
+`effective_from <= asOf AND (effective_to IS NULL OR asOf < effective_to)`, mapped to
+the `Customer` shape; unknown customers or dates without a version return 404.
+Tenant scoping applies to both current and historical reads.
 
 ## Change request approval flow
 
@@ -404,11 +428,12 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0015_customer_credit_limit.sql` adds customer credit limit/currency columns and constraints.
 - `0016_change_request.sql` creates `mdm.change_request`, its non-empty JSON constraint, status index and status/entity checks.
 - `0017_driver_schedule.sql` creates `mdm.driver_schedule`, its driver FK, time/note checks and driver/start index.
+- `0018_customer_version.sql` creates `mdm.customer_version`, its validity/uniqueness constraints and backfills existing customers.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, change-request, driver-schedule, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover customer SCD2 version backfill/create/update/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

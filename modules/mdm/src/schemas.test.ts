@@ -18,6 +18,7 @@ import {
   CreateItemPackageInput,
   CreateServiceAreaInput,
   CreateVehicleTypeInput,
+  CustomerAsOfQuery,
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
@@ -675,5 +676,18 @@ describe("driver schedule schemas", () => {
     expect(UpdateDriverScheduleInput.safeParse({}).success).toBe(false);
     expect(UpdateDriverScheduleInput.safeParse({ driverId }).success).toBe(false);
     expect(DriverScheduleListQuery.safeParse({ from: "bad" }).success).toBe(false);
+  });
+});
+
+describe("customer as-of query", () => {
+  it("accepts optional real calendar dates", () => {
+    expect(CustomerAsOfQuery.parse({})).toEqual({});
+    expect(CustomerAsOfQuery.parse({ asOf: "2026-06-15" })).toEqual({ asOf: "2026-06-15" });
+  });
+
+  it("rejects malformed dates", () => {
+    expect(CustomerAsOfQuery.safeParse({ asOf: "2026-13-01" }).success).toBe(false);
+    expect(CustomerAsOfQuery.safeParse({ asOf: "2026-02-30" }).success).toBe(false);
+    expect(CustomerAsOfQuery.safeParse({ asOf: "2026-6-1" }).success).toBe(false);
   });
 });

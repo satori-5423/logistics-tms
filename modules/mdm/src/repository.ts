@@ -14,6 +14,7 @@ import type {
   Address,
   AddressFilters,
   CreateCustomerContactInput,
+  CreateCustomerInput,
   CreateDriverInput,
   CreateDriverScheduleInput,
   CreateHolidayInput,
@@ -81,6 +82,19 @@ function dateOnly(value: unknown): string | null {
 export function mapCustomer(row: Record<string, unknown>): Customer {
   return {
     id: String(row["id"]),
+    code: String(row["code"]),
+    name: String(row["name"]),
+    contactName: row["contact_name"] == null ? null : String(row["contact_name"]),
+    contactPhone: row["contact_phone"] == null ? null : String(row["contact_phone"]),
+    email: row["email"] == null ? null : String(row["email"]),
+    city: row["city"] == null ? null : String(row["city"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapCustomerVersion(row: Record<string, unknown>): Customer {
+  return {
+    id: String(row["customer_id"]),
     code: String(row["code"]),
     name: String(row["name"]),
     contactName: row["contact_name"] == null ? null : String(row["contact_name"]),
@@ -415,6 +429,19 @@ export class MdmRepository {
       [tenantId, id],
     );
     return rows[0] ? mapCustomer(rows[0]) : null;
+  }
+
+  async getCustomerAsOf(tenantId: string, id: string, asOf: string): Promise<Customer | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.customer_version
+        where tenant_id = $1 and customer_id = $2
+          and effective_from <= $3::date
+          and (effective_to is null or $3::date < effective_to)
+        order by effective_from desc, version desc
+        limit 1`,
+      [tenantId, id, asOf],
+    );
+    return rows[0] ? mapCustomerVersion(rows[0]) : null;
   }
 
   async listCustomersForDuplicateScan(tenantId: string): Promise<DuplicateCustomer[]> {
@@ -1463,13 +1490,55 @@ export class MdmRepository {
     return new Map(rows.map((row) => [String(row["id"]), String(row["name"])]));
   }
 
+  async createCustomer(
+    tenantId: string,
+    input: CreateCustomerInput,
+    code: string,
+    effectiveDate: string,
+  ): Promise<Customer> {
+    const id = randomUUID();
+    const { rows } = await this.db.query(
+      `insert into mdm.customer
+         (id, tenant_id, code, name, contact_name, contact_phone, email, city)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       returning *`,
+      [
+        id,
+        tenantId,
+        code,
+        input.name,
+        input.contactName ?? null,
+        input.contactPhone ?? null,
+        input.email ?? null,
+        input.city ?? null,
+      ],
+    );
+    const customer = mapCustomer(rows[0]!);
+    await this.insertCustomerVersion(tenantId, id, 1, customer, effectiveDate);
+    return customer;
+  }
+
   async updateCustomer(
     tenantId: string,
     id: string,
     input: UpdateCustomerInput,
+    effectiveDate: string = new Date().toISOString().slice(0, 10),
   ): Promise<Customer | null> {
+    const existingRow = await this.lockCustomerRow(tenantId, id);
+    if (!existingRow) return null;
+    const existing = mapCustomer(existingRow);
     const row = await this.update("customer", tenantId, id, input, CUSTOMER_COLUMNS);
-    return row ? mapCustomer(row) : null;
+    if (!row) return null;
+    const updated = mapCustomer(row);
+    const changed =
+      existing.code !== updated.code ||
+      existing.name !== updated.name ||
+      existing.contactName !== updated.contactName ||
+      existing.contactPhone !== updated.contactPhone ||
+      existing.email !== updated.email ||
+      existing.city !== updated.city;
+    if (changed) await this.syncCustomerVersion(tenantId, updated, effectiveDate);
+    return updated;
   }
 
   async updateWarehouse(
@@ -1677,6 +1746,111 @@ export class MdmRepository {
       [tenantId, id],
     );
     return rows[0] ? mapDriverSchedule(rows[0]) : null;
+  }
+
+  private async lockCustomerRow(
+    tenantId: string,
+    id: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.customer where tenant_id = $1 and id = $2 for update`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async lockOpenCustomerVersion(
+    tenantId: string,
+    customerId: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.customer_version
+        where tenant_id = $1 and customer_id = $2 and effective_to is null
+        order by effective_from desc, version desc
+        limit 1
+        for update`,
+      [tenantId, customerId],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async insertCustomerVersion(
+    tenantId: string,
+    customerId: string,
+    version: number,
+    customer: Customer,
+    effectiveFrom: string,
+  ): Promise<void> {
+    await this.db.query(
+      `insert into mdm.customer_version
+         (id, tenant_id, customer_id, version, code, name, contact_name,
+          contact_phone, email, city, effective_from, effective_to)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, null)`,
+      [
+        randomUUID(),
+        tenantId,
+        customerId,
+        version,
+        customer.code,
+        customer.name,
+        customer.contactName,
+        customer.contactPhone,
+        customer.email,
+        customer.city,
+        effectiveFrom,
+      ],
+    );
+  }
+
+  private async syncCustomerVersion(
+    tenantId: string,
+    customer: Customer,
+    effectiveDate: string,
+  ): Promise<void> {
+    const current = await this.lockOpenCustomerVersion(tenantId, customer.id);
+    if (!current) {
+      const { rows } = await this.db.query(
+        `select coalesce(max(version), 0)::int as max_version
+           from mdm.customer_version
+          where tenant_id = $1 and customer_id = $2`,
+        [tenantId, customer.id],
+      );
+      const nextVersion = Number(rows[0]?.["max_version"] ?? 0) + 1;
+      await this.insertCustomerVersion(tenantId, customer.id, nextVersion, customer, effectiveDate);
+      return;
+    }
+    const currentFrom = dateOnly(current["effective_from"]) ?? "";
+    if (effectiveDate <= currentFrom) {
+      await this.db.query(
+        `update mdm.customer_version
+            set code = $3, name = $4, contact_name = $5, contact_phone = $6,
+                email = $7, city = $8
+          where tenant_id = $1 and id = $2`,
+        [
+          tenantId,
+          String(current["id"]),
+          customer.code,
+          customer.name,
+          customer.contactName,
+          customer.contactPhone,
+          customer.email,
+          customer.city,
+        ],
+      );
+      return;
+    }
+    await this.db.query(
+      `update mdm.customer_version set effective_to = $3::date
+        where tenant_id = $1 and id = $2`,
+      [tenantId, String(current["id"]), effectiveDate],
+    );
+    await this.insertCustomerVersion(
+      tenantId,
+      customer.id,
+      Number(current["version"]) + 1,
+      customer,
+      effectiveDate,
+    );
   }
 
   private async update(

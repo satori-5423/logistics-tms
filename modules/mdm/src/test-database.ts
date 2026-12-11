@@ -37,9 +37,10 @@ export async function prepareMdmDatabase(pool: Pool): Promise<boolean> {
 }
 
 const MDM_TABLES = [
-  "change_request", "driver_schedule", "address", "driver", "holiday", "item_attachment",
-  "item_package", "customer_contact", "vehicle_type", "carrier_qualification",
-  "carrier_contract", "carrier_rate", "service_area", "customer", "warehouse", "carrier", "item",
+  "change_request", "driver_schedule", "customer_version", "address", "driver", "holiday",
+  "item_attachment", "item_package", "customer_contact", "vehicle_type",
+  "carrier_qualification", "carrier_contract", "carrier_rate", "service_area",
+  "customer", "warehouse", "carrier", "item",
 ];
 
 export async function deleteMdmTenantData(pool: Pool, tenantIds: string[]): Promise<void> {
@@ -60,7 +61,10 @@ export interface MdmTestApp {
   files: Map<string, string>;
 }
 
-export async function createMdmTestApp(pool: Pool, options: { tenantId: string; actorId?: string }): Promise<MdmTestApp> {
+export async function createMdmTestApp(
+  pool: Pool,
+  options: { tenantId: string; actorId?: string; clockNow?: () => Date },
+): Promise<MdmTestApp> {
   const auditRecords: AuditRecord[] = [];
   const files = new Map<string, string>();
   const principal: Principal = {
@@ -99,7 +103,7 @@ export async function createMdmTestApp(pool: Pool, options: { tenantId: string; 
   const ctx = {
     db: pool,
     events: { publish: async () => undefined },
-    clock: { now: () => new Date() },
+    clock: { now: options.clockNow ?? (() => new Date()) },
     config: {
       nodeEnv: "test", apiPort: 0, databaseUrl, jwtSecret: "test",
       defaultTenantId: options.tenantId, defaultTenantSlug: "test",
@@ -131,6 +135,7 @@ export async function createMdmTestEnv() {
   const otherTenantId = randomUUID();
   const actorId = randomUUID();
   let currentApp: FastifyInstance | undefined;
+  let now: () => Date = () => new Date();
 
   const seedCustomer = async (o: {
     tenant?: string; code?: string; name?: string; email?: string | null;
@@ -186,17 +191,22 @@ export async function createMdmTestEnv() {
   return {
     pool, databaseReady, tenantId, otherTenantId, actorId,
     async start() {
-      const result = await createMdmTestApp(pool, { tenantId, actorId });
+      const result = await createMdmTestApp(pool, { tenantId, actorId, clockNow: () => now() });
       currentApp = result.app;
       return result;
     },
     async cleanup() {
       if (currentApp) { await currentApp.close(); currentApp = undefined; }
       await deleteMdmTenantData(pool, [tenantId, otherTenantId]);
+      now = () => new Date();
     },
     async dispose() {
       if (currentApp) { await currentApp.close(); currentApp = undefined; }
       await pool.end();
+    },
+    setNow(value: string | Date) {
+      const date = typeof value === "string" ? new Date(value) : value;
+      now = () => date;
     },
     seedCustomer, seedWarehouse, seedCarrier, seedItem, seedAddress,
   };

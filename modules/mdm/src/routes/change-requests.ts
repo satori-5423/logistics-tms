@@ -8,7 +8,7 @@ import { MdmRepository } from "../repository.ts";
 import {
   ChangeRequestListQuery, CreateChangeRequestInput, RejectChangeRequestInput,
 } from "../schemas.ts";
-import { parseId, isUniqueViolation, recordAudit } from "./shared.ts";
+import { parseId, isUniqueViolation, recordAudit, businessDateOf } from "./shared.ts";
 
 async function ensureEntityExists(
   repository: MdmRepository,
@@ -74,6 +74,7 @@ export function registerChangeRequestRoutes(app: FastifyInstance, ctx: ModuleCon
       const principal = principalOf(request);
       const tenantId = principal.tenantId;
       const id = parseId(request.params);
+      const effectiveDate = businessDateOf(ctx.clock);
       const result = await withTransaction(ctx.db, async (client) => {
         const txRepository = new MdmRepository(client);
         const changeRequest = await txRepository.getChangeRequestForUpdate(tenantId, id);
@@ -94,7 +95,7 @@ export function registerChangeRequestRoutes(app: FastifyInstance, ctx: ModuleCon
         let updated;
         try {
           if (data.entityType === "customer") {
-            updated = await txRepository.updateCustomer(tenantId, data.entityId, data.changes);
+            updated = await txRepository.updateCustomer(tenantId, data.entityId, data.changes, effectiveDate);
           } else if (data.entityType === "item") {
             updated = await txRepository.updateItem(tenantId, data.entityId, data.changes);
           } else {

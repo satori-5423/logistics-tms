@@ -1,6 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { ModuleContext } from "@logistics/contracts";
+import type { Clock, ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { principalOf } from "@logistics/module-platform";
 import { MdmRepository } from "../repository.ts";
@@ -152,4 +152,8 @@ export function packageConflict(error: unknown): AppError | undefined {
     return new AppError("CONFLICT", "another package is already the default");
   }
   return new AppError("CONFLICT", "package unit already exists for this item");
+}
+
+export function businessDateOf(clock: Clock): string {
+  return clock.now().toISOString().slice(0, 10);
 }
