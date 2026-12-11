@@ -11,6 +11,18 @@
 - Integrations (M5) and scale/compliance work (M6) may ship after `v1.0.0`
   unless an issue explicitly blocks the release.
 
+## Cadence
+
+- Cut a minor version (`v0.(x+1).0`) every one to two weeks, or as soon as a
+  coherent batch of user-visible work is green. Do not batch everything for
+  `v1.0.0`.
+- Cut a patch version (`v0.x.y`) for experience-audit fixes, regressions and
+  small follow-ups between minors.
+- `v1.0.0` is a quality gate, not a deadline: it is cut when the criteria above
+  are met, not by holding back intermediate releases.
+- Development continues on `main` while the experience audit of the latest tag
+  is running. A running audit never blocks new work.
+
 ## Tagging
 
 1. `main` is clean and its CI run is green.
@@ -26,7 +38,8 @@
 
 ## Experience pass after every tag
 
-Every tag is followed by a code-blind experience audit:
+Every tag is followed by a code-blind experience audit, run concurrently with
+normal development:
 
 - account: `logistics-agent-ux`;
 - scope: the running admin console and customer portal at the tagged commit;
@@ -36,8 +49,10 @@ Every tag is followed by a code-blind experience audit:
 - viewports: wide and narrow;
 - output: one issue per user-visible problem, English title, Chinese body,
   with persona, page, language, steps, expected and actual;
-- the architect triages those issues before the next tag.
+- the architect triages findings as they arrive, without waiting for the audit
+  to finish;
+- fixes land on `main` and ship in the next patch or minor release.
 
-The audit is a release gate, not a nice-to-have: a tag with unfixed findings is
-still valid, but the findings must be triaged and either scheduled or closed
-before the next version is cut.
+The audit is a release gate for the *next* tag, not a brake on current work:
+development keeps merging while it runs. Before the next version is cut, every
+finding must be triaged and either fixed or explicitly scheduled.
