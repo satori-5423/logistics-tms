@@ -5,6 +5,7 @@ import { registerFileRoutes } from "./file-routes.ts";
 import { createPlatformEventHandlers } from "./events.ts";
 import { registerApiRateLimitHook } from "./api-rate-limit.ts";
 import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
+import { registerMetrics } from "./metrics.ts";
 import { registerNotificationRoutes } from "./notification-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
 import { AuditService, SequenceService } from "./ports.ts";
@@ -28,6 +29,7 @@ export const platformModule: AppModule = {
   },
 
   async registerRoutes(app, ctx) {
+    registerMetrics(app, ctx.db);
     registerApiRateLimitHook(app);
     registerPlatformRoutes(app, ctx);
     registerSessionRoutes(app, ctx);

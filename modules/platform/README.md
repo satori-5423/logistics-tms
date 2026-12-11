@@ -108,6 +108,13 @@ the same waybill notification. Titles and bodies currently use English text for 
 `{ in_app, email }` and upserts that user's preference. The `shipment.delivered` handler skips users whose `in_app`
 preference is false. Preferences are per user, not per tenant.
 
+### Metrics
+
+`GET /metrics` returns Prometheus text (`text/plain; version=0.0.4`) and is not authenticated or covered by the
+`/api/v1/` rate limiter. It exports `http_requests_total{method,route,status}` using Fastify route patterns to avoid
+high-cardinality ids, `http_request_duration_seconds` histogram buckets, `outbox_pending` gauge, and
+`process_uptime_seconds`. Restrict access at the network/proxy layer in production.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
