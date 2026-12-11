@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".worktrees", "coverage"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".worktrees", "coverage", ".direnv"]);
 const SKIP_FILES = new Set([
   "README.md",
   "README.zh-CN.md",
