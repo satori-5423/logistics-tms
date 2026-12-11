@@ -12,6 +12,7 @@ import {
   UpdateStopStatusInputSchema,
   WaybillStopService,
 } from "./waybill-stops.ts";
+import { OptimizeRouteInputSchema, optimizeRoute } from "./route-optimizer.ts";
 
 interface CarrierPolicyResponse {
   strategy: CarrierPolicy["strategy"] | null;
@@ -179,6 +180,15 @@ export function registerTransportRoutes(app: FastifyInstance, ctx: ModuleContext
       if (!removed) throw new AppError("NOT_FOUND", "stop not found");
       reply.code(204);
       return null;
+    },
+  );
+
+  app.post(
+    "/api/v1/transport/routes/optimize",
+    { preHandler: [requirePermission("transport:read")] },
+    async (request) => {
+      const input = parseBody(OptimizeRouteInputSchema, request.body);
+      return optimizeRoute(input);
     },
   );
 }
