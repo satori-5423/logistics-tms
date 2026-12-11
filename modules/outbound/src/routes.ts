@@ -10,6 +10,7 @@ import {
   WarehouseIdSchema,
 } from "@logistics/contracts";
 import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import { CrossDockPlanInputSchema, planCrossDock } from "./cross-dock-plan.ts";
 import { buildHandover, handoverCsv, type HandoverManifest } from "./handover.ts";
 import { PackingPlanInputSchema, planPacking } from "./packing-plan.ts";
 import { PICK_WAVE_STATUSES, PickWaveService } from "./pick-wave-service.ts";
@@ -143,6 +144,15 @@ export function registerOutboundRoutes(app: FastifyInstance, ctx: ModuleContext)
     async (request) => {
       const input = parseBody(PackingPlanInputSchema, request.body);
       return planPacking(input);
+    },
+  );
+
+  app.post(
+    "/api/v1/outbound/cross-dock-plan",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const input = parseBody(CrossDockPlanInputSchema, request.body);
+      return planCrossDock(input);
     },
   );
 

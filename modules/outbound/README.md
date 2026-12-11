@@ -76,6 +76,7 @@ CREATED --(all lines picked)--> PICKED --(all lines packed + dispatch)--> DISPAT
 | `POST /api/v1/pick-waves/:id/complete` | `warehouse:write` | `PICKING -> COMPLETED`. |
 | `PATCH /api/v1/pick-waves/:id/cancel` | `warehouse:write` | `OPEN` or `PICKING -> CANCELLED`. |
 | `POST /api/v1/outbound/packing-plan` | `warehouse:read` | Deterministic same-SKU carton recommendation (pure calculation). |
+| `POST /api/v1/outbound/cross-dock-plan` | `warehouse:read` | Deterministic cross-dock matching of inbound arrivals to outbound demand. |
 
 Request bodies are validated with the contract schemas
 `SetShipmentLinesInputSchema` and `ConfirmShipmentLinesInputSchema`. Domain
@@ -251,6 +252,57 @@ and `cartonCount` is its length, i.e. `ceil(quantity / unitsPerCarton)`.
 `assignments` and `unpackable` are both sorted by `sku`. Mixed-SKU packing and
 3D bin-packing optimisation are out of scope.
 
+## Cross-dock planning
+
+`POST /api/v1/outbound/cross-dock-plan` matches inbound arrival lines against
+outbound demand without storing anything or writing audit records. Request and
+response schemas live in `src/cross-dock-plan.ts`; both objects are strict and
+unknown fields are rejected.
+
+Request:
+
+```json
+{
+  "inbound": [
+    { "itemId": "<uuid>", "quantity": 5, "batch": "B1" }
+  ],
+  "outbound": [
+    { "orderId": "<uuid>", "itemId": "<uuid>", "quantity": 7 }
+  ]
+}
+```
+
+- `inbound` and `outbound` each have 1..500 lines. `itemId`/`orderId` are
+  UUIDs, `quantity` is an integer from 1 to 1000000, and optional `batch` is
+  trimmed with a maximum of 64 characters.
+- Outbound lines are processed greedily in input order. Each line consumes
+  inbound lines of the same `itemId` in inbound input order. A non-empty
+  outbound `batch` only matches inbound lines with the same batch; an empty or
+  missing batch may span batches. One outbound line can be split across several
+  inbound lines.
+- Missing batches are represented as an empty string in all output arrays.
+- `matches` follows outbound input order; splits within one outbound line stay
+  in inbound input order and carry the matched inbound batch.
+- `shortfalls` only lists lines with an unmet quantity greater than zero.
+- `remainingInbound` aggregates leftover quantities by `itemId` and `batch`,
+  drops zero quantities and is sorted by `itemId` then `batch` ascending.
+- `summary` sums matched, shortfall and remaining quantities.
+
+```json
+{
+  "matches": [
+    { "orderId": "<uuid>", "itemId": "<uuid>", "batch": "B1", "quantity": 5 }
+  ],
+  "shortfalls": [
+    { "orderId": "<uuid>", "itemId": "<uuid>", "batch": "", "quantity": 2 }
+  ],
+  "remainingInbound": [],
+  "summary": { "matchedQuantity": 5, "shortfallQuantity": 2, "remainingQuantity": 0 }
+}
+```
+
+Receiving stock and persisting cross-dock plans are later phases.
+
 ## Events
 
 Consumes `shipment.delivered` and marks the matching shipment delivered. The
@@ -269,6 +321,11 @@ handler is idempotent.
   rounding, unpackable reasons and SKU ordering (no database).
 - `src/packing-plan.routes.test.ts` - `POST /api/v1/outbound/packing-plan`
   response, determinism, `400` validation, `401` and `403` (no database).
+- `src/cross-dock-plan.test.ts` - cross-dock schema validation, exact and
+  cross-batch matches, batch filtering, multi-line splits, shortfalls, remaining
+  aggregation/ordering and determinism (no database).
+- `src/cross-dock-plan.routes.test.ts` - `POST /api/v1/outbound/cross-dock-plan`
+  response, determinism, strict `400` validation, `401` and `403` (no database).
 - `src/routes.integration.test.ts` - full HTTP lifecycle against Postgres:
   lines, partial/full pick, partial/full pack, dispatch guard, post-dispatch
   line lock, handover JSON/CSV and `404` responses.
@@ -284,5 +341,6 @@ handler is idempotent.
 
 Wave planning, packing lists, returns and carrier selection belong to later
 work. The packing plan endpoint only recommends same-SKU carton counts; it does
-not mix SKUs, persist plans or produce labels. Cross-module needs are reported as issues instead of touching another
+not mix SKUs, persist plans or produce labels. Cross-dock planning only
+computes matches and does not receive stock or persist plans yet. Cross-module needs are reported as issues instead of touching another
 module's tables.
