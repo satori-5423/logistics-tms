@@ -6,8 +6,10 @@ import type {
   RateCard,
   RateRule,
 } from "@logistics/contracts";
+import { AppError } from "@logistics/contracts";
 import type { z } from "zod";
 import type { UpdateRateCardInputSchema, UpdateRateRuleInputSchema } from "@logistics/contracts";
+import { withTransaction } from "@logistics/module-platform";
 import { isRateBasis, type RateCardWithRules } from "./pricing.ts";
 
 type UpdateRateCardInput = z.infer<typeof UpdateRateCardInputSchema>;
@@ -20,6 +22,8 @@ interface CardRow {
   active: boolean;
   effective_from: string | null;
   effective_to: string | null;
+  version: number;
+  status: string;
   created_at: Date | string;
 }
 
@@ -134,7 +138,7 @@ function groupCards(rows: CardRuleRow[]): RateCardWithRules[] {
 }
 
 const CARD_COLUMNS = `
-  id, name, customer_id, active,
+  id, name, customer_id, active, version, status,
   effective_from::text as effective_from, effective_to::text as effective_to, created_at
 `;
 
@@ -237,6 +241,128 @@ export class RateRepository {
       params,
     );
     return rows[0] ? mapCard(rows[0]) : null;
+  }
+
+  /** Copy a card and its rules into the next DRAFT version. */
+  async createVersion(tenantId: string, sourceId: string): Promise<RateCard | null> {
+    return withTransaction(this.db, async (db) => {
+      const source = await db.query<CardRow>(
+        `select ${CARD_COLUMNS} from billing.rate_card
+          where tenant_id = $1 and id = $2
+          for update`,
+        [tenantId, sourceId],
+      );
+      const card = source.rows[0];
+      if (!card) return null;
+
+      const newId = randomUUID();
+      const inserted = await db.query<CardRow>(
+        `insert into billing.rate_card
+           (id, tenant_id, name, customer_id, active, effective_from, effective_to, version, status)
+         values ($1, $2, $3, $4, false, $5, $6, $7, 'DRAFT')
+         returning ${CARD_COLUMNS}`,
+        [
+          newId,
+          tenantId,
+          card.name,
+          card.customer_id,
+          card.effective_from,
+          card.effective_to,
+          card.version + 1,
+        ],
+      );
+      await db.query(
+        `insert into billing.rate_rule
+           (id, tenant_id, rate_card_id, name, priority, origin_city, destination_city,
+            basis, unit_price, currency, minimum_charge, active)
+         select gen_random_uuid(), tenant_id, $3, name, priority, origin_city, destination_city,
+                basis, unit_price, currency, minimum_charge, active
+           from billing.rate_rule
+          where tenant_id = $1 and rate_card_id = $2`,
+        [tenantId, sourceId, newId],
+      );
+      return mapCard(inserted.rows[0]!);
+    });
+  }
+
+  submitCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.transitionCard(tenantId, id, "DRAFT", "PENDING_APPROVAL");
+  }
+
+  approveCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return this.transitionCard(tenantId, id, "PENDING_APPROVAL", "APPROVED");
+  }
+
+  /**
+   * Activate an approved card and archive the previously active card(s) in the
+   * same customer scope (including the tenant-default scope).
+   */
+  async activateCard(tenantId: string, id: string): Promise<RateCard | null> {
+    return withTransaction(this.db, async (db) => {
+      const target = await db.query<CardRow>(
+        `select ${CARD_COLUMNS} from billing.rate_card
+          where tenant_id = $1 and id = $2
+          for update`,
+        [tenantId, id],
+      );
+      const card = target.rows[0];
+      if (!card) return null;
+      if (card.status !== "APPROVED") {
+        throw new AppError("CONFLICT", "rate card must be approved before activation");
+      }
+
+      await db.query(
+        `select id from billing.rate_card
+          where tenant_id = $1
+            and customer_id is not distinct from $2
+            and status = 'ACTIVE'
+          order by id
+          for update`,
+        [tenantId, card.customer_id],
+      );
+      await db.query(
+        `update billing.rate_card
+            set status = 'ARCHIVED', active = false
+          where tenant_id = $1
+            and customer_id is not distinct from $2
+            and status = 'ACTIVE'
+            and id <> $3`,
+        [tenantId, card.customer_id, id],
+      );
+      const updated = await db.query<CardRow>(
+        `update billing.rate_card
+            set status = 'ACTIVE', active = true
+          where tenant_id = $1 and id = $2
+          returning ${CARD_COLUMNS}`,
+        [tenantId, id],
+      );
+      return mapCard(updated.rows[0]!);
+    });
+  }
+
+  private async transitionCard(
+    tenantId: string,
+    id: string,
+    from: string,
+    to: string,
+  ): Promise<RateCard | null> {
+    return withTransaction(this.db, async (db) => {
+      const updated = await db.query<CardRow>(
+        `update billing.rate_card
+            set status = $3, active = false
+          where tenant_id = $1 and id = $2 and status = $4
+          returning ${CARD_COLUMNS}`,
+        [tenantId, id, to, from],
+      );
+      if (updated.rows[0]) return mapCard(updated.rows[0]);
+
+      const existing = await db.query<{ status: string }>(
+        `select status from billing.rate_card where tenant_id = $1 and id = $2`,
+        [tenantId, id],
+      );
+      if (!existing.rows[0]) return null;
+      throw new AppError("CONFLICT", `rate card must be ${from} for this transition`);
+    });
   }
 
   async createRule(tenantId: string, input: CreateRateRuleInput): Promise<RateRule> {

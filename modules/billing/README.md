@@ -8,7 +8,7 @@ Freight charges for delivered shipments. Owns schema `billing`, consumes
 | Table | Purpose |
 | --- | --- |
 | `billing.charge` | One freight charge per delivered order, with the pricing snapshot |
-| `billing.rate_card` | Named price list, either customer-specific or tenant-default |
+| `billing.rate_card` | Named price list, either customer-specific or tenant-default, with version/status |
 | `billing.rate_rule` | A price line inside a rate card |
 | `billing.statement` | One period statement per customer and currency |
 | `billing.statement_line` | Charge snapshots included in a statement |
@@ -128,6 +128,29 @@ revenue minus cost. The response also returns per-currency totals. Date filters
 apply to the charge date and cost incurred date; `carrierId` matches either
 side. No documents are modified.
 
+## Rate card versions
+
+A new card is created as version 1 and `ACTIVE`. Existing cards were backfilled as
+`ACTIVE` version 1. Version copies keep the same customer/date fields and rules,
+start as `DRAFT`, and do not affect the original card, its rules or historical
+charges.
+
+Status flow:
+
+```
+DRAFT -> PENDING_APPROVAL -> APPROVED -> ACTIVE
+ARCHIVED (previous active card in the same customer scope)
+```
+
+- `POST /api/v1/rate-cards/:id/versions` copies a card/rules into the next DRAFT.
+- `POST /api/v1/rate-cards/:id/submit` requires DRAFT.
+- `POST /api/v1/rate-cards/:id/approve` requires PENDING_APPROVAL.
+- `POST /api/v1/rate-cards/:id/activate` requires APPROVED and archives the
+  previously active card(s) with the same `customer_id` (including null).
+- Invalid transitions return `CONFLICT`; activation/approval writes audit.
+
+Only `ACTIVE` cards are used by quoting and delivery pricing.
+
 ## Surcharges
 
 Surcharge rules add independent charge lines on top of the base freight. A rule
@@ -215,6 +238,10 @@ revenue is zero).
 | POST | `/api/v1/rate-cards` | `billing:write` | Create a rate card |
 | PATCH | `/api/v1/rate-cards/:id` | `billing:write` | Update or deactivate a card |
 | GET | `/api/v1/rate-cards/:id/rules` | `billing:read` | List a card's rules |
+| POST | `/api/v1/rate-cards/:id/versions` | `billing:write` | Copy a card into the next DRAFT version |
+| POST | `/api/v1/rate-cards/:id/submit` | `billing:write` | Submit a DRAFT for approval |
+| POST | `/api/v1/rate-cards/:id/approve` | `billing:write` | Approve a pending card |
+| POST | `/api/v1/rate-cards/:id/activate` | `billing:write` | Activate an approved card |
 | POST | `/api/v1/rate-rules` | `billing:write` | Create a rule |
 | PATCH | `/api/v1/rate-rules/:id` | `billing:write` | Update or deactivate a rule |
 | GET | `/api/v1/statements` | `billing:read`, or a bound customer | List statements |
@@ -246,6 +273,8 @@ statement generation/locking and invoicing are staff-only.
   updates, quoting and the charge snapshot/idempotency.
 - `src/rate-routes.integration.test.ts`: HTTP coverage for create/list/update,
   quoting, 422 for no match and 403 for missing permissions.
+- `src/rate-card-versions.integration.test.ts`: version copy, status flow,
+  invalid transitions, scope activation, immutable history and permissions.
 - `src/charge-preview.integration.test.ts`: dry-run preview by order and draft
   input, fallback, 404, permissions and no-write assertions.
 - `src/aging.integration.test.ts`: aging boundaries, multi-currency, locked
