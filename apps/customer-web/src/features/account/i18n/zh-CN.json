@@ -22,6 +22,27 @@
     "noNotifiableEvents": "暂无可配置的通知类型。",
     "notificationTypes": {
       "shipment.delivered": "运单已签收"
-    }
+    },
+    "addressBookTitle": "地址簿",
+    "addressBookHint": "公司的收发货地址。",
+    "addAddress": "新增地址",
+    "editAddress": "编辑",
+    "deleteAddress": "删除",
+    "addressEmpty": "暂未保存地址。",
+    "addressSaved": "地址已保存。",
+    "addressDeleted": "地址已删除。",
+    "addressRequired": "标签、地址行 1、城市和国家为必填项。",
+    "addressLatitudeInvalid": "纬度必须是 -90 到 90 之间的数字。",
+    "addressLongitudeInvalid": "经度必须是 -180 到 180 之间的数字。",
+    "addressLabel": "标签",
+    "addressLine1": "地址行 1",
+    "addressLine2": "地址行 2",
+    "addressCity": "城市",
+    "addressPostal": "邮编",
+    "addressCountry": "国家",
+    "addressLatitude": "纬度",
+    "addressLongitude": "经度",
+    "confirmDeleteTitle": "删除地址？",
+    "confirmDeleteBody": "确定删除「{{label}}」？此操作不可撤销。"
   }
 }
