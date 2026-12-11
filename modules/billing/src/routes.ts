@@ -37,6 +37,7 @@ import { RateRepository } from "./rate-repository.ts";
 import { RateService } from "./rate-service.ts";
 import { invoiceCsv, csvLanguage, statementCsv } from "./statement-csv.ts";
 import { StatementService } from "./statement-service.ts";
+import { SurchargeService } from "./surcharge-service.ts";
 
 const IdParams = z.object({ id: IdSchema });
 
@@ -68,6 +69,18 @@ const AgingQuery = z.object({
 const CreditNoteInput = z.object({
   amount: MoneySchema,
   reason: z.string().trim().min(1).max(2000),
+});
+
+const SurchargeRuleInput = z.object({
+  customerId: CustomerIdSchema.nullable().optional(),
+  originCity: z.string().max(120).nullable().optional(),
+  destinationCity: z.string().max(120).nullable().optional(),
+  amount: MoneySchema.refine((value) => value.amount > 0, {
+    message: "amount must be positive",
+  }),
+  validFrom: DateOnlySchema.nullable().optional(),
+  validTo: DateOnlySchema.nullable().optional(),
+  note: z.string().trim().min(1).max(500),
 });
 
 function parseId(params: unknown): string {
@@ -168,6 +181,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
   const margin = new MarginService(ctx.db);
   const aging = new AgingService(ctx.db);
   const creditNotes = new CreditNoteService(ctx.db, ctx.ports.reference, ctx.clock);
+  const surcharges = new SurchargeService(ctx.db);
 
   app.get("/api/v1/charges", { preHandler: [requireAuth()] }, async (request) => {
     const principal = principalOf(request);
@@ -311,6 +325,44 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: ModuleContext):
       const query = parseQuery(AgingQuery, request.query);
       const asOf = query.asOf ?? ctx.clock.now().toISOString().slice(0, 10);
       return aging.report(tenantOf(request), asOf);
+    },
+  );
+
+  app.get(
+    "/api/v1/billing/surcharge-rules",
+    { preHandler: [requirePermission("billing:read")] },
+    async (request) => {
+      const items = await surcharges.list(tenantOf(request));
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/billing/surcharge-rules",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request, reply) => {
+      const input = parseBody(SurchargeRuleInput, request.body);
+      const rule = await surcharges.create(tenantOf(request), input);
+      await recordAudit(ctx, request, "surcharge_rule.create", "surcharge_rule", rule.id, {
+        customerId: rule.customerId,
+        amount: rule.amount,
+      });
+      reply.code(201);
+      return rule;
+    },
+  );
+
+  app.patch(
+    "/api/v1/billing/surcharge-rules/:id/archive",
+    { preHandler: [requirePermission("billing:write")] },
+    async (request) => {
+      const id = parseId(request.params);
+      const rule = await surcharges.archive(tenantOf(request), id);
+      if (!rule) throw new AppError("NOT_FOUND", "surcharge rule not found");
+      await recordAudit(ctx, request, "surcharge_rule.archive", "surcharge_rule", id, {
+        active: false,
+      });
+      return rule;
     },
   );
 

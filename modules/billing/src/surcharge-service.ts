@@ -1,0 +1,144 @@
+import { randomUUID } from "node:crypto";
+import type { Db, Money } from "@logistics/contracts";
+import { AppError } from "@logistics/contracts";
+
+export interface SurchargeRule {
+  id: string;
+  customerId: string | null;
+  originCity: string | null;
+  destinationCity: string | null;
+  amount: Money;
+  validFrom: string | null;
+  validTo: string | null;
+  note: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CreateSurchargeRuleInput {
+  customerId?: string | null;
+  originCity?: string | null;
+  destinationCity?: string | null;
+  amount: Money;
+  validFrom?: string | null;
+  validTo?: string | null;
+  note: string;
+}
+
+interface SurchargeRuleRow {
+  id: string;
+  customer_id: string | null;
+  origin_city: string | null;
+  destination_city: string | null;
+  amount: number;
+  currency: string;
+  valid_from: string | null;
+  valid_to: string | null;
+  note: string;
+  active: boolean;
+  created_at: Date | string;
+}
+
+const RULE_COLUMNS = `
+  id, customer_id, origin_city, destination_city, amount, currency,
+  valid_from::text as valid_from, valid_to::text as valid_to, note, active, created_at
+`;
+
+function iso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapRule(row: SurchargeRuleRow): SurchargeRule {
+  return {
+    id: row.id,
+    customerId: row.customer_id,
+    originCity: row.origin_city,
+    destinationCity: row.destination_city,
+    amount: { amount: row.amount, currency: row.currency },
+    validFrom: row.valid_from,
+    validTo: row.valid_to,
+    note: row.note,
+    active: row.active,
+    createdAt: iso(row.created_at),
+  };
+}
+
+export class SurchargeService {
+  constructor(private readonly db: Db) {}
+
+  async create(tenantId: string, input: CreateSurchargeRuleInput): Promise<SurchargeRule> {
+    if (input.validFrom && input.validTo && input.validFrom > input.validTo) {
+      throw new AppError("VALIDATION_FAILED", "validFrom must not be after validTo");
+    }
+    const originCity = input.originCity?.trim() || null;
+    const destinationCity = input.destinationCity?.trim() || null;
+    const { rows } = await this.db.query<SurchargeRuleRow>(
+      `insert into billing.surcharge_rule
+         (id, tenant_id, customer_id, origin_city, destination_city, amount, currency,
+          valid_from, valid_to, note)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       returning ${RULE_COLUMNS}`,
+      [
+        randomUUID(),
+        tenantId,
+        input.customerId ?? null,
+        originCity,
+        destinationCity,
+        input.amount.amount,
+        input.amount.currency,
+        input.validFrom ?? null,
+        input.validTo ?? null,
+        input.note,
+      ],
+    );
+    return mapRule(rows[0]!);
+  }
+
+  async list(tenantId: string): Promise<SurchargeRule[]> {
+    const { rows } = await this.db.query<SurchargeRuleRow>(
+      `select ${RULE_COLUMNS} from billing.surcharge_rule
+        where tenant_id = $1
+        order by created_at desc, id`,
+      [tenantId],
+    );
+    return rows.map(mapRule);
+  }
+
+  async archive(tenantId: string, id: string): Promise<SurchargeRule | null> {
+    const { rows } = await this.db.query<SurchargeRuleRow>(
+      `update billing.surcharge_rule set active = false
+        where tenant_id = $1 and id = $2
+        returning ${RULE_COLUMNS}`,
+      [tenantId, id],
+    );
+    return rows[0] ? mapRule(rows[0]) : null;
+  }
+
+  /**
+   * All active rules matching the customer, route and delivery date. Every
+   * match applies; there is no precedence between surcharges.
+   */
+  async findApplicable(
+    tenantId: string,
+    customerId: string,
+    originCity: string | null,
+    destinationCity: string | null,
+    asOf: string,
+  ): Promise<SurchargeRule[]> {
+    const { rows } = await this.db.query<SurchargeRuleRow>(
+      `select ${RULE_COLUMNS} from billing.surcharge_rule
+        where tenant_id = $1
+          and active = true
+          and (customer_id is null or customer_id = $2)
+          and (origin_city is null or lower(trim(origin_city)) = lower(trim($3::text)))
+          and (destination_city is null or lower(trim(destination_city)) = lower(trim($4::text)))
+          and (valid_from is null or valid_from <= $5::date)
+          and (valid_to is null or valid_to >= $5::date)
+        order by (customer_id is not null) desc,
+                 ((origin_city is not null)::int + (destination_city is not null)::int) desc,
+                 created_at, id`,
+      [tenantId, customerId, originCity ?? "", destinationCity ?? "", asOf],
+    );
+    return rows.map(mapRule);
+  }
+}
