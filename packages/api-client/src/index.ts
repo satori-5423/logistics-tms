@@ -420,6 +420,30 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     charges: {
       list: () => get<{ items: Charge[] }>("/api/v1/charges"),
     },
+    customer: {
+      addresses: {
+        list: () =>
+          get<{ items: Array<{ id: string; label: string; line1: string; line2: string | null; city: string; postalCode: string | null; country: string | null; latitude: number | null; longitude: number | null; createdAt: string }> }>(
+            "/api/v1/customer/addresses",
+          ),
+        create: (input: { label: string; line1: string; line2?: string; city: string; postalCode?: string; country?: string; latitude?: number; longitude?: number }) =>
+          post<{ id: string }>("/api/v1/customer/addresses", input),
+        update: (id: string, input: { label?: string; line1?: string; line2?: string | null; city?: string; postalCode?: string | null; country?: string | null; latitude?: number | null; longitude?: number | null }) =>
+          request<{ id: string }>("PATCH", `/api/v1/customer/addresses/${encodeURIComponent(id)}`, input),
+        remove: (id: string) =>
+          request<{ ok: boolean }>("DELETE", `/api/v1/customer/addresses/${encodeURIComponent(id)}`),
+      },
+      apiKeys: {
+        list: () =>
+          get<{ items: Array<{ id: string; name: string; prefix: string; roles: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }> }>(
+            "/api/v1/customer/api-keys",
+          ),
+        create: (input: { name: string }) =>
+          post<{ id: string; name: string; prefix: string; token: string }>("/api/v1/customer/api-keys", input),
+        revoke: (id: string) =>
+          request<{ ok: boolean }>("DELETE", `/api/v1/customer/api-keys/${encodeURIComponent(id)}`),
+      },
+    },
     billing: {
       listStatements: (query: { status?: string; customerId?: string } = {}) =>
         get<{ items: Statement[] }>(`/api/v1/statements${statementQuery(query)}`),
