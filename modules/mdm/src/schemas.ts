@@ -479,3 +479,43 @@ export const CreateCarrierQualificationInput = z
   .strict();
 
 export type CreateCarrierQualificationInput = z.infer<typeof CreateCarrierQualificationInput>;
+
+/* ---------------------------------------------------------- customer contacts */
+
+export const CustomerContactSchema = z.object({
+  id: z.string().uuid(),
+  customerId: z.string().uuid(),
+  name: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  title: z.string().nullable(),
+  isPrimary: z.boolean(),
+  createdAt: TimestampSchema,
+});
+
+export type CustomerContact = z.infer<typeof CustomerContactSchema>;
+
+export const CreateCustomerContactInput = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().email().max(200).nullable().optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    title: z.string().trim().max(80).nullable().optional(),
+    isPrimary: z.boolean().optional(),
+  })
+  .strict();
+
+export type CreateCustomerContactInput = z.infer<typeof CreateCustomerContactInput>;
+
+export const UpdateCustomerContactInput = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    email: z.string().trim().email().max(200).nullable().optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    title: z.string().trim().max(80).nullable().optional(),
+    isPrimary: z.boolean().optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, atLeastOneField);
+
+export type UpdateCustomerContactInput = z.infer<typeof UpdateCustomerContactInput>;

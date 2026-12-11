@@ -8,12 +8,14 @@ import {
   CreateCarrierContractInput,
   CreateCarrierQualificationInput,
   CreateCarrierRateInput,
+  CreateCustomerContactInput,
   CreateDriverInput,
   CreateItemPackageInput,
   CreateVehicleTypeInput,
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
+  UpdateCustomerContactInput,
   UpdateCustomerInput,
   UpdateDriverInput,
   UpdateItemInput,
@@ -374,5 +376,36 @@ describe("carrier qualification schemas", () => {
       }).success,
     ).toBe(false);
     expect(CarrierQualificationListQuery.safeParse({ active: "all" }).success).toBe(false);
+  });
+});
+
+describe("customer contact schemas", () => {
+  it("accepts create and partial update payloads", () => {
+    expect(
+      CreateCustomerContactInput.parse({
+        name: "Wang Fang",
+        email: "wang@example.com",
+        phone: "13800000000",
+        title: "Buyer",
+        isPrimary: true,
+      }),
+    ).toEqual({
+      name: "Wang Fang",
+      email: "wang@example.com",
+      phone: "13800000000",
+      title: "Buyer",
+      isPrimary: true,
+    });
+    expect(UpdateCustomerContactInput.parse({ email: null, isPrimary: false })).toEqual({
+      email: null,
+      isPrimary: false,
+    });
+  });
+
+  it("rejects invalid customer contact payloads", () => {
+    expect(CreateCustomerContactInput.safeParse({ name: "Wang", email: "bad" }).success).toBe(false);
+    expect(CreateCustomerContactInput.safeParse({ name: " " }).success).toBe(false);
+    expect(UpdateCustomerContactInput.safeParse({}).success).toBe(false);
+    expect(UpdateCustomerContactInput.safeParse({ customerId: "x" }).success).toBe(false);
   });
 });
