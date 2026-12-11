@@ -113,12 +113,27 @@ describeWithDb("mdm update and archive routes", () => {
     await pool.end();
   });
 
-  async function seedCustomer(overrides: { code?: string; name?: string } = {}): Promise<string> {
+  async function seedCustomer(
+    overrides: {
+      code?: string;
+      name?: string;
+      contactName?: string | null;
+      contactPhone?: string | null;
+    } = {},
+  ): Promise<string> {
     const id = randomUUID();
     await pool.query(
-      `insert into mdm.customer (id, tenant_id, code, name, contact_name, city)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [id, tenantId, overrides.code ?? `CUS-${id.slice(0, 8)}`, overrides.name ?? "Customer", null, "Shanghai"],
+      `insert into mdm.customer (id, tenant_id, code, name, contact_name, contact_phone, city)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        overrides.code ?? `CUS-${id.slice(0, 8)}`,
+        overrides.name ?? "Customer",
+        overrides.contactName === undefined ? null : overrides.contactName,
+        overrides.contactPhone === undefined ? null : overrides.contactPhone,
+        "Shanghai",
+      ],
     );
     return id;
   }
@@ -399,6 +414,16 @@ describeWithDb("mdm update and archive routes", () => {
       ],
     );
     return id;
+  }
+
+  async function customerContactFields(
+    customerId: string,
+  ): Promise<{ contact_name: string | null; contact_phone: string | null }> {
+    const { rows } = await pool.query(
+      `select contact_name, contact_phone from mdm.customer where id = $1`,
+      [customerId],
+    );
+    return rows[0] as { contact_name: string | null; contact_phone: string | null };
   }
 
   it("updates a customer and records an audit entry", async () => {
@@ -1868,5 +1893,129 @@ describeWithDb("mdm update and archive routes", () => {
       url: `/api/v1/mdm/customers/${customerId}/contacts/not-a-uuid`,
     });
     expect(badContactId.statusCode).toBe(400);
+  });
+
+  it("backfills a primary contact from customer fields on read", async () => {
+    const customerId = await seedCustomer({
+      contactName: "Alice Chen",
+      contactPhone: "+86-21-5555-0101",
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().items).toHaveLength(1);
+    expect(response.json().items[0]).toMatchObject({
+      customerId,
+      name: "Alice Chen",
+      phone: "+86-21-5555-0101",
+      isPrimary: true,
+    });
+
+    const stored = await pool.query(
+      `select count(*)::int as total from mdm.customer_contact
+        where tenant_id = $1 and customer_id = $2 and is_primary`,
+      [tenantId, customerId],
+    );
+    expect(stored.rows[0]["total"]).toBe(1);
+  });
+
+  it("backfills legacy customers through the data migration", async () => {
+    const customerId = await seedCustomer({
+      contactName: "Legacy Contact",
+      contactPhone: "+86-21-0000-0000",
+    });
+    const before = await pool.query(
+      `select count(*)::int as total from mdm.customer_contact where customer_id = $1`,
+      [customerId],
+    );
+    expect(before.rows[0]["total"]).toBe(0);
+
+    const sql = readFileSync(join(migrationsDir, "0011_customer_contact_backfill.sql"), "utf8");
+    await pool.query(sql);
+
+    const rows = await pool.query(
+      `select name, phone, is_primary from mdm.customer_contact where customer_id = $1`,
+      [customerId],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]).toMatchObject({
+      name: "Legacy Contact",
+      phone: "+86-21-0000-0000",
+      is_primary: true,
+    });
+  });
+
+  it("syncs primary contact changes to customer contact fields", async () => {
+    const customerId = await seedCustomer();
+
+    const created = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+      payload: { name: "Alice", phone: "111", isPrimary: true },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: "Alice",
+      contact_phone: "111",
+    });
+
+    const contactId = created.json().id as string;
+    const updated = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${contactId}`,
+      payload: { phone: "222" },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: "Alice",
+      contact_phone: "222",
+    });
+
+    const replacement = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/customers/${customerId}/contacts`,
+      payload: { name: "Bob", phone: "333", isPrimary: true },
+    });
+    expect(replacement.statusCode).toBe(201);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: "Bob",
+      contact_phone: "333",
+    });
+
+    const replacementId = replacement.json().id as string;
+    const unset = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${replacementId}`,
+      payload: { isPrimary: false },
+    });
+    expect(unset.statusCode).toBe(200);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: null,
+      contact_phone: null,
+    });
+
+    const promoteAgain = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${replacementId}`,
+      payload: { isPrimary: true },
+    });
+    expect(promoteAgain.statusCode).toBe(200);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: "Bob",
+      contact_phone: "333",
+    });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/customers/${customerId}/contacts/${replacementId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(await customerContactFields(customerId)).toEqual({
+      contact_name: null,
+      contact_phone: null,
+    });
   });
 });

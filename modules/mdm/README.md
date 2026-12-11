@@ -75,11 +75,18 @@ when present. At most one contact per customer can have `is_primary=true`, enfor
 a partial unique index.
 
 `GET /api/v1/mdm/customers/:id/contacts` returns `{ items }` with the primary contact
-first. `POST` creates a contact; `PATCH /:contactId` updates fields and `DELETE
-/:contactId` removes the contact. Setting `isPrimary=true` on create or update clears
-the previous primary contact for that customer inside a transaction. Create, update
-and delete write audit entries with action `customer_contact.create`,
-`customer_contact.update` and `customer_contact.delete`.
+first. If the customer has legacy `contact_name` / `contact_phone` values but no
+primary contact yet, the read backfills a primary contact from those fields. The
+`0011_customer_contact_backfill.sql` migration performs the same backfill for existing
+rows at deploy time.
+
+`POST` creates a contact; `PATCH /:contactId` updates fields and `DELETE /:contactId`
+removes the contact. Setting `isPrimary=true` on create or update clears the previous
+primary contact for that customer inside a transaction. Whenever a primary contact is
+created, updated, unset or deleted, the customer's `contact_name` and `contact_phone`
+are synchronized (cleared when no primary remains). Create, update and delete write
+audit entries with action `customer_contact.create`, `customer_contact.update` and
+`customer_contact.delete`.
 
 ## Archive semantics
 
@@ -214,11 +221,13 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0008_item_package.sql` creates `mdm.item_package`, its unit uniqueness and single-default index.
 - `0009_carrier_qualification.sql` creates `mdm.carrier_qualification` and its carrier index.
 - `0010_customer_contact.sql` creates `mdm.customer_contact`, its single-primary index and customer index.
+- `0011_customer_contact_backfill.sql` backfills primary contacts from legacy customer contact fields.
 
 ## Tests
 
 - `src/schemas.test.ts` covers update, customer-contact, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including customer contacts, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- Integration tests cover lazy read backfill, the data migration backfill, and customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

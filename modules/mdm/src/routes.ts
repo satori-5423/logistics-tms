@@ -282,8 +282,27 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
     async (request) => {
       const tenantId = tenantOf(request);
       const customerId = parseId(request.params);
-      await ensureCustomerExists(repository, tenantId, customerId);
-      const items = await repository.listCustomerContacts(tenantId, customerId);
+      const customer = await repository.getCustomer(tenantId, customerId);
+      if (!customer) throw new AppError("NOT_FOUND", "customer not found");
+      let items = await repository.listCustomerContacts(tenantId, customerId);
+      const name = customer.contactName?.trim() ?? "";
+      const phone = customer.contactPhone?.trim() ?? "";
+      if (!items.some((contact) => contact.isPrimary) && (name.length > 0 || phone.length > 0)) {
+        try {
+          await withTransaction(ctx.db, async (client) => {
+            const txRepository = new MdmRepository(client);
+            return txRepository.createCustomerContact(tenantId, customerId, {
+              name: name.length > 0 ? name : "Primary contact",
+              phone: phone.length > 0 ? phone : null,
+              isPrimary: true,
+            });
+          });
+          items = await repository.listCustomerContacts(tenantId, customerId);
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          items = await repository.listCustomerContacts(tenantId, customerId);
+        }
+      }
       return { items };
     },
   );
@@ -356,7 +375,10 @@ export function registerMdmRoutes(app: FastifyInstance, ctx: ModuleContext): voi
       const customerId = parseId(request.params);
       const contactId = parseContactId(request.params);
       await ensureCustomerExists(repository, tenantId, customerId);
-      const deleted = await repository.deleteCustomerContact(tenantId, customerId, contactId);
+      const deleted = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.deleteCustomerContact(tenantId, customerId, contactId);
+      });
       if (!deleted) throw new AppError("NOT_FOUND", "customer contact not found");
       await recordAudit(ctx, request, "customer_contact.delete", "customer_contact", contactId, {
         customerId,
