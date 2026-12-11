@@ -15,12 +15,14 @@ import type {
   CreateDriverInput,
   CreateHolidayInput,
   CreateServiceAreaInput,
+  CreateItemAttachmentInput,
   CreateItemPackageInput,
   CustomerContact,
   Driver,
   DriverFilters,
   Holiday,
   HolidayFilters,
+  ItemAttachment,
   ItemPackage,
   ServiceArea,
   ServiceAreaFilters,
@@ -341,6 +343,16 @@ export function mapHoliday(row: Record<string, unknown>): Holiday {
     region: String(row["region"]),
     date: dateOnly(row["date"]) ?? "",
     name: String(row["name"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapItemAttachment(row: Record<string, unknown>): ItemAttachment {
+  return {
+    id: String(row["id"]),
+    itemId: String(row["item_id"]),
+    fileId: String(row["file_id"]),
+    kind: String(row["kind"]) as ItemAttachment["kind"],
     createdAt: iso(row["created_at"]),
   };
 }
@@ -822,6 +834,58 @@ export class MdmRepository {
     const { rowCount } = await this.db.query(
       `delete from mdm.holiday where tenant_id = $1 and id = $2`,
       [tenantId, id],
+    );
+    return Boolean(rowCount);
+  }
+
+  async listItemAttachments(tenantId: string, itemId: string): Promise<ItemAttachment[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_attachment
+        where tenant_id = $1 and item_id = $2
+        order by created_at asc`,
+      [tenantId, itemId],
+    );
+    return rows.map(mapItemAttachment);
+  }
+
+  async getItemAttachment(
+    tenantId: string,
+    itemId: string,
+    attachmentId: string,
+  ): Promise<ItemAttachment | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_attachment
+        where tenant_id = $1 and item_id = $2 and id = $3`,
+      [tenantId, itemId, attachmentId],
+    );
+    return rows[0] ? mapItemAttachment(rows[0]) : null;
+  }
+
+  async createItemAttachment(
+    tenantId: string,
+    itemId: string,
+    input: CreateItemAttachmentInput,
+  ): Promise<ItemAttachment> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.item_attachment (id, tenant_id, item_id, file_id, kind)
+       values ($1, $2, $3, $4, $5)`,
+      [id, tenantId, itemId, input.fileId, input.kind ?? "OTHER"],
+    );
+    const attachment = await this.getItemAttachment(tenantId, itemId, id);
+    if (!attachment) throw new Error("item attachment was not persisted");
+    return attachment;
+  }
+
+  async deleteItemAttachment(
+    tenantId: string,
+    itemId: string,
+    attachmentId: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.item_attachment
+        where tenant_id = $1 and item_id = $2 and id = $3`,
+      [tenantId, itemId, attachmentId],
     );
     return Boolean(rowCount);
   }

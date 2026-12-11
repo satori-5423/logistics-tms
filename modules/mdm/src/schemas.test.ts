@@ -11,6 +11,7 @@ import {
   CreateCustomerContactInput,
   CreateDriverInput,
   CreateHolidayInput,
+  CreateItemAttachmentInput,
   CreateItemPackageInput,
   CreateServiceAreaInput,
   CreateVehicleTypeInput,
@@ -470,5 +471,23 @@ describe("holiday schemas", () => {
     expect(UpdateHolidayInput.safeParse({}).success).toBe(false);
     expect(UpdateHolidayInput.safeParse({ id: "x" }).success).toBe(false);
     expect(HolidayListQuery.safeParse({ from: "not-a-date" }).success).toBe(false);
+  });
+});
+
+describe("item attachment schemas", () => {
+  const fileId = "11111111-1111-4111-8111-111111111111";
+
+  it("accepts attachment creation with optional kind", () => {
+    expect(CreateItemAttachmentInput.parse({ fileId, kind: "IMAGE" })).toEqual({
+      fileId,
+      kind: "IMAGE",
+    });
+    expect(CreateItemAttachmentInput.parse({ fileId })).toEqual({ fileId });
+  });
+
+  it("rejects invalid attachment payloads", () => {
+    expect(CreateItemAttachmentInput.safeParse({ fileId: "not-a-uuid" }).success).toBe(false);
+    expect(CreateItemAttachmentInput.safeParse({ fileId, kind: "VIDEO" }).success).toBe(false);
+    expect(CreateItemAttachmentInput.safeParse({ fileId, itemId: fileId }).success).toBe(false);
   });
 });

@@ -30,6 +30,7 @@ describeWithDb("mdm update and archive routes", () => {
   let pool: Pool;
   let app: FastifyInstance;
   let auditRecords: AuditRecord[];
+  let files: Map<string, string>;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -40,6 +41,7 @@ describeWithDb("mdm update and archive routes", () => {
 
   beforeEach(async () => {
     auditRecords = [];
+    files = new Map();
     app = Fastify();
     app.decorateRequest("principal", null);
     app.addHook("onRequest", async (request) => {
@@ -83,6 +85,24 @@ describeWithDb("mdm update and archive routes", () => {
             auditRecords.push(input);
           },
         },
+        files: {
+          get: async (fileTenant: string, fileId: string) => {
+            if (files.get(fileId) !== fileTenant) return null;
+            return {
+              meta: {
+                id: fileId,
+                filename: "test.png",
+                contentType: "image/png",
+                sizeBytes: 1,
+                createdAt: new Date().toISOString(),
+              },
+              data: new Uint8Array([1]),
+            };
+          },
+          save: async () => {
+            throw new Error("not used in mdm tests");
+          },
+        },
       },
     } as unknown as ModuleContext;
     registerMdmRoutes(app, ctx);
@@ -96,6 +116,7 @@ describeWithDb("mdm update and archive routes", () => {
         "address",
         "driver",
         "holiday",
+        "item_attachment",
         "item_package",
         "customer_contact",
         "vehicle_type",
@@ -476,6 +497,26 @@ describeWithDb("mdm update and archive routes", () => {
         overrides.date ?? "2026-10-01",
         overrides.name ?? "National Day",
       ],
+    );
+    return id;
+  }
+
+  function seedFile(fileTenant: string = tenantId): string {
+    const fileId = randomUUID();
+    files.set(fileId, fileTenant);
+    return fileId;
+  }
+
+  async function seedItemAttachment(
+    itemId: string,
+    fileId: string,
+    overrides: { kind?: "IMAGE" | "SPEC" | "OTHER" } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await pool.query(
+      `insert into mdm.item_attachment (id, tenant_id, item_id, file_id, kind)
+       values ($1, $2, $3, $4, $5)`,
+      [id, tenantId, itemId, fileId, overrides.kind ?? "OTHER"],
     );
     return id;
   }
@@ -2471,5 +2512,114 @@ describeWithDb("mdm update and archive routes", () => {
       url: `/api/v1/mdm/holidays/${other}`,
     });
     expect(deleteOther.statusCode).toBe(404);
+  });
+
+  it("creates an item attachment and records an audit entry", async () => {
+    const itemId = await seedItem();
+    const fileId = seedFile();
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId, kind: "IMAGE" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({ itemId, fileId, kind: "IMAGE" });
+    expect(auditRecords[0]).toMatchObject({
+      tenantId,
+      actorUserId: actorId,
+      action: "item_attachment.create",
+      entity: "item_attachment",
+      entityId: response.json().id,
+    });
+  });
+
+  it("lists and deletes item attachments", async () => {
+    const itemId = await seedItem();
+    const imageFile = seedFile();
+    const specFile = seedFile();
+    const attachmentId = await seedItemAttachment(itemId, imageFile, { kind: "IMAGE" });
+    await seedItemAttachment(itemId, specFile, { kind: "SPEC" });
+
+    const list = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toHaveLength(2);
+    expect(list.json().items[0]).toMatchObject({ id: attachmentId, fileId: imageFile, kind: "IMAGE" });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/items/${itemId}/attachments/${attachmentId}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const stored = await pool.query(
+      `select count(*)::int as total from mdm.item_attachment where id = $1`,
+      [attachmentId],
+    );
+    expect(stored.rows[0]["total"]).toBe(0);
+    expect(auditRecords.map((record) => record.action)).toEqual(["item_attachment.delete"]);
+  });
+
+  it("rejects invalid item attachment requests", async () => {
+    const itemId = await seedItem();
+    const fileId = seedFile();
+    await seedItemAttachment(itemId, fileId);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId, kind: "OTHER" },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const unknownItem = await app.inject({
+      method: "GET",
+      url: `/api/v1/mdm/items/${randomUUID()}/attachments`,
+    });
+    expect(unknownItem.statusCode).toBe(404);
+
+    const unknownFile = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId: randomUUID() },
+    });
+    expect(unknownFile.statusCode).toBe(404);
+
+    const otherTenantFile = seedFile(otherTenantId);
+    const foreignFile = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId: otherTenantFile },
+    });
+    expect(foreignFile.statusCode).toBe(404);
+
+    const badFileId = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId: "not-a-uuid" },
+    });
+    expect(badFileId.statusCode).toBe(400);
+
+    const badAttachmentId = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/mdm/items/${itemId}/attachments/not-a-uuid`,
+    });
+    expect(badAttachmentId.statusCode).toBe(400);
+  });
+
+  it("uses OTHER as the default attachment kind", async () => {
+    const itemId = await seedItem();
+    const fileId = seedFile();
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/v1/mdm/items/${itemId}/attachments`,
+      payload: { fileId },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({ kind: "OTHER" });
   });
 });

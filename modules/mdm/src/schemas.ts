@@ -620,3 +620,27 @@ export const UpdateHolidayInput = z
   .refine(hasAtLeastOneField, atLeastOneField);
 
 export type UpdateHolidayInput = z.infer<typeof UpdateHolidayInput>;
+
+/* ------------------------------------------------------------ item attachments */
+
+export const ItemAttachmentKindSchema = z.enum(["IMAGE", "SPEC", "OTHER"]);
+export type ItemAttachmentKind = z.infer<typeof ItemAttachmentKindSchema>;
+
+export const ItemAttachmentSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+  fileId: z.string().uuid(),
+  kind: ItemAttachmentKindSchema,
+  createdAt: TimestampSchema,
+});
+
+export type ItemAttachment = z.infer<typeof ItemAttachmentSchema>;
+
+export const CreateItemAttachmentInput = z
+  .object({
+    fileId: z.string().uuid(),
+    kind: ItemAttachmentKindSchema.optional(),
+  })
+  .strict();
+
+export type CreateItemAttachmentInput = z.infer<typeof CreateItemAttachmentInput>;

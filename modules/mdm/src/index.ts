@@ -11,6 +11,7 @@ export {
   mapDriver,
   mapHoliday,
   mapItem,
+  mapItemAttachment,
   mapItemPackage,
   mapServiceArea,
   mapVehicleType,
