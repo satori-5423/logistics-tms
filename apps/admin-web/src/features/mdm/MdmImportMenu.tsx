@@ -15,7 +15,7 @@ import {
 import UploadIcon from "@mui/icons-material/UploadFile";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "../../auth.tsx";
+import { hasPermission, useAuth } from "../../auth.tsx";
 import { errorCodeOf } from "./errors.ts";
 import { menuTabTarget } from "./menu.ts";
 import {
@@ -55,7 +55,7 @@ interface ImportNotice {
 
 export default function MdmImportMenu() {
   const { t } = useTranslation();
-  const { api } = useAuth();
+  const { api, principal } = useAuth();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingKind = useRef<ImportKind | null>(null);
@@ -155,6 +155,9 @@ export default function MdmImportMenu() {
       if (inputRef.current) inputRef.current.value = "";
     }
   }
+
+  // Importing writes master data; read-only staff must not see the entry at all.
+  if (!hasPermission(principal, "mdm:write")) return null;
 
   const problemMessage = problem
     ? problem.error === "missingHeaders"
