@@ -1,9 +1,9 @@
 # Master data module (mdm)
 
 Owns customers and customer contacts, warehouses, carriers, carrier rates, carrier
-contracts, carrier qualifications, addresses, vehicle types, drivers, items and item
-packaging in schema `mdm`. Other modules store master-data ids only and read records
-through `MdmPort`; they never query `mdm.*` tables.
+contracts, carrier qualifications, service areas, addresses, vehicle types, drivers,
+items and item packaging in schema `mdm`. Other modules store master-data ids only and
+read records through `MdmPort`; they never query `mdm.*` tables.
 
 ## HTTP API
 
@@ -25,6 +25,10 @@ through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/carriers` | `mdm:write` | Create a carrier |
 | PATCH | `/api/v1/mdm/carriers/:id` | `mdm:write` | Update carrier fields |
 | POST | `/api/v1/mdm/carriers/:id/archive` | `mdm:write` | Archive a carrier |
+| GET | `/api/v1/mdm/carriers/:id/service-areas` | `mdm:read` | List a carrier's service areas |
+| POST | `/api/v1/mdm/carriers/:id/service-areas` | `mdm:write` | Create a service area |
+| PATCH | `/api/v1/mdm/carriers/:id/service-areas/:areaId` | `mdm:write` | Update a service area |
+| DELETE | `/api/v1/mdm/carriers/:id/service-areas/:areaId` | `mdm:write` | Delete a service area |
 | GET | `/api/v1/mdm/carrier-rates` | `mdm:read` | List carrier rates with filters |
 | POST | `/api/v1/mdm/carrier-rates` | `mdm:write` | Create a carrier rate |
 | PATCH | `/api/v1/mdm/carrier-rates/:id` | `mdm:write` | Update a carrier rate |
@@ -158,6 +162,19 @@ qualification requires an existing carrier in the same tenant.
 keep the original timestamp. Create and archive write audit entries with action
 `carrier_qualification.create` and `carrier_qualification.archive`.
 
+## Service areas
+
+`mdm.service_area` stores the cities/regions a carrier covers, with an optional
+coverage radius and active flag. `city` + `region` is unique per carrier and tenant.
+Creating an area requires an existing carrier in the same tenant; `radius_km` must be
+positive.
+
+`GET /api/v1/mdm/carriers/:id/service-areas` accepts an optional `active=true|false`
+filter and returns `{ items }`. `POST` creates an area, `PATCH /:areaId` updates city,
+region, radius or active state, and `DELETE /:areaId` removes it. Create, update and
+delete write audit entries with action `service_area.create`,
+`service_area.update` and `service_area.delete`.
+
 ## Address book
 
 `mdm.address` stores addresses for customers and warehouses, including optional
@@ -240,12 +257,13 @@ Create, update and delete write audit entries with action `item_package.create`,
 - `0009_carrier_qualification.sql` creates `mdm.carrier_qualification` and its carrier index.
 - `0010_customer_contact.sql` creates `mdm.customer_contact`, its single-primary index and customer index.
 - `0011_customer_contact_backfill.sql` backfills primary contacts from legacy customer contact fields.
+- `0012_service_area.sql` creates `mdm.service_area` and its carrier/active index.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, customer-contact, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer contacts, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, and customer-scoped address CRUD/isolation.
+- `src/schemas.test.ts` covers update, customer-contact, service-area, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including customer contacts, service areas, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, and service-area CRUD.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.

@@ -11,6 +11,7 @@ export {
   mapDriver,
   mapItem,
   mapItemPackage,
+  mapServiceArea,
   mapVehicleType,
   mapWarehouse,
 } from "./repository.ts";

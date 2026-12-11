@@ -13,11 +13,14 @@ import type {
   AddressFilters,
   CreateCustomerContactInput,
   CreateDriverInput,
+  CreateServiceAreaInput,
   CreateItemPackageInput,
   CustomerContact,
   Driver,
   DriverFilters,
   ItemPackage,
+  ServiceArea,
+  ServiceAreaFilters,
   CarrierContract,
   CarrierContractFilters,
   CarrierQualification,
@@ -36,6 +39,7 @@ import type {
   UpdateCustomerInput,
   UpdateItemInput,
   UpdateItemPackageInput,
+  UpdateServiceAreaInput,
   UpdateVehicleTypeInput,
   UpdateWarehouseInput,
   VehicleType,
@@ -188,6 +192,13 @@ const CUSTOMER_CONTACT_COLUMNS: Record<string, string> = {
   isPrimary: "is_primary",
 };
 
+const SERVICE_AREA_COLUMNS: Record<string, string> = {
+  city: "city",
+  region: "region",
+  radiusKm: "radius_km",
+  active: "active",
+};
+
 export function mapCarrierRate(row: Record<string, unknown>): CarrierRate {
   return {
     id: String(row["id"]),
@@ -297,6 +308,18 @@ export function mapCustomerContact(row: Record<string, unknown>): CustomerContac
     phone: row["phone"] == null ? null : String(row["phone"]),
     title: row["title"] == null ? null : String(row["title"]),
     isPrimary: Boolean(row["is_primary"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
+export function mapServiceArea(row: Record<string, unknown>): ServiceArea {
+  return {
+    id: String(row["id"]),
+    carrierId: String(row["carrier_id"]),
+    city: String(row["city"]),
+    region: String(row["region"]),
+    radiusKm: Number(row["radius_km"]),
+    active: Boolean(row["active"]),
     createdAt: iso(row["created_at"]),
   };
 }
@@ -638,6 +661,97 @@ export class MdmRepository {
     );
     if (!rowCount) return null;
     return this.getCarrierQualification(tenantId, id);
+  }
+
+  async listServiceAreas(
+    tenantId: string,
+    carrierId: string,
+    query: ServiceAreaFilters,
+  ): Promise<ServiceArea[]> {
+    const { rows } = await this.db.query(
+      `select * from mdm.service_area
+        where tenant_id = $1 and carrier_id = $2
+          and ($3::boolean is null or active = $3)
+        order by city asc, region asc, created_at asc
+        limit 200`,
+      [tenantId, carrierId, query.active ?? null],
+    );
+    return rows.map(mapServiceArea);
+  }
+
+  async getServiceArea(
+    tenantId: string,
+    carrierId: string,
+    areaId: string,
+  ): Promise<ServiceArea | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.service_area
+        where tenant_id = $1 and carrier_id = $2 and id = $3`,
+      [tenantId, carrierId, areaId],
+    );
+    return rows[0] ? mapServiceArea(rows[0]) : null;
+  }
+
+  async createServiceArea(
+    tenantId: string,
+    carrierId: string,
+    input: CreateServiceAreaInput,
+  ): Promise<ServiceArea> {
+    const id = randomUUID();
+    await this.db.query(
+      `insert into mdm.service_area
+         (id, tenant_id, carrier_id, city, region, radius_km, active)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        carrierId,
+        input.city,
+        input.region,
+        input.radiusKm,
+        input.active ?? true,
+      ],
+    );
+    const area = await this.getServiceArea(tenantId, carrierId, id);
+    if (!area) throw new Error("service area was not persisted");
+    return area;
+  }
+
+  async updateServiceArea(
+    tenantId: string,
+    carrierId: string,
+    areaId: string,
+    input: UpdateServiceAreaInput,
+  ): Promise<ServiceArea | null> {
+    const values: unknown[] = [tenantId, carrierId, areaId];
+    const assignments: string[] = [];
+    for (const [key, value] of Object.entries(input)) {
+      const column = SERVICE_AREA_COLUMNS[key];
+      if (!column || value === undefined) continue;
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    }
+    if (assignments.length === 0) return this.getServiceArea(tenantId, carrierId, areaId);
+    const { rowCount } = await this.db.query(
+      `update mdm.service_area set ${assignments.join(", ")}
+        where tenant_id = $1 and carrier_id = $2 and id = $3`,
+      values,
+    );
+    if (!rowCount) return null;
+    return this.getServiceArea(tenantId, carrierId, areaId);
+  }
+
+  async deleteServiceArea(
+    tenantId: string,
+    carrierId: string,
+    areaId: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.service_area
+        where tenant_id = $1 and carrier_id = $2 and id = $3`,
+      [tenantId, carrierId, areaId],
+    );
+    return Boolean(rowCount);
   }
 
   async listAddresses(tenantId: string, query: AddressFilters): Promise<Address[]> {
