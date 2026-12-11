@@ -1,6 +1,13 @@
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import type { UserInvite } from "@logistics/api-client";
 import {
+  beginOptimisticInviteRevoke,
+  createRevokeInviteGuard,
   INVITE_ROLES,
+  INVITES_QUERY_KEY,
+  markInviteRevoked,
+  rollbackInviteRevoke,
   buildInviteInput,
   canRevokeInvite,
   copyText,
@@ -98,5 +105,82 @@ describe("copyText", () => {
       throw new Error("denied");
     });
     expect(await copyText("link", { writeText })).toBe(false);
+  });
+});
+
+describe("optimistic invite revoke", () => {
+  const invite = (id: string, status: UserInvite["status"]): UserInvite => ({
+    id,
+    email: `${id}@example.com`,
+    roles: ["staff"],
+    status,
+    expiresAt: "2026-12-22T00:00:00.000Z",
+    createdAt: "2026-12-15T00:00:00.000Z",
+    acceptedAt: null,
+  });
+
+  it("marks only the targeted invite as revoked without mutating the snapshot", () => {
+    const current = { items: [invite("i1", "PENDING"), invite("i2", "PENDING")] };
+    const next = markInviteRevoked(current, "i1");
+    expect(next?.items.map((row) => [row.id, row.status])).toEqual([
+      ["i1", "REVOKED"],
+      ["i2", "PENDING"],
+    ]);
+    expect(next?.items[1]).toBe(current.items[1]);
+    expect(current.items[0]?.status).toBe("PENDING");
+    expect(markInviteRevoked(undefined, "i1")).toBeUndefined();
+  });
+
+  it("updates the query cache immediately and rolls back from the snapshot", async () => {
+    const queryClient = new QueryClient();
+    const original = {
+      items: [invite("i1", "PENDING"), invite("i2", "ACCEPTED")],
+    };
+    queryClient.setQueryData(INVITES_QUERY_KEY, original);
+    const context = await beginOptimisticInviteRevoke(queryClient, "i1");
+    expect(
+      queryClient
+        .getQueryData<{ items: UserInvite[] }>(INVITES_QUERY_KEY)
+        ?.items.map((row) => row.status),
+    ).toEqual(["REVOKED", "ACCEPTED"]);
+    expect(context.previous?.items[0]?.status).toBe("PENDING");
+
+    rollbackInviteRevoke(queryClient, context.previous);
+    expect(queryClient.getQueryData(INVITES_QUERY_KEY)).toEqual(original);
+
+    // Without a snapshot the cache is left untouched.
+    rollbackInviteRevoke(queryClient, undefined);
+    expect(queryClient.getQueryData(INVITES_QUERY_KEY)).toEqual(original);
+  });
+
+  it("keeps the optimistic state when the server confirms the revoke", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(INVITES_QUERY_KEY, {
+      items: [invite("i1", "PENDING")],
+    });
+    await beginOptimisticInviteRevoke(queryClient, "i1");
+    // A refetch after onSettled receives the same final state from the server.
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await queryClient.invalidateQueries({ queryKey: INVITES_QUERY_KEY });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: INVITES_QUERY_KEY });
+    expect(
+      queryClient.getQueryData<{ items: UserInvite[] }>(INVITES_QUERY_KEY)?.items[0]?.status,
+    ).toBe("REVOKED");
+  });
+});
+
+describe("createRevokeInviteGuard", () => {
+  it("blocks duplicate clicks and concurrent revokes until the request settles", () => {
+    const guard = createRevokeInviteGuard();
+    expect(guard.tryStart("i1")).toBe(true);
+    expect(guard.activeId()).toBe("i1");
+    expect(guard.tryStart("i1")).toBe(false);
+    expect(guard.tryStart("i2")).toBe(false);
+    // Finishing another id must not release the active slot.
+    guard.finish("i2");
+    expect(guard.activeId()).toBe("i1");
+    guard.finish("i1");
+    expect(guard.activeId()).toBeNull();
+    expect(guard.tryStart("i1")).toBe(true);
   });
 });

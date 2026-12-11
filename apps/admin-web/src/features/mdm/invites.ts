@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import type { UserInvite } from "@logistics/api-client";
 
 /** Roles the backend accepts on an invitation. */
@@ -92,4 +93,75 @@ export async function copyText(
   } catch {
     return false;
   }
+}
+
+export const INVITES_QUERY_KEY = ["platform-invites"] as const;
+
+export interface InvitesCache {
+  items: UserInvite[];
+}
+
+/**
+ * Marks one invitation as revoked without mutating the cached snapshot, so a
+ * failed request can roll back by restoring the previous object.
+ */
+export function markInviteRevoked(
+  current: InvitesCache | undefined,
+  id: string,
+): InvitesCache | undefined {
+  if (!current) return current;
+  return {
+    ...current,
+    items: current.items.map((invite): UserInvite =>
+      invite.id === id ? { ...invite, status: "REVOKED" } : invite,
+    ),
+  };
+}
+
+/** Cancels in-flight list fetches, snapshots the cache and applies REVOKED. */
+export async function beginOptimisticInviteRevoke(
+  queryClient: QueryClient,
+  id: string,
+): Promise<{ previous: InvitesCache | undefined }> {
+  await queryClient.cancelQueries({ queryKey: INVITES_QUERY_KEY });
+  const previous = queryClient.getQueryData<InvitesCache>(INVITES_QUERY_KEY);
+  queryClient.setQueryData<InvitesCache>(INVITES_QUERY_KEY, (current) =>
+    markInviteRevoked(current, id),
+  );
+  return { previous };
+}
+
+export function rollbackInviteRevoke(
+  queryClient: QueryClient,
+  previous: InvitesCache | undefined,
+): void {
+  if (previous !== undefined) {
+    queryClient.setQueryData<InvitesCache>(INVITES_QUERY_KEY, previous);
+  }
+}
+
+export interface RevokeInviteGuard {
+  /** Reserves the mutation slot; false while a revoke is already running. */
+  tryStart(id: string): boolean;
+  /** Releases the slot for the request that reserved it. */
+  finish(id: string): void;
+  activeId(): string | null;
+}
+
+/** Blocks duplicate clicks on the same row and concurrent revoke requests. */
+export function createRevokeInviteGuard(): RevokeInviteGuard {
+  let active: string | null = null;
+  return {
+    tryStart(id) {
+      if (active !== null) return false;
+      active = id;
+      return true;
+    },
+    finish(id) {
+      if (active === id) active = null;
+    },
+    activeId() {
+      return active;
+    },
+  };
 }

@@ -6,6 +6,7 @@ import { ApiError } from "@logistics/api-client";
 const state = vi.hoisted(() => ({
   permissions: ["platform:admin"] as string[],
   error: null as unknown,
+  mutationError: null as unknown,
   invites: [
     {
       id: "i1",
@@ -94,8 +95,8 @@ vi.mock("@tanstack/react-query", () => ({
     mutate: vi.fn(),
     reset: vi.fn(),
     isPending: false,
-    isError: false,
-    error: null,
+    isError: Boolean(state.mutationError),
+    error: state.mutationError,
   }),
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
 }));
@@ -139,9 +140,14 @@ vi.mock("@mui/material", async () => {
 
 import InvitationsPanel, { InviteLinkBanner } from "./InvitationsPanel.tsx";
 
-function render(permissions: string[], error: unknown = null): string {
+function render(
+  permissions: string[],
+  error: unknown = null,
+  mutationError: unknown = null,
+): string {
   state.permissions = permissions;
   state.error = error;
+  state.mutationError = mutationError;
   return renderToStaticMarkup(createElement(InvitationsPanel));
 }
 
@@ -234,6 +240,23 @@ describe("InvitationsPanel", () => {
   it("shows the localized permission block for forbidden responses", () => {
     const error = new ApiError(403, { error: { code: "FORBIDDEN", message: "missing permission" } });
     expect(render(["platform:admin"], error)).toContain("common.noPermission");
+  });
+
+  it("shows revoke errors inline while keeping the list rendered", () => {
+    state.invites = [
+      {
+        id: "i1",
+        email: "pending@example.com",
+        roles: ["staff"],
+        status: "PENDING",
+        expiresAt: "2026-12-22T00:00:00.000Z",
+        createdAt: "2026-12-15T00:00:00.000Z",
+        acceptedAt: null,
+      },
+    ];
+    const html = render(["platform:admin"], null, new Error("invite is not pending"));
+    expect(html).toContain("common.error: invite is not pending");
+    expect(html).toContain("pending@example.com");
   });
 });
 

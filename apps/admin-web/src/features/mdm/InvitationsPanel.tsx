@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from "react";
+import { useRef, useState, type FocusEvent } from "react";
 import {
   Alert,
   Button,
@@ -25,12 +25,16 @@ import { ErrorBlock, LoadingBlock } from "../../components.tsx";
 import { isForbidden } from "../orders/lib.ts";
 import { roleLabelKey } from "./users.ts";
 import {
+  beginOptimisticInviteRevoke,
   buildInviteInput,
   canRevokeInvite,
   copyText,
+  createRevokeInviteGuard,
   INVITE_ROLES,
+  INVITES_QUERY_KEY,
   inviteStatusColor,
   resolveInviteUrl,
+  rollbackInviteRevoke,
 } from "./invites.ts";
 
 export interface InviteLinkBannerProps {
@@ -88,10 +92,12 @@ export default function InvitationsPanel() {
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [attempted, setAttempted] = useState(false);
   const [created, setCreated] = useState<{ email: string; inviteUrl: string } | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const revokeGuard = useRef(createRevokeInviteGuard()).current;
 
   const invites = useQuery({
-    queryKey: ["platform-invites"],
+    queryKey: INVITES_QUERY_KEY,
     queryFn: () => api.platform.listInvites(),
     enabled: isAdmin,
   });
@@ -104,21 +110,33 @@ export default function InvitationsPanel() {
         invite.inviteUrl ? { email: invite.email, inviteUrl: invite.inviteUrl } : null,
       );
       setNotice("settings.invites.createdNotice");
-      await queryClient.invalidateQueries({ queryKey: ["platform-invites"] });
+      await queryClient.invalidateQueries({ queryKey: INVITES_QUERY_KEY });
     },
   });
 
   const revoke = useMutation({
     mutationFn: (id: string) => api.platform.revokeInvite(id),
-    onSuccess: async () => {
-      setNotice("settings.invites.revokedNotice");
-      await queryClient.invalidateQueries({ queryKey: ["platform-invites"] });
+    onMutate: (id: string) => beginOptimisticInviteRevoke(queryClient, id),
+    onError: (_error, _id, context) => {
+      // Restore the snapshot; the error hint stays visible until the next try.
+      rollbackInviteRevoke(queryClient, context?.previous);
     },
-    onError: async () => {
-      // A 404/409 means the list is stale; refresh it next to the error hint.
-      await queryClient.invalidateQueries({ queryKey: ["platform-invites"] });
+    onSuccess: () => {
+      setNotice("settings.invites.revokedNotice");
+    },
+    onSettled: async (_data, _error, id) => {
+      revokeGuard.finish(id);
+      setRevokingId((current) => (current === id ? null : current));
+      await queryClient.invalidateQueries({ queryKey: INVITES_QUERY_KEY });
     },
   });
+
+  function handleRevoke(id: string) {
+    if (!revokeGuard.tryStart(id)) return;
+    setRevokingId(id);
+    revoke.reset();
+    revoke.mutate(id);
+  }
 
   if (!isAdmin) return null;
 
@@ -191,7 +209,9 @@ export default function InvitationsPanel() {
               </Typography>
             ) : (
               <Stack divider={<Divider />} spacing={1.5}>
-                {rows.map((invite) => (
+                {rows.map((invite) => {
+                  const revokingRow = revokingId === invite.id;
+                  return (
                   <Stack
                     key={invite.id}
                     direction={{ xs: "column", md: "row" }}
@@ -231,21 +251,20 @@ export default function InvitationsPanel() {
                         ) : null}
                       </Stack>
                     </Stack>
-                    {canRevokeInvite(invite) ? (
+                    {canRevokeInvite(invite) || revokingRow ? (
                       <Button
                         size="small"
                         color="error"
-                        disabled={revoke.isPending}
-                        onClick={() => {
-                          revoke.reset();
-                          revoke.mutate(invite.id);
-                        }}
+                        disabled={revoke.isPending || revokingRow}
+                        aria-busy={revokingRow || undefined}
+                        onClick={() => handleRevoke(invite.id)}
                       >
                         {t("settings.invites.revoke")}
                       </Button>
                     ) : null}
                   </Stack>
-                ))}
+                  );
+                })}
               </Stack>
             )}
           </Stack>
