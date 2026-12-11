@@ -26,6 +26,24 @@ marker carries a `data-progress` attribute for tests and an accessible `aria-lab
 Progress 0 and 1 place the marker on the first and last points respectively. Omitting `progress` keeps the original
 single-color path and markers unchanged. The fewer-than-two-points empty state and zoom/reset controls are unaffected.
 
+## Charts
+
+Dependency-free themed SVG charts use the MUI theme palette and the `common.empty` translation key for empty states.
+They render responsive `viewBox` SVGs at `width="100%"` on rounded `background.paper` surfaces, with `divider` grid
+lines and `text.secondary` axes/labels; no colors are hard-coded, so light and dark themes both work. Every chart carries
+`role="img"` and `aria-label`.
+
+- `LineChart`: props `series` (`{ label, values }[]`), optional `categories`, `height` (default 240) and `ariaLabel`.
+  Series colors rotate through `primary`, `secondary`, `success`, `warning`, `error` and `info`. The empty state renders
+  when there are no series or no series has at least two values.
+- `BarChart`: props `items` (`{ label, value }[]`), optional `height` (default 240) and `ariaLabel`. Positive and
+  negative values share a zero baseline; zero values render a zero-height bar, and an empty `items` array renders the
+  empty state.
+- `PieChart`: props `slices` (`{ label, value }[]`), optional `size` (default 240) and `ariaLabel`. Non-positive slices
+  are ignored; empty or all-zero input renders the empty state. A simple legend lists the rendered slice labels.
+- `chartValueRange`, `projectLinePoints`, `barRects`, `pieSliceLayouts` and `pieArcPath` are exported pure helpers for
+  ranges, projection, proportions and arc paths.
+
 ## Print layouts
 
 - `PrintInvoiceLayout` renders an A4 invoice: title/subtitle, metadata grid, line table, total and footer. It accepts

@@ -42,3 +42,13 @@ export { summarizeDashboard, isActiveWaybill } from "./dashboard.ts";
 export type { DashboardSummary } from "./dashboard.ts";
 export { withRefreshRetry } from "./apiRetry.ts";
 export { uiKitResources, uiKitText } from "./resources.ts";
+export {
+  BarChart,
+  LineChart,
+  PieChart,
+  barRects,
+  chartValueRange,
+  pieArcPath,
+  pieSliceLayouts,
+  projectLinePoints,
+} from "./Charts.tsx";
