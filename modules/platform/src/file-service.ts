@@ -1,8 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Db, FileObject, FilePort, SaveFileInput, StoredFile } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
+
+const ALLOWED_CONTENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
+const SCAN_TIMEOUT_MS = 30_000;
+
+function normalizeContentType(value: string): string {
+  return value.split(";")[0]!.trim().toLowerCase();
+}
 
 interface FileRow {
   id: string;
@@ -37,36 +51,64 @@ export class FileService implements FilePort {
     private readonly db: Db,
     private readonly root: string,
     private readonly maxBytes: number,
+    private readonly scanCommand: string | null = null,
   ) {}
+
+  private async scan(path: string): Promise<boolean> {
+    if (!this.scanCommand) return true;
+    return new Promise((resolve) => {
+      execFile(
+        "/bin/sh",
+        ["-c", `${this.scanCommand} "$@"`, "sh", path],
+        { timeout: SCAN_TIMEOUT_MS },
+        (error) => resolve(error === null),
+      );
+    });
+  }
 
   async save(input: SaveFileInput): Promise<FileObject> {
     if (input.data.byteLength === 0) throw new AppError("VALIDATION_FAILED", "empty file");
     if (input.data.byteLength > this.maxBytes) {
       throw new AppError("UNPROCESSABLE", `file exceeds the ${this.maxBytes} byte limit`);
     }
+    const contentType = normalizeContentType(input.contentType);
+    if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
+      throw new AppError("UNPROCESSABLE", `unsupported file type: ${contentType || "unknown"}`);
+    }
+
     const id = randomUUID();
     const directory = join(this.root, input.tenantId);
     const storagePath = join(directory, id);
     await mkdir(directory, { recursive: true });
     await writeFile(storagePath, input.data);
 
-    const { rows } = await this.db.query<FileRow>(
-      `insert into platform.file_object
-         (id, tenant_id, owner_entity, owner_id, filename, content_type, size_bytes, storage_path)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
-       returning *`,
-      [
-        id,
-        input.tenantId,
-        input.ownerEntity ?? null,
-        input.ownerId ?? null,
-        input.filename.slice(0, 255),
-        input.contentType.slice(0, 200),
-        input.data.byteLength,
-        storagePath,
-      ],
-    );
-    return mapFile(rows[0]!);
+    if (!(await this.scan(storagePath))) {
+      await rm(storagePath, { force: true });
+      throw new AppError("UNPROCESSABLE", "file failed security scan");
+    }
+
+    try {
+      const { rows } = await this.db.query<FileRow>(
+        `insert into platform.file_object
+           (id, tenant_id, owner_entity, owner_id, filename, content_type, size_bytes, storage_path)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)
+         returning *`,
+        [
+          id,
+          input.tenantId,
+          input.ownerEntity ?? null,
+          input.ownerId ?? null,
+          input.filename.slice(0, 255),
+          contentType,
+          input.data.byteLength,
+          storagePath,
+        ],
+      );
+      return mapFile(rows[0]!);
+    } catch (error) {
+      await rm(storagePath, { force: true });
+      throw error;
+    }
   }
 
   async get(tenantId: string, fileId: string): Promise<StoredFile | null> {

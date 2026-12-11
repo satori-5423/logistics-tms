@@ -116,7 +116,12 @@ notifications.
   permissions and must go through a tracking POD route once object-level ACL lands.
 - Storage is a local directory (`UPLOAD_DIR`, default `var/uploads`), one subdirectory per tenant; files are addressed
   by generated id so user filenames never touch the path.
-- Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB).
+- Size limit: `MAX_UPLOAD_BYTES` (default 10 MiB). Allowed content types are JPEG, PNG, WebP, GIF and PDF; other
+  declared MIME types return `422 UNPROCESSABLE`.
+- Optional scanning: when `FILE_SCAN_COMMAND` is set, the service runs that trusted command with the uploaded file path
+  as a positional argument. A non-zero exit or timeout deletes the file and returns `422`. Without the variable,
+  scanning is skipped.
+- Generic downloads set `X-Content-Type-Options: nosniff`.
 - POD images must be read through the tracking POD routes, which enforce customer ownership. The generic file route is
   for staff with `files:read` and is not a public download surface.
 
