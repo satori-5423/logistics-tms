@@ -8,6 +8,7 @@ import { DataTable, Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import { isForbidden } from "../features/transport/errors.ts";
+import BolDialog from "../features/transport/BolDialog.tsx";
 import WaybillBoard from "../features/transport/WaybillBoard.tsx";
 import WaybillDetailDrawer from "../features/transport/WaybillDetailDrawer.tsx";
 
@@ -15,6 +16,7 @@ export default function WaybillsPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
   const [selectedWaybillNo, setSelectedWaybillNo] = useState<string | null>(null);
+  const [bolWaybill, setBolWaybill] = useState<Waybill | null>(null);
   const [view, setView] = useState<"table" | "board">("table");
   const waybills = useQuery({ queryKey: ["waybills"], queryFn: () => api.waybills.list() });
   const forbidden = isForbidden(waybills.error);
@@ -92,8 +94,15 @@ export default function WaybillsPage() {
         />
       )}
       {forbidden ? null : (
-        <WaybillDetailDrawer waybill={selected} onClose={() => setSelectedWaybillNo(null)} />
+        <WaybillDetailDrawer
+          waybill={selected}
+          onClose={() => setSelectedWaybillNo(null)}
+          onOpenBol={setBolWaybill}
+        />
       )}
+      {bolWaybill ? (
+        <BolDialog open waybill={bolWaybill} onClose={() => setBolWaybill(null)} />
+      ) : null}
     </Page>
   );
 }
