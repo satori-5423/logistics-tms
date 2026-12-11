@@ -45,3 +45,24 @@ export function actorLabel(
   if (!actorUserId) return systemLabel;
   return userNames.get(actorUserId) ?? shortId(actorUserId, length);
 }
+
+export interface EntityIdLabels {
+  userNames: ReadonlyMap<string, string>;
+  customerCodes: ReadonlyMap<string, string>;
+  statementNos: ReadonlyMap<string, string>;
+  invoiceNos: ReadonlyMap<string, string>;
+}
+
+/** Maps an entity id to a business number, falling back to a short UUID. */
+export function entityBusinessId(
+  entity: string,
+  entityId: string | null,
+  labels: EntityIdLabels,
+): string {
+  if (!entityId) return "-";
+  if (entity === "statement") return labels.statementNos.get(entityId) ?? fallbackEntityId(entityId);
+  if (entity === "invoice") return labels.invoiceNos.get(entityId) ?? fallbackEntityId(entityId);
+  if (entity === "customer") return labels.customerCodes.get(entityId) ?? fallbackEntityId(entityId);
+  if (entity === "user") return labels.userNames.get(entityId) ?? fallbackEntityId(entityId);
+  return fallbackEntityId(entityId);
+}

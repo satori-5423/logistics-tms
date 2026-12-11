@@ -39,11 +39,18 @@ import {
 import {
   actionLabelKey,
   actorLabel,
+  entityBusinessId,
   entityLabelKey,
-  fallbackEntityId,
   uniqueEntityIds,
 } from "./labels.ts";
 import { downloadBlob } from "./download.ts";
+import {
+  auditCsv,
+  auditJson,
+  buildAuditExportRows,
+  fetchAllAuditLogs,
+  fetchAllCustomers,
+} from "./export.ts";
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -104,14 +111,6 @@ export default function AuditLogsPanel() {
     if (invoice) invoiceNos.set(id, invoice.invoiceNo);
   });
 
-  function entityDisplayId(entity: string, entityId: string | null): string {
-    if (!entityId) return "-";
-    if (entity === "statement") return statementNos.get(entityId) ?? fallbackEntityId(entityId);
-    if (entity === "invoice") return invoiceNos.get(entityId) ?? fallbackEntityId(entityId);
-    if (entity === "customer") return customerCodes.get(entityId) ?? fallbackEntityId(entityId);
-    if (entity === "user") return userNames.get(entityId) ?? fallbackEntityId(entityId);
-    return fallbackEntityId(entityId);
-  }
 
 
   function apply(): void {
@@ -131,8 +130,61 @@ export default function AuditLogsPanel() {
     setExpanded(new Set());
   }
 
+  async function prepareExportRows() {
+    const entries = await fetchAllAuditLogs((query) =>
+      api.platform.listAuditLogs({ ...buildAuditQuery(filters, query.limit, query.offset) }),
+    );
+    const statementIds = uniqueEntityIds(entries, "statement");
+    const invoiceIds = uniqueEntityIds(entries, "invoice");
+    const [statementResults, invoiceResults, exportCustomers, exportUsers] = await Promise.all([
+      Promise.allSettled(statementIds.map((id) => api.billing.getStatement(id))),
+      Promise.allSettled(invoiceIds.map((id) => api.billing.getInvoice(id))),
+      fetchAllCustomers((query) => api.mdm.listCustomers(query)),
+      users.data ? Promise.resolve(users.data.items) : api.platform.listUsers().then((data) => data.items),
+    ]);
+    const exportStatementNos = new Map<string, string>();
+    statementIds.forEach((id, index) => {
+      const result = statementResults[index];
+      if (result?.status === "fulfilled") exportStatementNos.set(id, result.value.statementNo);
+    });
+    const exportInvoiceNos = new Map<string, string>();
+    invoiceIds.forEach((id, index) => {
+      const result = invoiceResults[index];
+      if (result?.status === "fulfilled") exportInvoiceNos.set(id, result.value.invoiceNo);
+    });
+    const exportCustomerCodes = new Map(
+      exportCustomers.map((customer) => [customer.id, customer.code]),
+    );
+    const exportUserNames = new Map(exportUsers.map((user) => [user.id, user.username]));
+    return buildAuditExportRows(entries, {
+      time: (value) => formatAuditTime(value, i18n.language),
+      action: (value) =>
+        t(`audit.actionLabels.${actionLabelKey(value)}`, { defaultValue: value }),
+      entity: (value) =>
+        t(`audit.entityLabels.${entityLabelKey(value)}`, { defaultValue: value }),
+      entityId: (entry) =>
+        entityBusinessId(entry.entity, entry.entityId, {
+          userNames: exportUserNames,
+          customerCodes: exportCustomerCodes,
+          statementNos: exportStatementNos,
+          invoiceNos: exportInvoiceNos,
+        }),
+      actor: (entry) => actorLabel(entry.actorUserId, exportUserNames, t("audit.systemActor")),
+    });
+  }
+
   const exportCsv = useMutation({
-    mutationFn: () => api.platform.exportAuditLogsCsv(buildAuditQuery(filters, 5000, 0)),
+    mutationFn: async () => {
+      const rows = await prepareExportRows();
+      return auditCsv(rows, [
+        t("audit.time"),
+        t("audit.action"),
+        t("audit.entity"),
+        t("audit.entityId"),
+        t("audit.actor"),
+        t("audit.data"),
+      ]);
+    },
     onSuccess: (csv) =>
       downloadBlob(
         auditExportFilename("csv"),
@@ -141,8 +193,7 @@ export default function AuditLogsPanel() {
   });
 
   const exportJson = useMutation({
-    mutationFn: async () =>
-      JSON.stringify(await api.platform.exportAuditLogsJson(buildAuditQuery(filters, 5000, 0)), null, 2),
+    mutationFn: async () => auditJson(await prepareExportRows()),
     onSuccess: (json) =>
       downloadBlob(auditExportFilename("json"), new Blob([json], { type: "application/json" })),
   });
@@ -298,7 +349,12 @@ export default function AuditLogsPanel() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {entityDisplayId(entry.entity, entry.entityId)}
+                          {entityBusinessId(entry.entity, entry.entityId, {
+                            userNames,
+                            customerCodes,
+                            statementNos,
+                            invoiceNos,
+                          })}
                         </TableCell>
                         <TableCell
                           title={entry.actorUserId ?? ""}
