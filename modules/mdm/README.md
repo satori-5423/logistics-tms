@@ -259,8 +259,8 @@ archive calls write audit entries with action `carrier_contract.create` and
 ## Carrier qualifications
 
 `mdm.carrier_qualification` stores carrier admission documents such as licences,
-insurance policies and certificates. `type` is `LICENSE`, `INSURANCE` or
-`CERTIFICATE`; `type` plus `reference_no` is unique per carrier and tenant. Both
+insurance policies and certificates. `type` is `LICENSE`, `INSURANCE`, `CERTIFICATE`
+or `HAZMAT`; `type` plus `reference_no` is unique per carrier and tenant. Both
 validity dates are required and `valid_from` must not be after `valid_to`. Creating a
 qualification requires an existing carrier in the same tenant.
 
@@ -383,6 +383,20 @@ with the merged window revalidated for ordering and overlap; `DELETE /:id` remov
 schedule. Create, update and delete write audit entries with action
 `driver_schedule.create`, `driver_schedule.update` and `driver_schedule.delete`.
 
+## Dangerous goods
+
+`mdm.item` stores optional dangerous-goods metadata: `dangerous_goods` (default
+`false`), `hazard_class` and `un_number`. Existing rows default to
+`dangerousGoods=false`, `hazardClass=null`, `unNumber=null`; item create/update,
+list, port lookups and change-request approval all expose these fields.
+
+When `dangerousGoods=true`, both `hazardClass` (trimmed, 1-20 characters) and
+`unNumber` (format `UN` plus four digits, e.g. `UN1234`) are required. Creation rejects
+missing or malformed values with 400; updates validate the merged final state against
+the stored row with 400 `VALIDATION_FAILED`. Setting `dangerousGoods=false` allows
+clearing both fields with `null`. The database enforces the same required-fields
+constraint when `dangerous_goods` is true.
+
 ## Item packages
 
 `mdm.item_package` defines packaging units for an item. `factor` is the number of
@@ -429,11 +443,12 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0016_change_request.sql` creates `mdm.change_request`, its non-empty JSON constraint, status index and status/entity checks.
 - `0017_driver_schedule.sql` creates `mdm.driver_schedule`, its driver FK, time/note checks and driver/start index.
 - `0018_customer_version.sql` creates `mdm.customer_version`, its validity/uniqueness constraints and backfills existing customers.
+- `0019_dangerous_goods.sql` adds item dangerous-goods columns/check and allows `HAZMAT` carrier qualifications.
 
 ## Tests
 
-- `src/schemas.test.ts` covers update, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including customer versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/schemas.test.ts` covers update, dangerous-goods item, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
+- `src/repository.test.ts` covers row mapping, including dangerous-goods items, customer versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover customer SCD2 version backfill/create/update/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, customer SCD2 version backfill/create/update/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

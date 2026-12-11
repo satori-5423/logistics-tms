@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
+import { AppError } from "@logistics/contracts";
 import type {
   Carrier,
   CarrierRateQuery,
@@ -137,6 +138,9 @@ export function mapItem(row: Record<string, unknown>): Item {
     volumeM3: Number(row["volume_m3"] ?? 0),
     batchTracked: Boolean(row["batch_tracked"]),
     expiryTracked: Boolean(row["expiry_tracked"]),
+    dangerousGoods: Boolean(row["dangerous_goods"]),
+    hazardClass: row["hazard_class"] == null ? null : String(row["hazard_class"]),
+    unNumber: row["un_number"] == null ? null : String(row["un_number"]),
   };
 }
 
@@ -180,6 +184,9 @@ const ITEM_COLUMNS: Record<string, string> = {
   volumeM3: "volume_m3",
   batchTracked: "batch_tracked",
   expiryTracked: "expiry_tracked",
+  dangerousGoods: "dangerous_goods",
+  hazardClass: "hazard_class",
+  unNumber: "un_number",
 };
 
 const ADDRESS_COLUMNS: Record<string, string> = {
@@ -1560,6 +1567,18 @@ export class MdmRepository {
   }
 
   async updateItem(tenantId: string, id: string, input: UpdateItemInput): Promise<Item | null> {
+    const existing = await this.getItem(tenantId, id);
+    if (!existing) return null;
+    const dangerousGoods = input.dangerousGoods ?? existing.dangerousGoods ?? false;
+    const hazardClass =
+      input.hazardClass !== undefined ? input.hazardClass : existing.hazardClass ?? null;
+    const unNumber = input.unNumber !== undefined ? input.unNumber : existing.unNumber ?? null;
+    if (dangerousGoods && (!hazardClass || !unNumber)) {
+      throw new AppError(
+        "VALIDATION_FAILED",
+        "hazardClass and unNumber are required when dangerousGoods is true",
+      );
+    }
     const row = await this.update("item", tenantId, id, input, ITEM_COLUMNS);
     return row ? mapItem(row) : null;
   }

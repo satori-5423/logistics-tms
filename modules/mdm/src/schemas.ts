@@ -87,6 +87,9 @@ export type UpdateCarrierInput = z.infer<typeof UpdateCarrierInput>;
 
 /* -------------------------------------------------------------------- items */
 
+const HazardClassSchema = z.string().trim().min(1).max(20).nullable().optional();
+const UnNumberSchema = z.string().trim().regex(/^UN\d{4}$/).nullable().optional();
+
 export const CreateItemInput = z
   .object({
     sku: z.string().min(1).max(64),
@@ -96,8 +99,30 @@ export const CreateItemInput = z
     volumeM3: z.number().nonnegative().optional(),
     batchTracked: z.boolean().optional(),
     expiryTracked: z.boolean().optional(),
+    dangerousGoods: z.boolean().optional(),
+    hazardClass: HazardClassSchema,
+    unNumber: UnNumberSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!value.dangerousGoods) return;
+    if (!value.hazardClass) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["hazardClass"],
+        message: "hazardClass is required when dangerousGoods is true",
+      });
+    }
+    if (!value.unNumber) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["unNumber"],
+        message: "unNumber is required when dangerousGoods is true",
+      });
+    }
+  });
+
+export type CreateItemInput = z.infer<typeof CreateItemInput>;
 
 export const UpdateItemInput = z
   .object({
@@ -108,6 +133,9 @@ export const UpdateItemInput = z
     volumeM3: z.number().nonnegative().optional(),
     batchTracked: z.boolean().optional(),
     expiryTracked: z.boolean().optional(),
+    dangerousGoods: z.boolean().optional(),
+    hazardClass: HazardClassSchema,
+    unNumber: UnNumberSchema,
   })
   .strict()
   .refine(hasAtLeastOneField, atLeastOneField);
@@ -446,7 +474,9 @@ export type UpdateItemPackageInput = z.infer<typeof UpdateItemPackageInput>;
 
 /* -------------------------------------------------- carrier qualifications */
 
-export const CarrierQualificationTypeSchema = z.enum(["LICENSE", "INSURANCE", "CERTIFICATE"]);
+export const CarrierQualificationTypeSchema = z.enum([
+  "LICENSE", "INSURANCE", "CERTIFICATE", "HAZMAT",
+]);
 export type CarrierQualificationType = z.infer<typeof CarrierQualificationTypeSchema>;
 
 export const CarrierQualificationSchema = z.object({

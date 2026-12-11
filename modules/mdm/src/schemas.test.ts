@@ -15,6 +15,7 @@ import {
   CreateDriverScheduleInput,
   CreateHolidayInput,
   CreateItemAttachmentInput,
+  CreateItemInput,
   CreateItemPackageInput,
   CreateServiceAreaInput,
   CreateVehicleTypeInput,
@@ -689,5 +690,87 @@ describe("customer as-of query", () => {
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-13-01" }).success).toBe(false);
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-02-30" }).success).toBe(false);
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-6-1" }).success).toBe(false);
+  });
+});
+
+describe("dangerous goods item schemas", () => {
+  const baseItem = {
+    sku: "SKU-DG",
+    name: "Chemical",
+  };
+
+  it("accepts dangerous item creation with classification and UN number", () => {
+    const parsed = CreateItemInput.parse({
+      ...baseItem,
+      dangerousGoods: true,
+      hazardClass: " 3 ",
+      unNumber: "UN1234",
+    });
+    expect(parsed).toMatchObject({
+      dangerousGoods: true,
+      hazardClass: "3",
+      unNumber: "UN1234",
+    });
+    expect(
+      CreateItemInput.parse({ ...baseItem, dangerousGoods: false, hazardClass: null, unNumber: null }),
+    ).toMatchObject({ dangerousGoods: false, hazardClass: null, unNumber: null });
+    expect(
+      UpdateItemInput.parse({ dangerousGoods: false, hazardClass: null, unNumber: null }),
+    ).toEqual({ dangerousGoods: false, hazardClass: null, unNumber: null });
+  });
+
+  it("rejects incomplete or malformed dangerous goods fields", () => {
+    expect(
+      CreateItemInput.safeParse({ ...baseItem, dangerousGoods: true }).success,
+    ).toBe(false);
+    expect(
+      CreateItemInput.safeParse({
+        ...baseItem,
+        dangerousGoods: true,
+        hazardClass: "3",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateItemInput.safeParse({
+        ...baseItem,
+        dangerousGoods: true,
+        hazardClass: "3",
+        unNumber: "1234",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateItemInput.safeParse({
+        ...baseItem,
+        dangerousGoods: true,
+        hazardClass: "3",
+        unNumber: "UN12345",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateItemInput.safeParse({
+        ...baseItem,
+        dangerousGoods: true,
+        hazardClass: "x".repeat(21),
+        unNumber: "UN1234",
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdateItemInput.safeParse({ hazardClass: "   " }).success,
+    ).toBe(false);
+    expect(
+      UpdateItemInput.safeParse({ unNumber: "un1234" }).success,
+    ).toBe(false);
+  });
+
+  it("accepts HAZMAT carrier qualifications", () => {
+    expect(
+      CreateCarrierQualificationInput.parse({
+        carrierId: "11111111-1111-4111-8111-111111111111",
+        type: "HAZMAT",
+        referenceNo: "HAZ-2026-001",
+        validFrom: "2026-01-01",
+        validTo: "2026-12-31",
+      }),
+    ).toMatchObject({ type: "HAZMAT" });
   });
 });

@@ -185,8 +185,10 @@ export function registerItemRoutes(app: FastifyInstance, ctx: ModuleContext): vo
     const input = parseBody(CreateItemInput, request.body);
     try {
       const { rows } = await db.query(
-        `insert into mdm.item (id, tenant_id, sku, name, unit, weight_kg, volume_m3, batch_tracked, expiry_tracked)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
+        `insert into mdm.item
+           (id, tenant_id, sku, name, unit, weight_kg, volume_m3, batch_tracked,
+            expiry_tracked, dangerous_goods, hazard_class, un_number)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning *`,
         [
           randomUUID(),
           tenantId,
@@ -197,6 +199,9 @@ export function registerItemRoutes(app: FastifyInstance, ctx: ModuleContext): vo
           input.volumeM3 ?? 0,
           input.batchTracked ?? false,
           input.expiryTracked ?? false,
+          input.dangerousGoods ?? false,
+          input.hazardClass ?? null,
+          input.unNumber ?? null,
         ],
       );
       reply.code(201);

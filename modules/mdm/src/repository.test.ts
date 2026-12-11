@@ -358,6 +358,9 @@ describe("mdm row mapping", () => {
         volume_m3: "0.2500",
         batch_tracked: true,
         expiry_tracked: false,
+        dangerous_goods: false,
+        hazard_class: null,
+        un_number: null,
       }),
     ).toEqual({
       id: "i1",
@@ -368,6 +371,9 @@ describe("mdm row mapping", () => {
       volumeM3: 0.25,
       batchTracked: true,
       expiryTracked: false,
+      dangerousGoods: false,
+      hazardClass: null,
+      unNumber: null,
     });
   });
 
