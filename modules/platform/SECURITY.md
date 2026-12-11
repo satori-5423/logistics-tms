@@ -41,6 +41,9 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | Method | Path | Guard |
 | --- | --- | --- |
 | GET | `/api/v1/auth/me` | `principalOf`, tenant scoped |
+| GET | `/api/v1/auth/sessions` | `auth`, current user only |
+| DELETE | `/api/v1/auth/sessions/:id` | `auth`, own session only |
+| DELETE | `/api/v1/auth/sessions` | `auth`, current user only, optional refresh token to keep current |
 | GET | `/api/v1/notifications` | `auth`, current user only |
 | PATCH | `/api/v1/notifications/:id/read` | `auth`, current user only |
 | POST | `/api/v1/notifications/read-all` | `auth`, current user only |

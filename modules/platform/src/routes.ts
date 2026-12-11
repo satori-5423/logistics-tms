@@ -9,7 +9,7 @@ import {
   RefreshTokenInputSchema,
   RoleSchema,
 } from "@logistics/contracts";
-import { parseBody, parseQuery, principalOf, requireAuth, requirePermission } from "./http.ts";
+import { parseBody, parseQuery, principalOf, requireAuth, requirePermission, userAgentOf } from "./http.ts";
 import type { AuthRateLimiters } from "./auth-rate-limit.ts";
 import {
   assertAuthRateLimit,
@@ -95,11 +95,14 @@ export function registerPlatformRoutes(
       }
       throw error;
     }
-    const tokens = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
+    const tokens = await service.issueSession(
+      {
+        id: user.id,
+        tenantId: user.tenant_id,
+        roles: user.roles,
+      },
+      userAgentOf(request),
+    );
     reply.code(201);
     return {
       token: tokens.token,
@@ -145,11 +148,14 @@ export function registerPlatformRoutes(
       }
     }
     await service.recordLoginSuccess(user.tenant_id, user.id);
-    const tokens = await service.issueSession({
-      id: user.id,
-      tenantId: user.tenant_id,
-      roles: user.roles,
-    });
+    const tokens = await service.issueSession(
+      {
+        id: user.id,
+        tenantId: user.tenant_id,
+        roles: user.roles,
+      },
+      userAgentOf(request),
+    );
     return {
       token: tokens.token,
       refreshToken: tokens.refreshToken,
@@ -236,7 +242,7 @@ export function registerPlatformRoutes(
 
   app.post("/api/v1/auth/refresh", async (request) => {
     const input = parseBody(RefreshTokenInputSchema, request.body);
-    const session = await service.rotateRefreshToken(input.refreshToken);
+    const session = await service.rotateRefreshToken(input.refreshToken, userAgentOf(request));
     if (!session) throw new AppError("UNAUTHORIZED", "invalid or expired refresh token");
     return {
       token: session.token,

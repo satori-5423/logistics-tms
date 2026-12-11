@@ -56,14 +56,24 @@ export interface PasswordResetResult {
   tenantId: string;
 }
 
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  userAgent: string | null;
+}
+
 export interface PlatformService {
   hashPassword(password: string): Promise<string>;
   verifyPassword(password: string, stored: string): Promise<boolean>;
   issueToken(user: { id: string; tenantId: string; roles: Role[] }, sessionId?: string): Promise<string>;
-  issueSession(user: { id: string; tenantId: string; roles: Role[] }): Promise<SessionTokens>;
+  issueSession(user: { id: string; tenantId: string; roles: Role[] }, userAgent?: string | null): Promise<SessionTokens>;
   authenticate(token: string): Promise<Principal | null>;
-  rotateRefreshToken(token: string): Promise<RotatedSession | null>;
+  rotateRefreshToken(token: string, userAgent?: string | null): Promise<RotatedSession | null>;
   revokeRefreshToken(token: string): Promise<void>;
+  listSessions(tenantId: string, userId: string): Promise<SessionInfo[]>;
+  revokeSession(tenantId: string, userId: string, sessionId: string): Promise<boolean>;
+  revokeOtherSessions(tenantId: string, userId: string, refreshToken?: string): Promise<number>;
   recordLoginFailure(tenantId: string, userId: string): Promise<LoginFailureState>;
   recordLoginSuccess(tenantId: string, userId: string): Promise<void>;
   setTotpSecret(tenantId: string, userId: string, secret: string): Promise<boolean>;
@@ -130,6 +140,10 @@ function isExpired(value: unknown): boolean {
   return !Number.isFinite(timestamp) || timestamp <= Date.now();
 }
 
+function isoDate(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
+}
+
 interface IssuedRefreshToken {
   id: string;
   token: string;
@@ -150,15 +164,16 @@ async function insertRefreshToken(
   userId: string,
   tenantId: string,
   familyId: string,
+  userAgent?: string | null,
 ): Promise<IssuedRefreshToken> {
   const id = randomUUID();
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
   await db.query(
     `insert into platform.refresh_token
-       (id, tenant_id, user_id, family_id, token_hash, expires_at)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [id, tenantId, userId, familyId, hashToken(token), expiresAt],
+       (id, tenant_id, user_id, family_id, token_hash, expires_at, user_agent)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, tenantId, userId, familyId, hashToken(token), expiresAt, userAgent ?? null],
   );
   return { id, token, expiresAt };
 }
@@ -262,10 +277,10 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
 
     issueToken,
 
-    async issueSession(user) {
+    async issueSession(user, userAgent) {
       const familyId = randomUUID();
       const token = await issueToken(user, familyId);
-      const refresh = await insertRefreshToken(db, user.id, user.tenantId, familyId);
+      const refresh = await insertRefreshToken(db, user.id, user.tenantId, familyId, userAgent);
       return {
         token,
         refreshToken: refresh.token,
@@ -298,11 +313,11 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
       }
     },
 
-    async rotateRefreshToken(rawToken) {
+    async rotateRefreshToken(rawToken, userAgent) {
       const tokenHash = hashToken(rawToken);
       return withTransaction(db, async (client) => {
         const { rows } = await client.query(
-          `select id, tenant_id, user_id, family_id, expires_at, revoked_at
+          `select id, tenant_id, user_id, family_id, expires_at, revoked_at, user_agent
              from platform.refresh_token
             where token_hash = $1
             for update`,
@@ -329,7 +344,13 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
         const user = await loadUser(client, String(row["tenant_id"]), String(row["user_id"]));
         if (!user || !user.active) return null;
 
-        const rotated = await insertRefreshToken(client, user.id, user.tenant_id, familyId);
+        const rotated = await insertRefreshToken(
+          client,
+          user.id,
+          user.tenant_id,
+          familyId,
+          userAgent ?? (row["user_agent"] == null ? null : String(row["user_agent"])),
+        );
         await client.query(
           `update platform.refresh_token
               set revoked_at = now(), replaced_by = $2
@@ -369,6 +390,67 @@ export function createPlatformService(db: Db, config: AppConfig): PlatformServic
           [String(row["family_id"])],
         );
       });
+    },
+
+    async listSessions(tenantId, userId) {
+      const { rows } = await db.query(
+        `select id, issued_at, expires_at, user_agent
+           from platform.refresh_token
+          where tenant_id = $1 and user_id = $2
+            and revoked_at is null and expires_at > now()
+          order by issued_at desc, id desc`,
+        [tenantId, userId],
+      );
+      return rows.map((row) => ({
+        id: String(row["id"]),
+        createdAt: isoDate(row["issued_at"]),
+        expiresAt: isoDate(row["expires_at"]),
+        userAgent: row["user_agent"] == null ? null : String(row["user_agent"]),
+      }));
+    },
+
+    async revokeSession(tenantId, userId, sessionId) {
+      return withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `select family_id
+             from platform.refresh_token
+            where tenant_id = $1 and user_id = $2 and id = $3
+              and revoked_at is null and expires_at > now()
+            for update`,
+          [tenantId, userId, sessionId],
+        );
+        const row = rows[0];
+        if (!row) return false;
+        await client.query(
+          `update platform.refresh_token
+              set revoked_at = coalesce(revoked_at, now())
+            where tenant_id = $1 and user_id = $2 and family_id = $3`,
+          [tenantId, userId, String(row["family_id"])],
+        );
+        return true;
+      });
+    },
+
+    async revokeOtherSessions(tenantId, userId, refreshToken) {
+      let currentFamily: string | null = null;
+      if (refreshToken) {
+        const { rows } = await db.query(
+          `select family_id
+             from platform.refresh_token
+            where tenant_id = $1 and user_id = $2 and token_hash = $3
+            limit 1`,
+          [tenantId, userId, hashToken(refreshToken)],
+        );
+        if (rows[0]) currentFamily = String(rows[0]["family_id"]);
+      }
+      const { rowCount } = await db.query(
+        `update platform.refresh_token
+            set revoked_at = coalesce(revoked_at, now())
+          where tenant_id = $1 and user_id = $2 and revoked_at is null
+            and ($3::uuid is null or family_id <> $3)`,
+        [tenantId, userId, currentFamily],
+      );
+      return rowCount ?? 0;
     },
 
     async recordLoginFailure(tenantId, userId) {

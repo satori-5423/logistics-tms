@@ -28,6 +28,14 @@ one in the same family. Reusing a rotated token revokes the whole family. The ac
 id (`sid`), and authentication requires that family to still have an active token, so logout and password reset also
 invalidate outstanding access tokens for that session.
 
+### Sessions and devices
+
+`GET /api/v1/auth/sessions` lists the current user's active refresh sessions (`id`, `createdAt`, `expiresAt`,
+`userAgent`), never the token itself. `DELETE /api/v1/auth/sessions/:id` revokes one owned session; another user's or
+an unknown id returns `404`. `DELETE /api/v1/auth/sessions` revokes the other sessions for the caller; send
+`{ refreshToken }` to keep that session's family, or omit it to revoke every session and force a fresh login. The
+login/register/refresh routes store the truncated request user agent for device display.
+
 ### Password reset
 
 A reset request stores a hashed token in `platform.password_reset_token` with a 30 minute lifetime and invalidates any
