@@ -68,6 +68,8 @@
     "aging61to90": "61-90 天",
     "agingOver90": "90 天以上",
     "agingEmpty": "暂无未收款发票",
-    "agingEmptyHint": "该日期暂无已开具发票。"
+    "agingEmptyHint": "该日期暂无已开具发票。",
+    "invoicePrint": "发票",
+    "print": "打印"
   }
 }

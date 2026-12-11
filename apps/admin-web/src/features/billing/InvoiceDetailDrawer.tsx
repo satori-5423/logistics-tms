@@ -1,3 +1,4 @@
+import { useState } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import {
@@ -21,6 +22,7 @@ import { downloadCsv } from "./csv.ts";
 import { invoiceCsvFilename } from "./filename.ts";
 import Field from "./Field.tsx";
 import { formatMoney, formatPeriod, formatTimestamp } from "./format.ts";
+import InvoicePrintDialog from "./InvoicePrintDialog.tsx";
 
 export interface InvoiceDetailDrawerProps {
   invoiceId: string | null;
@@ -35,6 +37,7 @@ export default function InvoiceDetailDrawer({
 }: InvoiceDetailDrawerProps) {
   const { t, i18n } = useTranslation();
   const { api } = useAuth();
+  const [printOpen, setPrintOpen] = useState(false);
 
   const invoiceQuery = useQuery({
     queryKey: ["billing", "invoice", invoiceId],
@@ -74,8 +77,14 @@ export default function InvoiceDetailDrawer({
   ];
 
   return (
-    <Drawer anchor="right" open={invoiceId !== null} onClose={onClose}>
-      <Box sx={{ width: { xs: "100vw", sm: 720 }, p: 3 }}>
+    <>
+      <Drawer
+        anchor="right"
+        open={invoiceId !== null}
+        onClose={onClose}
+        ModalProps={{ sx: { zIndex: (theme) => theme.zIndex.drawer + 3 } }}
+      >
+        <Box sx={{ width: { xs: "100vw", sm: 720 }, p: 3 }}>
         {invoiceQuery.isLoading ? (
           <LoadingBlock />
         ) : invoiceQuery.isError ? (
@@ -89,6 +98,16 @@ export default function InvoiceDetailDrawer({
                   {invoice.invoiceNo}
                 </Typography>
               </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPrintOpen(true);
+                }}
+              >
+                {t("billing.print")}
+              </Button>
               <IconButton aria-label={t("billing.close")} onClick={onClose} size="small">
                 <CloseIcon fontSize="small" />
               </IconButton>
@@ -142,7 +161,16 @@ export default function InvoiceDetailDrawer({
             {exportInvoice.isError ? <ErrorBlock error={exportInvoice.error} /> : null}
           </>
         ) : null}
-      </Box>
-    </Drawer>
+        </Box>
+      </Drawer>
+      {invoice ? (
+        <InvoicePrintDialog
+          open={printOpen}
+          invoice={invoice}
+          customerName={customerName}
+          onClose={() => setPrintOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

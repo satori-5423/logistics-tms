@@ -68,6 +68,8 @@
     "aging61to90": "61-90 days",
     "agingOver90": "90+ days",
     "agingEmpty": "No outstanding invoices",
-    "agingEmptyHint": "No issued invoices match this aging date."
+    "agingEmptyHint": "No issued invoices match this aging date.",
+    "invoicePrint": "Invoice",
+    "print": "Print"
   }
 }
