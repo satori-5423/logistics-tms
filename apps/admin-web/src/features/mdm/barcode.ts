@@ -168,3 +168,12 @@ export function tryEncodeCode128(value: string): string | null {
     return null;
   }
 }
+
+/**
+ * MUI draws the app bar at zIndex.drawer + 1 and dialogs at zIndex.modal.
+ * The barcode dialog must sit above both so it always covers the app shell,
+ * even when a theme or another overlay uses an unusual stacking order.
+ */
+export function barcodeDialogZIndex(layers: { modal: number; drawer: number }): number {
+  return Math.max(layers.modal, layers.drawer + 2) + 1;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BarcodeEncodingError,
+  barcodeDialogZIndex,
   CODE128_PATTERNS,
   code128Checksum,
   encodeCode128,
@@ -23,6 +24,20 @@ describe("Code 128 pattern table", () => {
 
   it("has no duplicate patterns", () => {
     expect(new Set(CODE128_PATTERNS).size).toBe(107);
+  });
+});
+
+describe("barcodeDialogZIndex", () => {
+  it("stacks above the app bar and the default modal layer", () => {
+    const layers = { modal: 1300, drawer: 1200 };
+    expect(barcodeDialogZIndex(layers)).toBe(1301);
+    expect(barcodeDialogZIndex(layers)).toBeGreaterThan(layers.drawer + 1);
+  });
+
+  it("still clears the app bar when a theme lowers the modal layer", () => {
+    const layers = { modal: 1100, drawer: 1200 };
+    expect(barcodeDialogZIndex(layers)).toBe(1203);
+    expect(barcodeDialogZIndex(layers)).toBeGreaterThan(layers.drawer + 1);
   });
 });
 
