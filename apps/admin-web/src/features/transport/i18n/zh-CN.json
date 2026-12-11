@@ -78,6 +78,19 @@
     "contractNo": "合同编号",
     "contractValidTo": "有效期至",
     "contractActive": "有效",
-    "contractInactive": "已失效"
+    "contractInactive": "已失效",
+    "bolOpen": "运输单据",
+    "bolTitle": "运输单据（BOL）",
+    "bolSubtitle": "承运商运输单据",
+    "bolOrder": "订单",
+    "bolCustomer": "客户",
+    "bolShipper": "发运人",
+    "bolCarrier": "承运人",
+    "bolConsignee": "收货人",
+    "bolSignatureHint": "签收栏与日期",
+    "bolSignatureDate": "日期",
+    "bolIssuedAt": "开具时间",
+    "bolPrint": "打印",
+    "notAvailable": "暂无"
   }
 }

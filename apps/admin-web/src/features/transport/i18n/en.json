@@ -78,6 +78,19 @@
     "contractNo": "Contract No.",
     "contractValidTo": "Valid to",
     "contractActive": "Active",
-    "contractInactive": "Expired"
+    "contractInactive": "Expired",
+    "bolOpen": "Transport document",
+    "bolTitle": "Bill of lading",
+    "bolSubtitle": "Carrier transport document",
+    "bolOrder": "Order",
+    "bolCustomer": "Customer",
+    "bolShipper": "Shipper",
+    "bolCarrier": "Carrier",
+    "bolConsignee": "Consignee",
+    "bolSignatureHint": "Signatures and dates",
+    "bolSignatureDate": "Date",
+    "bolIssuedAt": "Issued at",
+    "bolPrint": "Print",
+    "notAvailable": "N/A"
   }
 }
