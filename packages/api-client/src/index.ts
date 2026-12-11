@@ -269,6 +269,8 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       createCustomer: (input: { name: string; city?: string; contactPhone?: string; email?: string }) =>
         post<Customer>("/api/v1/mdm/customers", input),
       listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
+      createItem: (input: { sku: string; name: string; unit?: string; weightKg?: number; volumeM3?: number; batchTracked?: boolean; expiryTracked?: boolean }) =>
+        post<Item>("/api/v1/mdm/items", input),
       listItems: (query: { page?: number; pageSize?: number; q?: string } = {}) => {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
