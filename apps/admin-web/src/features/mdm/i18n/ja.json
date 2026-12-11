@@ -36,6 +36,17 @@
       "summary": "成功 {{succeeded}} 件、失敗 {{failed}} 件",
       "failures": "最初の失敗",
       "rowFailure": "{{line}} 行目：{{message}}",
+      "donePartial": "{{failed}} 行のインポートに失敗しました",
+      "doneFailed": "インポートに失敗しました",
+      "apiError": {
+        "VALIDATION_FAILED": "行のデータが検証に失敗しました",
+        "UNAUTHORIZED": "セッションが切れました。再度ログインしてください",
+        "FORBIDDEN": "マスタデータをインポートする権限がありません",
+        "NOT_FOUND": "関連するレコードが見つかりません",
+        "CONFLICT": "既存のデータと競合しています",
+        "UNPROCESSABLE": "現在の状態では保存できません",
+        "INTERNAL": "行をインポートできませんでした"
+      },
       "invalid": {
         "name": "名前は必須です",
         "sku": "SKU は必須です",

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CsvParseError, MAX_IMPORT_ROWS, parseCsv, planImport } from "./import.ts";
+import {
+  CsvParseError,
+  importErrorKey,
+  importOutcome,
+  MAX_IMPORT_ROWS,
+  parseCsv,
+  planImport,
+} from "./import.ts";
 
 describe("parseCsv", () => {
   it("parses a header and data rows", () => {
@@ -140,5 +147,25 @@ describe("planImport for items", () => {
       error: "missingHeaders",
       missing: ["Name"],
     });
+  });
+});
+
+describe("importErrorKey", () => {
+  it("maps API error codes to localized message keys", () => {
+    expect(importErrorKey("FORBIDDEN")).toBe("mdm.import.apiError.FORBIDDEN");
+    expect(importErrorKey("CONFLICT")).toBe("mdm.import.apiError.CONFLICT");
+  });
+
+  it("falls back to the internal message key for unknown codes", () => {
+    expect(importErrorKey("TEAPOT")).toBe("mdm.import.apiError.INTERNAL");
+    expect(importErrorKey(undefined)).toBe("mdm.import.apiError.INTERNAL");
+  });
+});
+
+describe("importOutcome", () => {
+  it("reports success, partial and failed runs", () => {
+    expect(importOutcome(3, 0)).toBe("success");
+    expect(importOutcome(2, 1)).toBe("partial");
+    expect(importOutcome(0, 4)).toBe("failed");
   });
 });

@@ -264,3 +264,29 @@ export function planImport(kind: ImportKind, table: CsvTable): ImportPlan {
 
   return { ok: true, rows, failures };
 }
+
+/** API error codes the import result maps to localized messages. */
+const IMPORT_ERROR_CODES = [
+  "VALIDATION_FAILED",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "CONFLICT",
+  "UNPROCESSABLE",
+  "INTERNAL",
+] as const;
+
+/** i18n key for a failed row; never exposes the server's internal message. */
+export function importErrorKey(code: string | undefined): string {
+  return code && (IMPORT_ERROR_CODES as readonly string[]).includes(code)
+    ? `mdm.import.apiError.${code}`
+    : "mdm.import.apiError.INTERNAL";
+}
+
+export type ImportOutcome = "success" | "partial" | "failed";
+
+/** Chooses the toast tone for an import run. */
+export function importOutcome(succeeded: number, failed: number): ImportOutcome {
+  if (failed === 0) return "success";
+  return succeeded === 0 ? "failed" : "partial";
+}

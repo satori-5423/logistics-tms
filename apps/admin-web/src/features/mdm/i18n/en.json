@@ -36,6 +36,17 @@
       "summary": "{{succeeded}} imported, {{failed}} failed",
       "failures": "First failures",
       "rowFailure": "Line {{line}}: {{message}}",
+      "donePartial": "{{failed}} rows failed to import",
+      "doneFailed": "Import failed",
+      "apiError": {
+        "VALIDATION_FAILED": "The server rejected the row data",
+        "UNAUTHORIZED": "Your session expired, sign in again",
+        "FORBIDDEN": "You do not have permission to import master data",
+        "NOT_FOUND": "A related record was not found",
+        "CONFLICT": "The row conflicts with existing data",
+        "UNPROCESSABLE": "The row cannot be saved as it is",
+        "INTERNAL": "The row could not be imported"
+      },
       "invalid": {
         "name": "name is required",
         "sku": "SKU is required",
