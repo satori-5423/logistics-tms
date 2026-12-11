@@ -16,3 +16,4 @@ apps/api/src/registry.generated.ts
 
 var/
 e2e/.auth/
+.direnv/
