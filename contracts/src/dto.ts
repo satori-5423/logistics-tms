@@ -54,6 +54,9 @@ export const ItemSchema = z.object({
   volumeM3: z.number().nonnegative(),
   batchTracked: z.boolean(),
   expiryTracked: z.boolean(),
+  dangerousGoods: z.boolean().optional(),
+  hazardClass: z.string().nullable().optional(),
+  unNumber: z.string().nullable().optional(),
 });
 export type Item = z.infer<typeof ItemSchema>;
 
