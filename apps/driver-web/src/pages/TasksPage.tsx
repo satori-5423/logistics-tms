@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Chip, IconButton, Stack, Tooltip } from "@mui/material";
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -8,6 +10,7 @@ import { useAuth } from "../auth.tsx";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../components.tsx";
 import { useOfflineQueue } from "../features/offline/OfflineQueueContext.tsx";
 import PullToRefresh from "../features/tasks/PullToRefresh.tsx";
+import ScanTaskDialog from "../features/tasks/ScanTaskDialog.tsx";
 import TaskCard from "../features/tasks/TaskCard.tsx";
 
 export default function TasksPage() {
@@ -15,6 +18,7 @@ export default function TasksPage() {
   const { api } = useAuth();
   const navigate = useNavigate();
   const { pendingCount, syncNow } = useOfflineQueue();
+  const [scanning, setScanning] = useState(false);
 
   const tasks = useQuery({
     queryKey: ["driver", "waybills"],
@@ -37,6 +41,11 @@ export default function TasksPage() {
           {pendingCount > 0 ? (
             <Chip size="small" color="warning" label={t("offline.pending", { count: pendingCount })} />
           ) : null}
+          <Tooltip title={t("tasks.scanAction")}>
+            <IconButton aria-label={t("tasks.scanAction")} onClick={() => setScanning(true)}>
+              <QrCodeScannerIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title={t("tasks.refresh")}>
             <IconButton aria-label={t("tasks.refresh")} onClick={refresh}>
               <RefreshIcon />
@@ -69,6 +78,18 @@ export default function TasksPage() {
           </Stack>
         )}
       </PullToRefresh>
+      <ScanTaskDialog
+        open={scanning}
+        tasks={items}
+        onClose={() => setScanning(false)}
+        onOpenTask={(task) => {
+          setScanning(false);
+          void navigate({
+            to: "/tasks/$waybillNo",
+            params: { waybillNo: task.waybillNo },
+          });
+        }}
+      />
     </Page>
   );
 }

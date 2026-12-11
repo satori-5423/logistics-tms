@@ -32,6 +32,12 @@ src/
   the session; network or 5xx failures keep the stored tokens.
 - Unauthenticated visits to protected URLs are replaced with `/login` once bootstrap finishes.
 - The task list uses `api.driver.waybills()` with a refresh button and pull-to-refresh on touch.
+- The task list's scan action opens a dialog that tries `BarcodeDetector` plus
+  `navigator.mediaDevices.getUserMedia` to read a barcode, falling back to manual waybill entry
+  when the API is unsupported, permission is denied, no camera exists or detection fails. Input is
+  trimmed, required and limited to 64 characters; an exact match against the loaded assigned
+  waybills navigates to `/tasks/$waybillNo`, otherwise a localized "no assigned waybill" error is
+  shown without calling any API. Camera tracks are stopped on close, on success and on unmount.
 - Task details use `api.driver.waybill(waybillNo)` and show the chronological timeline plus POD
   metadata (kind, note, receiver, capture time). Drivers can report status events with
   `api.driver.addEvent` and capture a POD photo/PDF with `api.driver.uploadPod`; both refresh the
