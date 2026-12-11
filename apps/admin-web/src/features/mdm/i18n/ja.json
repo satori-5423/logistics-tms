@@ -12,8 +12,8 @@
       "button": "CSV エクスポート",
       "customers": "顧客",
       "warehouses": "倉庫",
-      "items": "商品",
-      "carriers": "キャリア",
+      "items": "品目",
+      "carriers": "運送会社",
       "rates": "運賃",
       "done": "CSV をエクスポートしました",
       "yes": "はい",
@@ -31,7 +31,7 @@
       "customers": "顧客",
       "rates": "運賃管理",
       "accounts": "承認待ちアカウント",
-      "items": "商品"
+      "items": "品目"
     },
     "errors": {
       "VALIDATION_FAILED": "入力内容が正しくありません",
@@ -43,8 +43,8 @@
       "INTERNAL": "サーバーエラー"
     },
     "items": {
-      "title": "商品",
-      "subtitle": "商品マスタ（SKU の Code 128 バーコードを生成・印刷できます）",
+      "title": "品目",
+      "subtitle": "品目マスタ（SKU の Code 128 バーコードを生成・印刷できます）",
       "sku": "SKU",
       "unit": "単位",
       "actions": "操作",
