@@ -9,7 +9,7 @@ export const trackingModule: AppModule = {
 
   createPorts(base, ports) {
     if (!ports.transport) throw new Error("tracking: transport port must be created first");
-    return { tracking: new TrackingService(base.db, ports.transport, base.events) };
+    return { tracking: new TrackingService(base.db, ports.transport, base.events, base.clock) };
   },
 
   registerRoutes(app, ctx) {

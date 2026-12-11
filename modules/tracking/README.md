@@ -19,6 +19,7 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 - `POST /api/v1/tracking/events` - append a timeline event (`tracking:write`).
 - `GET /api/v1/tracking/:waybillNo` - tenant scoped waybill plus timeline (`tracking:read`).
 - `GET /api/v1/tracking/:waybillNo/eta` - ETA forecast (`tracking:read`).
+- `GET /api/v1/tracking/:waybillNo/sla` - SLA breach report (`tracking:read`).
 - `GET /api/v1/public/tracking/:waybillNo` - unauthenticated customer lookup.
 - `POST /api/v1/tracking/:waybillNo/pods` - multipart POD capture, field `file`; optional query `kind`
   (`PHOTO` default, `SIGNATURE`, `DOCUMENT`), `note`, `receivedBy`, `capturedAt` (`tracking:write`).
@@ -80,6 +81,20 @@ Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.upd
 
 The waybill is read through `TransportPort.getByWaybillNo`, so the module never touches transport tables; the response
 is module local and no contract change is required. Unknown or other-tenant waybills return `404`.
+
+## SLA report
+
+`GET /api/v1/tracking/:waybillNo/sla` returns `{ waybillNo, expectedDate, deliveredAt, breached, hoursLate }`:
+
+- `expectedDate` is the transport waybill `estimatedDelivery`; `deliveredAt` is the latest `DELIVERED` timeline event
+  (both are returned as stored, `null` when missing).
+- The deadline is the end of the expected business day in Asia/Shanghai (UTC+8, no DST), i.e. `15:59:59.999Z` on
+  that date; this matches the project wide business date convention. A delivery after it, or the current time once
+  the day has passed for an undelivered waybill, sets `breached: true`.
+- `hoursLate` is the number of hours past the deadline rounded to two decimals, `0` when on time and `null` when the
+  waybill has no usable expected date (missing or not `YYYY-MM-DD`).
+- The waybill is read through `TransportPort.getByWaybillNo`; the response shape is module local, so no contract change
+  is needed. Unknown and other-tenant waybills return `404`.
 
 ## Geofences
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db, EventBus, TrackingEvent, TrackingPort, TransportPort } from "@logistics/contracts";
+import type { Clock, Db, EventBus, TrackingEvent, TrackingPort, TransportPort } from "@logistics/contracts";
 import { AppError, EventPayloads } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import type {
@@ -166,6 +166,42 @@ export interface EtaForecast {
   basis: EtaBasis;
 }
 
+export interface SlaReport {
+  waybillNo: string;
+  /** Calendar date from the transport waybill, or null when no SLA exists. */
+  expectedDate: string | null;
+  /** Latest delivery event timestamp, null while the waybill is not delivered. */
+  deliveredAt: string | null;
+  /** True when delivery happened (or current time is) past the end of the expected date. */
+  breached: boolean;
+  /** Hours past the deadline, 0 when on time, null when there is no expected date. */
+  hoursLate: number | null;
+}
+
+/**
+ * Business dates use Asia/Shanghai (UTC+8, no DST), matching reports and file
+ * dates elsewhere in the project. End of day is therefore 15:59:59.999Z.
+ */
+const BUSINESS_TZ_OFFSET_HOURS = 8;
+
+/** End of the expected business date, or null for missing/invalid dates. */
+function expectedDeadlineMs(expectedDate: string | null): number | null {
+  if (!expectedDate) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expectedDate);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const deadline = Date.UTC(year, month - 1, day, 23 - BUSINESS_TZ_OFFSET_HOURS, 59, 59, 999);
+  const check = new Date(deadline);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return deadline;
+}
+
+function roundHours(ms: number): number {
+  return Math.round((ms / 3_600_000) * 100) / 100;
+}
+
 export interface PodPolicy {
   requirePodOnDelivery: boolean;
 }
@@ -262,6 +298,7 @@ export class TrackingService implements TrackingPort {
     private readonly db: Db,
     private readonly transport: TransportPort,
     private readonly events: EventBus,
+    private readonly clock: Clock = { now: () => new Date() },
   ) {}
 
   async appendEvent(tenantId: string, event: Omit<TrackingEvent, "id">): Promise<TrackingEvent> {
@@ -364,6 +401,39 @@ export class TrackingService implements TrackingPort {
       return { waybillNo, eta: waybill.estimatedDelivery, basis: "ESTIMATE" };
     }
     return { waybillNo, eta: null, basis: "UNKNOWN" };
+  }
+
+  /**
+   * SLA breach report. The transport estimate is a calendar date, so the
+   * deadline is the end of that day in UTC; deliveries after it count as late.
+   */
+  async getSla(tenantId: string, waybillNo: string): Promise<SlaReport | null> {
+    const waybill = await this.transport.getByWaybillNo(tenantId, waybillNo);
+    if (!waybill) return null;
+
+    const { rows } = await this.db.query<{ occurred_at: Date | string }>(
+      `select occurred_at from tracking.event
+        where tenant_id = $1 and waybill_no = $2 and status = 'DELIVERED'
+        order by occurred_at desc, created_at desc
+        limit 1`,
+      [tenantId, waybillNo],
+    );
+    const deliveredAt = rows[0] ? iso(rows[0].occurred_at) : null;
+    const deadline = expectedDeadlineMs(waybill.estimatedDelivery);
+
+    if (deadline === null) {
+      return { waybillNo, expectedDate: waybill.estimatedDelivery ?? null, deliveredAt, breached: false, hoursLate: null };
+    }
+
+    const effective = deliveredAt ? new Date(deliveredAt).getTime() : this.clock.now().getTime();
+    const breached = effective > deadline;
+    return {
+      waybillNo,
+      expectedDate: waybill.estimatedDelivery,
+      deliveredAt,
+      breached,
+      hoursLate: breached ? roundHours(effective - deadline) : 0,
+    };
   }
 
   /* --------------------------------------------------------------- geofence */
