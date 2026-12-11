@@ -24,13 +24,26 @@ receiving:
 
 1. If the line names a `batch`, only that batch is considered. A line without a
    batch may use any batch of the item.
-2. Lots are consumed first-expired, first-out (FEFO): earliest `expiry_date`
-   first, lots without an expiry date last.
-3. Ties are broken by receipt time (`created_at`, oldest first) and then by lot
-   id, so the order is fully deterministic.
+2. Lots are ordered by the configured strategy:
+   - `FEFO` (default): earliest expiry first, lots without an expiry date last.
+   - `FIFO`: earliest receipt (`created_at`) first.
+   - `LIFO`: latest receipt first.
+3. Ties are broken by lot id, so the order is fully deterministic.
 
-The policy is implemented as a pure function in `src/allocation-policy.ts`
-(`compareLotsForAllocation`, `planAllocation`) and unit tested without a database.
+The strategy is stored in `inbound.allocation_policy`. A row with a
+`warehouse_id` overrides the tenant default (a row with `warehouse_id = null`);
+without either row the strategy is `FEFO`. The configuration routes are:
+
+- `GET /api/v1/inbound/allocation-policy?warehouseId=` (`warehouse:read`) -
+  returns the effective policy and its source (`WAREHOUSE`, `TENANT` or
+  `DEFAULT`).
+- `PUT /api/v1/inbound/allocation-policy` (`warehouse:write`) - body
+  `{ warehouseId?, strategy }`; omit or null `warehouseId` to set the tenant
+  default. The warehouse must exist for the caller's tenant.
+
+The pure selection logic lives in `src/allocation-policy.ts`
+(`compareLotsForStrategy`, `planAllocation`) and is unit tested without a
+database.
 
 ## Concurrency
 
@@ -100,13 +113,17 @@ because no other module consumes dock appointments yet.
 
 ## Tests
 
-- `src/allocation-policy.test.ts` - FEFO ordering and plan splitting (no database).
+- `src/allocation-policy.test.ts` - FEFO/FIFO/LIFO ordering and plan splitting (no database).
+- `src/allocation-policy-settings.test.ts` - strategy and policy payload validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
   release restoring availability, and two concurrent allocations competing for
   the same stock.
+- `src/allocation-policy-settings.integration.test.ts` - policy read/write,
+  warehouse overrides, tenant isolation, permissions and the three strategies
+  driving real allocations.
 - `src/receive-by-sku.integration.test.ts` - SKU resolution, accumulation,
   unknown SKU, tenant scoping and permission checks.
 - `src/asns.integration.test.ts` - create/list/detail, duplicate numbers,

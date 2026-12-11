@@ -4,9 +4,11 @@ import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import {
   allocatedQuantity,
+  DEFAULT_ALLOCATION_STRATEGY,
   planAllocation,
   type AllocatableLot,
   type AllocationPick,
+  type AllocationStrategy,
 } from "./allocation-policy.ts";
 import { dateOnly } from "./dates.ts";
 
@@ -109,6 +111,7 @@ export class StockService implements StockPort {
   async allocate(tenantId: string, orderId: string, warehouseId: string, lines: StockLineInput[]): Promise<void> {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
+      const strategy = await this.resolveAllocationStrategy(client, tenantId, warehouseId);
       for (const line of lines) {
         const { rows } = await client.query<LotRow>(
           `select id, expiry_date, created_at, (qty_on_hand - qty_allocated) as available
@@ -126,7 +129,7 @@ export class StockService implements StockPort {
           expiryDate: dateOnly(row.expiry_date),
           available: Number(row.available),
         }));
-        const picks = planAllocation(lots, line.quantity);
+        const picks = planAllocation(lots, line.quantity, strategy);
         await this.applyPicks(client, tenantId, orderId, picks, line.itemId, line.quantity);
       }
     });
@@ -158,6 +161,22 @@ export class StockService implements StockPort {
     await withTransaction(this.db, async (client) => {
       await this.releaseIn(client, tenantId, orderId);
     });
+  }
+
+  /** Warehouse override first, then the tenant default, then FEFO. */
+  private async resolveAllocationStrategy(
+    client: Db,
+    tenantId: string,
+    warehouseId: string,
+  ): Promise<AllocationStrategy> {
+    const { rows } = await client.query<{ strategy: AllocationStrategy }>(
+      `select strategy from inbound.allocation_policy
+        where tenant_id = $1 and (warehouse_id = $2 or warehouse_id is null)
+        order by warehouse_id nulls last
+        limit 1`,
+      [tenantId, warehouseId],
+    );
+    return rows[0]?.strategy ?? DEFAULT_ALLOCATION_STRATEGY;
   }
 
   private async applyPicks(
