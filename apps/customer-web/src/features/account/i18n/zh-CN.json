@@ -15,6 +15,8 @@
     "notificationsHint": "选择您希望接收运单通知的方式。",
     "inApp": "站内",
     "email": "邮件",
+    "toggleInApp": "{{event}}：站内通知",
+    "toggleEmail": "{{event}}：邮件通知",
     "saving": "保存中...",
     "notificationSaved": "通知偏好已保存。",
     "noNotifiableEvents": "暂无可配置的通知类型。",
