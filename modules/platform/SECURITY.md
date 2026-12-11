@@ -69,6 +69,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | DELETE | `/api/v1/platform/api-keys/:id` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
+| GET | `/api/v1/audit/export` | `platform:admin`, caller tenant only, max 10000 rows |
 
 ### Files
 
