@@ -68,6 +68,13 @@
     "filterPanelColumns": "Columns",
     "filterPanelInputLabel": "Value",
     "filterPanelInputPlaceholder": "Filter value",
+    "toolbarColumns": "Columns",
+    "toolbarColumnsLabel": "Select columns",
+    "toolbarDensity": "Density",
+    "toolbarDensityLabel": "Density",
+    "toolbarDensityCompact": "Compact",
+    "toolbarDensityStandard": "Standard",
+    "toolbarDensityComfortable": "Comfortable",
     "pagination": {
       "first": "First page",
       "last": "Last page",
