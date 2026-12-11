@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 import type { AppModule } from "@logistics/contracts";
 import { FileService } from "./file-service.ts";
 import { registerFileRoutes } from "./file-routes.ts";
+import { createPlatformEventHandlers } from "./events.ts";
+import { registerNotificationRoutes } from "./notification-routes.ts";
 import { AuditService, SequenceService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 
@@ -23,7 +25,12 @@ export const platformModule: AppModule = {
 
   async registerRoutes(app, ctx) {
     registerPlatformRoutes(app, ctx);
+    registerNotificationRoutes(app, ctx);
     await registerFileRoutes(app, ctx);
+  },
+
+  createEventHandlers(ctx) {
+    return createPlatformEventHandlers(ctx);
   },
 };
 

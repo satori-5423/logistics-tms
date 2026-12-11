@@ -69,18 +69,27 @@ verifies the secret. A key authenticates with its own roles and optional custome
 that customer's records. Revoking a key takes effect immediately; rotate by creating a replacement and revoking the old
 key.
 
+### In-app notifications
+
+`GET /api/v1/notifications` returns the current user's latest 100 notifications. `PATCH
+/api/v1/notifications/:id/read` marks one notification read, and `POST /api/v1/notifications/read-all` marks all
+unread notifications for the caller. The `shipment.delivered` event creates one `shipment.delivered` notification for
+each active user bound to the delivered customer; the event handler is idempotent, so outbox retries do not duplicate
+the same waybill notification. Titles and bodies currently use English text for the frontend to localize.
+
 ## Persistence
 
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
-`platform.password_reset_token`, `platform.api_key`, `platform.outbox`, `platform.audit_log`, `platform.sequence`,
-`platform.file_object`.
+`platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.outbox`, `platform.audit_log`,
+`platform.sequence`, `platform.file_object`.
 
 No cross-schema foreign keys. Other modules store ids only.
 
 ## Ports and events
 
 Provides the `reference` (sequence numbers), `audit` (audit trail) and `files` (binary storage) ports. Publishes no
-domain events; it owns the outbox table used by every producer.
+domain events; it owns the outbox table used by every producer and consumes `shipment.delivered` to create in-app
+notifications.
 
 ## Files
 
