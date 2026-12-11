@@ -43,7 +43,9 @@ describeWithDb("mdm update and archive routes", () => {
     app = Fastify();
     app.decorateRequest("principal", null);
     app.addHook("onRequest", async (request) => {
-      request.principal = principal;
+      const header = request.headers["x-test-customer-id"];
+      request.principal =
+        typeof header === "string" ? { ...principal, customerId: header } : principal;
     });
     app.setErrorHandler((rawError, _request, reply) => {
       const error = rawError as Error & { statusCode?: number };
@@ -2017,5 +2019,139 @@ describeWithDb("mdm update and archive routes", () => {
       contact_name: null,
       contact_phone: null,
     });
+  });
+
+  it("lets a customer manage only their own addresses", async () => {
+    const customerId = await seedCustomer();
+    const headers = { "x-test-customer-id": customerId };
+
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/addresses",
+      headers,
+      payload: {
+        label: "Home",
+        line1: "1 Home Road",
+        city: "Shanghai",
+        country: "CN",
+        latitude: 31.2304,
+        longitude: 121.4737,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({
+      ownerType: "customer",
+      ownerId: customerId,
+      label: "Home",
+    });
+    const addressId = created.json().id as string;
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/addresses",
+      headers,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toHaveLength(1);
+    expect(list.json().items[0]).toMatchObject({ id: addressId, ownerId: customerId });
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/customer/addresses/${addressId}`,
+      headers,
+      payload: { line2: "Unit 2", city: "Suzhou" },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json()).toMatchObject({ id: addressId, line2: "Unit 2", city: "Suzhou" });
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/customer/addresses/${addressId}`,
+      headers,
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    const after = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/addresses",
+      headers,
+    });
+    expect(after.json().items).toHaveLength(0);
+  });
+
+  it("rejects owner overrides in the customer address API", async () => {
+    const customerId = await seedCustomer();
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/addresses",
+      headers: { "x-test-customer-id": customerId },
+      payload: {
+        ownerType: "warehouse",
+        ownerId: randomUUID(),
+        label: "Home",
+        line1: "1 Home Road",
+        city: "Shanghai",
+        country: "CN",
+      },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("does not expose another customer's addresses", async () => {
+    const customerA = await seedCustomer();
+    const customerB = await seedCustomer();
+    const other = await seedAddress("customer", customerB, { label: "Other" });
+    const own = await seedAddress("customer", customerA, { label: "Own" });
+    const headers = { "x-test-customer-id": customerA };
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/addresses",
+      headers,
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items.map((item: { id: string }) => item.id)).toEqual([own]);
+    expect(list.json().items.map((item: { id: string }) => item.id)).not.toContain(other);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/customer/addresses/${other}`,
+      headers,
+      payload: { city: "Suzhou" },
+    });
+    expect(patch.statusCode).toBe(404);
+
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/customer/addresses/${other}`,
+      headers,
+    });
+    expect(deleted.statusCode).toBe(404);
+
+    const stored = await pool.query(`select count(*)::int as total from mdm.address where id = $1`, [
+      other,
+    ]);
+    expect(stored.rows[0]["total"]).toBe(1);
+  });
+
+  it("rejects unbound customer accounts", async () => {
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/v1/customer/addresses",
+    });
+    expect(list.statusCode).toBe(403);
+
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/v1/customer/addresses",
+      payload: {
+        label: "Home",
+        line1: "1 Home Road",
+        city: "Shanghai",
+        country: "CN",
+      },
+    });
+    expect(create.statusCode).toBe(403);
   });
 });

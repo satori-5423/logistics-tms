@@ -39,6 +39,10 @@ through `MdmPort`; they never query `mdm.*` tables.
 | POST | `/api/v1/mdm/addresses` | `mdm:write` | Create an address |
 | PATCH | `/api/v1/mdm/addresses/:id` | `mdm:write` | Update an address |
 | DELETE | `/api/v1/mdm/addresses/:id` | `mdm:write` | Delete an address |
+| GET | `/api/v1/customer/addresses` | customer auth | List the logged-in customer's addresses |
+| POST | `/api/v1/customer/addresses` | customer auth | Create an address for the logged-in customer |
+| PATCH | `/api/v1/customer/addresses/:id` | customer auth | Update the logged-in customer's address |
+| DELETE | `/api/v1/customer/addresses/:id` | customer auth | Delete the logged-in customer's address |
 | GET | `/api/v1/mdm/vehicle-types` | `mdm:read` | List vehicle types with active filter |
 | POST | `/api/v1/mdm/vehicle-types` | `mdm:write` | Create a vehicle type |
 | PATCH | `/api/v1/mdm/vehicle-types/:id` | `mdm:write` | Update a vehicle type |
@@ -171,6 +175,20 @@ removes the address because addresses are not referenced by other aggregates.
 Create, update and delete write audit entries with action `address.create`,
 `address.update` and `address.delete`.
 
+## Customer-scoped addresses
+
+Customer portal accounts use `/api/v1/customer/addresses` with normal bearer
+authentication. The principal must be bound to a customer; otherwise the API returns
+`FORBIDDEN` (403). The routes force `owner_type=customer` and `owner_id` to the
+principal's `customerId`, so a customer can never read or modify another customer's
+address. Cross-customer reads and writes return `NOT_FOUND` (404) rather than leaking
+existence.
+
+The customer routes reuse the same address repository as the admin routes and accept
+the same address fields except `ownerType` / `ownerId`; those fields are rejected if
+sent. Create, update and delete still write the `address.create`, `address.update` and
+`address.delete` audit entries.
+
 ## Vehicle types
 
 `mdm.vehicle_type` is the vehicle dictionary used by load planning. `code` is unique
@@ -227,7 +245,7 @@ Create, update and delete write audit entries with action `item_package.create`,
 
 - `src/schemas.test.ts` covers update, customer-contact, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including customer contacts, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
-- Integration tests cover lazy read backfill, the data migration backfill, and customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted.
+- Integration tests cover lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, and customer-scoped address CRUD/isolation.
 - `src/routes.integration.test.ts` exercises the HTTP path against Postgres when
   `DATABASE_URL` is set; it creates the `mdm` schema from the migrations, seeds a
   random tenant and cleans up afterwards.
