@@ -37,16 +37,28 @@ export const UpdateReplenishmentRuleInputSchema = z
   );
 export type UpdateReplenishmentRuleInput = z.infer<typeof UpdateReplenishmentRuleInputSchema>;
 
-const ActiveQuerySchema = z
-  .enum(["true", "false"])
-  .optional()
-  .transform((value) => (value === undefined ? undefined : value === "true"));
-
 export const ListReplenishmentRulesQuerySchema = z.object({
   warehouseId: z.string().uuid().optional(),
-  active: ActiveQuerySchema,
+  /** Keep the raw query string; the route converts it to a boolean filter. */
+  active: z.enum(["true", "false"]).optional(),
 });
 export type ListReplenishmentRulesQuery = z.infer<typeof ListReplenishmentRulesQuerySchema>;
+
+export interface ReplenishmentRuleFilter {
+  warehouseId?: string;
+  active?: boolean;
+}
+
+/**
+ * Convert the query-string `active` flag without using a zod transform, so the
+ * schema's input and output types stay identical for `parseQuery`.
+ */
+export function toReplenishmentRuleFilter(query: ListReplenishmentRulesQuery): ReplenishmentRuleFilter {
+  return {
+    ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+    ...(query.active === undefined ? {} : { active: query.active === "true" }),
+  };
+}
 
 export const ReplenishmentSuggestionsQuerySchema = z.object({
   warehouseId: z.string().uuid(),
@@ -119,7 +131,7 @@ export class ReplenishmentService {
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
   ) {}
 
-  async list(tenantId: string, query: ListReplenishmentRulesQuery): Promise<ReplenishmentRule[]> {
+  async list(tenantId: string, filter: ReplenishmentRuleFilter): Promise<ReplenishmentRule[]> {
     const { rows } = await this.db.query<ReplenishmentRuleRow>(
       `select ${RULE_COLUMNS}
          from inbound.replenishment_rule
@@ -128,7 +140,7 @@ export class ReplenishmentService {
           and ($3::boolean is null or active = $3)
         order by warehouse_id asc, item_id asc
         limit 500`,
-      [tenantId, query.warehouseId ?? null, query.active ?? null],
+      [tenantId, filter.warehouseId ?? null, filter.active ?? null],
     );
     return this.mapRules(tenantId, rows);
   }

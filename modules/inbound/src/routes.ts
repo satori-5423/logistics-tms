@@ -18,6 +18,7 @@ import {
   ListReplenishmentRulesQuerySchema,
   ReplenishmentService,
   ReplenishmentSuggestionsQuerySchema,
+  toReplenishmentRuleFilter,
   UpdateReplenishmentRuleInputSchema,
 } from "./replenishment.ts";
 import {
@@ -140,7 +141,7 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
     async (request) => {
       const tenantId = tenantOf(request);
       const query = parseQuery(ListReplenishmentRulesQuerySchema, request.query);
-      const items = await replenishment.list(tenantId, query);
+      const items = await replenishment.list(tenantId, toReplenishmentRuleFilter(query));
       return { items };
     },
   );
