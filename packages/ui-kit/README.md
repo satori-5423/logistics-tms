@@ -16,6 +16,32 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Toasts
+
+`ToastProvider` wraps an app (or a subtree) and renders a queued MUI Snackbar/Alert. `useToast` exposes
+`showToast` and `dismissToast`. Success/info toasts use `role="status"`; error toasts use `role="alert"`. The close
+button uses the caller-provided `closeLabel`, so no user-facing text is hard-coded.
+
+```tsx
+import { ToastProvider, useToast } from "@logistics/ui-kit";
+
+<ToastProvider closeLabel={t("common.close")}>
+  <App />
+</ToastProvider>;
+
+const { showToast } = useToast();
+showToast({ severity: "success", message: t("common.saved") });
+showToast({
+  severity: "error",
+  message: error.message,
+  action: { label: t("actions.retry"), onClick: retry },
+});
+```
+
+Queue behavior: toasts render one at a time, the oldest first, with `maxToasts` (default 3) retaining the newest queue
+entries. `autoHideDuration` can be set per toast; `null` keeps it until dismissed or the action runs. Providers are not
+wired into the apps yet; pages can adopt `useToast` when they need cross-page feedback.
+
 ## Themes and design tokens
 
 - `designTokens[themeMode]` exposes colors, spacing, radii and typography for `light` and `dark`.
