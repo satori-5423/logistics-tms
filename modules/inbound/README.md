@@ -58,6 +58,28 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## Replenishment rules
+
+`inbound.replenishment_rule` holds one active or archived min/max rule per
+tenant, warehouse and item (`max_qty > min_qty >= 0`). The routes are:
+
+- `GET /api/v1/inbound/replenishment-rules?warehouseId=&active=` (`warehouse:read`)
+- `POST /api/v1/inbound/replenishment-rules` (`warehouse:write`)
+- `PATCH /api/v1/inbound/replenishment-rules/:id` (`warehouse:write`)
+- `PATCH /api/v1/inbound/replenishment-rules/:id/archive` (`warehouse:write`)
+- `GET /api/v1/inbound/replenishment/suggestions?warehouseId=` (`warehouse:read`)
+
+`POST` validates the warehouse and item through `MdmPort` and rejects a second
+rule for the same warehouse and item with `409`. `PATCH` can change `minQty`,
+`maxQty` and `active`; the merged range is validated again, so a partial update
+cannot break `max > min >= 0`. Archiving sets `active = false` and is idempotent.
+
+Suggestions only consider active rules for the requested warehouse. Current
+availability is the sum of `qty_on_hand - qty_allocated` for the item in that
+warehouse (zero when there is no stock). Items with availability below
+`min_qty` are returned with `suggestedQty = max_qty - availableQty`, ordered by
+the largest suggested quantity first.
+
 ## ASN and arrival scheduling
 
 `inbound.asn` stores supplier advance ship notices and their expected arrival
@@ -115,6 +137,7 @@ because no other module consumes dock appointments yet.
 
 - `src/allocation-policy.test.ts` - FEFO/FIFO/LIFO ordering and plan splitting (no database).
 - `src/allocation-policy-settings.test.ts` - strategy and policy payload validation (no database).
+- `src/replenishment.test.ts` - replenishment rule and suggestion query validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -126,6 +149,9 @@ because no other module consumes dock appointments yet.
   driving real allocations.
 - `src/receive-by-sku.integration.test.ts` - SKU resolution, accumulation,
   unknown SKU, tenant scoping and permission checks.
+- `src/replenishment.integration.test.ts` - rule creation, listing, partial
+  updates, archive, tenant isolation, permissions and min/max suggestions
+  against real stock availability.
 - `src/asns.integration.test.ts` - create/list/detail, duplicate numbers,
   partial and complete receiving through the stock port, over-receive,
   cancellation transitions, tenant scoping and permissions.
