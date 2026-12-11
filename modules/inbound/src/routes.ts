@@ -21,6 +21,7 @@ import {
   toReplenishmentRuleFilter,
   UpdateReplenishmentRuleInputSchema,
 } from "./replenishment.ts";
+import { StockAgingQuerySchema, StockAgingService } from "./stock-aging.ts";
 import {
   AsnService,
   CreateAsnInputSchema,
@@ -35,6 +36,7 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
   const replenishment = new ReplenishmentService(ctx.db, (tenantId, ids) =>
     ctx.ports.mdm.itemNames(tenantId, ids),
   );
+  const stockAging = new StockAgingService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
 
   app.get("/api/v1/stock", { preHandler: [requirePermission("warehouse:read")] }, async (request) => {
     const tenantId = tenantOf(request);
@@ -42,6 +44,20 @@ export function registerInboundRoutes(app: FastifyInstance, ctx: ModuleContext):
     const items = await ctx.ports.stock.listStock(tenantId, query.warehouseId);
     return { items };
   });
+
+  app.get(
+    "/api/v1/inbound/stock-aging",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const query = parseQuery(StockAgingQuerySchema, request.query);
+      const asOf = query.asOf ? new Date(query.asOf) : ctx.clock.now();
+      return stockAging.report(tenantId, {
+        ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+        asOf,
+      });
+    },
+  );
 
   app.post(
     "/api/v1/stock/receive",
