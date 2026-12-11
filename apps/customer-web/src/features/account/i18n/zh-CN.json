@@ -43,6 +43,27 @@
     "addressLatitude": "纬度",
     "addressLongitude": "经度",
     "confirmDeleteTitle": "删除地址？",
-    "confirmDeleteBody": "确定删除「{{label}}」？此操作不可撤销。"
+    "confirmDeleteBody": "确定删除「{{label}}」？此操作不可撤销。",
+    "apiKeysTitle": "API Key",
+    "apiKeysHint": "用于客户 API 的程序化密钥。",
+    "createApiKey": "创建 API Key",
+    "apiKeyName": "密钥名称",
+    "apiKeyNameRequired": "请输入密钥名称。",
+    "apiKeyNameTooLong": "密钥名称不能超过 100 个字符。",
+    "apiKeyCreatedTitle": "API Key 已创建",
+    "apiKeyCreatedWarning": "请立即复制该令牌，关闭后将无法再次查看。",
+    "apiKeyToken": "API Key 令牌",
+    "copyToken": "复制令牌",
+    "copied": "已复制",
+    "done": "完成",
+    "apiKeyCreatedAt": "创建时间",
+    "apiKeyLastUsed": "最后使用",
+    "apiKeyNeverUsed": "从未使用",
+    "apiKeyRevoked": "已吊销",
+    "revokeApiKey": "吊销",
+    "confirmRevokeTitle": "吊销 API Key？",
+    "confirmRevokeBody": "确定吊销「{{name}}」？使用该密钥的请求将立即失败。",
+    "apiKeyEmpty": "暂无 API Key。",
+    "apiKeyRevokedNotice": "API Key 已吊销。"
   }
 }

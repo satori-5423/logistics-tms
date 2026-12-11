@@ -43,6 +43,27 @@
     "addressLatitude": "緯度",
     "addressLongitude": "経度",
     "confirmDeleteTitle": "住所を削除しますか？",
-    "confirmDeleteBody": "「{{label}}」を削除します。元に戻せません。"
+    "confirmDeleteBody": "「{{label}}」を削除します。元に戻せません。",
+    "apiKeysTitle": "API キー",
+    "apiKeysHint": "カスタマー API 用のプログラムキー。",
+    "createApiKey": "API キーを作成",
+    "apiKeyName": "キー名",
+    "apiKeyNameRequired": "キー名を入力してください。",
+    "apiKeyNameTooLong": "キー名は 100 文字以内で入力してください。",
+    "apiKeyCreatedTitle": "API キーを作成しました",
+    "apiKeyCreatedWarning": "このトークンは一度しか表示されません。今すぐコピーしてください。",
+    "apiKeyToken": "API キートークン",
+    "copyToken": "トークンをコピー",
+    "copied": "コピーしました",
+    "done": "完了",
+    "apiKeyCreatedAt": "作成日時",
+    "apiKeyLastUsed": "最終使用",
+    "apiKeyNeverUsed": "未使用",
+    "apiKeyRevoked": "無効化済み",
+    "revokeApiKey": "無効化",
+    "confirmRevokeTitle": "API キーを無効化しますか？",
+    "confirmRevokeBody": "「{{name}}」を無効化します。このキーを使ったリクエストは失敗します。",
+    "apiKeyEmpty": "API キーはまだありません。",
+    "apiKeyRevokedNotice": "API キーを無効化しました。"
   }
 }
