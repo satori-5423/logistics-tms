@@ -74,6 +74,10 @@ function isLocaleCatalog(path) {
   );
 }
 
+function isGeneratedRouteInventory(path) {
+  return path === "docs/route-inventory.md";
+}
+
 function ownerOf(path) {
   let best = null;
   for (const entry of owners) {
@@ -92,6 +96,9 @@ const touched = new Set();
 
 for (const path of files) {
   if (actor === "logistics-agent-i18n" && isLocaleCatalog(path)) {
+    continue;
+  }
+  if (isGeneratedRouteInventory(path)) {
     continue;
   }
   if (isShared(path)) {
