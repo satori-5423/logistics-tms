@@ -69,6 +69,7 @@ interface StockAgingRow {
   qty_allocated: number;
   age_days: number | string;
   expired: boolean;
+  qty_held: number | string;
 }
 
 export class StockAgingService {
@@ -80,6 +81,7 @@ export class StockAgingService {
   async report(tenantId: string, filter: StockAgingFilter): Promise<StockAgingReport> {
     const { rows } = await this.db.query<StockAgingRow>(
       `select id, warehouse_id, item_id, batch, expiry_date, qty_on_hand, qty_allocated,
+              coalesce(h.held, 0)::int as qty_held,
               greatest(
                 0,
                 (($2::timestamptz at time zone 'Asia/Shanghai')::date
@@ -88,6 +90,12 @@ export class StockAgingService {
               (expiry_date is not null
                 and expiry_date < (($2::timestamptz at time zone 'Asia/Shanghai')::date)) as expired
          from inbound.stock
+         left join (
+           select stock_id, sum(quantity)::int as held
+             from inbound.stock_hold
+            where tenant_id = $1 and status = 'ACTIVE'
+            group by stock_id
+         ) h on h.stock_id = inbound.stock.id
         where tenant_id = $1
           and ($3::uuid is null or warehouse_id = $3)
         order by created_at asc, id asc
@@ -103,6 +111,7 @@ export class StockAgingService {
     const items: StockAgingItem[] = rows.map((row) => {
       const qtyOnHand = Number(row.qty_on_hand);
       const qtyAllocated = Number(row.qty_allocated);
+      const qtyHeld = Number(row.qty_held);
       const ageDays = Number(row.age_days);
       return {
         stockId: row.id,
@@ -113,7 +122,7 @@ export class StockAgingService {
         expiryDate: dateOnly(row.expiry_date),
         qtyOnHand,
         qtyAllocated,
-        available: qtyOnHand - qtyAllocated,
+        available: qtyOnHand - qtyAllocated - qtyHeld,
         ageDays,
         bucket: bucketForAgeDays(ageDays),
         expired: row.expired,

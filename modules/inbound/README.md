@@ -29,6 +29,8 @@ receiving:
    - `FIFO`: earliest receipt (`created_at`) first.
    - `LIFO`: latest receipt first.
 3. Ties are broken by lot id, so the order is fully deterministic.
+4. Only `qty_on_hand - qty_allocated - active holds` is allocatable; frozen
+   quantity is skipped (see stock holds below).
 
 The strategy is stored in `inbound.allocation_policy`. A row with a
 `warehouse_id` overrides the tenant default (a row with `warehouse_id = null`);
@@ -58,12 +60,31 @@ and do not deadlock on each other. The database additionally enforces
 If the locked lots cannot cover a line, the transaction rolls back and the port
 throws `UNPROCESSABLE` with the missing quantity; no partial allocation survives.
 
+## Stock holds
+
+`inbound.stock_hold` freezes part of a lot's available quantity (quality
+inspection, dispute, and so on) without removing it from stock. The routes are:
+
+- `GET /api/v1/inbound/stock-holds?warehouseId=&status=` (`warehouse:read`)
+- `POST /api/v1/inbound/stock/:stockId/holds` (`warehouse:write`) - body
+  `{ quantity, reason }`
+- `POST /api/v1/inbound/stock-holds/:id/release` (`warehouse:write`)
+
+Availability everywhere is `qty_on_hand - qty_allocated - sum(active holds)`.
+That formula drives the stock list's `qtyAvailable`, availability checks and
+allocation, replenishment suggestions and the stock aging report. A hold cannot
+exceed the lot's current available quantity (`422` otherwise). The stock row is
+locked while a hold is created, so concurrent holds and allocations cannot
+over-freeze or allocate frozen quantity. Releasing a hold is idempotent and
+restores availability. All queries are tenant scoped.
+
 ## Stock aging
 
 `GET /api/v1/inbound/stock-aging?warehouseId=&asOf=` (`warehouse:read`) returns
 one row per `inbound.stock` lot with `itemId`, `itemName`, `warehouseId`,
 `batch`, `expiryDate`, `qtyOnHand`, `qtyAllocated`, `available`, `ageDays`,
-`bucket` and `expired`.
+`bucket` and `expired`. `available` is
+`qty_on_hand - qty_allocated - sum(active holds)`.
 
 - `ageDays` is the number of natural days in `Asia/Shanghai` between the lot's
   `created_at` and `asOf`; negative values are clamped to zero.
@@ -94,10 +115,10 @@ rule for the same warehouse and item with `409`. `PATCH` can change `minQty`,
 cannot break `max > min >= 0`. Archiving sets `active = false` and is idempotent.
 
 Suggestions only consider active rules for the requested warehouse. Current
-availability is the sum of `qty_on_hand - qty_allocated` for the item in that
-warehouse (zero when there is no stock). Items with availability below
-`min_qty` are returned with `suggestedQty = max_qty - availableQty`, ordered by
-the largest suggested quantity first.
+availability is the sum of `qty_on_hand - qty_allocated - active holds` for the
+item in that warehouse (zero when there is no stock). Items with availability
+below `min_qty` are returned with `suggestedQty = max_qty - availableQty`,
+ordered by the largest suggested quantity first.
 
 ## ASN and arrival scheduling
 
@@ -158,6 +179,7 @@ because no other module consumes dock appointments yet.
 - `src/allocation-policy-settings.test.ts` - strategy and policy payload validation (no database).
 - `src/replenishment.test.ts` - replenishment rule and suggestion query validation (no database).
 - `src/stock-aging.test.ts` - aging bucket boundaries and query validation (no database).
+- `src/stock-holds.test.ts` - hold payload and query validation (no database).
 - `src/dock-appointments.test.ts` - appointment and query validation (no database).
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
@@ -171,6 +193,9 @@ because no other module consumes dock appointments yet.
   unknown SKU, tenant scoping and permission checks.
 - `src/stock-aging.integration.test.ts` - Shanghai natural-day ages, bucket
   boundaries, expired flag, warehouse filtering, empty stock and permissions.
+- `src/stock-holds.integration.test.ts` - freezing, over-hold rejection,
+  concurrent holds, allocation/aging/suggestion availability, release and tenant
+  isolation.
 - `src/replenishment.integration.test.ts` - rule creation, listing, partial
   updates, archive, tenant isolation, permissions and min/max suggestions
   against real stock availability.
