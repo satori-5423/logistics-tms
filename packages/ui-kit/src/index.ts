@@ -26,6 +26,10 @@ export type {
   ToastProviderProps,
   ToastSeverity,
 } from "./Toast.tsx";
+export { default as ErrorBoundary } from "./ErrorBoundary.tsx";
+export type { ErrorBoundaryProps } from "./ErrorBoundary.tsx";
+export { NotFoundView, ServerErrorView } from "./ErrorViews.tsx";
+export type { ErrorViewProps, NotFoundViewProps, ServerErrorViewProps } from "./ErrorViews.tsx";
 export { default as RouteMap } from "./RouteMap.tsx";
 export type { RouteMapLabels, RouteMapProps } from "./RouteMap.tsx";
 export { projectRoute, isValidRoutePoint, unwrapLongitudes } from "./routeMap.ts";

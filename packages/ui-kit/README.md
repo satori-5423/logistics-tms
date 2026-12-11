@@ -16,6 +16,17 @@ Shared Material Design (MUI 7) building blocks for the admin console and the cus
   polyline and endpoint markers, and offers zoom/reset controls. With fewer than two valid coordinates it renders the
   supplied placeholder or `EmptyState`; all visible labels come from `labels`.
 
+## Error views and boundary
+
+- `ErrorBoundary` catches render errors, calls `onError(error, info)` and renders `ServerErrorView` by default. A custom
+  `fallback` element or `(error, retry) => ReactNode` renderer can replace it; `onRetry` runs after the boundary resets.
+- `NotFoundView` and `ServerErrorView` are localized through `errors.*` in the ui-kit bundle. Both accept title,
+  description, action label and action callback overrides.
+- The admin root route wraps the shell in `ErrorBoundary` and uses `NotFoundView` as the root `notFoundComponent`, with
+  a back-to-dashboard action. No API or page components changed.
+- Error boundaries catch render/lifecycle errors only; async failures and event handlers still need their own error
+  state. The `404`/`500` codes are visual labels, not status codes.
+
 ## Table layout persistence
 
 `DataTable` accepts an optional `storageKey`. When provided, the grid shows its column manager and density selector, and

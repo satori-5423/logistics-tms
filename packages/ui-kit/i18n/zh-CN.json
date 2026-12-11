@@ -88,5 +88,13 @@
     "warehouse": "仓库操作员",
     "finance": "财务",
     "customer": "客户"
+  },
+  "errors": {
+    "notFoundTitle": "页面不存在",
+    "notFoundDescription": "你访问的页面不存在或已被移动。",
+    "serverErrorTitle": "页面出错了",
+    "serverErrorDescription": "页面无法显示，请重试或返回看板。",
+    "retry": "重试",
+    "backToDashboard": "返回看板"
   }
 }

@@ -88,5 +88,13 @@
     "warehouse": "倉庫オペレーター",
     "finance": "財務",
     "customer": "顧客"
+  },
+  "errors": {
+    "notFoundTitle": "ページが見つかりません",
+    "notFoundDescription": "お探しのページは存在しないか、移動しました。",
+    "serverErrorTitle": "エラーが発生しました",
+    "serverErrorDescription": "ページを表示できませんでした。再試行するかダッシュボードに戻ってください。",
+    "retry": "再試行",
+    "backToDashboard": "ダッシュボードに戻る"
   }
 }

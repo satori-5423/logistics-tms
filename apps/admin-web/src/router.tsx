@@ -6,6 +6,8 @@ import {
   AppShell,
   Dashboard,
   EmptyState,
+  ErrorBoundary,
+  NotFoundView,
   Page,
   summarizeDashboard,
   type DashboardLabels,
@@ -107,7 +109,23 @@ function Shell() {
   );
 }
 
-const rootRoute = createRootRoute({ component: Shell });
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  notFoundComponent: NotFoundRoute,
+});
+
+function RootLayout() {
+  return (
+    <ErrorBoundary>
+      <Shell />
+    </ErrorBoundary>
+  );
+}
+
+function NotFoundRoute() {
+  const navigate = useNavigate();
+  return <NotFoundView onHome={() => void navigate({ to: "/dashboard" })} />;
+}
 
 function DashboardRoute() {
   const { t, i18n } = useTranslation();
