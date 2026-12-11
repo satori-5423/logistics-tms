@@ -27,6 +27,32 @@
       "batchTracked": "批次管理",
       "expiryTracked": "效期管理"
     },
+    "import": {
+      "button": "导入 CSV",
+      "customers": "客户",
+      "items": "货物",
+      "running": "正在导入...",
+      "resultTitle": "导入结果",
+      "summary": "成功 {{succeeded}} 条，失败 {{failed}} 条",
+      "failures": "前几条失败",
+      "rowFailure": "第 {{line}} 行：{{message}}",
+      "invalid": {
+        "name": "缺少名称",
+        "sku": "缺少 SKU",
+        "email": "邮箱格式无效",
+        "number": "数字格式无效",
+        "boolean": "布尔值无效（应为 yes/no）"
+      },
+      "error": {
+        "empty": "文件没有数据行。",
+        "missingHeaders": "缺少列：{{columns}}",
+        "tooManyRows": "行数超过上限 {{limit}}。",
+        "tooLarge": "文件过大（上限 1 MB）。",
+        "parse": "文件不是有效的 CSV。"
+      },
+      "note": "表头使用导出时的英文列名。客户：Name、City、Contact、Phone、Email（编码由系统生成，联系人姓名暂不导入）。货物：SKU、Name、Unit、Weight (kg)、Volume (m3)、Batch tracked、Expiry tracked。",
+      "done": "导入完成"
+    },
     "tabs": {
       "customers": "客户",
       "rates": "运价管理",

@@ -27,6 +27,32 @@
       "batchTracked": "ロット管理",
       "expiryTracked": "有効期限管理"
     },
+    "import": {
+      "button": "CSV インポート",
+      "customers": "顧客",
+      "items": "商品",
+      "running": "インポート中...",
+      "resultTitle": "インポート結果",
+      "summary": "成功 {{succeeded}} 件、失敗 {{failed}} 件",
+      "failures": "最初の失敗",
+      "rowFailure": "{{line}} 行目：{{message}}",
+      "invalid": {
+        "name": "名前は必須です",
+        "sku": "SKU は必須です",
+        "email": "メールアドレスの形式が正しくありません",
+        "number": "数値の形式が正しくありません",
+        "boolean": "真偽値が正しくありません（yes/no）"
+      },
+      "error": {
+        "empty": "データ行がありません。",
+        "missingHeaders": "不足している列：{{columns}}",
+        "tooManyRows": "行数が上限（{{limit}}）を超えています。",
+        "tooLarge": "ファイルが大きすぎます（上限 1 MB）。",
+        "parse": "有効な CSV ファイルではありません。"
+      },
+      "note": "ヘッダーはエクスポートと同じ英語の列名を使用します。顧客：Name、City、Contact、Phone、Email（コードは自動生成、担当者名は取り込みません）。商品：SKU、Name、Unit、Weight (kg)、Volume (m3)、Batch tracked、Expiry tracked。",
+      "done": "インポートが完了しました"
+    },
     "tabs": {
       "customers": "顧客",
       "rates": "運賃管理",
