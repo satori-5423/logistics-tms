@@ -65,6 +65,9 @@ jobs:
       - name: Secret scan
         run: npm run check:secrets
 
+      - name: Route inventory
+        run: npm run check:routes
+
       - name: Dependency audit
         run: npm audit --omit=dev --audit-level=high
 

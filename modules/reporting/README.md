@@ -21,10 +21,23 @@ lifecycle updates keep the first timestamp.
 
 ## API
 
-`GET /api/v1/reporting/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=customer|route|day`
+Internal reporting routes require `reporting:read`:
 
-Requires `reporting:read`. Dates are inclusive and interpreted in
-Asia/Shanghai. Revenue is returned in minor units; rows are split by currency.
+- `GET /api/v1/reporting/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=customer|route|day`
+- `GET /api/v1/reporting/summary/export` and `GET /api/v1/reporting/summary/export.pdf`
+- `GET /api/v1/reporting/operations`
+- `GET /api/v1/reporting/operations/export` and `GET /api/v1/reporting/operations/export.pdf`
+- `GET /api/v1/reporting/kpi` and `GET /api/v1/reporting/kpi/export.pdf`
+
+Customer-scoped report routes require an authenticated bound customer:
+
+- `GET /api/v1/customer/reports/summary`
+- `GET /api/v1/customer/reports/operations`
+- `GET /api/v1/customer/reports/kpi`
+
+Dates are inclusive and interpreted in Asia/Shanghai. Revenue is returned in
+minor units; rows are split by currency. The full generated route inventory is
+in `docs/route-inventory.md`.
 
 ## Read model backfill
 

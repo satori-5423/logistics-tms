@@ -20,6 +20,10 @@ customer ownership.
 
 ## Route inventory
 
+The generated canonical route list (method + path + module) lives in
+`docs/route-inventory.md` and is checked by `npm run check:routes`. This table
+documents the platform/auth guards in detail.
+
 Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 `customer` means the handler restricts a bound customer to its own records.
 

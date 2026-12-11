@@ -167,6 +167,8 @@ order response.
   Each order goes through the same stock availability and allocation path as
   `POST /api/v1/orders/:id/allocate`. Insufficient stock skips that order and
   leaves earlier successful allocations in place.
+- `POST /api/v1/orders/:id/ship` creates (or reuses) the waybill for an
+  allocated order and advances the order lifecycle.
 
 The batch response is `{ "allocated": [...orders], "skipped": [{ "id",
 "reference", "reason" }] }`.
