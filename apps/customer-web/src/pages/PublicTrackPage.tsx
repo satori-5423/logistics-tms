@@ -6,10 +6,13 @@ import { useTranslation } from "react-i18next";
 import { Page, StatusChip } from "@logistics/ui-kit";
 import { useAuth } from "../auth.tsx";
 import { ErrorBlock, LoadingBlock } from "../components.tsx";
+import BrandMark from "../features/branding/BrandMark.tsx";
+import { useBranding } from "../features/branding/BrandingProvider.tsx";
 
 export default function PublicTrackPage() {
   const { t, i18n } = useTranslation();
   const { api } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { waybillNo?: string };
   const waybillNo = params.waybillNo ?? "";
@@ -30,6 +33,14 @@ export default function PublicTrackPage() {
 
   return (
     <Page title={t("tracking.title")} subtitle={t("tracking.subtitle")}>
+      <Stack spacing={1} sx={{ mb: 2 }}>
+        <BrandMark size="large" variant="h6" />
+        {branding.supportNote ? (
+          <Typography variant="body2" color="text.secondary">
+            {branding.supportNote}
+          </Typography>
+        ) : null}
+      </Stack>
       <Card>
         <CardContent>
           <Box component="form" onSubmit={submit}>

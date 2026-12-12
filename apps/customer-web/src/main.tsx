@@ -1,12 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CssBaseline, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
-import { theme, uiKitResources } from "@logistics/ui-kit";
+import { uiKitResources } from "@logistics/ui-kit";
 import { createI18n, mergeLocaleBundles } from "@logistics/i18n";
 import { AuthProvider } from "./auth.tsx";
+import BrandingProvider from "./features/branding/BrandingProvider.tsx";
 import { router } from "./router.tsx";
 import ToastHost from "./ToastHost.tsx";
 
@@ -29,16 +29,15 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <QueryClientProvider client={queryClient}>
-          <ToastHost>
-            <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrandingProvider>
+            <ToastHost>
               <RouterProvider router={router} />
-            </AuthProvider>
-          </ToastHost>
-        </QueryClientProvider>
-      </ThemeProvider>
+            </ToastHost>
+          </BrandingProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </I18nextProvider>
   </StrictMode>,
 );

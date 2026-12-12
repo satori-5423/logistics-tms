@@ -1,10 +1,12 @@
 import { useEffect, type ReactNode } from "react";
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { AppBar, Box, Button, Stack, Toolbar, Typography } from "@mui/material";
+import { AppBar, Box, Button, Stack, Toolbar } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { AppShell, LanguageSwitcher, type NavItem } from "@logistics/ui-kit";
 import { isPublicAuthPath, shouldRedirectToLogin, useAuth } from "./auth.tsx";
 import { LoadingBlock } from "./components.tsx";
+import BrandMark from "./features/branding/BrandMark.tsx";
+import { useBranding } from "./features/branding/BrandingProvider.tsx";
 import { shouldUsePublicLayout } from "./features/navigation/layout.ts";
 import LoginPage from "./pages/LoginPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
@@ -34,11 +36,11 @@ function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <AppBar position="static" sx={{ bgcolor: "background.paper", color: "text.primary" }} elevation={0}>
-        <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>
-            {t("app.customerPortal")}
-          </Typography>
-          <Stack direction="row" spacing={2} alignItems="center">
+        <Toolbar sx={{ gap: 1 }}>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <BrandMark variant="subtitle1" noWrap />
+          </Box>
+          <Stack direction="row" spacing={{ xs: 1, sm: 2 }} alignItems="center" sx={{ flexShrink: 0 }}>
             <LanguageSwitcher />
             <Button component={Link} to={principal ? "/orders" : "/login"} size="small">
               {principal ? t("nav.orders") : t("actions.login")}
@@ -46,7 +48,7 @@ function PublicLayout({ children }: { children: ReactNode }) {
           </Stack>
         </Toolbar>
       </AppBar>
-      <Box sx={{ p: 4, maxWidth: 1100, mx: "auto" }}>{children}</Box>
+      <Box sx={{ p: { xs: 2, sm: 4 }, maxWidth: 1100, mx: "auto" }}>{children}</Box>
     </Box>
   );
 }
@@ -54,6 +56,7 @@ function PublicLayout({ children }: { children: ReactNode }) {
 function Shell() {
   const { t } = useTranslation();
   const { principal, ready, logout } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isTrackPage = pathname.startsWith("/track");
@@ -98,7 +101,7 @@ function Shell() {
 
   return (
     <AppShell
-      brand={t("app.customerPortal")}
+      brand={branding.brandName}
       navItems={navItems}
       activePath={pathname}
       onNavigate={(path) => void navigate({ to: path as NavTarget })}

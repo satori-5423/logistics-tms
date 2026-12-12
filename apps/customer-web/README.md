@@ -37,6 +37,20 @@ user-visible string must come from `t()`.
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
 
+## Tenant branding
+
+`main.tsx` wraps the portal in `BrandingProvider`, which loads public tenant branding once via
+`api.branding()` with react-query (5 minute success cache, immediate errors, short gc time and a
+60 second retry while errored; loading and failures fall back to `Logistics TMS` without blocking
+sign-in or tracking). Valid
+branding sets `document.title` to `brandName` and overrides the MUI theme's `primary.main` when
+`primaryColor` is a `#RRGGBB` value (with matching contrast and light/dark shades). `logoUrl` is
+only rendered when it is an `http(s)` URL or a same-origin `/` path; protocol-relative,
+`javascript:`, `data:` and malformed values are dropped. The `BrandMark` component shows the
+logo (or just the brand name) in the authenticated AppShell, the public tracking layout, the
+auth frame shared by login/register/forgot/reset, and the public tracking page; `supportNote`
+is shown on the auth pages and public tracking page when present.
+
 ## Session handling
 
 `auth.tsx` builds the session provider from the shared `createAuthCore` in `@logistics/ui-kit`
