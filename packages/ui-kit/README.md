@@ -239,8 +239,22 @@ Remaining follow-ups:
 
 - `DataGrid` row activation is pointer-oriented; pages that need row navigation should keep an explicit link or button
   in a cell for keyboard users.
-- No automated axe/browser audit is wired in because the repository does not add UI test dependencies yet.
 - Form controls and dialogs are page-level MUI primitives, so new shared wrappers need a repeat review when introduced.
+
+## Accessibility testing (2026-12-16)
+
+- `@logistics/ui-kit/testing` exports the shared axe helpers. `auditHtml(fragment, options)` wraps the fragment in a
+  valid document shell (`lang="en"`, title and a `main` landmark), injects axe-core into jsdom and returns the axe
+  `violations` array. Layout-dependent `color-contrast` is disabled by default because jsdom does not perform layout;
+  callers can override `rules` in `options`.
+- `auditElement(element, options)` renders a React tree with `renderToStaticMarkup` and audits the resulting HTML.
+  Wrap MUI components in `ThemeProvider` and translated components in `I18nextProvider` before passing them in.
+- `mountForA11y(element, { url })` creates a temporary jsdom document, installs jsdom globals, mounts with
+  `createRoot` + `act`, and exposes `audit()` for the mounted document. `cleanup()` unmounts, restores the previous
+  globals and closes the window.
+- Automated axe tests use the `*.a11y.test.tsx` suffix: shared components (`components.a11y.test.tsx`,
+  `routeMap.a11y.test.tsx`, `charts.a11y.test.tsx`) and the admin public auth pages
+  (`apps/admin-web/src/pages/LoginPage.a11y.test.tsx`) assert an empty violations list.
 
 ## Loading placeholders (2026-12-09)
 
