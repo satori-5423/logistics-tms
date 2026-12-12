@@ -5,6 +5,15 @@
 `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` runs typecheck, module boundaries, i18n parity,
 the ASCII check and the Vitest suite. It is the gate for every pull request.
 
+## Accessibility tests
+
+Vitest runs axe-core accessibility audits against rendered SSR markup and
+jsdom-mounted auth forms. The shared helper lives at `@logistics/ui-kit/testing`
+(`auditHtml`, `auditElement`, `mountForA11y`) and disables only layout-dependent
+`color-contrast` rules by default. Add `*.a11y.test.tsx` coverage for new
+shared components and public/auth pages; the tests run as part of `npm test`
+and CI.
+
 ## Browser end-to-end tests
 
 `e2e/` contains Playwright smoke tests for the seeded development stack:
