@@ -34,6 +34,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/health` | Public |
 | GET | `/metrics` | Public Prometheus text; restrict at network/proxy layer |
 | GET | `/api/v1/public/tracking/:waybillNo` | Public, per-IP sliding window, uniform 404 |
+| GET | `/api/v1/public/branding` | Public, default tenant branding only, cache-control 60s |
 | POST | `/api/v1/auth/register` | Public, per-IP registration limit |
 | POST | `/api/v1/auth/login` | Public, per-IP and per-account login limits, 5-failure 15-minute lockout, TOTP when enabled |
 | POST | `/api/v1/auth/refresh` | Public, opaque rotating refresh token, per-IP window |
@@ -103,7 +104,7 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | PUT | `/api/v1/platform/tenant-quota` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/health` | `platform:admin`, dependency status |
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
-| PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings |
+| PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings and branding |
 | GET | `/api/v1/platform/tenants/current/export` | `platform:admin`, caller tenant only, JSON attachment, hashes/keys omitted |
 | GET | `/api/v1/platform/retention-policies` | `platform:admin`, caller tenant only |
 | PUT | `/api/v1/platform/retention-policies/:entity` | `platform:admin`, caller tenant only, allowlisted entity and retainDays |

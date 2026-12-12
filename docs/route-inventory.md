@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 430
+Total routes: 431
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -367,6 +367,7 @@ Total routes: 430
 | platform | PATCH | `/api/v1/platform/webhooks/:id` |
 | platform | GET | `/api/v1/platform/webhooks/:id/deliveries` |
 | platform | POST | `/api/v1/platform/webhooks/dispatch-due` |
+| platform | GET | `/api/v1/public/branding` |
 | platform | GET | `/api/v1/waybills/:waybillNo/messages` |
 | platform | POST | `/api/v1/waybills/:waybillNo/messages` |
 | platform | GET | `/metrics` |

@@ -19,6 +19,10 @@ interface TenantSettings {
   timezone: string;
   currency: string;
   locale: string;
+  brandName: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  supportNote: string | null;
 }
 
 describeWithDb("tenant settings", () => {
@@ -107,11 +111,34 @@ describeWithDb("tenant settings", () => {
       timezone: "Asia/Shanghai",
       currency: "CNY",
       locale: "zh-CN",
+      brandName: null,
+      logoUrl: null,
+      primaryColor: null,
+      supportNote: null,
     });
     expect(settings.slug).toContain("settings-a-");
 
     const other = await getSettings(adminBToken);
-    expect(other).toMatchObject({ id: tenantB, name: "Tenant B", timezone: "Asia/Shanghai" });
+    expect(other).toMatchObject({
+      id: tenantB,
+      name: "Tenant B",
+      timezone: "Asia/Shanghai",
+      brandName: null,
+      logoUrl: null,
+      primaryColor: null,
+      supportNote: null,
+    });
+
+    const branding = await app.inject({ method: "GET", url: "/api/v1/public/branding" });
+    expect(branding.statusCode).toBe(200);
+    expect(branding.headers["cache-control"]).toBe("public, max-age=60");
+    expect(branding.json()).toEqual({
+      tenantSlug: settings.slug,
+      brandName: "Tenant A",
+      logoUrl: null,
+      primaryColor: null,
+      supportNote: null,
+    });
   });
 
   it("requires platform admin", async () => {
@@ -205,6 +232,147 @@ describeWithDb("tenant settings", () => {
     });
   });
 
+  it("updates branding, normalizes values and exposes only the default tenant publicly", async () => {
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/platform/tenant",
+      headers: auth(adminAToken),
+      payload: {
+        brandName: "  Aurora Brand  ",
+        logoUrl: "  /assets/logo.png  ",
+        primaryColor: "#a1b2c3",
+        supportNote: "  Need help?  ",
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      id: tenantA,
+      brandName: "Aurora Brand",
+      logoUrl: "/assets/logo.png",
+      primaryColor: "#A1B2C3",
+      supportNote: "Need help?",
+    });
+    const settings = await getSettings(adminAToken);
+    expect(settings).toMatchObject({
+      brandName: "Aurora Brand",
+      logoUrl: "/assets/logo.png",
+      primaryColor: "#A1B2C3",
+      supportNote: "Need help?",
+    });
+
+    const audit = await pool.query<{ data: Record<string, unknown> }>(
+      `select data from platform.audit_log
+        where tenant_id = $1 and action = 'tenant.settings.update'
+        order by created_at desc
+        limit 1`,
+      [tenantA],
+    );
+    expect(audit.rows[0]!.data).toMatchObject({
+      id: tenantA,
+      brandName: "Aurora Brand",
+      logoUrl: "/assets/logo.png",
+      primaryColor: "#A1B2C3",
+      supportNote: "Need help?",
+    });
+
+    const branding = await app.inject({ method: "GET", url: "/api/v1/public/branding" });
+    expect(branding.statusCode).toBe(200);
+    expect(branding.headers["cache-control"]).toBe("public, max-age=60");
+    const publicBody = branding.json() as Record<string, unknown>;
+    expect(publicBody).toEqual({
+      tenantSlug: settings.slug,
+      brandName: "Aurora Brand",
+      logoUrl: "/assets/logo.png",
+      primaryColor: "#A1B2C3",
+      supportNote: "Need help?",
+    });
+    expect(Object.keys(publicBody).sort()).toEqual([
+      "brandName",
+      "logoUrl",
+      "primaryColor",
+      "supportNote",
+      "tenantSlug",
+    ]);
+
+    const updateOther = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/platform/tenant",
+      headers: auth(adminBToken),
+      payload: {
+        brandName: "Tenant B Brand",
+        logoUrl: "https://cdn.example.test/b.png",
+        primaryColor: "#00ff00",
+        supportNote: "B support",
+      },
+    });
+    expect(updateOther.statusCode).toBe(200);
+    expect((await getSettings(adminBToken)).brandName).toBe("Tenant B Brand");
+    const publicAfterOther = await app.inject({ method: "GET", url: "/api/v1/public/branding" });
+    expect(publicAfterOther.json()).toMatchObject({ brandName: "Aurora Brand" });
+  });
+
+  it("accepts https logo URLs and clears branding back to the tenant name", async () => {
+    const httpsLogo = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/platform/tenant",
+      headers: auth(adminAToken),
+      payload: { logoUrl: "  https://cdn.example.test/logo.png  " },
+    });
+    expect(httpsLogo.statusCode).toBe(200);
+    expect((httpsLogo.json() as TenantSettings).logoUrl).toBe(
+      "https://cdn.example.test/logo.png",
+    );
+
+    const previous = await getSettings(adminAToken);
+    const cleared = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/platform/tenant",
+      headers: auth(adminAToken),
+      payload: {
+        brandName: null,
+        logoUrl: null,
+        primaryColor: null,
+        supportNote: null,
+      },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({
+      brandName: null,
+      logoUrl: null,
+      primaryColor: null,
+      supportNote: null,
+    });
+    const branding = await app.inject({ method: "GET", url: "/api/v1/public/branding" });
+    expect(branding.json()).toEqual({
+      tenantSlug: previous.slug,
+      brandName: previous.name,
+      logoUrl: null,
+      primaryColor: null,
+      supportNote: null,
+    });
+  });
+
+  it("returns 404 for public branding when the default tenant is missing", async () => {
+    const missingConfig = createTestConfig({
+      defaultTenantId: randomUUID(),
+      defaultTenantSlug: "missing",
+    });
+    const missingApp = createTestApp({ service });
+    const missingCtx = createTestContext({
+      db: pool,
+      config: missingConfig,
+      ports: { audit: new AuditService(pool) },
+    });
+    registerTenantSettingsRoutes(missingApp, missingCtx);
+    await missingApp.ready();
+    try {
+      const response = await missingApp.inject({ method: "GET", url: "/api/v1/public/branding" });
+      expect(response.statusCode).toBe(404);
+    } finally {
+      await missingApp.close();
+    }
+  });
+
   it("rejects invalid values without changing the tenant", async () => {
     const before = await getSettings(adminAToken);
     const auditBefore = await pool.query<{ count: number }>(
@@ -222,6 +390,20 @@ describeWithDb("tenant settings", () => {
       { currency: 100 },
       { locale: "fr" },
       { locale: "zh-cn" },
+      { brandName: "" },
+      { brandName: "   " },
+      { brandName: "x".repeat(101) },
+      { logoUrl: "//evil.example/logo.png" },
+      { logoUrl: "relative.png" },
+      { logoUrl: "ftp://example.test/logo.png" },
+      { logoUrl: "https://" },
+      { logoUrl: `/${"x".repeat(500)}` },
+      { primaryColor: "#abc" },
+      { primaryColor: "red" },
+      { primaryColor: "#12345G" },
+      { primaryColor: "#AABBCCDD" },
+      { supportNote: "x".repeat(501) },
+      { unknownField: true },
     ];
     for (const payload of invalid) {
       const response = await app.inject({

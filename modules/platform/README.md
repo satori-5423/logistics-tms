@@ -222,11 +222,18 @@ the resolved limit for 30 seconds; quota updates invalidate that cache.
 ### Tenant settings
 
 `platform:admin` accounts read and update the current tenant with `GET/PATCH /api/v1/platform/tenant`. The response is
-`{ id, slug, name, timezone, currency, locale }`; `slug` is read-only. New and existing tenants default to
-`Asia/Shanghai`, `CNY` and `zh-CN`. PATCH accepts any subset of `name`, `timezone`, `currency` and `locale` and
-returns the updated settings. Names must be non-empty, timezones must be accepted by `Intl.DateTimeFormat`, currency
-must be three uppercase letters, and locale must be `en`, `zh-CN` or `ja`. Updates write a `tenant.settings.update`
-audit entry for the caller tenant.
+`{ id, slug, name, timezone, currency, locale, brandName, logoUrl, primaryColor, supportNote }`; `slug` is read-only
+and branding fields default to `null`. New and existing tenants default to `Asia/Shanghai`, `CNY` and `zh-CN`. PATCH
+accepts any subset of `name`, `timezone`, `currency`, `locale` and the nullable branding fields, returning the updated
+settings; passing `null` for a branding field clears it. Names must be non-empty, timezones must be accepted by
+`Intl.DateTimeFormat`, currency must be three uppercase letters, locale must be `en`, `zh-CN` or `ja`, `brandName` is
+trimmed 1..100 characters, `logoUrl` is trimmed max 500 characters and must be a `/` relative path (not `//`) or an
+`http://`/`https://` URL, `primaryColor` must match `#RRGGBB` and is normalized to uppercase, and `supportNote` is
+trimmed max 500 characters. Updates write a `tenant.settings.update` audit entry containing the full settings shape.
+`GET /api/v1/public/branding` is public and returns only
+`{ tenantSlug, brandName, logoUrl, primaryColor, supportNote }` for `ctx.config.defaultTenantId`, with `brandName`
+falling back to the tenant name; it sets `Cache-Control: public, max-age=60` and returns `404` when that tenant is
+missing.
 
 ### User impersonation
 
