@@ -590,6 +590,10 @@ export interface TenantSettings {
   timezone: string;
   currency: string;
   locale: string;
+  brandName?: string | null;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+  supportNote?: string | null;
 }
 
 export interface UpdateTenantSettingsInput {
@@ -597,6 +601,18 @@ export interface UpdateTenantSettingsInput {
   timezone?: string;
   currency?: string;
   locale?: string;
+  brandName?: string | null;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+  supportNote?: string | null;
+}
+
+export interface PublicBranding {
+  tenantSlug: string;
+  brandName: string;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  supportNote: string | null;
 }
 
 export interface AuditLogEntry {
@@ -724,6 +740,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
           customer: { id: string; code: string; name: string } | null;
         }>("/api/v1/auth/me"),
     },
+    branding: () => get<PublicBranding>("/api/v1/public/branding"),
     reporting: {
       summary: (query: { from: string; to: string; groupBy?: ReportingGroupBy }) => {
         const params = new URLSearchParams({ from: query.from, to: query.to });
