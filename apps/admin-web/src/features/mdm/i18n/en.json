@@ -340,6 +340,19 @@
       "driver": "Driver",
       "customer": "Customer",
       "partner": "Partner"
-    }
+    },
+    "brandingTitle": "Branding",
+    "brandName": "Brand name",
+    "logoUrl": "Logo URL",
+    "primaryColor": "Primary color",
+    "supportNote": "Support note",
+    "brandNameTooLong": "Brand name is limited to {{max}} characters.",
+    "logoUrlInvalid": "Enter a valid http(s) URL or a path starting with / (not //).",
+    "logoUrlTooLong": "Logo URL is limited to {{max}} characters.",
+    "primaryColorInvalid": "Enter a hex color like #1565C0, or leave empty.",
+    "supportNoteTooLong": "Support note is limited to {{max}} characters.",
+    "primaryColorHint": "Hex color like #1565C0; leave empty to use the default.",
+    "logoUrlHint": "Optional http(s) link or /path to your logo image.",
+    "supportNoteHint": "Optional help text shown in the customer portal."
   }
 }

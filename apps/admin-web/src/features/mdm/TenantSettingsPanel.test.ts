@@ -1,9 +1,36 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@logistics/api-client";
 
-const state = vi.hoisted(() => ({ error: null as unknown }));
+const state = vi.hoisted(() => ({
+  error: null as unknown,
+  tenant: {
+    id: "t1",
+    slug: "demo",
+    name: "Demo Logistics",
+    timezone: "Asia/Shanghai",
+    currency: "CNY",
+    locale: "zh-CN",
+    brandName: null as string | null,
+    logoUrl: null as string | null,
+    primaryColor: null as string | null,
+    supportNote: null as string | null,
+  },
+}));
+
+const BASE_TENANT = {
+  id: "t1",
+  slug: "demo",
+  name: "Demo Logistics",
+  timezone: "Asia/Shanghai",
+  currency: "CNY",
+  locale: "zh-CN",
+  brandName: null,
+  logoUrl: null,
+  primaryColor: null,
+  supportNote: null,
+};
 
 vi.mock("../../auth.tsx", () => ({
   useAuth: () => ({ api: {}, principal: { permissions: ["platform:admin"] } }),
@@ -12,16 +39,15 @@ vi.mock("../../auth.tsx", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: Record<string, unknown>) =>
+      options ? `${key}:${Object.values(options).join(",")}` : key,
     i18n: { language: "en" },
   }),
 }));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
-    data: state.error
-      ? undefined
-      : { id: "t1", slug: "demo", name: "Demo Logistics", timezone: "Asia/Shanghai", currency: "CNY", locale: "zh-CN" },
+    data: state.error ? undefined : state.tenant,
     isLoading: false,
     isError: Boolean(state.error),
     error: state.error,
@@ -57,6 +83,8 @@ vi.mock("@mui/material", async () => {
     label?: unknown;
     value?: unknown;
     disabled?: boolean;
+    helperText?: unknown;
+    placeholder?: unknown;
   };
   const withTag = (tag: string) => (props: Props) => h(tag, null, props.children);
   const Button = forwardRef((props: Props, _ref) =>
@@ -64,7 +92,18 @@ vi.mock("@mui/material", async () => {
   );
   Button.displayName = "Button";
   const TextField = (props: Props) =>
-    h("label", null, props.label as never, h("input", { value: props.value as never, disabled: props.disabled }), props.children);
+    h(
+      "label",
+      null,
+      props.label as never,
+      h("input", {
+        value: props.value as never,
+        disabled: props.disabled,
+        placeholder: props.placeholder as never,
+      }),
+      h("span", null, props.helperText as never),
+      props.children,
+    );
   return {
     Alert: withTag("div"),
     Button,
@@ -79,6 +118,11 @@ vi.mock("@mui/material", async () => {
 });
 
 import TenantSettingsPanel from "./TenantSettingsPanel.tsx";
+
+beforeEach(() => {
+  state.error = null;
+  state.tenant = { ...BASE_TENANT };
+});
 
 describe("TenantSettingsPanel", () => {
   it("prefills the tenant name, slug, time zone and defaults", () => {
@@ -102,5 +146,55 @@ describe("TenantSettingsPanel", () => {
   it("shows the localized permission block for forbidden responses", () => {
     state.error = new ApiError(403, { error: { code: "FORBIDDEN", message: "missing permission" } });
     expect(renderToStaticMarkup(createElement(TenantSettingsPanel))).toContain("common.noPermission");
+  });
+
+  it("prefills branding fields and shows format hints", () => {
+    state.tenant = {
+      ...BASE_TENANT,
+      brandName: "Acme Logistics",
+      logoUrl: "https://cdn.example.com/logo.png",
+      primaryColor: "#1565C0",
+      supportNote: "Call support",
+    };
+    const html = renderToStaticMarkup(createElement(TenantSettingsPanel));
+    expect(html).toContain("settings.brandingTitle");
+    expect(html).toContain("settings.brandName");
+    expect(html).toContain("settings.logoUrl");
+    expect(html).toContain("settings.primaryColor");
+    expect(html).toContain("settings.supportNote");
+    expect(html).toContain('value="Acme Logistics"');
+    expect(html).toContain('value="https://cdn.example.com/logo.png"');
+    expect(html).toContain('value="#1565C0"');
+    expect(html).toContain('value="Call support"');
+    expect(html).toContain("settings.primaryColorHint");
+    expect(html).toContain("settings.logoUrlHint");
+    expect(html).toContain("settings.supportNoteHint");
+    expect(html).toMatch(/<button disabled="">settings\.save<\/button>/);
+  });
+
+  it("shows localized validation errors for invalid branding values", () => {
+    state.tenant = {
+      ...BASE_TENANT,
+      brandName: "x".repeat(101),
+      logoUrl: "ftp://bad.example/logo.png",
+      primaryColor: "#12345",
+      supportNote: "y".repeat(501),
+    };
+    const html = renderToStaticMarkup(createElement(TenantSettingsPanel));
+    expect(html).toContain("settings.brandNameTooLong:100");
+    expect(html).toContain("settings.logoUrlInvalid");
+    expect(html).toContain("settings.primaryColorInvalid");
+    expect(html).toContain("settings.supportNoteTooLong:500");
+    expect(html).toMatch(/<button disabled="">settings\.save<\/button>/);
+  });
+
+  it("shows a length error for an overlong logo URL", () => {
+    state.tenant = {
+      ...BASE_TENANT,
+      logoUrl: `https://cdn.example.com/${"a".repeat(500)}`,
+    };
+    const html = renderToStaticMarkup(createElement(TenantSettingsPanel));
+    expect(html).toContain("settings.logoUrlTooLong:500");
+    expect(html).not.toContain("settings.logoUrlInvalid");
   });
 });

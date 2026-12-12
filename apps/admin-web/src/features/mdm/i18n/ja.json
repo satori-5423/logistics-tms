@@ -340,6 +340,19 @@
       "driver": "ドライバー",
       "customer": "顧客",
       "partner": "パートナー"
-    }
+    },
+    "brandingTitle": "ブランド",
+    "brandName": "ブランド名",
+    "logoUrl": "ロゴ URL",
+    "primaryColor": "メインカラー",
+    "supportNote": "サポート案内",
+    "brandNameTooLong": "ブランド名は {{max}} 文字以内にしてください。",
+    "logoUrlInvalid": "有効な http(s) URL または / で始まるパス（// は不可）を入力してください。",
+    "logoUrlTooLong": "ロゴ URL は {{max}} 文字以内にしてください。",
+    "primaryColorInvalid": "#1565C0 のような 16 進カラーを入力するか、空欄にしてください。",
+    "supportNoteTooLong": "サポート案内は {{max}} 文字以内にしてください。",
+    "primaryColorHint": "#1565C0 のような 16 進カラー。空欄は既定値を使用します。",
+    "logoUrlHint": "ロゴ画像の http(s) URL または / で始まるパス（任意）。",
+    "supportNoteHint": "顧客ポータルに表示するサポート案内（任意）。"
   }
 }

@@ -340,6 +340,19 @@
       "driver": "司机",
       "customer": "客户",
       "partner": "合作伙伴"
-    }
+    },
+    "brandingTitle": "品牌",
+    "brandName": "品牌名称",
+    "logoUrl": "Logo 链接",
+    "primaryColor": "主色",
+    "supportNote": "支持说明",
+    "brandNameTooLong": "品牌名称不能超过 {{max}} 个字符。",
+    "logoUrlInvalid": "请输入有效的 http(s) 链接或以 / 开头的路径（不能以 // 开头）。",
+    "logoUrlTooLong": "Logo 链接不能超过 {{max}} 个字符。",
+    "primaryColorInvalid": "请输入类似 #1565C0 的十六进制颜色，或留空。",
+    "supportNoteTooLong": "支持说明不能超过 {{max}} 个字符。",
+    "primaryColorHint": "十六进制颜色，如 #1565C0；留空使用默认值。",
+    "logoUrlHint": "可选的 http(s) 链接或以 / 开头的 Logo 图片路径。",
+    "supportNoteHint": "可选，将在客户门户显示的支持说明。"
   }
 }
