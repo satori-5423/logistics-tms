@@ -95,6 +95,17 @@ docker compose exec -T db createdb -U logistics_app logistics_restore
 docker compose exec -T db psql -U logistics_app -d logistics_restore < backup.sql
 ```
 
+For a repeatable drill (dump -> restore into a temporary database -> compare
+key table row counts -> drop temporary database), run:
+
+```sh
+TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:backup-drill
+```
+
+The script requires `DATABASE_URL` (the dev shell default is used otherwise),
+a database role allowed to create/drop temporary databases, and `pg_dump`/`psql`
+from the flake; it exits non-zero on any count mismatch or tool failure.
+
 The application does not run destructive tenant deletion automatically;
 retention cleanup is dry-run by default and requires explicit `dryRun: false`
 with `platform:admin`.

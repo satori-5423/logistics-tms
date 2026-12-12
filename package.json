@@ -21,6 +21,7 @@
     "check:routes": "node scripts/check-routes.mjs",
     "check": "npm run typecheck && npm run check:boundaries && npm run check:i18n && npm run check:ascii && npm run check:secrets && npm run check:routes && npm run test",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.mjs",
+    "db:backup-drill": "node --env-file-if-exists=.env scripts/backup-drill.mjs",
     "db:seed": "tsx scripts/seed.ts",
     "dev:api": "npm -w @logistics/api run dev",
     "dev:worker": "npm -w @logistics/worker run dev",
