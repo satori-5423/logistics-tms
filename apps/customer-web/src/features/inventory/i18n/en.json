@@ -1,0 +1,14 @@
+{
+  "nav": {
+    "inventory": "Inventory"
+  },
+  "inventory": {
+    "title": "Inventory",
+    "subtitle": "Stock allocated to your orders",
+    "empty": "No allocated inventory yet",
+    "warehouse": "Warehouse",
+    "batch": "Batch",
+    "allocatedQuantity": "Allocated quantity",
+    "orderLink": "Order {{id}}"
+  }
+}

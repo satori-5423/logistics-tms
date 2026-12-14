@@ -30,12 +30,21 @@ user-visible string must come from `t()`.
 | `/login`, `/register` | sign-in and customer registration |
 | `/forgot-password`, `/reset-password` | password reset request and confirmation |
 | `/orders`, `/orders/$orderId` | customer orders, drafts and approval submission, self-service order creation and reorder, tracking timeline and POD downloads |
+| `/inventory` | in-stock inventory allocated to the customer's orders |
 | `/notifications` | notification inbox with per-item and bulk mark-as-read |
 | `/appointments` | dock appointment booking, cancellation and status list |
 | `/reports` | customer-scoped order summary, service KPIs and operations |
 | `/billing` | charges, statements and invoices with CSV export |
 | `/account` | profile and customer binding status |
 | `/track`, `/track/$waybillNo` | public tracking, no sign-in required |
+
+## Inventory
+
+`/inventory` (navigation label "Inventory") lists the customer's allocated stock from
+`api.customer.stock()`. Each card shows the item name (falling back to `itemId`), a shortened
+`warehouseId`, the batch (or `-` when empty), the allocated quantity and a link to the matching
+order detail page `/orders/$orderId`. Loading, empty and API error states reuse the shared
+feedback blocks, so 401/409 responses are localised through the common error catalog.
 
 ## Tenant branding
 

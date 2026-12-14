@@ -1,0 +1,14 @@
+{
+  "nav": {
+    "inventory": "库存"
+  },
+  "inventory": {
+    "title": "库存",
+    "subtitle": "已为您的订单分配的在库库存",
+    "empty": "暂无已分配的在库库存",
+    "warehouse": "仓库",
+    "batch": "批次",
+    "allocatedQuantity": "分配数量",
+    "orderLink": "订单 {{id}}"
+  }
+}

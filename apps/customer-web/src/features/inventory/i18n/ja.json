@@ -1,0 +1,14 @@
+{
+  "nav": {
+    "inventory": "在庫見"
+  },
+  "inventory": {
+    "title": "在庫",
+    "subtitle": "ご注文に割り当てられた在庫",
+    "empty": "割り当てられた在庫はまだありません",
+    "warehouse": "倉庫",
+    "batch": "ロット",
+    "allocatedQuantity": "割当数量",
+    "orderLink": "注文 {{id}}"
+  }
+}
