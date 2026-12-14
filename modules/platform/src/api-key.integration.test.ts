@@ -10,9 +10,8 @@ import { AuditService } from "./ports.ts";
 import { registerCustomerApiKeyRoutes } from "./customer-api-key-routes.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
+import { createTenantFixture, createUserFixture } from "./test-factories.ts";
 import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
-
-const PASSWORD = "Secret#2026";
 
 describeWithDb("platform API keys", () => {
   const tenantA = randomUUID();
@@ -44,28 +43,37 @@ describeWithDb("platform API keys", () => {
       [tenantA, "api-key-a"],
       [tenantB, "api-key-b"],
     ] as const) {
-      await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
-        tenantId,
-        `${slug}-${tenantId.slice(0, 8)}`,
-        `API key ${slug}`,
-      ]);
+      await createTenantFixture({
+        db: pool,
+        id: tenantId,
+        slug: `${slug}-${tenantId.slice(0, 8)}`,
+        name: `API key ${slug}`,
+      });
     }
 
     service = createPlatformService(pool, config);
-    adminA = await createUser(tenantA, "admin-a", ["admin"]);
-    adminB = await createUser(tenantB, "admin-b", ["admin"]);
-    staffA = await createUser(tenantA, "staff-a", ["staff"]);
-    customerAUser = await createUser(tenantA, "customer-a", ["customer"]);
-    customerBUser = await createUser(tenantB, "customer-b", ["customer"]);
-    unboundCustomer = await createUser(tenantA, "unbound-customer", ["customer"]);
-    await pool.query(
-      `update platform.app_user set customer_id = $1, customer_status = 'active' where id = $2`,
-      [customerAId, customerAUser.id],
-    );
-    await pool.query(
-      `update platform.app_user set customer_id = $1, customer_status = 'active' where id = $2`,
-      [customerBId, customerBUser.id],
-    );
+    adminA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["admin"] });
+    adminB = await createUserFixture({ db: pool, tenantId: tenantB, roles: ["admin"] });
+    staffA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["staff"] });
+    customerAUser = await createUserFixture({
+      db: pool,
+      tenantId: tenantA,
+      roles: ["customer"],
+      customerId: customerAId,
+      customerStatus: "active",
+    });
+    customerBUser = await createUserFixture({
+      db: pool,
+      tenantId: tenantB,
+      roles: ["customer"],
+      customerId: customerBId,
+      customerStatus: "active",
+    });
+    unboundCustomer = await createUserFixture({
+      db: pool,
+      tenantId: tenantA,
+      roles: ["customer"],
+    });
     adminAToken = await tokenFor(adminA);
     adminBToken = await tokenFor(adminB);
     staffAToken = await tokenFor(staffA);
@@ -134,21 +142,6 @@ describeWithDb("platform API keys", () => {
     await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
   });
-
-  async function createUser(
-    tenantId: string,
-    prefix: string,
-    roles: Array<"admin" | "staff" | "customer">,
-  ): Promise<UserRow> {
-    const suffix = randomUUID().slice(0, 8);
-    return service.createUser({
-      tenantId,
-      username: `${prefix}-${suffix}`,
-      email: `${prefix}-${suffix}@example.test`,
-      password: PASSWORD,
-      roles,
-    });
-  }
 
   function tokenFor(user: UserRow): Promise<string> {
     return issueTestToken(service, user);

@@ -8,9 +8,8 @@ import type { AppConfig } from "@logistics/contracts";
 import { AuditService } from "./ports.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
 import { registerTenantSettingsRoutes } from "./tenant-settings-routes.ts";
+import { createTenantFixture, createUserFixture } from "./test-factories.ts";
 import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
-
-const PASSWORD = "Secret#2026";
 
 interface TenantSettings {
   id: string;
@@ -43,21 +42,23 @@ describeWithDb("tenant settings", () => {
   beforeAll(async () => {
     pool = createTestPool();
     await preparePlatformDatabase(pool);
-    await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
-      tenantA,
-      `settings-a-${tenantA.slice(0, 8)}`,
-      "Tenant A",
-    ]);
-    await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
-      tenantB,
-      `settings-b-${tenantB.slice(0, 8)}`,
-      "Tenant B",
-    ]);
+    await createTenantFixture({
+      db: pool,
+      id: tenantA,
+      slug: `settings-a-${tenantA.slice(0, 8)}`,
+      name: "Tenant A",
+    });
+    await createTenantFixture({
+      db: pool,
+      id: tenantB,
+      slug: `settings-b-${tenantB.slice(0, 8)}`,
+      name: "Tenant B",
+    });
 
     service = createPlatformService(pool, config);
-    adminA = await createUser(tenantA, "admin-a", ["admin"]);
-    staffA = await createUser(tenantA, "staff-a", ["staff"]);
-    adminB = await createUser(tenantB, "admin-b", ["admin"]);
+    adminA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["admin"] });
+    staffA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["staff"] });
+    adminB = await createUserFixture({ db: pool, tenantId: tenantB, roles: ["admin"] });
     adminAToken = await tokenFor(adminA);
     staffAToken = await tokenFor(staffA);
     adminBToken = await tokenFor(adminB);
@@ -73,21 +74,6 @@ describeWithDb("tenant settings", () => {
     await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
   });
-
-  async function createUser(
-    tenantId: string,
-    prefix: string,
-    roles: Array<"admin" | "staff">,
-  ): Promise<UserRow> {
-    const suffix = randomUUID().slice(0, 8);
-    return service.createUser({
-      tenantId,
-      username: `${prefix}-${suffix}`,
-      email: `${prefix}-${suffix}@example.test`,
-      password: PASSWORD,
-      roles,
-    });
-  }
 
   function tokenFor(user: UserRow): Promise<string> {
     return issueTestToken(service, user);

@@ -7,9 +7,12 @@ import type { AppConfig } from "@logistics/contracts";
 
 import { registerPlatformRoutes } from "./routes.ts";
 import { createPlatformService, type PlatformService, type UserRow } from "./service.ts";
+import {
+  createAuditLogFixture,
+  createTenantFixture,
+  createUserFixture,
+} from "./test-factories.ts";
 import { authHeader as auth, cleanupPlatformTenants, createTestApp, createTestConfig, createTestContext, createTestPool, describeWithDb, issueTestToken, preparePlatformDatabase } from "./test-support.ts";
-
-const PASSWORD = "Secret#2026";
 
 describeWithDb("platform route security", () => {
   const tenantA = randomUUID();
@@ -38,19 +41,20 @@ describeWithDb("platform route security", () => {
       [tenantA, "security-a"],
       [tenantB, "security-b"],
     ] as const) {
-      await pool.query(`insert into platform.tenant (id, slug, name) values ($1, $2, $3)`, [
-        tenantId,
-        `${slug}-${tenantId.slice(0, 8)}`,
-        `Security test ${slug}`,
-      ]);
+      await createTenantFixture({
+        db: pool,
+        id: tenantId,
+        slug: `${slug}-${tenantId.slice(0, 8)}`,
+        name: `Security test ${slug}`,
+      });
     }
 
     service = createPlatformService(pool, config);
-    adminA = await createUser(tenantA, "admin-a", ["admin"]);
-    adminB = await createUser(tenantB, "admin-b", ["admin"]);
-    staffA = await createUser(tenantA, "staff-a", ["staff"]);
-    userB = await createUser(tenantB, "user-b", ["customer"]);
-    customerA = await createUser(tenantA, "customer-a", ["customer"]);
+    adminA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["admin"] });
+    adminB = await createUserFixture({ db: pool, tenantId: tenantB, roles: ["admin"] });
+    staffA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["staff"] });
+    userB = await createUserFixture({ db: pool, tenantId: tenantB, roles: ["customer"] });
+    customerA = await createUserFixture({ db: pool, tenantId: tenantA, roles: ["customer"] });
 
     adminAToken = await tokenFor(adminA);
     adminBToken = await tokenFor(adminB);
@@ -115,21 +119,6 @@ describeWithDb("platform route security", () => {
     await cleanupPlatformTenants(pool, [tenantA, tenantB]);
     await pool?.end();
   });
-
-  async function createUser(
-    tenantId: string,
-    prefix: string,
-    roles: Array<"admin" | "staff" | "customer">,
-  ): Promise<UserRow> {
-    const suffix = randomUUID().slice(0, 8);
-    return service.createUser({
-      tenantId,
-      username: `${prefix}-${suffix}`,
-      email: `${prefix}-${suffix}@example.test`,
-      password: PASSWORD,
-      roles,
-    });
-  }
 
   function tokenFor(user: UserRow): Promise<string> {
     return issueTestToken(service, user);
@@ -240,15 +229,9 @@ describeWithDb("platform route security", () => {
 
   it("filters audit actions by case-insensitive substring in the caller tenant", async () => {
     for (const action of ["stock.receive", "stock.adjust", "order.created"]) {
-      await pool.query(
-        `insert into platform.audit_log (id, tenant_id, action, entity) values ($1, $2, $3, 'test')`,
-        [randomUUID(), tenantA, action],
-      );
+      await createAuditLogFixture({ db: pool, tenantId: tenantA, action, entity: "test" });
     }
-    await pool.query(
-      `insert into platform.audit_log (id, tenant_id, action, entity) values ($1, $2, $3, 'test')`,
-      [randomUUID(), tenantB, "stock.receive"],
-    );
+    await createAuditLogFixture({ db: pool, tenantId: tenantB, action: "stock.receive", entity: "test" });
 
     const search = async (action: string) => {
       const response = await app.inject({

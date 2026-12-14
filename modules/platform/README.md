@@ -340,6 +340,17 @@ notifications.
 - POD images must be read through the tracking POD routes, which enforce customer ownership. The generic file route is
   for staff with `files:read` and is not a public download surface except through a signed URL.
 
+## Test data factories
+
+`modules/platform/src/test-factories.ts` provides test-only insert helpers for platform tables:
+`createTenantFixture`, `createUserFixture` (with roles, customer binding, password hash and auth flags),
+`createApiKeyFixture`, `createInviteFixture` (token/tokenHash/expiry/accept/revoke overrides),
+`createNotificationFixture`, `createFeatureFlagFixture` (global or tenant) and `createAuditLogFixture`. Each accepts
+any `Db` (`Pool`, `Client` or transaction client), allows deterministic `id`/unique suffix or field overrides, and
+defaults to random UUIDs with unique suffixes to avoid collisions. They insert rows directly without writing audit
+entries, return typed fixtures, and the resulting tenant data is cleaned by `cleanupPlatformTenants`. Production code
+must not import this test-only module.
+
 ## Non-goals
 
 Anything outside this module's schema. Blocking needs in another module become issues.
