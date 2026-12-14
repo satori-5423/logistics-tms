@@ -54,6 +54,19 @@ nix develop -c npm run check:performance
 Raising a budget requires an explicit change to the script and review by the
 architect.
 
+## Fault injection
+
+The worker supports opt-in outbox handler faults through the `FAULT_INJECTION`
+JSON array environment variable (default disabled):
+
+```sh
+FAULT_INJECTION='[{"point":"outbox.handler","match":"order.created","failCount":2}]'
+```
+
+Each matching event consumes one failure and hits the normal retry/backoff path
+with audit-free worker logging. Invalid configuration is ignored fail-safe and
+logged as a warning. Use this only in tests or controlled recovery drills.
+
 ## Browser end-to-end tests
 
 `e2e/` contains Playwright smoke tests for the seeded development stack:

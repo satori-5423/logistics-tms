@@ -1,6 +1,12 @@
 import pg from "pg";
 import type { EventHandler, EventName, ModuleContext } from "@logistics/contracts";
-import { bootstrap, loadConfigFromEnv } from "@logistics/module-platform";
+import {
+  bootstrap,
+  createFaultInjector,
+  loadConfigFromEnv,
+  parseFaultInjection,
+  type FaultInjector,
+} from "@logistics/module-platform";
 
 const { Pool } = pg;
 
@@ -22,6 +28,7 @@ async function main(): Promise<void> {
   const config = loadConfigFromEnv();
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
   const { modules, ctx } = await bootstrap(pool, config);
+  const faultInjector = createFaultInjector(parseFaultInjection(process.env["FAULT_INJECTION"]));
 
   const handlers = new Map<string, EventHandler[]>();
   for (const module of modules) {
@@ -46,7 +53,7 @@ async function main(): Promise<void> {
   process.on("SIGTERM", stop);
 
   while (running) {
-    const processed = await drainOnce(pool, handlers, ctx);
+    const processed = await drainOnce(pool, handlers, ctx, faultInjector);
     if (!processed) await sleep(POLL_INTERVAL_MS);
   }
 
@@ -58,6 +65,7 @@ async function drainOnce(
   pool: pg.Pool,
   handlers: Map<string, EventHandler[]>,
   ctx: ModuleContext,
+  faultInjector: FaultInjector,
 ): Promise<boolean> {
   const client = await pool.connect();
   try {
@@ -81,6 +89,8 @@ async function drainOnce(
         payload: row.payload as never,
       };
       try {
+        const fault = faultInjector.consume("outbox.handler", row.name);
+        if (fault.inject) throw new Error(fault.message);
         for (const handler of handlers.get(row.name) ?? []) {
           await handler(event, ctx);
         }
