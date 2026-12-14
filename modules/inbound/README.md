@@ -390,6 +390,28 @@ inbound read endpoints (outbound and return linkage arrive later). Schema:
 New serials always start as `IN_STOCK`; no status update endpoint exists in
 this phase.
 
+## Customer stock visibility
+
+`GET /api/v1/customer/stock` (`requireAuth` + bound customer only) lets a
+customer account see allocated stock for its own orders without exposing the
+rest of the tenant inventory. The tenant comes from the authenticated principal
+and the customer id from the bound customer record; staff or platform principals
+without a bound customer receive `403`.
+
+The handler asks `OrdersPort.listCustomerOrderIds(tenantId, customerId, 500)`
+for the customer's order ids (an empty list or a missing optional port method
+returns `{ items: [] }`). It then joins `inbound.allocation` to `inbound.stock`
+within the caller tenant and groups allocated quantity by
+`(order_id, item_id, warehouse_id, batch)`, dropping groups whose total is not
+positive. Response:
+
+`{ items: [{ orderId, itemId, itemName, warehouseId, batch, allocatedQuantity }] }`
+
+`itemName` is resolved in one batch through `MdmPort.itemNames` and is `null`
+when missing. Items are ordered by warehouse id, item id, batch then order id.
+The query only returns allocations for the customer's orders: unallocated stock,
+`qty_on_hand` and other customers' or tenants' allocations are never included.
+
 ## Batch traceability
 
 `inbound.batch_movement` records a signed movement for every operation that
@@ -599,6 +621,9 @@ because no other module consumes dock appointments yet.
 - `src/stock-cost.integration.test.ts` - cost upsert/currency normalization,
   validation, valuation math, multi-currency totals, unvalued bucket, filters,
   tenant isolation, audit, permissions and stock-delete cascade.
+- `src/customer-stock.integration.test.ts` - customer-scoped allocations,
+  aggregation, missing item names, empty orders, tenant/customer isolation and
+  auth guards.
 - `src/warehouse-capacity.integration.test.ts` - per-location usage, null/zero
   capacity, over-capacity, totals/unassigned, zone/warehouse filters, tenant
   isolation and permissions.

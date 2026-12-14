@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 431
+Total routes: 432
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -91,6 +91,7 @@ Total routes: 431
 | inbound | GET | `/api/v1/customer/appointments` |
 | inbound | POST | `/api/v1/customer/appointments` |
 | inbound | PATCH | `/api/v1/customer/appointments/:id/cancel` |
+| inbound | GET | `/api/v1/customer/stock` |
 | inbound | GET | `/api/v1/inbound/allocation-policy` |
 | inbound | PUT | `/api/v1/inbound/allocation-policy` |
 | inbound | POST | `/api/v1/inbound/allocations/release-expired` |
