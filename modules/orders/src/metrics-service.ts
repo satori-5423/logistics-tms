@@ -1,4 +1,5 @@
 import type { Db, MdmPort, OrdersPort, ShipmentMetrics } from "@logistics/contracts";
+import { IdSchema } from "@logistics/contracts";
 
 /**
  * Billing needs billable quantities but must not read order or master data
@@ -48,5 +49,19 @@ export class OrderMetricsService implements OrdersPort {
       volumeM3: Math.round(volumeM3 * 10000) / 10000,
       pieces,
     };
+  }
+
+  async listCustomerOrderIds(tenantId: string, customerId: string, limit = 500): Promise<string[]> {
+    if (!IdSchema.safeParse(customerId).success) return [];
+    const requestedLimit = Number.isNaN(limit) ? 500 : Math.trunc(limit);
+    const boundedLimit = Math.min(1000, Math.max(1, requestedLimit));
+    const { rows } = await this.db.query<{ id: string }>(
+      `select id from orders.sales_order
+        where tenant_id = $1 and customer_id = $2
+        order by created_at desc, id desc
+        limit $3`,
+      [tenantId, customerId, boundedLimit],
+    );
+    return rows.map((row) => row.id);
   }
 }
