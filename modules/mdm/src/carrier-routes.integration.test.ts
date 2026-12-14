@@ -133,6 +133,22 @@ describe.skipIf(!env.databaseReady)("mdm carrier routes", () => {
     expect(paged.statusCode).toBe(200);
     expect(paged.json()).toMatchObject({ page: 1, pageSize: 1, total: 3 });
     expect(paged.json().items).toHaveLength(1);
+
+    const secondPage = await app.inject({
+      method: "GET",
+      url: "/api/v1/mdm/carrier-rates?page=2&pageSize=2",
+    });
+    expect(secondPage.statusCode).toBe(200);
+    expect(secondPage.json()).toMatchObject({ page: 2, pageSize: 2, total: 3 });
+    expect(secondPage.json().items).toHaveLength(1);
+
+    for (const query of ["pageSize=0", "pageSize=201", "pageSize=1.5", "page=0"]) {
+      const invalid = await app.inject({
+        method: "GET",
+        url: `/api/v1/mdm/carrier-rates?${query}`,
+      });
+      expect(invalid.statusCode).toBe(400);
+    }
   });
 
   it("updates and archives a carrier rate", async () => {

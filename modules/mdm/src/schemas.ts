@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { DateOnlySchema, MoneySchema, TimestampSchema } from "@logistics/contracts";
+import {
+  DateOnlySchema, MoneySchema, PageQuerySchema, TimestampSchema,
+} from "@logistics/contracts";
 
 function hasAtLeastOneField(value: object): boolean {
   return Object.keys(value).length > 0;
@@ -165,9 +167,7 @@ export const CarrierRateSchema = z.object({
 
 export type CarrierRate = z.infer<typeof CarrierRateSchema>;
 
-export const CarrierRateListQuery = z.object({
-  page: z.coerce.number().int().min(1).optional(),
-  pageSize: z.coerce.number().int().min(1).max(200).optional(),
+export const CarrierRateListQuery = PageQuerySchema.extend({
   carrierId: z.string().uuid().optional(),
   originCity: z.string().trim().min(1).max(120).optional(),
   destinationCity: z.string().trim().min(1).max(120).optional(),

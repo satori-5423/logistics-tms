@@ -135,14 +135,23 @@ describe("carrier rate schemas", () => {
     expect(UpdateCarrierRateInput.safeParse({ transitDays: 0 }).success).toBe(false);
   });
 
-  it("coerces list filters", () => {
-    expect(CarrierRateListQuery.parse({})).toEqual({});
+  it("coerces list filters with shared page defaults", () => {
+    expect(CarrierRateListQuery.parse({})).toEqual({ page: 1, pageSize: 20 });
     expect(CarrierRateListQuery.parse({ active: "false", page: "2", pageSize: "50" })).toEqual({
       active: "false",
       page: 2,
       pageSize: 50,
     });
+    expect(CarrierRateListQuery.parse({ q: "  lane  " })).toEqual({
+      page: 1,
+      pageSize: 20,
+      q: "lane",
+    });
     expect(CarrierRateListQuery.safeParse({ active: "all" }).success).toBe(false);
+    expect(CarrierRateListQuery.safeParse({ page: "0" }).success).toBe(false);
+    expect(CarrierRateListQuery.safeParse({ page: "1.5" }).success).toBe(false);
+    expect(CarrierRateListQuery.safeParse({ pageSize: "0" }).success).toBe(false);
+    expect(CarrierRateListQuery.safeParse({ pageSize: "201" }).success).toBe(false);
   });
 });
 

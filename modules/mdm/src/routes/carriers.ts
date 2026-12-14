@@ -177,8 +177,8 @@ export function registerCarrierRoutes(app: FastifyInstance, ctx: ModuleContext):
       const tenantId = tenantOf(request);
       const query = parseQuery(CarrierRateListQuery, request.query);
       const filters: CarrierRateFilters = {
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
+        page: query.page,
+        pageSize: query.pageSize,
         ...(query.carrierId ? { carrierId: query.carrierId } : {}),
         ...(query.originCity ? { originCity: query.originCity } : {}),
         ...(query.destinationCity ? { destinationCity: query.destinationCity } : {}),
