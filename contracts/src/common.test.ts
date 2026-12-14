@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppError, formatReference, pageOf } from "./common.ts";
+import { AppError, formatReference, PageQuerySchema, pageOf } from "./common.ts";
 
 describe("formatReference", () => {
   it("pads the sequence to six digits", () => {
@@ -20,5 +20,31 @@ describe("AppError", () => {
 describe("pageOf", () => {
   it("keeps pagination metadata", () => {
     expect(pageOf([1, 2], 2, 2, 10)).toEqual({ items: [1, 2], page: 2, pageSize: 2, total: 10 });
+  });
+});
+
+describe("PageQuerySchema", () => {
+  it("defaults page/pageSize and trims q", () => {
+    expect(PageQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+    expect(PageQuerySchema.parse({ page: "3", pageSize: "50", q: "  acme  " })).toEqual({
+      page: 3,
+      pageSize: 50,
+      q: "acme",
+    });
+  });
+
+  it("rejects invalid bounds and page sizes", () => {
+    for (const query of [
+      { page: 0 },
+      { page: -1 },
+      { page: 1.5 },
+      { pageSize: 0 },
+      { pageSize: 201 },
+      { pageSize: "abc" },
+      { q: "x".repeat(201) },
+    ]) {
+      expect(PageQuerySchema.safeParse(query).success).toBe(false);
+    }
+    expect(PageQuerySchema.parse({ pageSize: 200 }).pageSize).toBe(200);
   });
 });
