@@ -31,6 +31,29 @@ latency exceeds 800 ms, or fewer than 98% of checks pass. Do not point the
 default credentials at production; pass dedicated credentials through the
 environment.
 
+## Performance budget
+
+API latency/error budgets are enforced by the k6 load test thresholds above.
+Frontend compressed bundle budgets are enforced after building the three web
+apps (also run in CI):
+
+```sh
+nix develop -c npm -w @logistics/admin-web run build
+nix develop -c npm -w @logistics/customer-web run build
+nix develop -c npm -w @logistics/driver-web run build
+nix develop -c npm run check:performance
+```
+
+`scripts/check-performance-budget.mjs` checks gzip sizes for the entry
+`index-*.js` and total JS/CSS assets:
+
+- `admin-web`: entry <= 700 KiB, total <= 800 KiB
+- `customer-web`: entry <= 650 KiB, total <= 750 KiB
+- `driver-web`: entry <= 500 KiB, total <= 600 KiB
+
+Raising a budget requires an explicit change to the script and review by the
+architect.
+
 ## Browser end-to-end tests
 
 `e2e/` contains Playwright smoke tests for the seeded development stack:

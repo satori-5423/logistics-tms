@@ -68,6 +68,13 @@ jobs:
       - name: Route inventory
         run: npm run check:routes
 
+      - name: Frontend build budgets
+        run: |
+          npm -w @logistics/admin-web run build
+          npm -w @logistics/customer-web run build
+          npm -w @logistics/driver-web run build
+          npm run check:performance
+
       - name: Dependency audit
         run: npm audit --omit=dev --audit-level=high
 

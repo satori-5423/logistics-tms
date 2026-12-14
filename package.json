@@ -19,6 +19,7 @@
     "check:ascii": "node scripts/check-ascii.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:routes": "node scripts/check-routes.mjs",
+    "check:performance": "node scripts/check-performance-budget.mjs",
     "check": "npm run typecheck && npm run check:boundaries && npm run check:i18n && npm run check:ascii && npm run check:secrets && npm run check:routes && npm run test",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.mjs",
     "db:backup-drill": "node --env-file-if-exists=.env scripts/backup-drill.mjs",
