@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 432
+Total routes: 437
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -375,6 +375,11 @@ Total routes: 432
 | reporting | GET | `/api/v1/customer/reports/kpi` |
 | reporting | GET | `/api/v1/customer/reports/operations` |
 | reporting | GET | `/api/v1/customer/reports/summary` |
+| reporting | GET | `/api/v1/reporting/definitions` |
+| reporting | POST | `/api/v1/reporting/definitions` |
+| reporting | DELETE | `/api/v1/reporting/definitions/:id` |
+| reporting | PATCH | `/api/v1/reporting/definitions/:id` |
+| reporting | POST | `/api/v1/reporting/definitions/:id/run` |
 | reporting | GET | `/api/v1/reporting/kpi` |
 | reporting | GET | `/api/v1/reporting/kpi/export.pdf` |
 | reporting | GET | `/api/v1/reporting/operations` |

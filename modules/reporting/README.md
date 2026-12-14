@@ -39,6 +39,27 @@ Dates are inclusive and interpreted in Asia/Shanghai. Revenue is returned in
 minor units; rows are split by currency. The full generated route inventory is
 in `docs/route-inventory.md`.
 
+## Custom report definitions
+
+Tenants can save report presets ("custom reports") combining a source and a
+dimension (`reporting.report_definition`):
+
+- `GET /api/v1/reporting/definitions` (`reporting:read`) lists up to 200 saved
+  definitions for the caller tenant, sorted by name.
+- `POST /api/v1/reporting/definitions` (`reporting:write`) creates
+  `{ name, description?, source, groupBy? }`; `source` is `summary`,
+  `operations` or `kpi`. `groupBy` defaults to `customer` for summary and
+  `warehouse` for operations/kpi, and is validated per source (`summary`:
+  customer/route/day; operations/kpi: warehouse/customer/day). Duplicate names
+  return `409`; create/update/delete write audits.
+- `PATCH /api/v1/reporting/definitions/:id` and
+  `DELETE /api/v1/reporting/definitions/:id` (`reporting:write`) update or
+  delete one definition; unknown/cross-tenant/invalid ids return `404`.
+- `POST /api/v1/reporting/definitions/:id/run` (`reporting:read`) takes
+  `{ from, to, customerId? }` and returns `{ definition, report }` using the
+  same row shapes as the corresponding built-in report endpoint; invalid date
+  ranges return `400`.
+
 ## Read model backfill
 
 The read model only sees events that arrive after it was added. Replay the

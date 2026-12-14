@@ -700,3 +700,60 @@ export const ReportingKpiSchema = z.object({
   rows: z.array(ReportingKpiRowSchema),
 });
 export type ReportingKpi = z.infer<typeof ReportingKpiSchema>;
+
+export const ReportingDefinitionSourceSchema = z.enum(["summary", "operations", "kpi"]);
+export type ReportingDefinitionSource = z.infer<typeof ReportingDefinitionSourceSchema>;
+
+export const ReportingDefinitionGroupBySchema = z.enum([
+  "customer",
+  "route",
+  "day",
+  "warehouse",
+]);
+export type ReportingDefinitionGroupBy = z.infer<typeof ReportingDefinitionGroupBySchema>;
+
+export const ReportingDefinitionSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  source: ReportingDefinitionSourceSchema,
+  groupBy: ReportingDefinitionGroupBySchema,
+  createdBy: IdSchema,
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+});
+export type ReportingDefinition = z.infer<typeof ReportingDefinitionSchema>;
+
+export const CreateReportingDefinitionInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(500).nullable().optional(),
+    source: ReportingDefinitionSourceSchema,
+    groupBy: ReportingDefinitionGroupBySchema.optional(),
+  })
+  .strict();
+export type CreateReportingDefinitionInput = z.infer<
+  typeof CreateReportingDefinitionInputSchema
+>;
+
+export const UpdateReportingDefinitionInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    source: ReportingDefinitionSourceSchema.optional(),
+    groupBy: ReportingDefinitionGroupBySchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "at least one field is required");
+export type UpdateReportingDefinitionInput = z.infer<
+  typeof UpdateReportingDefinitionInputSchema
+>;
+
+export const RunReportingDefinitionInputSchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    customerId: IdSchema.optional(),
+  })
+  .strict();
+export type RunReportingDefinitionInput = z.infer<typeof RunReportingDefinitionInputSchema>;

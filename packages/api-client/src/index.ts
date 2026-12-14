@@ -21,11 +21,14 @@ import type {
   PublicTracking,
   RateCard,
   RateRule,
+  CreateReportingDefinitionInput,
+  ReportingDefinition,
   ReportingGroupBy,
   ReportingKpi,
   ReportingOperations,
   ReportingOperationsGroupBy,
   ReportingSummary,
+  UpdateReportingDefinitionInput,
   Statement,
   StatementDetail,
   Shipment,
@@ -605,6 +608,17 @@ export interface TenantSettings {
   supportNote?: string | null;
 }
 
+export interface ReportingDefinitionRunInput {
+  from: string;
+  to: string;
+  customerId?: string;
+}
+
+export type ReportingDefinitionRun =
+  | { definition: ReportingDefinition; report: ReportingSummary }
+  | { definition: ReportingDefinition; report: ReportingOperations }
+  | { definition: ReportingDefinition; report: ReportingKpi };
+
 export interface UpdateTenantSettingsInput {
   name?: string;
   timezone?: string;
@@ -799,6 +813,25 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         if (query.groupBy) params.set("groupBy", query.groupBy);
         return requestBlob(`/api/v1/reporting/kpi/export.pdf?${params.toString()}`);
       },
+      definitions: () => get<{ items: ReportingDefinition[] }>("/api/v1/reporting/definitions"),
+      createDefinition: (input: CreateReportingDefinitionInput) =>
+        post<ReportingDefinition>("/api/v1/reporting/definitions", input),
+      updateDefinition: (id: string, input: UpdateReportingDefinitionInput) =>
+        request<ReportingDefinition>(
+          "PATCH",
+          `/api/v1/reporting/definitions/${encodeURIComponent(id)}`,
+          input,
+        ),
+      deleteDefinition: (id: string) =>
+        request<{ ok: true }>(
+          "DELETE",
+          `/api/v1/reporting/definitions/${encodeURIComponent(id)}`,
+        ),
+      runDefinition: (id: string, input: ReportingDefinitionRunInput) =>
+        post<ReportingDefinitionRun>(
+          `/api/v1/reporting/definitions/${encodeURIComponent(id)}/run`,
+          input,
+        ),
     },
     notifications: {
       list: () => get<{ items: Array<{ id: string; type: string; title: string; body: string; readAt: string | null; createdAt: string }> }>("/api/v1/notifications"),
