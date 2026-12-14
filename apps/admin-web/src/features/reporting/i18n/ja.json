@@ -25,7 +25,11 @@
       "rangeInvalid": "終了日は開始日より前にできません。",
       "savedViewName": "ビュー名を入力してください。",
       "savedViewDuplicate": "同じ名前のビューが既にあります。",
-      "savedViewLimit": "保存できるビューは 20 件までです。"
+      "savedViewLimit": "保存できるビューは 20 件までです。",
+      "definitionName": "レポート名を入力してください。",
+      "definitionNameTooLong": "名前は 100 文字以内で入力してください。",
+      "definitionDescription": "説明は 500 文字以内で入力してください。",
+      "definitionNameDuplicate": "同じ名前のレポートが既に存在します。"
     },
     "unrouted": "未出荷",
     "tabs": {
@@ -33,7 +37,8 @@
       "operations": "運用",
       "kpi": "KPI",
       "warehouseFlow": "倉庫フロー",
-      "carrierScorecards": "運送会社スコアカード"
+      "carrierScorecards": "運送会社スコアカード",
+      "customReports": "カスタムレポート"
     },
     "groupWarehouse": "倉庫",
     "shippedCount": "出荷済み",
@@ -91,6 +96,27 @@
     "carrierScorecardsEmptyHint": "マスタで運送会社を追加または有効化してください。",
     "carrierScorecardLoadFailed": "{{count}} 件の運送会社スコアカードを読み込めませんでした。",
     "carrierScorecardUnavailable": "取得失敗",
-    "carrierScorecardNoPermission": "運送会社スコアカードの表示には mdm:read と transport:read 権限が必要です。"
+    "carrierScorecardNoPermission": "運送会社スコアカードの表示には mdm:read と transport:read 権限が必要です。",
+    "definitions": "保存済みレポート",
+    "newDefinition": "レポートを作成",
+    "editDefinition": "レポートを編集",
+    "deleteDefinition": "レポートを削除",
+    "deleteDefinitionConfirm": "レポート「{{name}}」を削除しますか？",
+    "definitionName": "名前",
+    "definitionDescription": "説明",
+    "definitionSourceLabel": "ソース",
+    "definitionSource": {
+      "summary": "サマリー",
+      "operations": "運用",
+      "kpi": "KPI"
+    },
+    "definitionRun": "レポートを実行",
+    "definitionSelect": "レポート",
+    "definitionResultEmpty": "レポートの結果がありません",
+    "definitionResultEmptyHint": "期間を変更して再実行してください。",
+    "definitionsEmpty": "カスタムレポートがありません",
+    "definitionsEmptyHint": "レポート定義を作成すると、任意の期間で実行できます。",
+    "definitionsReadOnly": "カスタムレポートの作成・編集・削除には reporting:write 権限が必要です。",
+    "definitionDeleted": "レポートを削除しました。"
   }
 }

@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Page } from "@logistics/ui-kit";
 import { hasPermission, useAuth } from "../auth.tsx";
+import ReportDefinitionsPanel from "../features/reporting/ReportDefinitionsPanel.tsx";
 import ReportingCarrierScorecardsPanel from "../features/reporting/ReportingCarrierScorecardsPanel.tsx";
 import ReportingKpiPanel from "../features/reporting/ReportingKpiPanel.tsx";
 import ReportingOperationsPanel from "../features/reporting/ReportingOperationsPanel.tsx";
@@ -37,7 +38,7 @@ import {
   type SavedViewTab,
 } from "../features/reporting/saved-views.ts";
 
-type ReportingTab = SavedViewTab | "warehouseFlow" | "carrierScorecards";
+type ReportingTab = SavedViewTab | "warehouseFlow" | "carrierScorecards" | "customReports";
 
 export default function ReportingPage() {
   const { t } = useTranslation();
@@ -120,7 +121,7 @@ export default function ReportingPage() {
 
   return (
     <Page title={t("reporting.title")} subtitle={t("reporting.subtitle")}>
-      {view === "warehouseFlow" || view === "carrierScorecards" ? null : (
+      {view === "warehouseFlow" || view === "carrierScorecards" || view === "customReports" ? null : (
         <Card sx={{ p: 2, minWidth: 0, maxWidth: "100%" }}>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
@@ -153,6 +154,7 @@ export default function ReportingPage() {
         <Tab value="summary" label={t("reporting.tabs.summary")} />
         <Tab value="operations" label={t("reporting.tabs.operations")} />
         <Tab value="kpi" label={t("reporting.tabs.kpi")} />
+        <Tab value="customReports" label={t("reporting.tabs.customReports")} />
         {hasPermission(principal, "warehouse:read") ? (
           <Tab value="warehouseFlow" label={t("reporting.tabs.warehouseFlow")} />
         ) : null}
@@ -180,6 +182,8 @@ export default function ReportingPage() {
         />
       ) : view === "carrierScorecards" ? (
         <ReportingCarrierScorecardsPanel />
+      ) : view === "customReports" ? (
+        <ReportDefinitionsPanel />
       ) : (
         <ReportingWarehouseFlowPanel />
       )}

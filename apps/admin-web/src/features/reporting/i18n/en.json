@@ -25,7 +25,11 @@
       "rangeInvalid": "The end date must not be before the start date.",
       "savedViewName": "Enter a view name.",
       "savedViewDuplicate": "A view with this name already exists.",
-      "savedViewLimit": "You can save up to 20 views."
+      "savedViewLimit": "You can save up to 20 views.",
+      "definitionName": "Enter a report name.",
+      "definitionNameTooLong": "Name must be 100 characters or fewer.",
+      "definitionDescription": "Description must be 500 characters or fewer.",
+      "definitionNameDuplicate": "A report with this name already exists."
     },
     "unrouted": "Not shipped",
     "tabs": {
@@ -33,7 +37,8 @@
       "operations": "Operations",
       "kpi": "KPI",
       "warehouseFlow": "Warehouse flow",
-      "carrierScorecards": "Carrier scorecards"
+      "carrierScorecards": "Carrier scorecards",
+      "customReports": "Custom reports"
     },
     "groupWarehouse": "Warehouse",
     "shippedCount": "Shipped",
@@ -91,6 +96,27 @@
     "carrierScorecardsEmptyHint": "Add or activate carriers in master data to see their scorecards.",
     "carrierScorecardLoadFailed": "Could not load {{count}} carrier scorecards.",
     "carrierScorecardUnavailable": "Unavailable",
-    "carrierScorecardNoPermission": "You need the mdm:read and transport:read permissions to view carrier scorecards."
+    "carrierScorecardNoPermission": "You need the mdm:read and transport:read permissions to view carrier scorecards.",
+    "definitions": "Saved reports",
+    "newDefinition": "New report",
+    "editDefinition": "Edit report",
+    "deleteDefinition": "Delete report",
+    "deleteDefinitionConfirm": "Delete the report {{name}}?",
+    "definitionName": "Name",
+    "definitionDescription": "Description",
+    "definitionSourceLabel": "Source",
+    "definitionSource": {
+      "summary": "Summary",
+      "operations": "Operations",
+      "kpi": "KPI"
+    },
+    "definitionRun": "Run report",
+    "definitionSelect": "Report",
+    "definitionResultEmpty": "No rows returned",
+    "definitionResultEmptyHint": "Adjust the date range and run the report again.",
+    "definitionsEmpty": "No custom reports yet",
+    "definitionsEmptyHint": "Create a report definition to run it with any date range.",
+    "definitionsReadOnly": "You need reporting:write to create, edit or delete custom reports.",
+    "definitionDeleted": "Report deleted."
   }
 }

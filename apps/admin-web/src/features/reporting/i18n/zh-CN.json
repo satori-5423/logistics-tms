@@ -25,7 +25,11 @@
       "rangeInvalid": "结束日期不能早于开始日期。",
       "savedViewName": "请输入视图名称。",
       "savedViewDuplicate": "同名视图已存在。",
-      "savedViewLimit": "最多保存 20 个视图。"
+      "savedViewLimit": "最多保存 20 个视图。",
+      "definitionName": "请输入报表名称。",
+      "definitionNameTooLong": "名称不能超过 100 个字符。",
+      "definitionDescription": "描述不能超过 500 个字符。",
+      "definitionNameDuplicate": "同名报表已存在。"
     },
     "unrouted": "未发运",
     "tabs": {
@@ -33,7 +37,8 @@
       "operations": "运营",
       "kpi": "KPI",
       "warehouseFlow": "仓库流量",
-      "carrierScorecards": "承运商评分"
+      "carrierScorecards": "承运商评分",
+      "customReports": "自定义报表"
     },
     "groupWarehouse": "仓库",
     "shippedCount": "已发货",
@@ -91,6 +96,27 @@
     "carrierScorecardsEmptyHint": "请先在主数据中添加或启用承运商。",
     "carrierScorecardLoadFailed": "{{count}} 个承运商评分加载失败。",
     "carrierScorecardUnavailable": "加载失败",
-    "carrierScorecardNoPermission": "查看承运商评分需要 mdm:read 和 transport:read 权限。"
+    "carrierScorecardNoPermission": "查看承运商评分需要 mdm:read 和 transport:read 权限。",
+    "definitions": "已保存报表",
+    "newDefinition": "新建报表",
+    "editDefinition": "编辑报表",
+    "deleteDefinition": "删除报表",
+    "deleteDefinitionConfirm": "确定删除报表「{{name}}」？",
+    "definitionName": "名称",
+    "definitionDescription": "描述",
+    "definitionSourceLabel": "数据源",
+    "definitionSource": {
+      "summary": "汇总",
+      "operations": "运营",
+      "kpi": "KPI"
+    },
+    "definitionRun": "运行报表",
+    "definitionSelect": "报表",
+    "definitionResultEmpty": "该报表未返回数据",
+    "definitionResultEmptyHint": "请调整日期范围后重新运行。",
+    "definitionsEmpty": "暂无自定义报表",
+    "definitionsEmptyHint": "创建报表定义后可按任意日期范围运行。",
+    "definitionsReadOnly": "创建、编辑或删除自定义报表需要 reporting:write 权限。",
+    "definitionDeleted": "报表已删除。"
   }
 }
