@@ -29,6 +29,7 @@
     "dev:customer": "npm -w @logistics/customer-web run dev",
     "dev:driver": "npm -w @logistics/driver-web run dev",
     "test:e2e": "playwright test",
+    "test:load": "k6 run scripts/loadtest.k6.js",
     "db:backfill:reporting": "tsx scripts/reporting-backfill.ts"
   },
   "engines": {

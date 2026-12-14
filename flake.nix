@@ -30,6 +30,7 @@
               gnumake
               openssl
               playwright.browsers
+              k6
             ];
 
             env = {
@@ -55,6 +56,7 @@
               echo "Logistics TMS dev shell"
               echo "  node   $(node --version)"
               echo "  psql   $(psql --version)"
+              echo "  k6     $(k6 version | head -n 1)"
               echo ""
               echo "  npm install        install workspace dependencies"
               echo "  npm run db:migrate apply module migrations"

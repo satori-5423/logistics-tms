@@ -14,6 +14,23 @@ jsdom-mounted auth forms. The shared helper lives at `@logistics/ui-kit/testing`
 shared components and public/auth pages; the tests run as part of `npm test`
 and CI.
 
+## Load tests (k6)
+
+`k6` comes from `flake.nix`. Run a smoke load test against a seeded API:
+
+```sh
+TMPDIR=/var/tmp/nix-shell nix develop -c npm run test:load
+```
+
+Environment overrides: `BASE_URL` (default `http://127.0.0.1:18082`),
+`LOADTEST_USERNAME` / `LOADTEST_PASSWORD` (default demo admin), `VUS` (5) and
+`DURATION` (`10s`). The script logs in once in `setup()`, then samples `/health`,
+`GET /api/v1/orders`, `GET /api/v1/waybills` and
+`GET /api/v1/reporting/summary`; it fails when error rate exceeds 2%, p95
+latency exceeds 800 ms, or fewer than 98% of checks pass. Do not point the
+default credentials at production; pass dedicated credentials through the
+environment.
+
 ## Browser end-to-end tests
 
 `e2e/` contains Playwright smoke tests for the seeded development stack:
