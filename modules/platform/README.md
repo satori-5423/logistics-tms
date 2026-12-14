@@ -351,6 +351,25 @@ defaults to random UUIDs with unique suffixes to avoid collisions. They insert r
 entries, return typed fixtures, and the resulting tenant data is cleaned by `cleanupPlatformTenants`. Production code
 must not import this test-only module.
 
+## Fault injection
+
+`@logistics/module-platform` exports a small, opt-in fault-injection helper for tests and drills. `FAULT_INJECTION`
+is an optional JSON array of rules:
+
+```json
+[
+  { "point": "outbox.handler", "match": "order.created", "failCount": 2, "message": "boom" }
+]
+```
+
+`parseFaultInjection(raw)` parses `raw` (normally `process.env.FAULT_INJECTION`), trims strings, defaults
+`failCount` to `1`, and ignores invalid JSON/fields fail-safe by returning `[]` without blocking startup. An empty or
+unset variable disables injection. `createFaultInjector(rules)` creates an isolated instance with its own counters;
+`consume(point, context?)` checks matching rules in order, where `match` is optional and must equal `context`, and
+decrements the first matching rule with remaining `failCount > 0`, returning `{ inject: true, message }` (default
+message `injected fault at <point>`) or `{ inject: false, message: "" }`. Rules are not mutated and separate injector
+instances do not share state. This is for tests/drills only and is off by default.
+
 ## Non-goals
 
 Anything outside this module's schema. Blocking needs in another module become issues.

@@ -15,3 +15,5 @@ export {
 export { OutboxEventBus } from "./outbox.ts";
 export { withTransaction } from "./tx.ts";
 export { hashPassword, verifyPassword } from "./password.ts";
+export { createFaultInjector, parseFaultInjection } from "./fault-injection.ts";
+export type { FaultDecision, FaultInjector, FaultRule } from "./fault-injection.ts";
