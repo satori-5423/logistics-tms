@@ -202,6 +202,8 @@ export interface OrdersPort {
   getShipmentMetrics(tenantId: string, orderId: string): Promise<ShipmentMetrics | null>;
   /** Customer that owns the order, used for object-level file authorization. */
   getOrderCustomer(tenantId: string, orderId: string): Promise<string | null>;
+  /** Optional customer-scoped order ids for inventory visibility views. */
+  listCustomerOrderIds?(tenantId: string, customerId: string, limit?: number): Promise<string[]>;
 }
 
 export interface Ports {

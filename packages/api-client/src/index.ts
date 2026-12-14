@@ -80,6 +80,15 @@ export interface WarehouseSourcingItem {
   shortages: StockShortage[];
 }
 
+export interface CustomerStockItem {
+  orderId: string;
+  itemId: string;
+  itemName: string | null;
+  warehouseId: string;
+  batch: string;
+  allocatedQuantity: number;
+}
+
 /** Platform dependency health snapshot. */
 export interface PlatformHealth {
   status: "ok" | "degraded" | "unhealthy";
@@ -1290,6 +1299,7 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
     },
     customer: {
       catalog: () => get<CustomerCatalog>("/api/v1/customer/catalog"),
+      stock: () => get<{ items: CustomerStockItem[] }>("/api/v1/customer/stock"),
       users: {
         list: () => get<{ items: CustomerTeamUser[] }>("/api/v1/customer/users"),
         create: (input: {
