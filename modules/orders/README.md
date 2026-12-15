@@ -211,9 +211,10 @@ endpoint returns `422 UNPROCESSABLE`.
 `orders.backorder` persists shortage tasks generated from an order's lines and
 the stock availability port. Each backorder exposes `id`, `orderId`, `itemId`,
 `itemName`, `requested`, `available`, `shortfall`, `status`, `createdAt` and
-`updatedAt`. The schema requires `requested > 0`, `available >= 0` and
-`shortfall > 0`. A partial unique index allows only one `OPEN` row per
-`(tenant_id, order_id, item_id)` while keeping `CANCELLED` history.
+`updatedAt`, where `status` is `OPEN`, `CANCELLED` or `FULFILLED`. The schema
+requires `requested > 0`, `available >= 0` and `shortfall > 0`. A partial unique
+index allows only one `OPEN` row per `(tenant_id, order_id, item_id)` while
+keeping `CANCELLED` and `FULFILLED` history.
 
 - `POST /api/v1/orders/:id/backorder` requires `orders:write`. Unknown,
   cross-tenant or malformed order ids return `404 NOT_FOUND`. The order must be
@@ -231,18 +232,34 @@ the stock availability port. Each backorder exposes `id`, `orderId`, `itemId`,
   shortfallTotal }`.
 - `GET /api/v1/orders/:id/backorders` follows the order visibility rules of
   `GET /api/v1/orders/:id` (staff need `orders:read`; bound customers only see
-  their own orders). It accepts an optional `status` query filter (`OPEN` or
-  `CANCELLED`) and returns `{ "items": [...] }` sorted by `itemName` then `id`.
-  Unknown, cross-tenant or invisible orders return `404 NOT_FOUND`; invalid
-  status values return `400 VALIDATION_FAILED`.
+  their own orders). It accepts an optional `status` query filter (`OPEN`,
+  `CANCELLED` or `FULFILLED`) and returns `{ "items": [...] }` sorted by
+  `itemName` then `id`. Unknown, cross-tenant or invisible orders return
+  `404 NOT_FOUND`; invalid status values return `400 VALIDATION_FAILED`.
 - `POST /api/v1/orders/:id/backorders/:backorderId/cancel` requires
   `orders:write`. Malformed, unknown or cross-tenant order/backorder ids return
   `404 NOT_FOUND`. Only `OPEN` backorders can be cancelled; cancelling a
-  `CANCELLED` backorder returns `409 CONFLICT`. A successful cancel sets the
-  status to `CANCELLED`, updates `updated_at`, writes an
+  `CANCELLED` or `FULFILLED` backorder returns `409 CONFLICT`. A successful
+  cancel sets the status to `CANCELLED`, updates `updated_at`, writes an
   `order.backorder.cancel` audit entry and returns the updated backorder.
 
-Automatic fulfilment when stock arrives is a later phase.
+### Automatic fulfilment
+
+The `stock.received` event handler in the orders module fulfils waiting
+backorders when inbound stock arrives. It selects up to 100 orders in the event
+tenant where the order warehouse matches `payload.warehouseId`, the order is
+still `CREATED`, and the order has an `OPEN` backorder for `payload.itemId`.
+Candidates are ordered by `priority desc`, `requested_date asc nulls last`,
+`created_at asc` and `id asc`.
+
+Each candidate goes through the normal order allocation path
+(`allocateCreatedOrder`). If stock is still insufficient (`UNPROCESSABLE`), that
+order stays `CREATED` with its `OPEN` backorders and the handler continues to
+the next candidate; each successful allocation consumes stock, so later orders
+see the remaining quantity. When allocation succeeds, every `OPEN` backorder
+for that order is updated to `FULFILLED` with a new `updated_at`; existing
+`CANCELLED` rows are unchanged. Unexpected allocation errors propagate so the
+worker can retry the event.
 
 ## Customer self-service
 

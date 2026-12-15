@@ -11,8 +11,10 @@ import {
 } from "@logistics/module-platform";
 import { LineRow, OrderRow, RouteRuntime, iso, parseIdParam } from "./shared.ts";
 
+export type BackorderStatus = "OPEN" | "CANCELLED" | "FULFILLED";
+
 const ListBackordersQuery = z.object({
-  status: z.enum(["OPEN", "CANCELLED"]).optional(),
+  status: z.enum(["OPEN", "CANCELLED", "FULFILLED"]).optional(),
 });
 
 interface BackorderRow {
@@ -24,7 +26,7 @@ interface BackorderRow {
   requested: number;
   available: number;
   shortfall: number;
-  status: "OPEN" | "CANCELLED";
+  status: BackorderStatus;
   created_at: Date | string;
   updated_at: Date | string;
 }

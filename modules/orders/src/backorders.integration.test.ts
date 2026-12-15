@@ -161,7 +161,7 @@ describe.skipIf(!databaseReady)("order backorders", () => {
     requested: number;
     available: number;
     shortfall: number;
-    status: "OPEN" | "CANCELLED";
+    status: "OPEN" | "CANCELLED" | "FULFILLED";
     createdAt: string;
     updatedAt: string;
   }
@@ -509,6 +509,39 @@ describe.skipIf(!databaseReady)("order backorders", () => {
       [tenantA, orderId],
     );
     expect(rows.map((row) => row.status)).toEqual(["CANCELLED", "OPEN"]);
+  });
+
+  it("rejects cancelling a FULFILLED backorder and lists it by status", async () => {
+    const orderId = await insertOrder(tenantA, customerA, "CREATED", [
+      { itemId: itemA, itemName: "Widget", quantity: 1 },
+    ]);
+    const server = await buildApp(staffA);
+    const created = await createBackorder(server, orderId);
+    expect(created.statusCode).toBe(200);
+    const backorderId = (created.json() as { items: BackorderDto[] }).items[0]!.id;
+
+    await pool.query(
+      `update orders.backorder set status = 'FULFILLED', updated_at = now()
+        where tenant_id = $1 and id = $2`,
+      [tenantA, backorderId],
+    );
+
+    const listed = await server.inject({
+      method: "GET",
+      url: `/api/v1/orders/${orderId}/backorders?status=FULFILLED`,
+    });
+    expect(listed.statusCode).toBe(200);
+    expect((listed.json() as { items: BackorderDto[] }).items).toEqual([
+      expect.objectContaining({ id: backorderId, status: "FULFILLED" }),
+    ]);
+
+    const cancel = await server.inject({
+      method: "POST",
+      url: `/api/v1/orders/${orderId}/backorders/${backorderId}/cancel`,
+    });
+    expect(cancel.statusCode).toBe(409);
+    expect(cancel.json().error).toMatchObject({ code: "CONFLICT" });
+    expect(audits).toHaveLength(1);
   });
 
   it("enforces authentication, permissions and customer visibility", async () => {
