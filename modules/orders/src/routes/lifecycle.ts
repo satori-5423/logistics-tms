@@ -52,7 +52,11 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
         throw new AppError("CONFLICT", `cannot ship order in status ${order.status}`);
       }
 
-      const [warehouse, customer, carrier] = await Promise.all([
+      const [{ rows: lineRows }, warehouse, customer, carrier] = await Promise.all([
+        db.query<{ item_id: string }>(
+          `select distinct item_id from orders.sales_order_line where order_id = $1`,
+          [order.id],
+        ),
         ctx.ports.mdm.getWarehouse(tenantId, order.warehouse_id),
         ctx.ports.mdm.getCustomer(tenantId, order.customer_id),
         ctx.ports.mdm.getDefaultCarrier(tenantId),
@@ -60,6 +64,11 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
       if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
       if (!customer) throw new AppError("NOT_FOUND", "customer not found");
       if (!carrier) throw new AppError("UNPROCESSABLE", "no active carrier configured");
+
+      const items = await Promise.all(
+        lineRows.map((line) => ctx.ports.mdm.getItem(tenantId, line.item_id)),
+      );
+      const dangerousGoods = items.some((item) => item?.dangerousGoods === true);
 
       const shipment = await ctx.ports.outbound.createShipment({
         tenantId,
@@ -75,6 +84,7 @@ export function registerOrderLifecycleRoutes(app: FastifyInstance, runtime: Rout
           destinationCity: customer.city ?? warehouse.city,
           carrierId: carrier.id,
           carrierName: carrier.name,
+          dangerousGoods,
         },
       });
       await ctx.ports.outbound.markDispatched(tenantId, shipment.id);

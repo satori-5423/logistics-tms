@@ -168,7 +168,11 @@ order response.
   `POST /api/v1/orders/:id/allocate`. Insufficient stock skips that order and
   leaves earlier successful allocations in place.
 - `POST /api/v1/orders/:id/ship` creates (or reuses) the waybill for an
-  allocated order and advances the order lifecycle.
+  allocated order and advances the order lifecycle. It loads the distinct
+  `itemId`s from the order lines through `mdm.getItem` and passes
+  `dangerousGoods: true` to `transport.createWaybill` when any item is marked
+  dangerous; ordinary orders and items missing from master data are treated as
+  `dangerousGoods: false`.
 
 The batch response is `{ "allocated": [...orders], "skipped": [{ "id",
 "reference", "reason" }] }`.
