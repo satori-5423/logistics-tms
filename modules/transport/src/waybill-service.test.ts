@@ -113,6 +113,7 @@ describe("mapWaybill", () => {
     created_at: new Date("2026-12-01T08:00:00.000Z"),
     selection_strategy: "CALLER",
     selection_reason: "no carrier policy configured",
+    dangerous_goods: false,
   };
 
   it("keeps the calendar day of a postgres date column", () => {
@@ -123,5 +124,14 @@ describe("mapWaybill", () => {
 
   it("keeps date strings untouched", () => {
     expect(mapWaybill({ ...row, estimated_delivery: "2026-12-31" }).estimatedDelivery).toBe("2026-12-31");
+  });
+
+  it("always returns the dangerous goods flag as a boolean", () => {
+    expect(mapWaybill(row).dangerousGoods).toBe(false);
+    expect(mapWaybill({ ...row, dangerous_goods: true }).dangerousGoods).toBe(true);
+    // Rows from mocked or older queries may omit the column entirely.
+    const legacy = { ...row } as Partial<typeof row>;
+    delete legacy.dangerous_goods;
+    expect(mapWaybill(legacy as typeof row).dangerousGoods).toBe(false);
   });
 });

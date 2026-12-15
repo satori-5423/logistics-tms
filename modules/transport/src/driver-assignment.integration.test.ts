@@ -94,6 +94,7 @@ describeWithDb("driver assignment", () => {
         "destinationCity",
         "estimatedDelivery",
         "createdAt",
+        "dangerousGoods",
       ].sort(),
     );
     expect(body).not.toHaveProperty("driverUserId");

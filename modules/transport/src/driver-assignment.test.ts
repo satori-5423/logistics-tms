@@ -31,6 +31,7 @@ describe("mapDriverWaybill", () => {
     created_at: new Date("2026-12-13T01:00:00.000Z"),
     selection_strategy: "CALLER",
     selection_reason: "test",
+    dangerous_goods: false,
   };
 
   it("exposes only the driver app fields", () => {

@@ -229,6 +229,19 @@ Upload the binary through `POST /api/v1/files` first, then attach it:
 Every route resolves the waybill in the caller's tenant first, so an unknown
 waybill, a malformed document id or another tenant's document is `NOT_FOUND`.
 
+## Dangerous goods
+
+`CreateWaybillInput.dangerousGoods` marks a waybill as carrying dangerous goods
+and is stored in `transport.waybill.dangerous_goods` (boolean, default `false`).
+When it is `true`, transport asks
+`MdmPort.hasActiveCarrierQualification(tenantId, carrierId, "HAZMAT")` after the
+carrier is selected and before a waybill number is allocated or a row is
+inserted. A missing port method or a `false` answer rejects the request with
+`UNPROCESSABLE` (`carrier is not qualified for dangerous goods`) and writes
+nothing; non-dangerous waybills skip the check. `mapWaybill` always returns
+`dangerousGoods` as a boolean (rows predating the column map to `false`), and
+replaying an existing order returns the stored record with its original flag.
+
 ## Driver assignment
 
 `transport.waybill.driver_user_id` (nullable, indexed with `tenant_id`) records

@@ -52,6 +52,7 @@ interface WaybillRow {
   created_at: Date | string;
   selection_strategy: string;
   selection_reason: string;
+  dangerous_goods: boolean;
 }
 
 interface PolicyRow {
@@ -94,6 +95,7 @@ export function mapWaybill(row: WaybillRow): Waybill {
     destinationCity: row.destination_city,
     estimatedDelivery: dateOnly(row.estimated_delivery),
     createdAt: iso(row.created_at),
+    dangerousGoods: Boolean(row.dangerous_goods),
   };
 }
 
@@ -231,6 +233,16 @@ export class WaybillService implements TransportPort {
       throw new AppError("UNPROCESSABLE", "no carrier is available for this waybill");
     }
 
+    const dangerousGoods = payload.dangerousGoods === true;
+    if (dangerousGoods) {
+      // The qualification port is optional in the contract: a missing method
+      // means the deploy cannot verify HAZMAT, so dangerous goods are refused.
+      const qualified = await this.mdm.hasActiveCarrierQualification?.(tenantId, selection.carrierId, "HAZMAT");
+      if (!qualified) {
+        throw new AppError("UNPROCESSABLE", "carrier is not qualified for dangerous goods");
+      }
+    }
+
     const sequence = await this.reference.next(tenantId, "waybill");
     const waybillNo = formatReference("WB", new Date().getUTCFullYear(), sequence);
     const transitDays = selection.transitDays ?? DEFAULT_TRANSIT_DAYS;
@@ -239,8 +251,9 @@ export class WaybillService implements TransportPort {
     const { rows } = await this.db.query<WaybillRow>(
       `insert into transport.waybill
          (id, tenant_id, waybill_no, order_id, customer_id, carrier_id, carrier_name,
-          status, origin_city, destination_city, estimated_delivery, selection_strategy, selection_reason)
-       values ($1, $2, $3, $4, $5, $6, $7, 'CREATED', $8, $9, $10, $11, $12)
+          status, origin_city, destination_city, estimated_delivery, selection_strategy, selection_reason,
+          dangerous_goods)
+       values ($1, $2, $3, $4, $5, $6, $7, 'CREATED', $8, $9, $10, $11, $12, $13)
        on conflict (tenant_id, order_id) do nothing
        returning *`,
       [
@@ -256,6 +269,7 @@ export class WaybillService implements TransportPort {
         estimated.toISOString().slice(0, 10),
         selection.strategy,
         selection.reason,
+        dangerousGoods,
       ],
     );
     const row = rows[0];
