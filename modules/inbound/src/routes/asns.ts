@@ -5,7 +5,7 @@ import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/m
 import { AsnService, CreateAsnInputSchema, ListAsnsQuerySchema, ReceiveAsnInputSchema } from "../asns.ts";
 
 export function registerAsnRoutes(app: FastifyInstance, ctx: ModuleContext): void {
-  const asns = new AsnService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
+  const asns = new AsnService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids), ctx.events);
 
   app.get(
     "/api/v1/inbound/asns",

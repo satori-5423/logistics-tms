@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Db, Stock, StockCheckResult, StockLineInput, StockPort } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
+import type { Db, EventBus, Stock, StockCheckResult, StockLineInput, StockPort } from "@logistics/contracts";
+import { AppError, EventPayloads } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import {
   allocatedQuantity,
@@ -88,6 +88,7 @@ export async function receiveStockIn(
   itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
   input: ReceiveStockInput,
   movement?: ReceiveStockMovement,
+  events?: EventBus,
 ): Promise<Stock> {
   const batch = input.batch ?? "";
   const { rows } = await db.query<StockRow>(
@@ -126,10 +127,24 @@ export async function receiveStockIn(
     [input.tenantId, row.id],
   );
   const names = await itemNames(input.tenantId, [row.item_id]);
-  return mapStockRow(
+  const stock = mapStockRow(
     { ...row, qty_held: heldRows[0]?.held ?? 0 },
     names.get(row.item_id) ?? row.item_id,
   );
+  if (events) {
+    await events.publish(db, {
+      name: "stock.received",
+      tenantId: input.tenantId,
+      payload: EventPayloads["stock.received"].parse({
+        warehouseId: input.warehouseId,
+        itemId: input.itemId,
+        quantity: input.quantity,
+        ...(batch ? { batch } : {}),
+        ...(input.expiryDate ? { expiryDate: input.expiryDate } : {}),
+      }),
+    });
+  }
+  return stock;
 }
 
 interface AllocationRowForRelease {
@@ -243,10 +258,13 @@ export class StockService implements StockPort {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+    private readonly events?: EventBus,
   ) {}
 
   async receiveStock(input: ReceiveStockInput): Promise<Stock> {
-    return withTransaction(this.db, (client) => receiveStockIn(client, this.itemNames, input));
+    return withTransaction(this.db, (client) =>
+      receiveStockIn(client, this.itemNames, input, undefined, this.events),
+    );
   }
 
   async checkAvailability(

@@ -10,7 +10,7 @@ export const inboundModule: AppModule = {
   createPorts(base, ports) {
     const mdm = ports.mdm;
     if (!mdm) throw new Error("inbound: mdm port must be created first");
-    return { stock: new StockService(base.db, (tenantId, ids) => mdm.itemNames(tenantId, ids)) };
+    return { stock: new StockService(base.db, (tenantId, ids) => mdm.itemNames(tenantId, ids), base.events) };
   },
 
   registerRoutes(app, ctx) {

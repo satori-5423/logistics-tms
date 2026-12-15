@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Db } from "@logistics/contracts";
+import type { Db, EventBus } from "@logistics/contracts";
 import { AppError, DateOnlySchema } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { dateOnly, toIso } from "./dates.ts";
@@ -127,6 +127,7 @@ export class TransferService {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+    private readonly events?: EventBus,
   ) {}
 
   async list(tenantId: string, query: ListTransfersQuery): Promise<TransferSummary[]> {
@@ -278,6 +279,7 @@ export class TransferService {
               ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
             },
             { kind: "TRANSFER_IN", referenceType: "transfer_line", referenceId: line.id },
+            this.events,
           );
         }
       }

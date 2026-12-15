@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Db } from "@logistics/contracts";
+import type { Db, EventBus } from "@logistics/contracts";
 import { AppError, DateOnlySchema } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { dateOnly, toIso } from "./dates.ts";
@@ -141,6 +141,7 @@ export class ReturnReceiptService {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+    private readonly events?: EventBus,
   ) {}
 
   async list(tenantId: string, query: ListReturnsQuery): Promise<ReturnSummary[]> {
@@ -277,6 +278,7 @@ export class ReturnReceiptService {
               ...(line.expiry_date ? { expiryDate: dateOnly(line.expiry_date)! } : {}),
             },
             { kind: "RETURN_GOOD", referenceType: "return_receipt", referenceId: id },
+            this.events,
           );
         }
         await client.query(

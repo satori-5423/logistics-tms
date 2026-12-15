@@ -3,6 +3,32 @@
 Stock on hand, allocation to orders, and release. This module provides `StockPort`
 (`contracts/src/ports.ts`) and owns the `inbound` Postgres schema.
 
+## Domain events
+
+Every path that increases stock publishes `stock.received` through the injected
+`EventBus` in the same transaction/database handle as the stock write:
+
+- direct stock receipt (`StockPort.receiveStock`, `POST /api/v1/stock/receive`
+  and `POST /api/v1/inbound/receive-by-sku`);
+- ASN receiving (`POST /api/v1/inbound/asns/:id/receive`, one event per line);
+- return disposition to `GOOD` stock (`POST /api/v1/inbound/returns/:id/dispose`,
+  `SCRAP`/`REPAIR` publish nothing);
+- transfer receive (`POST /api/v1/inbound/transfers/:id/receive`; dispatch only
+  consumes source stock and publishes nothing);
+- kit assembly output and kit disassembly components
+  (`POST /api/v1/inbound/kits/:id/assemble` and `/disassemble`).
+
+Payload shape (`EventPayloads["stock.received"]`):
+
+`{ warehouseId, itemId, quantity, batch?, expiryDate? }`
+
+`quantity` is the positive received quantity. `batch` is included only when a
+non-empty batch was received, and `expiryDate` only when an expiry date was
+supplied. The event name is `stock.received`, and `tenantId` is the receiving
+tenant. The `events` argument is optional in module services so existing unit
+tests and fake contexts without an event bus keep working and simply publish
+nothing.
+
 ## Receiving by SKU
 
 `POST /api/v1/inbound/receive-by-sku` (`warehouse:write`) accepts
@@ -624,6 +650,9 @@ because no other module consumes dock appointments yet.
 - `src/customer-stock.integration.test.ts` - customer-scoped allocations,
   aggregation, missing item names, empty orders, tenant/customer isolation and
   auth guards.
+- `src/stock-received-events.integration.test.ts` - `stock.received` payloads
+  from direct receipt, ASN receive, GOOD return disposition, transfer receive,
+  kit assemble/disassemble and operation without an event bus.
 - `src/warehouse-capacity.integration.test.ts` - per-location usage, null/zero
   capacity, over-capacity, totals/unassigned, zone/warehouse filters, tenant
   isolation and permissions.

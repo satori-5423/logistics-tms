@@ -5,7 +5,7 @@ import { parseBody, requirePermission, tenantOf } from "@logistics/module-platfo
 import { CreateKitInputSchema, KitOperationInputSchema, KitService, UpdateKitInputSchema } from "../kits.ts";
 
 export function registerKitRoutes(app: FastifyInstance, ctx: ModuleContext): void {
-  const kits = new KitService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids));
+  const kits = new KitService(ctx.db, (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids), ctx.events);
 
   app.get(
     "/api/v1/inbound/kits",

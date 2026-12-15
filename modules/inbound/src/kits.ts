@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Db } from "@logistics/contracts";
+import type { Db, EventBus } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
 import { toIso } from "./dates.ts";
@@ -106,6 +106,7 @@ export class KitService {
   constructor(
     private readonly db: Db,
     private readonly itemNames: (tenantId: string, ids: string[]) => Promise<Map<string, string>>,
+    private readonly events?: EventBus,
   ) {}
 
   async list(tenantId: string): Promise<Kit[]> {
@@ -225,6 +226,7 @@ export class KitService {
           quantity: input.quantity,
         },
         { kind: "KIT_ASSEMBLE_PRODUCE", referenceType: "kit", referenceId: id },
+        this.events,
       );
     });
 
@@ -259,6 +261,7 @@ export class KitService {
             quantity: component.quantity * input.quantity,
           },
           { kind: "KIT_DISASSEMBLE_PRODUCE", referenceType: "kit", referenceId: id },
+          this.events,
         );
       }
     });

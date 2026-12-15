@@ -5,8 +5,10 @@ import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/m
 import { CreateReturnInputSchema, DisposeReturnInputSchema, ListReturnsQuerySchema, ReturnReceiptService } from "../returns.ts";
 
 export function registerReturnRoutes(app: FastifyInstance, ctx: ModuleContext): void {
-  const returns = new ReturnReceiptService(ctx.db, (tenantId, ids) =>
-    ctx.ports.mdm.itemNames(tenantId, ids),
+  const returns = new ReturnReceiptService(
+    ctx.db,
+    (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids),
+    ctx.events,
   );
 
   app.get(

@@ -5,8 +5,10 @@ import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/m
 import { CreateTransferInputSchema, ListTransfersQuerySchema, TransferService } from "../transfers.ts";
 
 export function registerTransferRoutes(app: FastifyInstance, ctx: ModuleContext): void {
-  const transfers = new TransferService(ctx.db, (tenantId, ids) =>
-    ctx.ports.mdm.itemNames(tenantId, ids),
+  const transfers = new TransferService(
+    ctx.db,
+    (tenantId, ids) => ctx.ports.mdm.itemNames(tenantId, ids),
+    ctx.events,
   );
 
   app.get(
