@@ -297,6 +297,11 @@ qualification requires an existing carrier in the same tenant.
 keep the original timestamp. Create and archive write audit entries with action
 `carrier_qualification.create` and `carrier_qualification.archive`.
 
+`MdmPort.hasActiveCarrierQualification` checks whether a carrier in the caller's
+tenant has a non-archived qualification of the requested type whose inclusive
+`[valid_from, valid_to]` window contains the UTC business date (`on`, default today).
+It is exposed for transport dangerous-goods checks.
+
 ## Service areas
 
 `mdm.service_area` stores the cities/regions a carrier covers, with an optional
@@ -477,5 +482,5 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `src/schemas.test.ts` covers update, dangerous-goods item, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including dangerous-goods items, customer/item/warehouse versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, customer/item/warehouse SCD2 version backfill/create/update/archive/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, active carrier qualification lookup (date boundaries, archived/type/tenant filtering, default today and port exposure), customer/item/warehouse SCD2 version backfill/create/update/archive/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

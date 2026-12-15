@@ -20,6 +20,8 @@ export const mdmModule: AppModule = {
       getCarrier: (tenantId, id) => repository.getCarrier(tenantId, id),
       getActiveCarrierContract: (tenantId, id, on) =>
         repository.getActiveCarrierContract(tenantId, id, on),
+      hasActiveCarrierQualification: (tenantId, carrierId, type, on) =>
+        repository.hasActiveCarrierQualification(tenantId, carrierId, type, on),
       quoteCarrierRates: (tenantId, query) => repository.quoteCarrierRates(tenantId, query),
       itemNames: (tenantId, ids) => repository.names("item", tenantId, ids),
       customerNames: (tenantId, ids) => repository.names("customer", tenantId, ids),

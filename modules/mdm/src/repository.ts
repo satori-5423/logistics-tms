@@ -902,6 +902,29 @@ export class MdmRepository {
     return this.getCarrierQualification(tenantId, id);
   }
 
+  async hasActiveCarrierQualification(
+    tenantId: string,
+    carrierId: string,
+    type: CarrierQualification["type"],
+    on?: string,
+  ): Promise<boolean> {
+    const day = on ?? new Date().toISOString().slice(0, 10);
+    const { rows } = await this.db.query(
+      `select exists (
+         select 1
+           from mdm.carrier_qualification
+          where tenant_id = $1
+            and carrier_id = $2
+            and type = $3
+            and archived_at is null
+            and valid_from <= $4::date
+            and valid_to >= $4::date
+       ) as active`,
+      [tenantId, carrierId, type, day],
+    );
+    return Boolean(rows[0]?.["active"]);
+  }
+
   async listServiceAreas(
     tenantId: string,
     carrierId: string,
