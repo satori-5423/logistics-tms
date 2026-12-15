@@ -17,7 +17,9 @@ export {
   mapItem,
   mapItemAttachment,
   mapItemPackage,
+  mapItemVersion,
   mapServiceArea,
   mapVehicleType,
   mapWarehouse,
+  mapWarehouseVersion,
 } from "./repository.ts";

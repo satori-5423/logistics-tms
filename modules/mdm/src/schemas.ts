@@ -54,6 +54,8 @@ export const CreateWarehouseInput = z
   })
   .strict();
 
+export type CreateWarehouseInput = z.infer<typeof CreateWarehouseInput>;
+
 export const UpdateWarehouseInput = z
   .object({
     code: z.string().max(32).optional(),

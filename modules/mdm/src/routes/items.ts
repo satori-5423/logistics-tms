@@ -1,16 +1,17 @@
-import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, PageQuerySchema } from "@logistics/contracts";
-import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/module-platform";
+import {
+  parseBody, parseQuery, requirePermission, tenantOf, withTransaction,
+} from "@logistics/module-platform";
 import { MdmRepository, mapItem } from "../repository.ts";
 import {
-  CreateItemAttachmentInput, CreateItemInput, CreateItemPackageInput, UpdateItemInput,
-  UpdateItemPackageInput,
+  CreateItemAttachmentInput, CreateItemInput, CreateItemPackageInput, CustomerAsOfQuery,
+  UpdateItemInput, UpdateItemPackageInput,
 } from "../schemas.ts";
 import {
-  parseId, parsePackageId, parseAttachmentId, isUniqueViolation, recordAudit, ensureItemExists,
-  packageConflict,
+  parseId, lookupId, parsePackageId, parseAttachmentId, isUniqueViolation, recordAudit,
+  ensureItemExists, packageConflict, businessDateOf,
 } from "./shared.ts";
 
 export function registerItemRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -180,32 +181,29 @@ export function registerItemRoutes(app: FastifyInstance, ctx: ModuleContext): vo
     };
   });
 
+  app.get("/api/v1/mdm/items/:id", { preHandler: [requirePermission("mdm:read")] }, async (request) => {
+    const tenantId = tenantOf(request);
+    const id = lookupId(request.params);
+    if (!id) throw new AppError("NOT_FOUND", "item not found");
+    const query = parseQuery(CustomerAsOfQuery, request.query);
+    const item = query.asOf
+      ? await repository.getItemAsOf(tenantId, id, query.asOf)
+      : await repository.getItem(tenantId, id);
+    if (!item) throw new AppError("NOT_FOUND", "item not found");
+    return item;
+  });
+
   app.post("/api/v1/mdm/items", { preHandler: [requirePermission("mdm:write")] }, async (request, reply) => {
     const tenantId = tenantOf(request);
     const input = parseBody(CreateItemInput, request.body);
+    const effectiveDate = businessDateOf(ctx.clock);
     try {
-      const { rows } = await db.query(
-        `insert into mdm.item
-           (id, tenant_id, sku, name, unit, weight_kg, volume_m3, batch_tracked,
-            expiry_tracked, dangerous_goods, hazard_class, un_number)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning *`,
-        [
-          randomUUID(),
-          tenantId,
-          input.sku,
-          input.name,
-          input.unit ?? "PCS",
-          input.weightKg ?? 0,
-          input.volumeM3 ?? 0,
-          input.batchTracked ?? false,
-          input.expiryTracked ?? false,
-          input.dangerousGoods ?? false,
-          input.hazardClass ?? null,
-          input.unNumber ?? null,
-        ],
-      );
+      const item = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.createItem(tenantId, input, effectiveDate);
+      });
       reply.code(201);
-      return mapItem(rows[0]!);
+      return item;
     } catch (error) {
       if (isUniqueViolation(error)) throw new AppError("CONFLICT", "sku already exists");
       throw error;
@@ -216,9 +214,13 @@ export function registerItemRoutes(app: FastifyInstance, ctx: ModuleContext): vo
     const tenantId = tenantOf(request);
     const id = parseId(request.params);
     const input = parseBody(UpdateItemInput, request.body);
+    const effectiveDate = businessDateOf(ctx.clock);
     let item;
     try {
-      item = await repository.updateItem(tenantId, id, input);
+      item = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.updateItem(tenantId, id, input, effectiveDate);
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw new AppError("CONFLICT", "sku already exists");
       throw error;

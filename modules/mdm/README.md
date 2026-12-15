@@ -27,6 +27,7 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | POST | `/api/v1/mdm/change-requests/:id/approve` | `platform:admin` | Approve and apply a pending change request |
 | POST | `/api/v1/mdm/change-requests/:id/reject` | `platform:admin` | Reject a pending change request |
 | GET | `/api/v1/mdm/warehouses` | `mdm:read` | List warehouses |
+| GET | `/api/v1/mdm/warehouses/:id` | `mdm:read` | Read the current warehouse or version at `asOf` |
 | POST | `/api/v1/mdm/warehouses` | `mdm:write` | Create a warehouse |
 | PATCH | `/api/v1/mdm/warehouses/:id` | `mdm:write` | Update warehouse fields |
 | POST | `/api/v1/mdm/warehouses/:id/archive` | `mdm:write` | Archive a warehouse |
@@ -81,6 +82,7 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | POST | `/api/v1/mdm/items/:id/attachments` | `mdm:write` | Attach an uploaded file to an item |
 | DELETE | `/api/v1/mdm/items/:id/attachments/:attachmentId` | `mdm:write` | Remove an item attachment |
 | GET | `/api/v1/mdm/items` | `mdm:read` | Paged item search |
+| GET | `/api/v1/mdm/items/:id` | `mdm:read` | Read the current item or version at `asOf` |
 | POST | `/api/v1/mdm/items` | `mdm:write` | Create an item |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` | Update item fields |
 | POST | `/api/v1/mdm/items/:id/archive` | `mdm:write` | Archive an item |
@@ -119,6 +121,29 @@ change requests - run in one transaction and only touch versions when a master f
 the `Customer` shape; unknown customers or dates without a version return 404.
 Tenant scoping applies to both current and historical reads.
 
+## Item and warehouse versioning (SCD2)
+
+`mdm.item_version` and `mdm.warehouse_version` mirror the customer versioning rules
+with half-open `[effective_from, effective_to)` windows, uniqueness on
+`(tenant_id, entity_id, effective_from)` and `(tenant_id, entity_id, version)`, and
+version history indexes. Existing items and warehouses are backfilled with version 1
+effective from `1970-01-01`; item snapshots include SKU, unit, dimensions, tracking
+flags and dangerous-goods fields, while warehouse snapshots include code, name, city,
+address and active state.
+
+Item create/update, warehouse create/update, warehouse archive and approved item
+change requests run in a transaction and write versions only when tracked fields
+change. Same-day or earlier business dates overwrite the open version; later business
+dates close the open version with `effective_to = new date` and insert `version + 1`.
+Item archive changes `active` only and does not alter the item version snapshot.
+
+`GET /api/v1/mdm/items/:id?asOf=YYYY-MM-DD` and
+`GET /api/v1/mdm/warehouses/:id?asOf=YYYY-MM-DD` reuse the customer as-of query and
+calendar date validation. Without `asOf`, they return the current live record as
+before; with `asOf`, they return the matching version mapped to the `Item` or
+`Warehouse` shape. Unknown ids, malformed ids, unknown dates or cross-tenant rows
+return 404; invalid `asOf` dates return 400.
+
 ## Change request approval flow
 
 `mdm.change_request` stores pending changes for customers, items and carriers. A
@@ -126,7 +151,8 @@ proposal is validated against the existing update schemas and an explicit field
 whitelist:
 
 - customer: `name`, `contactName`, `contactPhone`, `email`, `city`
-- item: `name`, `unit`, `weightKg`, `volumeM3`, `batchTracked`, `expiryTracked`
+- item: `name`, `unit`, `weightKg`, `volumeM3`, `batchTracked`, `expiryTracked`,
+  `dangerousGoods`, `hazardClass`, `unNumber`
 - carrier: `name`, `serviceLevel`
 
 Unknown, empty or disallowed fields (for example `code` / `sku`) return
@@ -444,11 +470,12 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `0017_driver_schedule.sql` creates `mdm.driver_schedule`, its driver FK, time/note checks and driver/start index.
 - `0018_customer_version.sql` creates `mdm.customer_version`, its validity/uniqueness constraints and backfills existing customers.
 - `0019_dangerous_goods.sql` adds item dangerous-goods columns/check and allows `HAZMAT` carrier qualifications.
+- `0020_item_warehouse_version.sql` creates item/warehouse version tables, constraints, indexes and backfills existing rows.
 
 ## Tests
 
 - `src/schemas.test.ts` covers update, dangerous-goods item, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
-- `src/repository.test.ts` covers row mapping, including dangerous-goods items, customer versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
+- `src/repository.test.ts` covers row mapping, including dangerous-goods items, customer/item/warehouse versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, customer SCD2 version backfill/create/update/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, customer/item/warehouse SCD2 version backfill/create/update/archive/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

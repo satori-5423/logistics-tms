@@ -97,7 +97,12 @@ export function registerChangeRequestRoutes(app: FastifyInstance, ctx: ModuleCon
           if (data.entityType === "customer") {
             updated = await txRepository.updateCustomer(tenantId, data.entityId, data.changes, effectiveDate);
           } else if (data.entityType === "item") {
-            updated = await txRepository.updateItem(tenantId, data.entityId, data.changes);
+            updated = await txRepository.updateItem(
+              tenantId,
+              data.entityId,
+              data.changes,
+              effectiveDate,
+            );
           } else {
             updated = await txRepository.updateCarrier(tenantId, data.entityId, data.changes);
           }

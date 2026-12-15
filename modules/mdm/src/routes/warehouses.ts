@@ -1,11 +1,14 @@
-import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, formatReference } from "@logistics/contracts";
-import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
+import {
+  parseBody, parseQuery, requirePermission, tenantOf, withTransaction,
+} from "@logistics/module-platform";
 import { MdmRepository, mapWarehouse } from "../repository.ts";
-import { CreateWarehouseInput, UpdateWarehouseInput } from "../schemas.ts";
-import { parseId, isUniqueViolation, recordAudit } from "./shared.ts";
+import { CreateWarehouseInput, CustomerAsOfQuery, UpdateWarehouseInput } from "../schemas.ts";
+import {
+  parseId, lookupId, isUniqueViolation, recordAudit, businessDateOf,
+} from "./shared.ts";
 
 export function registerWarehouseRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const db = ctx.db;
@@ -24,6 +27,22 @@ export function registerWarehouseRoutes(app: FastifyInstance, ctx: ModuleContext
     },
   );
 
+  app.get(
+    "/api/v1/mdm/warehouses/:id",
+    { preHandler: [requirePermission("mdm:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const id = lookupId(request.params);
+      if (!id) throw new AppError("NOT_FOUND", "warehouse not found");
+      const query = parseQuery(CustomerAsOfQuery, request.query);
+      const warehouse = query.asOf
+        ? await repository.getWarehouseAsOf(tenantId, id, query.asOf)
+        : await repository.getWarehouse(tenantId, id);
+      if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
+      return warehouse;
+    },
+  );
+
   app.post(
     "/api/v1/mdm/warehouses",
     { preHandler: [requirePermission("mdm:write")] },
@@ -32,13 +51,13 @@ export function registerWarehouseRoutes(app: FastifyInstance, ctx: ModuleContext
       const input = parseBody(CreateWarehouseInput, request.body);
       const code =
         input.code ?? formatReference("WH", new Date().getUTCFullYear(), await ctx.ports.reference.next(tenantId, "warehouse"));
-      const { rows } = await db.query(
-        `insert into mdm.warehouse (id, tenant_id, code, name, city, address)
-         values ($1, $2, $3, $4, $5, $6) returning *`,
-        [randomUUID(), tenantId, code, input.name, input.city, input.address ?? null],
-      );
+      const effectiveDate = businessDateOf(ctx.clock);
+      const warehouse = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.createWarehouse(tenantId, input, code, effectiveDate);
+      });
       reply.code(201);
-      return mapWarehouse(rows[0]!);
+      return warehouse;
     },
   );
 
@@ -49,9 +68,13 @@ export function registerWarehouseRoutes(app: FastifyInstance, ctx: ModuleContext
       const tenantId = tenantOf(request);
       const id = parseId(request.params);
       const input = parseBody(UpdateWarehouseInput, request.body);
+      const effectiveDate = businessDateOf(ctx.clock);
       let warehouse;
       try {
-        warehouse = await repository.updateWarehouse(tenantId, id, input);
+        warehouse = await withTransaction(ctx.db, async (client) => {
+          const txRepository = new MdmRepository(client);
+          return txRepository.updateWarehouse(tenantId, id, input, effectiveDate);
+        });
       } catch (error) {
         if (isUniqueViolation(error)) throw new AppError("CONFLICT", "warehouse code already exists");
         throw error;
@@ -68,7 +91,11 @@ export function registerWarehouseRoutes(app: FastifyInstance, ctx: ModuleContext
     async (request) => {
       const tenantId = tenantOf(request);
       const id = parseId(request.params);
-      const warehouse = await repository.archiveWarehouse(tenantId, id);
+      const effectiveDate = businessDateOf(ctx.clock);
+      const warehouse = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        return txRepository.archiveWarehouse(tenantId, id, effectiveDate);
+      });
       if (!warehouse) throw new AppError("NOT_FOUND", "warehouse not found");
       await recordAudit(ctx, request, "warehouse.archive", "warehouse", id, { active: false });
       return { ok: true };

@@ -21,7 +21,9 @@ import type {
   CreateHolidayInput,
   CreateServiceAreaInput,
   CreateItemAttachmentInput,
+  CreateItemInput,
   CreateItemPackageInput,
+  CreateWarehouseInput,
   ChangeRequest,
   ChangeRequestStatus,
   CreateChangeRequestInput,
@@ -118,6 +120,18 @@ export function mapWarehouse(row: Record<string, unknown>): Warehouse {
   };
 }
 
+export function mapWarehouseVersion(row: Record<string, unknown>): Warehouse {
+  return {
+    id: String(row["warehouse_id"]),
+    code: String(row["code"]),
+    name: String(row["name"]),
+    city: String(row["city"]),
+    address: row["address"] == null ? null : String(row["address"]),
+    active: Boolean(row["active"]),
+    createdAt: iso(row["created_at"]),
+  };
+}
+
 export function mapCarrier(row: Record<string, unknown>): Carrier {
   return {
     id: String(row["id"]),
@@ -131,6 +145,22 @@ export function mapCarrier(row: Record<string, unknown>): Carrier {
 export function mapItem(row: Record<string, unknown>): Item {
   return {
     id: String(row["id"]),
+    sku: String(row["sku"]),
+    name: String(row["name"]),
+    unit: String(row["unit"]),
+    weightKg: Number(row["weight_kg"] ?? 0),
+    volumeM3: Number(row["volume_m3"] ?? 0),
+    batchTracked: Boolean(row["batch_tracked"]),
+    expiryTracked: Boolean(row["expiry_tracked"]),
+    dangerousGoods: Boolean(row["dangerous_goods"]),
+    hazardClass: row["hazard_class"] == null ? null : String(row["hazard_class"]),
+    unNumber: row["un_number"] == null ? null : String(row["un_number"]),
+  };
+}
+
+export function mapItemVersion(row: Record<string, unknown>): Item {
+  return {
+    id: String(row["item_id"]),
     sku: String(row["sku"]),
     name: String(row["name"]),
     unit: String(row["unit"]),
@@ -513,12 +543,43 @@ export class MdmRepository {
     return rows[0] ? mapWarehouse(rows[0]) : null;
   }
 
+  async getWarehouseAsOf(tenantId: string, id: string, asOf: string): Promise<Warehouse | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.warehouse_version
+        where tenant_id = $1 and warehouse_id = $2
+          and effective_from <= $3::date
+          and (effective_to is null or $3::date < effective_to)
+        order by effective_from desc, version desc
+        limit 1`,
+      [tenantId, id, asOf],
+    );
+    return rows[0] ? mapWarehouseVersion(rows[0]) : null;
+  }
+
   async listWarehouses(tenantId: string): Promise<Warehouse[]> {
     const { rows } = await this.db.query(
       `select * from mdm.warehouse where tenant_id = $1 order by created_at asc limit 200`,
       [tenantId],
     );
     return rows.map(mapWarehouse);
+  }
+
+  async createWarehouse(
+    tenantId: string,
+    input: CreateWarehouseInput,
+    code: string,
+    effectiveDate: string,
+  ): Promise<Warehouse> {
+    const id = randomUUID();
+    const { rows } = await this.db.query(
+      `insert into mdm.warehouse (id, tenant_id, code, name, city, address)
+       values ($1, $2, $3, $4, $5, $6)
+       returning *`,
+      [id, tenantId, code, input.name, input.city, input.address ?? null],
+    );
+    const warehouse = mapWarehouse(rows[0]!);
+    await this.insertWarehouseVersion(tenantId, id, 1, warehouse, effectiveDate);
+    return warehouse;
   }
 
   async getCarrier(tenantId: string, id: string): Promise<Carrier | null> {
@@ -1484,6 +1545,51 @@ export class MdmRepository {
     return rows[0] ? mapItem(rows[0]) : null;
   }
 
+  async getItemAsOf(tenantId: string, id: string, asOf: string): Promise<Item | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_version
+        where tenant_id = $1 and item_id = $2
+          and effective_from <= $3::date
+          and (effective_to is null or $3::date < effective_to)
+        order by effective_from desc, version desc
+        limit 1`,
+      [tenantId, id, asOf],
+    );
+    return rows[0] ? mapItemVersion(rows[0]) : null;
+  }
+
+  async createItem(
+    tenantId: string,
+    input: CreateItemInput,
+    effectiveDate: string,
+  ): Promise<Item> {
+    const id = randomUUID();
+    const { rows } = await this.db.query(
+      `insert into mdm.item
+         (id, tenant_id, sku, name, unit, weight_kg, volume_m3, batch_tracked,
+          expiry_tracked, dangerous_goods, hazard_class, un_number)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       returning *`,
+      [
+        id,
+        tenantId,
+        input.sku,
+        input.name,
+        input.unit ?? "PCS",
+        input.weightKg ?? 0,
+        input.volumeM3 ?? 0,
+        input.batchTracked ?? false,
+        input.expiryTracked ?? false,
+        input.dangerousGoods ?? false,
+        input.hazardClass ?? null,
+        input.unNumber ?? null,
+      ],
+    );
+    const item = mapItem(rows[0]!);
+    await this.insertItemVersion(tenantId, id, 1, item, effectiveDate);
+    return item;
+  }
+
   async names(
     table: "customer" | "warehouse" | "item",
     tenantId: string,
@@ -1552,9 +1658,22 @@ export class MdmRepository {
     tenantId: string,
     id: string,
     input: UpdateWarehouseInput,
+    effectiveDate: string = new Date().toISOString().slice(0, 10),
   ): Promise<Warehouse | null> {
+    const existingRow = await this.lockWarehouseRow(tenantId, id);
+    if (!existingRow) return null;
+    const existing = mapWarehouse(existingRow);
     const row = await this.update("warehouse", tenantId, id, input, WAREHOUSE_COLUMNS);
-    return row ? mapWarehouse(row) : null;
+    if (!row) return null;
+    const updated = mapWarehouse(row);
+    const changed =
+      existing.code !== updated.code ||
+      existing.name !== updated.name ||
+      existing.city !== updated.city ||
+      existing.address !== updated.address ||
+      existing.active !== updated.active;
+    if (changed) await this.syncWarehouseVersion(tenantId, updated, effectiveDate);
+    return updated;
   }
 
   async updateCarrier(
@@ -1566,9 +1685,15 @@ export class MdmRepository {
     return row ? mapCarrier(row) : null;
   }
 
-  async updateItem(tenantId: string, id: string, input: UpdateItemInput): Promise<Item | null> {
-    const existing = await this.getItem(tenantId, id);
-    if (!existing) return null;
+  async updateItem(
+    tenantId: string,
+    id: string,
+    input: UpdateItemInput,
+    effectiveDate: string = new Date().toISOString().slice(0, 10),
+  ): Promise<Item | null> {
+    const existingRow = await this.lockItemRow(tenantId, id);
+    if (!existingRow) return null;
+    const existing = mapItem(existingRow);
     const dangerousGoods = input.dangerousGoods ?? existing.dangerousGoods ?? false;
     const hazardClass =
       input.hazardClass !== undefined ? input.hazardClass : existing.hazardClass ?? null;
@@ -1580,7 +1705,21 @@ export class MdmRepository {
       );
     }
     const row = await this.update("item", tenantId, id, input, ITEM_COLUMNS);
-    return row ? mapItem(row) : null;
+    if (!row) return null;
+    const updated = mapItem(row);
+    const changed =
+      existing.sku !== updated.sku ||
+      existing.name !== updated.name ||
+      existing.unit !== updated.unit ||
+      existing.weightKg !== updated.weightKg ||
+      existing.volumeM3 !== updated.volumeM3 ||
+      existing.batchTracked !== updated.batchTracked ||
+      existing.expiryTracked !== updated.expiryTracked ||
+      (existing.dangerousGoods ?? false) !== (updated.dangerousGoods ?? false) ||
+      (existing.hazardClass ?? null) !== (updated.hazardClass ?? null) ||
+      (existing.unNumber ?? null) !== (updated.unNumber ?? null);
+    if (changed) await this.syncItemVersion(tenantId, updated, effectiveDate);
+    return updated;
   }
 
   async archiveCustomer(tenantId: string, id: string): Promise<Customer | null> {
@@ -1588,9 +1727,25 @@ export class MdmRepository {
     return row ? mapCustomer(row) : null;
   }
 
-  async archiveWarehouse(tenantId: string, id: string): Promise<Warehouse | null> {
+  async archiveWarehouse(
+    tenantId: string,
+    id: string,
+    effectiveDate: string = new Date().toISOString().slice(0, 10),
+  ): Promise<Warehouse | null> {
+    const existingRow = await this.lockWarehouseRow(tenantId, id);
+    if (!existingRow) return null;
+    const existing = mapWarehouse(existingRow);
     const row = await this.archive("warehouse", tenantId, id);
-    return row ? mapWarehouse(row) : null;
+    if (!row) return null;
+    const updated = mapWarehouse(row);
+    const changed =
+      existing.code !== updated.code ||
+      existing.name !== updated.name ||
+      existing.city !== updated.city ||
+      existing.address !== updated.address ||
+      existing.active !== updated.active;
+    if (changed) await this.syncWarehouseVersion(tenantId, updated, effectiveDate);
+    return updated;
   }
 
   async archiveCarrier(tenantId: string, id: string): Promise<Carrier | null> {
@@ -1868,6 +2023,230 @@ export class MdmRepository {
       customer.id,
       Number(current["version"]) + 1,
       customer,
+      effectiveDate,
+    );
+  }
+
+  private async lockItemRow(
+    tenantId: string,
+    id: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item where tenant_id = $1 and id = $2 for update`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async lockOpenItemVersion(
+    tenantId: string,
+    itemId: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.item_version
+        where tenant_id = $1 and item_id = $2 and effective_to is null
+        order by effective_from desc, version desc
+        limit 1
+        for update`,
+      [tenantId, itemId],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async insertItemVersion(
+    tenantId: string,
+    itemId: string,
+    version: number,
+    item: Item,
+    effectiveFrom: string,
+  ): Promise<void> {
+    await this.db.query(
+      `insert into mdm.item_version
+         (id, tenant_id, item_id, version, sku, name, unit, weight_kg, volume_m3,
+          batch_tracked, expiry_tracked, dangerous_goods, hazard_class, un_number,
+          effective_from, effective_to)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+               $15::date, null)`,
+      [
+        randomUUID(),
+        tenantId,
+        itemId,
+        version,
+        item.sku,
+        item.name,
+        item.unit,
+        item.weightKg,
+        item.volumeM3,
+        item.batchTracked,
+        item.expiryTracked,
+        item.dangerousGoods ?? false,
+        item.hazardClass ?? null,
+        item.unNumber ?? null,
+        effectiveFrom,
+      ],
+    );
+  }
+
+  private async syncItemVersion(
+    tenantId: string,
+    item: Item,
+    effectiveDate: string,
+  ): Promise<void> {
+    const current = await this.lockOpenItemVersion(tenantId, item.id);
+    if (!current) {
+      const { rows } = await this.db.query(
+        `select coalesce(max(version), 0)::int as max_version
+           from mdm.item_version
+          where tenant_id = $1 and item_id = $2`,
+        [tenantId, item.id],
+      );
+      const nextVersion = Number(rows[0]?.["max_version"] ?? 0) + 1;
+      await this.insertItemVersion(tenantId, item.id, nextVersion, item, effectiveDate);
+      return;
+    }
+    const currentFrom = dateOnly(current["effective_from"]) ?? "";
+    if (effectiveDate <= currentFrom) {
+      await this.db.query(
+        `update mdm.item_version
+            set sku = $3, name = $4, unit = $5, weight_kg = $6, volume_m3 = $7,
+                batch_tracked = $8, expiry_tracked = $9, dangerous_goods = $10,
+                hazard_class = $11, un_number = $12
+          where tenant_id = $1 and id = $2`,
+        [
+          tenantId,
+          String(current["id"]),
+          item.sku,
+          item.name,
+          item.unit,
+          item.weightKg,
+          item.volumeM3,
+          item.batchTracked,
+          item.expiryTracked,
+          item.dangerousGoods ?? false,
+          item.hazardClass ?? null,
+          item.unNumber ?? null,
+        ],
+      );
+      return;
+    }
+    await this.db.query(
+      `update mdm.item_version set effective_to = $3::date
+        where tenant_id = $1 and id = $2`,
+      [tenantId, String(current["id"]), effectiveDate],
+    );
+    await this.insertItemVersion(
+      tenantId,
+      item.id,
+      Number(current["version"]) + 1,
+      item,
+      effectiveDate,
+    );
+  }
+
+  private async lockWarehouseRow(
+    tenantId: string,
+    id: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.warehouse where tenant_id = $1 and id = $2 for update`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async lockOpenWarehouseVersion(
+    tenantId: string,
+    warehouseId: string,
+  ): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query(
+      `select * from mdm.warehouse_version
+        where tenant_id = $1 and warehouse_id = $2 and effective_to is null
+        order by effective_from desc, version desc
+        limit 1
+        for update`,
+      [tenantId, warehouseId],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async insertWarehouseVersion(
+    tenantId: string,
+    warehouseId: string,
+    version: number,
+    warehouse: Warehouse,
+    effectiveFrom: string,
+  ): Promise<void> {
+    await this.db.query(
+      `insert into mdm.warehouse_version
+         (id, tenant_id, warehouse_id, version, code, name, city, address, active,
+          effective_from, effective_to)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, null)`,
+      [
+        randomUUID(),
+        tenantId,
+        warehouseId,
+        version,
+        warehouse.code,
+        warehouse.name,
+        warehouse.city,
+        warehouse.address,
+        warehouse.active,
+        effectiveFrom,
+      ],
+    );
+  }
+
+  private async syncWarehouseVersion(
+    tenantId: string,
+    warehouse: Warehouse,
+    effectiveDate: string,
+  ): Promise<void> {
+    const current = await this.lockOpenWarehouseVersion(tenantId, warehouse.id);
+    if (!current) {
+      const { rows } = await this.db.query(
+        `select coalesce(max(version), 0)::int as max_version
+           from mdm.warehouse_version
+          where tenant_id = $1 and warehouse_id = $2`,
+        [tenantId, warehouse.id],
+      );
+      const nextVersion = Number(rows[0]?.["max_version"] ?? 0) + 1;
+      await this.insertWarehouseVersion(
+        tenantId,
+        warehouse.id,
+        nextVersion,
+        warehouse,
+        effectiveDate,
+      );
+      return;
+    }
+    const currentFrom = dateOnly(current["effective_from"]) ?? "";
+    if (effectiveDate <= currentFrom) {
+      await this.db.query(
+        `update mdm.warehouse_version
+            set code = $3, name = $4, city = $5, address = $6, active = $7
+          where tenant_id = $1 and id = $2`,
+        [
+          tenantId,
+          String(current["id"]),
+          warehouse.code,
+          warehouse.name,
+          warehouse.city,
+          warehouse.address,
+          warehouse.active,
+        ],
+      );
+      return;
+    }
+    await this.db.query(
+      `update mdm.warehouse_version set effective_to = $3::date
+        where tenant_id = $1 and id = $2`,
+      [tenantId, String(current["id"]), effectiveDate],
+    );
+    await this.insertWarehouseVersion(
+      tenantId,
+      warehouse.id,
+      Number(current["version"]) + 1,
+      warehouse,
       effectiveDate,
     );
   }

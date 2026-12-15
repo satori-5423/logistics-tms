@@ -16,9 +16,11 @@ import {
   mapItem,
   mapItemAttachment,
   mapItemPackage,
+  mapItemVersion,
   mapServiceArea,
   mapVehicleType,
   mapWarehouse,
+  mapWarehouseVersion,
 } from "./repository.ts";
 
 describe("mdm row mapping", () => {
@@ -450,6 +452,61 @@ describe("mdm row mapping", () => {
       contactPhone: "+86",
       email: "old@example.com",
       city: "Shanghai",
+      createdAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("maps item version rows with dangerous goods snapshots", () => {
+    expect(
+      mapItemVersion({
+        id: "ver1",
+        item_id: "i1",
+        sku: "SKU-OLD",
+        name: "Old Chemical",
+        unit: "BOX",
+        weight_kg: "12.500",
+        volume_m3: "0.2500",
+        batch_tracked: true,
+        expiry_tracked: false,
+        dangerous_goods: true,
+        hazard_class: "3",
+        un_number: "UN1234",
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "i1",
+      sku: "SKU-OLD",
+      name: "Old Chemical",
+      unit: "BOX",
+      weightKg: 12.5,
+      volumeM3: 0.25,
+      batchTracked: true,
+      expiryTracked: false,
+      dangerousGoods: true,
+      hazardClass: "3",
+      unNumber: "UN1234",
+    });
+  });
+
+  it("maps warehouse version rows to the Warehouse shape", () => {
+    expect(
+      mapWarehouseVersion({
+        id: "ver1",
+        warehouse_id: "w1",
+        code: "WH-1",
+        name: "Old Warehouse",
+        city: "Shanghai",
+        address: null,
+        active: false,
+        created_at: new Date("2026-01-02T03:04:05.000Z"),
+      }),
+    ).toEqual({
+      id: "w1",
+      code: "WH-1",
+      name: "Old Warehouse",
+      city: "Shanghai",
+      address: null,
+      active: false,
       createdAt: "2026-01-02T03:04:05.000Z",
     });
   });

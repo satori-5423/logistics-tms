@@ -31,6 +31,7 @@ entries record only entity ids and field names, never proposed values.
 | POST | `/api/v1/mdm/change-requests/:id/approve` | `platform:admin` |
 | POST | `/api/v1/mdm/change-requests/:id/reject` | `platform:admin` |
 | GET | `/api/v1/mdm/warehouses` | `mdm:read` |
+| GET | `/api/v1/mdm/warehouses/:id` | `mdm:read` |
 | POST | `/api/v1/mdm/warehouses` | `mdm:write` |
 | PATCH | `/api/v1/mdm/warehouses/:id` | `mdm:write` |
 | POST | `/api/v1/mdm/warehouses/:id/archive` | `mdm:write` |
@@ -85,6 +86,7 @@ entries record only entity ids and field names, never proposed values.
 | POST | `/api/v1/mdm/items/:id/attachments` | `mdm:write` |
 | DELETE | `/api/v1/mdm/items/:id/attachments/:attachmentId` | `mdm:write` |
 | GET | `/api/v1/mdm/items` | `mdm:read` |
+| GET | `/api/v1/mdm/items/:id` | `mdm:read` |
 | POST | `/api/v1/mdm/items` | `mdm:write` |
 | PATCH | `/api/v1/mdm/items/:id` | `mdm:write` |
 | POST | `/api/v1/mdm/items/:id/archive` | `mdm:write` |

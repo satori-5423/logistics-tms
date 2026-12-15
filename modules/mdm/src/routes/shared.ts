@@ -19,6 +19,11 @@ export function parseId(params: unknown): string {
   return result.data.id;
 }
 
+export function lookupId(params: unknown): string | null {
+  const result = IdParams.safeParse(params);
+  return result.success ? result.data.id : null;
+}
+
 export function parsePackageId(params: unknown): string {
   const result = PackageIdParams.safeParse(params);
   if (!result.success) {
