@@ -263,6 +263,7 @@ export const WaybillSchema = z.object({
   destinationCity: z.string(),
   estimatedDelivery: z.string().nullable(),
   createdAt: TimestampSchema,
+  dangerousGoods: z.boolean().optional(),
 });
 export type Waybill = z.infer<typeof WaybillSchema>;
 
@@ -273,6 +274,7 @@ export const CreateWaybillInputSchema = z.object({
   destinationCity: z.string(),
   carrierId: IdSchema.optional(),
   carrierName: z.string().optional(),
+  dangerousGoods: z.boolean().optional(),
 });
 export type CreateWaybillInput = z.infer<typeof CreateWaybillInputSchema>;
 

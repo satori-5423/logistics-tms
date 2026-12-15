@@ -148,6 +148,13 @@ export interface MdmPort {
     carrierId: string,
     on?: string,
   ): Promise<CarrierContract | null>;
+  /** Optional qualification lookup used by transport for dangerous goods checks. */
+  hasActiveCarrierQualification?(
+    tenantId: string,
+    carrierId: string,
+    type: "LICENSE" | "INSURANCE" | "CERTIFICATE" | "HAZMAT",
+    on?: string,
+  ): Promise<boolean>;
   quoteCarrierRates(tenantId: string, query: CarrierRateQuery): Promise<CarrierRateQuote[]>;
   itemNames(tenantId: string, itemIds: string[]): Promise<Map<string, string>>;
   customerNames(tenantId: string, customerIds: string[]): Promise<Map<string, string>>;
