@@ -67,6 +67,25 @@ Each matching event consumes one failure and hits the normal retry/backoff path
 with audit-free worker logging. Invalid configuration is ignored fail-safe and
 logged as a warning. Use this only in tests or controlled recovery drills.
 
+## Visual regression tests
+
+Playwright captures full-page 1440x900 baselines for the three portal login
+pages (admin, customer, driver):
+
+```sh
+TMPDIR=/var/tmp/nix-shell nix develop -c npm run test:visual
+```
+
+Baselines live in `e2e/visual.spec.ts-snapshots/` and compare with a 3% pixel
+ratio tolerance, disabled animations and pinned `en` UI language. Update
+snapshots only for intentional UI changes:
+
+```sh
+TMPDIR=/var/tmp/nix-shell nix develop -c npx playwright test --project=visual --update-snapshots
+```
+
+The manual e2e workflow also runs the visual project.
+
 ## Browser end-to-end tests
 
 `e2e/` contains Playwright smoke tests for the seeded development stack:

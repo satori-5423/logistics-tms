@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export const ADMIN_URL = process.env.ADMIN_URL ?? "http://127.0.0.1:18080";
 export const CUSTOMER_URL = process.env.CUSTOMER_URL ?? "http://127.0.0.1:18081";
+export const DRIVER_URL = process.env.DRIVER_URL ?? "http://127.0.0.1:18083";
 
 export async function loginAs(
   page: Page,

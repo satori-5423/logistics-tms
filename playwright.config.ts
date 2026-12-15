@@ -20,6 +20,7 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "visual", testMatch: /visual\.spec\.ts/ },
     {
       name: "admin",
       testMatch: /admin\.spec\.ts/,

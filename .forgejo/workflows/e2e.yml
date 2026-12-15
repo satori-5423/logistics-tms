@@ -41,7 +41,8 @@ jobs:
           npm run dev:api > /tmp/api.log 2>&1 &
           npm run dev:admin > /tmp/admin.log 2>&1 &
           npm run dev:customer > /tmp/customer.log 2>&1 &
-          for url in http://127.0.0.1:18082/health http://127.0.0.1:18080 http://127.0.0.1:18081; do
+          npm run dev:driver > /tmp/driver.log 2>&1 &
+          for url in http://127.0.0.1:18082/health http://127.0.0.1:18080 http://127.0.0.1:18081 http://127.0.0.1:18083; do
             for attempt in $(seq 1 60); do
               curl -fsS "$url" >/dev/null 2>&1 && break
               sleep 2
