@@ -10,6 +10,7 @@ export const EVENT_NAMES = [
   "tracking.updated",
   "shipment.delivered",
   "charge.created",
+  "stock.received",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
@@ -56,6 +57,13 @@ export const EventPayloads = {
     orderId: IdSchema,
     amount: z.number().int(),
     currency: z.string().length(3),
+  }),
+  "stock.received": z.object({
+    warehouseId: IdSchema,
+    itemId: IdSchema,
+    quantity: z.number().int().positive(),
+    batch: z.string().max(64).optional(),
+    expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
 } satisfies Record<EventName, z.ZodTypeAny>;
 
