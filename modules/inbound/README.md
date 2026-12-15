@@ -392,10 +392,13 @@ order `item` -> `location` -> `asn` (at most 5 per kind, 15 total).
 
 ## Serial numbers
 
-Phase 1 records serials received against an existing stock row and exposes
-inbound read endpoints (outbound and return linkage arrive later). Schema:
-`inbound.serial_number` with unique `(tenant_id, serial_no)` and indexes on
-`(tenant_id, stock_id, status)` and `(tenant_id, item_id, serial_no)`.
+`inbound.serial_number` stores received serials with unique
+`(tenant_id, serial_no)` and indexes on `(tenant_id, stock_id, status)` and
+`(tenant_id, item_id, serial_no)`. Statuses are `IN_STOCK`, `OUTBOUND`,
+`RETURNED` and `VOID`. Every status transition is appended to
+`inbound.serial_number_event` (`serial_id` cascades with the serial; indexed by
+`(tenant_id, serial_id, occurred_at, id)`); the migration backfills an
+`IN_STOCK` event for existing serial rows that have none.
 
 - `POST /api/v1/inbound/serials` (`warehouse:write`) - body
   `{ stockId, serials }`. `stockId` must be a stock row in the caller tenant
@@ -403,18 +406,37 @@ inbound read endpoints (outbound and return linkage arrive later). Schema:
   chars. Duplicates inside the request or serials already present in the
   tenant return `409` with `error.details.serials` listing the conflicts, and
   the whole batch is rolled back. Registration runs in one transaction under a
-  per-tenant advisory lock; a stock row can be registered repeatedly. Returns
-  `201 { items }` in request order and audits `serial.receive` with
-  `{ stockId, count }`.
+  per-tenant advisory lock, inserts one `IN_STOCK` history event per new serial
+  (reference `null`), returns `201 { items }` in request order and audits
+  `serial.receive` with `{ stockId, count }`.
+- `POST /api/v1/inbound/serials/outbound` (`warehouse:write`) - strict body
+  `{ stockId, serials, reference? }`. `serials` is 1..200 trimmed entries with
+  no duplicates within the request (`400` otherwise); `reference` is trimmed
+  and at most 120 chars. All serials must exist in the caller tenant under the
+  given stock, otherwise `404` with `error.details.serials`; all must be
+  `IN_STOCK`, otherwise `409` with `error.details.serials`. The whole batch is
+  validated before any update so failures leave every serial unchanged. On
+  success all move to `OUTBOUND` (`updated_at` refreshed), one `OUTBOUND` event
+  records the reference, the response is `200 { items }` in request order and
+  the audit `serial.outbound` carries `{ stockId, count, reference? }`.
+- `POST /api/v1/inbound/serials/return` (`warehouse:write`) - strict body
+  `{ serials, reference? }` with the same serial/reference validation. Missing
+  or other-tenant serials return `404`; serials not in `OUTBOUND` return `409`
+  (`error.details.serials`), with the same all-or-nothing pre-validation. On
+  success all move to `RETURNED` with a `RETURNED` event and the audit
+  `serial.return` (`{ count, reference? }`). This endpoint does not change
+  stock quantities; physical restocking remains the return-receipt/stock-receipt
+  flows.
 - `GET /api/v1/inbound/serials?serialNo=&stockId=&itemId=&warehouseId=&status=`
   (`warehouse:read`) - tenant-scoped filter (`serialNo` exact after trim,
-  `status` is `IN_STOCK` or `VOID`), ordered by `serial_no` then `id`, maximum
-  200 rows.
+  `status` is one of the four statuses), ordered by `serial_no` then `id`,
+  maximum 200 rows.
 - `GET /api/v1/inbound/serials/:serialNo` (`warehouse:read`) - trims the
   parameter and looks up the serial in the caller tenant; `404` when absent.
-
-New serials always start as `IN_STOCK`; no status update endpoint exists in
-this phase.
+- `GET /api/v1/inbound/serials/:serialNo/history` (`warehouse:read`) - trims
+  the parameter, returns `404` when absent, otherwise
+  `{ serial, events: [{ id, status, reference, occurredAt }] }` ordered by
+  `occurred_at` then event id.
 
 ## Customer stock visibility
 
@@ -591,7 +613,7 @@ because no other module consumes dock appointments yet.
 - `src/warehouse-flow.test.ts` - warehouse flow query validation (no database).
 - `src/labor.test.ts` - labor shift and hours payload validation (no database).
 - `src/scan.test.ts` - scan query validation (no database).
-- `src/serials.test.ts` - serial receive and list payload validation (no database).
+- `src/serials.test.ts` - serial receive/list/outbound/return payload validation (no database).
 - `src/stock-cost.test.ts` - stock cost and valuation query validation (no database).
 - `src/warehouse-capacity.test.ts` - warehouse capacity query validation (no database).
 - `src/transfers.test.ts` - transfer payload and status validation (no database).
@@ -644,6 +666,10 @@ because no other module consumes dock appointments yet.
 - `src/serials.integration.test.ts` - serial receive/list/detail, conflict and
   batch rollback, unknown stock, validation, status filters, tenant isolation,
   audit and permissions.
+- `src/serial-lifecycle.integration.test.ts` - receive IN_STOCK history,
+  outbound/return transitions, ordering, audit, history trail, atomic rejection
+  of missing/foreign/wrong-status batches, stock quantity preservation and
+  permissions.
 - `src/stock-cost.integration.test.ts` - cost upsert/currency normalization,
   validation, valuation math, multi-currency totals, unvalued bucket, filters,
   tenant isolation, audit, permissions and stock-delete cascade.

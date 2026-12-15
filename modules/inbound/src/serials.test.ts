@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   CreateSerialsInputSchema,
   ListSerialsQuerySchema,
+  OutboundSerialsInputSchema,
+  ReturnSerialsInputSchema,
   SerialNoSchema,
+  SerialStatusSchema,
 } from "./serials.ts";
 
 const stockId = "11111111-1111-4111-8111-111111111111";
@@ -65,6 +68,8 @@ describe("ListSerialsQuerySchema", () => {
       warehouseId,
       status: "IN_STOCK",
     });
+    expect(ListSerialsQuerySchema.parse({ status: "OUTBOUND" }).status).toBe("OUTBOUND");
+    expect(ListSerialsQuerySchema.parse({ status: "RETURNED" }).status).toBe("RETURNED");
   });
 
   it("rejects bad uuid, status and blank serialNo", () => {
@@ -73,5 +78,74 @@ describe("ListSerialsQuerySchema", () => {
     expect(ListSerialsQuerySchema.safeParse({ warehouseId: "nope" }).success).toBe(false);
     expect(ListSerialsQuerySchema.safeParse({ status: "LOST" }).success).toBe(false);
     expect(ListSerialsQuerySchema.safeParse({ serialNo: "   " }).success).toBe(false);
+  });
+});
+
+describe("SerialStatusSchema", () => {
+  it("accepts all lifecycle statuses", () => {
+    for (const status of ["IN_STOCK", "OUTBOUND", "RETURNED", "VOID"]) {
+      expect(SerialStatusSchema.parse(status)).toBe(status);
+    }
+    expect(SerialStatusSchema.safeParse("LOST").success).toBe(false);
+  });
+});
+
+describe("OutboundSerialsInputSchema", () => {
+  it("trims serials and reference", () => {
+    expect(
+      OutboundSerialsInputSchema.parse({
+        stockId,
+        serials: [" A ", "B"],
+        reference: "  SO-1  ",
+      }),
+    ).toEqual({ stockId, serials: ["A", "B"], reference: "SO-1" });
+    expect(
+      OutboundSerialsInputSchema.parse({ stockId, serials: ["A"] }),
+    ).toEqual({ stockId, serials: ["A"] });
+  });
+
+  it("rejects duplicates, extra fields, bad stock and bad references", () => {
+    expect(
+      OutboundSerialsInputSchema.safeParse({ stockId, serials: ["A", "A"] }).success,
+    ).toBe(false);
+    expect(
+      OutboundSerialsInputSchema.safeParse({ stockId, serials: ["A"], extra: true }).success,
+    ).toBe(false);
+    expect(
+      OutboundSerialsInputSchema.safeParse({ stockId: "nope", serials: ["A"] }).success,
+    ).toBe(false);
+    expect(OutboundSerialsInputSchema.safeParse({ serials: ["A"] }).success).toBe(false);
+    expect(OutboundSerialsInputSchema.safeParse({ stockId, serials: [] }).success).toBe(false);
+    expect(
+      OutboundSerialsInputSchema.safeParse({
+        stockId,
+        serials: ["A"],
+        reference: "x".repeat(121),
+      }).success,
+    ).toBe(false);
+    expect(
+      OutboundSerialsInputSchema.safeParse({ stockId, serials: ["   "] }).success,
+    ).toBe(false);
+  });
+});
+
+describe("ReturnSerialsInputSchema", () => {
+  it("trims serials and reference", () => {
+    expect(
+      ReturnSerialsInputSchema.parse({ serials: [" A ", "B"], reference: "  RET-1 " }),
+    ).toEqual({ serials: ["A", "B"], reference: "RET-1" });
+    expect(ReturnSerialsInputSchema.parse({ serials: ["A"] })).toEqual({ serials: ["A"] });
+  });
+
+  it("rejects duplicates, extra fields, empty lists and bad references", () => {
+    expect(ReturnSerialsInputSchema.safeParse({ serials: ["A", "A"] }).success).toBe(false);
+    expect(
+      ReturnSerialsInputSchema.safeParse({ serials: ["A"], stockId }).success,
+    ).toBe(false);
+    expect(ReturnSerialsInputSchema.safeParse({ serials: [] }).success).toBe(false);
+    expect(ReturnSerialsInputSchema.safeParse({ serials: ["   "] }).success).toBe(false);
+    expect(
+      ReturnSerialsInputSchema.safeParse({ serials: ["A"], reference: "x".repeat(121) }).success,
+    ).toBe(false);
   });
 });

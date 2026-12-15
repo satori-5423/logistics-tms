@@ -5,6 +5,8 @@ import { parseBody, parseQuery, requirePermission, tenantOf } from "@logistics/m
 import {
   CreateSerialsInputSchema,
   ListSerialsQuerySchema,
+  OutboundSerialsInputSchema,
+  ReturnSerialsInputSchema,
   SerialNoSchema,
   SerialService,
 } from "../serials.ts";
@@ -31,6 +33,48 @@ export function registerSerialRoutes(app: FastifyInstance, ctx: ModuleContext): 
     },
   );
 
+  app.post(
+    "/api/v1/inbound/serials/outbound",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(OutboundSerialsInputSchema, request.body);
+      const items = await serials.outbound(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "serial.outbound",
+        entity: "serial_number",
+        entityId: input.stockId,
+        data: {
+          stockId: input.stockId,
+          count: items.length,
+          ...(input.reference !== undefined ? { reference: input.reference } : {}),
+        },
+      });
+      return { items };
+    },
+  );
+
+  app.post(
+    "/api/v1/inbound/serials/return",
+    { preHandler: [requirePermission("warehouse:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const input = parseBody(ReturnSerialsInputSchema, request.body);
+      const items = await serials.returnSerials(tenantId, input);
+      await ctx.ports.audit.record({
+        tenantId,
+        action: "serial.return",
+        entity: "serial_number",
+        data: {
+          count: items.length,
+          ...(input.reference !== undefined ? { reference: input.reference } : {}),
+        },
+      });
+      return { items };
+    },
+  );
+
   app.get(
     "/api/v1/inbound/serials",
     { preHandler: [requirePermission("warehouse:read")] },
@@ -39,6 +83,19 @@ export function registerSerialRoutes(app: FastifyInstance, ctx: ModuleContext): 
       const query = parseQuery(ListSerialsQuerySchema, request.query);
       const items = await serials.list(tenantId, query);
       return { items };
+    },
+  );
+
+  app.get(
+    "/api/v1/inbound/serials/:serialNo/history",
+    { preHandler: [requirePermission("warehouse:read")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const params = request.params as { serialNo: string };
+      const serialNo = parseBody(SerialNoSchema, params.serialNo);
+      const history = await serials.history(tenantId, serialNo);
+      if (!history) throw new AppError("NOT_FOUND", "serial number not found");
+      return history;
     },
   );
 
