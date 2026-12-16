@@ -57,6 +57,8 @@ export interface StockPort {
   /** Convert an allocation into a physical stock movement (goods left the warehouse). */
   commit(tenantId: string, orderId: string): Promise<void>;
   listStock(tenantId: string, warehouseId?: string): Promise<Stock[]>;
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
 }
 
 export interface CreateShipmentInput {
@@ -98,6 +100,8 @@ export interface TransportPort {
   getByWaybillNoAnyTenant(waybillNo: string): Promise<Waybill | null>;
   /** Optional driver lookup used by driver-scoped tracking routes. */
   getDriverUserId?(tenantId: string, waybillNo: string): Promise<string | null>;
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
 }
 
 /** Outstanding receivables for one customer, grouped by currency (minor units). */
@@ -122,6 +126,8 @@ export interface BillingPort {
   }): Promise<void>;
   /** Optional credit check input; absent means the module cannot enforce credit. */
   customerOutstanding?(tenantId: string, customerId: string): Promise<CustomerOutstanding[]>;
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
 }
 
 /** Configured credit limit for a customer (minor units of `currency`). */
@@ -165,6 +171,8 @@ export interface MdmPort {
 export interface TrackingPort {
   appendEvent(tenantId: string, event: Omit<TrackingEvent, "id">): Promise<TrackingEvent>;
   listEvents(tenantId: string, waybillNo: string): Promise<TrackingEvent[]>;
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
 }
 
 /** Document/number sequence port implemented by the platform module. */
@@ -211,6 +219,14 @@ export interface OrdersPort {
   getOrderCustomer(tenantId: string, orderId: string): Promise<string | null>;
   /** Optional customer-scoped order ids for inventory visibility views. */
   listCustomerOrderIds?(tenantId: string, customerId: string, limit?: number): Promise<string[]>;
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
+}
+
+/** Optional platform identity/support helpers exposed to other modules. */
+export interface PlatformPort {
+  /** Optional check used before merging customer records. */
+  hasCustomerReferences?(tenantId: string, customerId: string): Promise<boolean>;
 }
 
 export interface Ports {
@@ -224,4 +240,5 @@ export interface Ports {
   tracking: TrackingPort;
   reference: ReferencePort;
   audit: AuditPort;
+  platform?: PlatformPort;
 }

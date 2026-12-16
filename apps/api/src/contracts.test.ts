@@ -22,7 +22,7 @@ const noopDb = {
   },
 } as unknown as Db;
 
-const REQUIRED_PORT_METHODS: Record<keyof Ports, readonly string[]> = {
+const REQUIRED_PORT_METHODS: Record<Exclude<keyof Ports, "platform">, readonly string[]> = {
   orders: ["getShipmentMetrics", "getOrderCustomer"],
   files: ["save", "get"],
   stock: ["receiveStock", "checkAvailability", "allocate", "release", "commit", "listStock"],
