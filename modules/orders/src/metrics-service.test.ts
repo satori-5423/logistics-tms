@@ -57,3 +57,44 @@ describe("OrderMetricsService.listCustomerOrderIds", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("OrderMetricsService.hasCustomerReferences", () => {
+  const tenantId = randomUUID();
+  const customerId = randomUUID();
+
+  function createService(rows: Array<{ has_references: boolean }>) {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        calls.push({ sql, params });
+        return { rows };
+      },
+    } as unknown as Db;
+    const service = new OrderMetricsService(db, {} as MdmPort);
+    return { service, calls };
+  }
+
+  it("checks both orders and order templates scoped to the tenant and customer", async () => {
+    const { service, calls } = createService([{ has_references: true }]);
+
+    await expect(service.hasCustomerReferences(tenantId, customerId)).resolves.toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.params).toEqual([tenantId, customerId]);
+    expect(calls[0]?.sql).toContain("from orders.sales_order");
+    expect(calls[0]?.sql).toContain("from orders.order_template");
+    expect(calls[0]?.sql).toContain("tenant_id = $1 and customer_id = $2");
+  });
+
+  it("returns false when neither table references the customer", async () => {
+    const { service } = createService([{ has_references: false }]);
+
+    await expect(service.hasCustomerReferences(tenantId, customerId)).resolves.toBe(false);
+  });
+
+  it("returns false without querying for a malformed customer id", async () => {
+    const { service, calls } = createService([{ has_references: true }]);
+
+    await expect(service.hasCustomerReferences(tenantId, "not-a-uuid")).resolves.toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+});

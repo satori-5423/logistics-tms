@@ -64,4 +64,19 @@ export class OrderMetricsService implements OrdersPort {
     );
     return rows.map((row) => row.id);
   }
+
+  async hasCustomerReferences(tenantId: string, customerId: string): Promise<boolean> {
+    if (!IdSchema.safeParse(customerId).success) return false;
+    const { rows } = await this.db.query<{ has_references: boolean }>(
+      `select exists (
+         select 1 from orders.sales_order
+          where tenant_id = $1 and customer_id = $2
+         union all
+         select 1 from orders.order_template
+          where tenant_id = $1 and customer_id = $2
+       ) as has_references`,
+      [tenantId, customerId],
+    );
+    return rows[0]?.has_references === true;
+  }
 }
