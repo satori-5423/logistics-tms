@@ -1,6 +1,6 @@
 # reporting
 
-Owner: `logistics-architect` (scaffold; may be handed to a reporting agent).
+Owner: `logistics-architect`
 
 Builds a read model from domain events and serves operation reports. The
 module never reads another module's tables; it only consumes events and calls

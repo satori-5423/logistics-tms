@@ -19,7 +19,8 @@ No cross-schema foreign keys. Other modules store ids only.
 
 ## Contracts
 
-Provides `reference` (sequence numbers), `audit`, `files` and notification event handlers.
+Provides `reference` (sequence numbers), `audit`, `files`, notification event handlers and
+the optional `PlatformPort.hasCustomerReferences` check used before customer merges.
 Consumes `shipment.delivered` to fan out customer notifications.
 
 ## Events
@@ -39,6 +40,10 @@ Publishes nothing itself; owns the outbox table used by every producer.
   `/api/v1/files/signed/:token` (short-lived public link)
 - Operations: `/api/v1/platform/health`, `/api/v1/platform/tenant-quota`,
   `/api/v1/feature-flags`, `/metrics`
+- Tenant administration: `/api/v1/platform/tenant`, `/tenants/current/export`,
+  invites, branding, retention policies/report/run, tenant deletion requests
+  (preview/review/execute)
+- Webhooks: `/api/v1/platform/webhooks`, deliveries, `dispatch-due`
 
 File storage is local (`UPLOAD_DIR`, default `var/uploads`), one directory per tenant;
 file ids are generated so user filenames never touch the path. Uploads enforce a MIME
@@ -50,5 +55,5 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Webhook subscriptions with retry, OIDC/SSO, S3-compatible object storage, retention and
-tenant export/delete, Prometheus/OpenTelemetry dashboards.
+Deferred external infrastructure only: OIDC/SSO, S3-compatible object storage and
+OpenTelemetry/Prometheus dashboards.

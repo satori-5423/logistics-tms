@@ -1,6 +1,9 @@
 # Development workflow
 
-This repository is developed by several single-module agents under one architect.
+This repository is developed by several single-module agents under one architect. It is
+now in maintenance mode: internal features are complete and only fixes, documentation,
+operational housekeeping and approved integrations are expected. See
+[maintenance.md](maintenance.md).
 
 ## 1. Roles
 
@@ -100,25 +103,27 @@ A PR must satisfy all of the following, checked in the PR template:
 
 ## 9. Automation
 
-A single dispatcher automation runs from the architect's session:
+The repository is in maintenance mode, so development dispatch automation is disabled. The
+former `logistics dispatcher` (every minute) and `idle pipeline pump` (every 3 minutes)
+automations were removed once the internal backlog cleared. Their scripts remain archived
+outside the repository at `/var/tmp/GitHub/logistics-tms/ops/bin/` (`dispatch.py`, `pump.py`,
+`next.py`) and can be re-created if multi-agent development resumes; normal PR/issue work
+does not depend on them.
 
-- Trigger: `every 60s` shell action, no model involved when idle.
-- It short-circuits during DeepSeek peak pricing (Asia/Shanghai, Monday-Friday 09:00-12:00 and 14:00-18:00).
-- It polls Forgejo for new PRs, review requests, issues assigned to agents and unassigned issues, then posts a prompt
-  into the matching OpenCode session (`delivery: queue`, idempotent message ids).
-- Peak window check lives in `~/.config/logistics-agents/bin/dispatch.py`; the automation itself never needs to be re-scheduled.
+Retained automations are housekeeping only and never call a model:
 
-After merging a review batch the architect does not wait for the pump. It runs
+| Automation | Trigger | Script | Purpose |
+| --- | --- | --- | --- |
+| `ci container pruner` | every 5 minutes | `ops/bin/ci-prune.sh` | remove stale Forgejo Actions job containers and empty workflow networks |
+| `prune nix shell temp dirs` | every 6 hours | `ops/bin/prune-nix-tmp.sh` | keep `/var/tmp/nix-shell` from growing without bound |
+| `github mirror` | every minute | `ops/bin/mirror-github.sh` | mirror Forgejo branches and tags to GitHub when refs change |
 
-```sh
-python3 ~/.config/logistics-agents/bin/next.py
-```
+Logs and state files live under `/var/tmp/GitHub/logistics-tms/ops/state/`. Forgejo CI runs
+on every push to `main` and every pull request, and the manual Playwright workflow remains
+available for release verification. See [maintenance.md](maintenance.md) for the current
+release/triage checklist.
 
-immediately. The script prints open PRs, busy sessions, unassigned ready issues with a suggested owner, and assigned
-issues that have gone stale. If nothing is ready, the architect promotes the next backlog items for the current
-milestone and assigns them in the same turn. The pump remains the backstop for genuinely idle periods.
-
-A second automation, `idle pipeline pump`, runs every 3 minutes. It stops during peak hours and otherwise nudges
-`logistics-architect` whenever there are no open PRs, no running agent sessions, ready unassigned issues, and the
-architect is idle with an empty inbox. It has no cooldown, so an idle pipeline cannot stay silent for long; it never
-creates or assigns work by itself.
+If development resumes, the architect can inspect open PRs and agent sessions directly or
+re-create the dispatcher and pump with the same scripts, and use
+`python3 /var/tmp/GitHub/logistics-tms/ops/bin/next.py` immediately after merging a batch
+instead of waiting for a timer.

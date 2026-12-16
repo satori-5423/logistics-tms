@@ -2,7 +2,8 @@
 
 Operational guide for the logistics TMS single-host Docker deployment and the
 local development stack. Keep changes small, verify health checks, and record
-incidents in the platform audit trail where possible.
+incidents in the platform audit trail where possible. Maintenance-phase triage,
+automation and release steps are in [../maintenance.md](../maintenance.md).
 
 ## Service topology
 

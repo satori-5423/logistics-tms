@@ -9,14 +9,17 @@ attempts and the delivery signal that drives order, shipment and billing updates
 
 ## Data
 
-`tracking.event`, `tracking.pod`, `tracking.exception`, `tracking.exception_action`,
-`tracking.geofence`, `tracking.delivery_attempt`.
+`tracking.event`, `tracking.pod`, `tracking.pod_policy`, `tracking.exception`,
+`tracking.exception_action`, `tracking.geofence`, `tracking.geofence_event`,
+`tracking.delivery_attempt`, `tracking.temperature_policy`, `tracking.temperature_reading`,
+`tracking.claim`.
 
 No cross-schema foreign keys. Other modules store ids only.
 
 ## Contracts
 
-Provides `TrackingPort`: append event, list events.
+Provides `TrackingPort`: append event, list events and the optional
+`hasCustomerReferences` check used before customer merges.
 
 ## Events
 
@@ -41,5 +44,6 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Route-deviation detection, POD OCR, driver offline queue, provider webhook ingestion,
-notification fan-out, public page rate limiting.
+Deferred external integrations: route-deviation detection with external geometry, POD OCR,
+provider webhook ingestion; remaining internal items are a driver offline queue,
+notification fan-out and public page rate limiting.

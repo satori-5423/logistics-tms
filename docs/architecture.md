@@ -89,14 +89,17 @@ Handlers must be idempotent: an event may be delivered more than once.
 Current flow:
 
 ```
-order.created    -> reporting records the order fact
-order.allocated  -> reporting updates the fact
-order.shipped    -> reporting updates the fact
+order.created      -> reporting records the order fact
+order.allocated    -> reporting updates the fact
+order.shipped      -> reporting updates the fact
+stock.received     -> orders auto-fulfils waiting backorders
 shipment.delivered -> orders marks the order DELIVERED
-                    -> outbound marks the shipment DELIVERED
-                    -> billing creates freight/surcharge charges
-                    -> platform creates customer notifications
-                    -> reporting records delivery
+                      -> outbound marks the shipment DELIVERED
+                      -> billing creates freight/surcharge charges
+                      -> platform creates customer notifications
+                      -> reporting records delivery
+charge.created     -> reporting records the revenue fact
+tracking.updated   -> reporting records the tracking update
 ```
 
 Periodic work is deliberately not hidden in the API process. Modules expose due/release
@@ -118,8 +121,11 @@ routes with `requirePermission(...)`. Customer accounts additionally require `cu
 
 ## 9. Frontend
 
-Two independent Vite applications built from shared packages:
+Three independent Vite applications built from shared packages:
 
+- `apps/admin-web` - internal operations console (MUI),
+- `apps/customer-web` - customer portal and public tracking (MUI),
+- `apps/driver-web` - mobile-first driver PWA (MUI),
 - `packages/ui-kit` - MUI theme, `AppShell`, `Page`, `DataTable`, `StatusChip`, language switcher,
 - `packages/i18n` - i18n core, shared bundles, three locales,
 - `packages/api-client` - typed fetch client.
@@ -128,15 +134,18 @@ Feature routes are auto-discovered with `import.meta.glob`, so adding a feature 
 table. Locale catalogs live next to their feature (`features/<name>/i18n/{en,zh-CN,ja}.json`) and are merged at startup;
 `packages/i18n` validates parity in CI.
 
-The internal console and the customer portal are separate apps with separate ownership, so UI work never funnels
-through a single agent. Production-style demos serve both as static builds behind nginx (`Dockerfile.web`); local
-development uses the Vite dev servers.
+The internal console, customer portal and driver PWA are separate apps with separate ownership, so UI work never
+funnels through a single agent. Production-style demos serve all three as static builds behind nginx (`Dockerfile.web`);
+local development uses the Vite dev servers. A shared `scripts/check-performance-budget.mjs` check enforces gzip bundle
+budgets after CI builds all three apps.
 
 ## 10. API conventions
 
 - Base path `/api/v1`, JSON only, bearer tokens.
 - Errors: `{ "error": { "code", "message", "details" } }`, codes from `ApiErrorCodeSchema`.
-- Pagination: `{ items, page, pageSize, total }`.
+- Pagination: `{ items, page, pageSize, total }`; see [pagination.md](pagination.md).
+- Every registered route is listed in the generated [route-inventory.md](route-inventory.md);
+  `npm run check:routes` fails CI when the inventory is stale.
 - Public endpoints: `GET /api/v1/public/tracking/:waybillNo` and short-lived
   `GET /api/v1/files/signed/:token` links.
 - Operational endpoints: `GET /health` (liveness), `GET /api/v1/platform/health`
@@ -146,10 +155,14 @@ development uses the Vite dev servers.
 
 - `flake.nix` is the canonical developer toolchain.
 - `docker compose up --build` runs Postgres, migrations, `db/demo.sql`, API,
-  worker and both web apps.
+  worker and the three web apps (served by one nginx container).
 - Migrations are plain SQL per module. Demo data is plain SQL in `db/demo.sql`
   and is also what `npm run db:seed` executes.
-- CI runs the same `npm run check` gate, a boundary check and a migration/seed
-  smoke test. The Forgejo runner is kept at capacity 1 because the workflow uses
-  one shared Postgres service name; per-job databases would be required before
-  raising it.
+- CI runs `npm run check` (typecheck, boundaries, i18n, ASCII, secret scan,
+  route inventory, unit/integration tests), frontend build budgets, dependency
+  audit and a migration/seed smoke test. The Forgejo runner is kept at capacity
+  1 because the workflow uses one shared Postgres service name; per-job
+  databases would be required before raising it.
+- Maintenance-phase operations, retained automations and the release checklist
+  are documented in [maintenance.md](maintenance.md) and
+  [ops/on-call.md](ops/on-call.md).

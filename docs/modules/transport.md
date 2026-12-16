@@ -41,5 +41,5 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Consolidation planning, driver assignment and scheduling, distance matrix integration,
-customs templates, cold-chain telemetry.
+Consolidation planning, distance matrix integration (deferred external map service), customs
+templates and cold-chain telemetry.

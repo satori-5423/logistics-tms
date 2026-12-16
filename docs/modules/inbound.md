@@ -26,7 +26,9 @@ Provides `StockPort`: receive, check, allocate, release, commit, list.
 
 ## Events
 
-None yet; stock updates are synchronous by design.
+Publishes `stock.received` on every path that increases stock (receiving, adjustment
+approval, return disposition, kit assembly). The orders module consumes it to auto-fulfil
+waiting backorders.
 
 ## HTTP API
 
@@ -40,6 +42,9 @@ None yet; stock updates are synchronous by design.
 - Allocation: `POST /api/v1/inbound/allocations/release-expired` (external scheduler)
 - Kits: `/api/v1/inbound/kits`, `/:id/assemble`, `/:id/disassemble`
 - Returns: `/api/v1/inbound/returns`, `/:id/dispose`
+- Serials: `/api/v1/inbound/serials` (`/:serialNo`, `/history`, `/outbound`, `/return`)
+- Valuation/transfers/counts: `/api/v1/inbound/stock-valuation`, `/transfers`,
+  `/cycle-counts`
 
 ## Non-goals
 
@@ -47,4 +52,4 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Cycle counting, transfers, serial/batch traceability, inventory valuation, labour planning.
+Labour planning, slotting optimisation, scan-based mobile workflows.

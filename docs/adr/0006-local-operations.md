@@ -53,3 +53,18 @@ The setup must be reproducible without turning the machine into a snowflake.
 - CI jobs queue behind each other. If parallelism matters later, give the runner a dedicated network and expose Forgejo
   through a resolvable hostname instead of sharing `forgejo_default`.
 - A fresh machine needs: Docker, Nix, the compose file, the credentials file and this repository.
+
+## Amendment: maintenance phase (2026-12-16)
+
+- There are now three Vite apps: admin console (`18080`), customer portal (`18081`) and
+  driver PWA (`18083`); the API remains on `18082`.
+- Operational scripts, credentials and automation state live under
+  `/var/tmp/GitHub/logistics-tms/ops/` (`bin/`, `credentials.env`, `state/`), not under
+  `~/.config/logistics-agents/`. Agent tokens are resolved by login from that credentials
+  file.
+- CI runs the full `npm run check` gate (including secret scan and route inventory),
+  frontend build budgets, dependency audit and the migration/seed smoke test.
+- The Docker demo stack (`docker compose up --build`) serves all three web apps behind one
+  nginx container and seeds the same dataset as `npm run db:seed`.
+- Maintenance-phase automation is limited to housekeeping and mirroring; see
+  [../maintenance.md](../maintenance.md) and [../workflow.md](../workflow.md).

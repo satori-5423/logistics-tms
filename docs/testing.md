@@ -2,8 +2,20 @@
 
 ## Fast gate
 
-`TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` runs typecheck, module boundaries, i18n parity,
-the ASCII check and the Vitest suite. It is the gate for every pull request.
+`TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` runs typecheck, module boundaries,
+i18n parity, the ASCII check, the secret scan, the route inventory check and the Vitest
+suite. It is the gate for every pull request and release. CI additionally enforces frontend
+bundle budgets, dependency audit and a migration/seed smoke test.
+
+When adding, renaming or removing an HTTP route, regenerate the inventory with:
+
+```sh
+TMPDIR=/var/tmp/nix-shell nix develop -c node scripts/check-routes.mjs --write
+```
+
+In maintenance mode, every bug fix must include a regression test (unit or integration as
+appropriate), and user-visible fixes should be covered by the focused UX and browser checks
+below.
 
 ## Accessibility tests
 
@@ -117,3 +129,17 @@ not throttle each other. CI and production keep the secure defaults.
 
 The `e2e` Forgejo workflow is manual (`workflow_dispatch`). It runs the same
 tests in the Playwright container against a seeded Postgres service.
+
+## Other verification commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run check` | fast gate used on every PR and release |
+| `npm run test:e2e` | seeded Playwright smoke tests (admin, customer, finance, public tracking) |
+| `npm run test:visual` | Playwright login-page visual baselines |
+| `npm run test:load` | k6 smoke load test against a seeded API |
+| `npm run check:performance` | verify gzip bundle budgets after building the three web apps |
+| `npm run db:backup-drill` | dump, restore to a temporary database and compare key table counts |
+| `npm run check:routes` | verify `docs/route-inventory.md` matches registered routes |
+
+See [maintenance.md](maintenance.md) for the release and post-release checklist.

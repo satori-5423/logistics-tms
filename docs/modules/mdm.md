@@ -41,5 +41,6 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Duplicate merge workflow, customer credit enforcement in orders, master-data approval
-flow, effective-dated records.
+Effective-dated master-data snapshots beyond the current versioning, master-data approval
+rules, merging customers that already have transactional references, external address
+validation.

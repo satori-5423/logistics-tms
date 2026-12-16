@@ -27,6 +27,7 @@ Consumes `shipment.delivered` to mark shipments delivered.
 - `POST /api/v1/shipments/:id/dispatch`, `/pick`, `/pack`, `/handover`
 - `GET/PUT /api/v1/shipments/:id/lines`
 - `GET /api/v1/shipments/:id/handover.csv`
+- `POST /api/v1/outbound/cross-dock-plan`
 
 ## Non-goals
 
@@ -34,4 +35,5 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Wave planning, packing optimization, cross-docking, returns integration, mobile scan flow.
+Wave planning, packing optimisation, returns integration, mobile scan flow, carrier label
+formats.

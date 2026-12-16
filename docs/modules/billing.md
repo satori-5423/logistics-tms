@@ -46,5 +46,6 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Invoice PDF rendering, tax fields on invoices, payment ledger and dunning delivery,
-dispute evidence attachments, multi-currency/FX.
+Payment-gateway integration and e-invoice integration are deferred external items; internal
+remainder: invoice PDF rendering, tax fields on invoices, dunning delivery, dispute evidence
+attachments, multi-currency/FX.

@@ -23,11 +23,14 @@ Consumes `mdm`, `stock`, `outbound`, `transport`.
 ## Events
 
 Publishes `order.created`, `order.allocated`, `order.shipped`, `order.cancelled`.
-Consumes `shipment.delivered` to mark the order delivered.
+Consumes `shipment.delivered` to mark the order delivered and `stock.received` to
+auto-fulfil waiting backorders.
 
 ## HTTP API
 
-- Orders: list/get/create, `allocate`, `ship`, `cancel`, `split`, `merge`
+- Orders: list/get/create, `allocate`, `ship`, `cross-dock` (direct ship from matching
+  inbound stock without putaway), `cancel`, `split`, `merge`
+- Backorders: `POST /:id/backorder`, `GET /:id/backorders`, `POST /:id/backorders/:backorderId/cancel`
 - Import: `POST /api/v1/orders/import`, `/import/validate` (dry-run report)
 - History: `GET /api/v1/orders/:id/revisions`, `GET /api/v1/orders/:id/timeline`
 - Templates: `/api/v1/order-templates`, `/due`, `/:id/instantiate`
@@ -41,5 +44,4 @@ Anything outside this module's schema. Blocking needs in another module become i
 
 ## Next steps
 
-Partial fulfilment, credit-limit enforcement at order creation, amendment/approval flow,
-allocation priority rules.
+Partial fulfilment, amendment/approval flow, allocation priority rules.
