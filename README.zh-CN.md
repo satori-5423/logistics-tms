@@ -8,6 +8,21 @@
 
 本项目由 AI 智能体在人工架构评审下开发。
 
+## 界面截图
+
+<table>
+  <tr>
+    <td width="38%"><img src="docs/screenshots/admin-dashboard.png" alt="运营后台仪表盘" width="100%" /></td>
+    <td width="38%"><img src="docs/screenshots/customer-orders.png" alt="客户门户订单列表" width="100%" /></td>
+    <td width="24%" align="center"><img src="docs/screenshots/driver-task-detail.png" alt="司机 PWA 运单详情" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>运营后台</sub></td>
+    <td align="center"><sub>客户门户</sub></td>
+    <td align="center"><sub>司机 PWA</sub></td>
+  </tr>
+</table>
+
 ## 技术栈
 
 | 层 | 选型 |

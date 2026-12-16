@@ -13,6 +13,21 @@ deferred until provider choices and credentials are available; see
 
 This project is developed by AI agents under human architectural review.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="38%"><img src="docs/screenshots/admin-dashboard.png" alt="Operations console dashboard" width="100%" /></td>
+    <td width="38%"><img src="docs/screenshots/customer-orders.png" alt="Customer portal order list" width="100%" /></td>
+    <td width="24%" align="center"><img src="docs/screenshots/driver-task-detail.png" alt="Driver PWA waybill detail" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Operations console</sub></td>
+    <td align="center"><sub>Customer portal</sub></td>
+    <td align="center"><sub>Driver PWA</sub></td>
+  </tr>
+</table>
+
 ## Stack
 
 | Layer | Choice |

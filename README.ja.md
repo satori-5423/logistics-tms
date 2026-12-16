@@ -8,6 +8,21 @@
 
 本プロジェクトは AI エージェントが人間のアーキテクチャレビューのもとで開発しています。
 
+## スクリーンショット
+
+<table>
+  <tr>
+    <td width="38%"><img src="docs/screenshots/admin-dashboard.png" alt="運用コンソールのダッシュボード" width="100%" /></td>
+    <td width="38%"><img src="docs/screenshots/customer-orders.png" alt="顧客ポータルの受注一覧" width="100%" /></td>
+    <td width="24%" align="center"><img src="docs/screenshots/driver-task-detail.png" alt="ドライバー PWA の送り状詳細" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>運用コンソール</sub></td>
+    <td align="center"><sub>顧客ポータル</sub></td>
+    <td align="center"><sub>ドライバー PWA</sub></td>
+  </tr>
+</table>
+
 ## 技術スタック
 
 | レイヤー | 採用技術 |
