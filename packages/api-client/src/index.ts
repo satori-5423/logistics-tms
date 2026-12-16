@@ -608,6 +608,20 @@ export interface TenantSettings {
   supportNote?: string | null;
 }
 
+export interface DuplicateCustomer {
+  id: string;
+  code: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface DuplicateCustomerGroup {
+  key: string;
+  matchType: "name" | "email" | "phone";
+  customers: DuplicateCustomer[];
+}
+
 export interface ReportingDefinitionRunInput {
   from: string;
   to: string;
@@ -923,6 +937,13 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
       },
       createCustomer: (input: { name: string; city?: string; contactPhone?: string; email?: string }) =>
         post<Customer>("/api/v1/mdm/customers", input),
+      duplicateCustomers: () =>
+        get<{ items: DuplicateCustomerGroup[] }>("/api/v1/mdm/customers/duplicates"),
+      mergeCustomer: (sourceCustomerId: string, targetCustomerId: string) =>
+        post<Customer>(
+          `/api/v1/mdm/customers/${encodeURIComponent(sourceCustomerId)}/merge`,
+          { targetCustomerId },
+        ),
       listWarehouses: () => get<{ items: Warehouse[] }>("/api/v1/mdm/warehouses"),
       createItem: (input: { sku: string; name: string; unit?: string; weightKg?: number; volumeM3?: number; batchTracked?: boolean; expiryTracked?: boolean }) =>
         post<Item>("/api/v1/mdm/items", input),
