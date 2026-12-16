@@ -131,6 +131,7 @@ export async function createTransportTestApp(options: TransportTestAppOptions): 
 
 export interface WaybillSeed {
   waybillNo?: string;
+  customerId?: string;
   status?: string;
   createdAt?: string;
   driverUserId?: string | null;
@@ -159,7 +160,7 @@ export async function insertWaybillRow(
       tenantId,
       waybillNo,
       randomUUID(),
-      randomUUID(),
+      seed.customerId ?? randomUUID(),
       seed.carrierId ?? randomUUID(),
       seed.carrierName ?? "Carrier",
       seed.status ?? "CREATED",

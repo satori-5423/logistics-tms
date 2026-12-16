@@ -353,6 +353,20 @@ export class WaybillService implements TransportPort {
     return rows[0]?.driver_user_id ?? null;
   }
 
+  /**
+   * Customer reference check used by mdm before merging customers. Tenant
+   * scoped: another tenant's waybills never count as a reference.
+   */
+  async hasCustomerReferences(tenantId: string, customerId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ exists: boolean }>(
+      `select exists(
+         select 1 from transport.waybill where tenant_id = $1 and customer_id = $2
+       ) as exists`,
+      [tenantId, customerId],
+    );
+    return Boolean(rows[0]?.exists);
+  }
+
   /** Waybills assigned to one driver inside the caller's tenant. */
   async listForDriver(tenantId: string, driverUserId: string): Promise<DriverWaybill[]> {
     const { rows } = await this.db.query<WaybillRow>(

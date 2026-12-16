@@ -329,8 +329,14 @@ database and calls no external map service.
 ## Ports
 
 Consumes `ReferencePort` (waybill numbers), `MdmPort` (default carrier, rate
-quotes, carrier lookup) and `TrackingPort` (delivery events for the scorecard),
-plus the event bus. Provides `TransportPort`.
+quotes, carrier lookup, qualification checks) and `TrackingPort` (delivery
+events for the scorecard), plus the event bus. Provides `TransportPort`.
+
+The port also answers customer reference checks for mdm before merging customer
+records: `TransportPort.hasCustomerReferences(tenantId, customerId)` returns
+`true` when the tenant has at least one waybill with that `customer_id` and
+`false` otherwise. It is tenant scoped, so waybills of another tenant never
+count as a reference.
 
 `TrackingPort` is resolved from the module context when routes are registered
 rather than in `createPorts`, because transport is composed before tracking and
