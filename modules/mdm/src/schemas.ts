@@ -43,6 +43,14 @@ export const UpdateCustomerInput = z
 
 export type UpdateCustomerInput = z.infer<typeof UpdateCustomerInput>;
 
+export const MergeCustomerInput = z
+  .object({
+    targetCustomerId: z.string().uuid(),
+  })
+  .strict();
+
+export type MergeCustomerInput = z.infer<typeof MergeCustomerInput>;
+
 /* --------------------------------------------------------------- warehouses */
 
 export const CreateWarehouseInput = z

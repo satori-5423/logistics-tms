@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool, type PoolClient } from "pg";
-import type { AuditPort, ModuleContext, Principal } from "@logistics/contracts";
+import type { AuditPort, ModuleContext, Ports, Principal } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { registerMdmRoutes } from "./routes.ts";
 
@@ -62,9 +62,18 @@ export interface MdmTestApp {
   files: Map<string, string>;
 }
 
+export type MdmTestPortOverrides = {
+  [K in keyof Ports]?: Partial<Ports[K]> | undefined;
+};
+
 export async function createMdmTestApp(
   pool: Pool,
-  options: { tenantId: string; actorId?: string; clockNow?: () => Date },
+  options: {
+    tenantId: string;
+    actorId?: string;
+    clockNow?: () => Date;
+    ports?: MdmTestPortOverrides;
+  },
 ): Promise<MdmTestApp> {
   const auditRecords: AuditRecord[] = [];
   const files = new Map<string, string>();
@@ -78,6 +87,10 @@ export async function createMdmTestApp(
   const app = Fastify();
   app.decorateRequest("principal", null);
   app.addHook("onRequest", async (request) => {
+    if (request.headers["x-test-anonymous"] === "true") {
+      request.principal = null;
+      return;
+    }
     const customer = request.headers["x-test-customer-id"];
     const roles = request.headers["x-test-roles"];
     const permissions = request.headers["x-test-permissions"];
@@ -122,6 +135,13 @@ export async function createMdmTestApp(
         },
         save: async () => { throw new Error("not used in mdm tests"); },
       },
+      orders: { hasCustomerReferences: async () => false },
+      billing: { hasCustomerReferences: async () => false },
+      stock: { hasCustomerReferences: async () => false },
+      transport: { hasCustomerReferences: async () => false },
+      tracking: { hasCustomerReferences: async () => false },
+      platform: { hasCustomerReferences: async () => false },
+      ...options.ports,
     },
   } as unknown as ModuleContext;
   registerMdmRoutes(app, ctx);
@@ -191,8 +211,13 @@ export async function createMdmTestEnv() {
 
   return {
     pool, databaseReady, tenantId, otherTenantId, actorId,
-    async start() {
-      const result = await createMdmTestApp(pool, { tenantId, actorId, clockNow: () => now() });
+    async start(options: { ports?: MdmTestPortOverrides } = {}) {
+      const result = await createMdmTestApp(pool, {
+        tenantId,
+        actorId,
+        clockNow: () => now(),
+        ports: options.ports,
+      });
       currentApp = result.app;
       return result;
     },

@@ -10,6 +10,10 @@ force `owner_type=customer` and `owner_id` to the caller, and the customer catal
 returns only active warehouses/items in the caller's tenant. Change-request audit
 entries record only entity ids and field names, never proposed values.
 
+Safe customer merge requires `mdm:write`, enforces tenant scoping on source and
+target, blocks internal and cross-module customer references, and fails closed with
+422 when any external reference-check port method is unavailable.
+
 ## Route inventory
 
 | Method | Path | Guard |
@@ -19,6 +23,7 @@ entries record only entity ids and field names, never proposed values.
 | POST | `/api/v1/mdm/customers` | `mdm:write` |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` |
+| POST | `/api/v1/mdm/customers/:id/merge` | `mdm:write` |
 | GET | `/api/v1/mdm/customers/duplicates` | `mdm:read` |
 | GET | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:read` |
 | PATCH | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:write` |

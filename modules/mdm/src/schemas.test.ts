@@ -20,6 +20,7 @@ import {
   CreateServiceAreaInput,
   CreateVehicleTypeInput,
   CustomerAsOfQuery,
+  MergeCustomerInput,
   UpdateAddressInput,
   UpdateCarrierInput,
   UpdateCarrierRateInput,
@@ -699,6 +700,15 @@ describe("customer as-of query", () => {
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-13-01" }).success).toBe(false);
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-02-30" }).success).toBe(false);
     expect(CustomerAsOfQuery.safeParse({ asOf: "2026-6-1" }).success).toBe(false);
+  });
+});
+
+describe("customer merge schema", () => {
+  it("accepts a strict target id body", () => {
+    const targetCustomerId = "11111111-1111-4111-8111-111111111111";
+    expect(MergeCustomerInput.parse({ targetCustomerId })).toEqual({ targetCustomerId });
+    expect(MergeCustomerInput.safeParse({ targetCustomerId, extra: true }).success).toBe(false);
+    expect(MergeCustomerInput.safeParse({ targetCustomerId: "not-a-uuid" }).success).toBe(false);
   });
 });
 

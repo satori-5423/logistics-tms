@@ -8,11 +8,12 @@ import {
 import { detectCustomerDuplicates } from "../duplicates.ts";
 import { MdmRepository, mapCustomer } from "../repository.ts";
 import {
-  CreateCustomerContactInput, CreateCustomerInput, CustomerAsOfQuery, UpdateCustomerContactInput,
-  UpdateCustomerCreditLimitInput, UpdateCustomerInput,
+  CreateCustomerContactInput, CreateCustomerInput, CustomerAsOfQuery, MergeCustomerInput,
+  UpdateCustomerContactInput, UpdateCustomerCreditLimitInput, UpdateCustomerInput,
 } from "../schemas.ts";
 import {
-  parseId, parseContactId, isUniqueViolation, recordAudit, ensureCustomerExists, businessDateOf,
+  parseId, lookupId, parseContactId, isUniqueViolation, recordAudit, ensureCustomerExists,
+  businessDateOf,
 } from "./shared.ts";
 
 export function registerCustomerRoutes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -57,6 +58,114 @@ export function registerCustomerRoutes(app: FastifyInstance, ctx: ModuleContext)
       const tenantId = tenantOf(request);
       const customers = await repository.listCustomersForDuplicateScan(tenantId);
       return { items: detectCustomerDuplicates(customers) };
+    },
+  );
+
+  app.post(
+    "/api/v1/mdm/customers/:id/merge",
+    { preHandler: [requirePermission("mdm:write")] },
+    async (request) => {
+      const tenantId = tenantOf(request);
+      const sourceId = lookupId(request.params);
+      if (!sourceId) throw new AppError("NOT_FOUND", "customer not found");
+
+      let input: MergeCustomerInput;
+      try {
+        input = parseBody(MergeCustomerInput, request.body);
+      } catch (error) {
+        const body = request.body;
+        const rawTarget =
+          body !== null && typeof body === "object" && !Array.isArray(body)
+            ? (body as Record<string, unknown>)["targetCustomerId"]
+            : undefined;
+        const onlyTarget =
+          body !== null &&
+          typeof body === "object" &&
+          !Array.isArray(body) &&
+          Object.keys(body).length === 1 &&
+          Object.keys(body)[0] === "targetCustomerId" &&
+          typeof rawTarget === "string";
+        if (onlyTarget && error instanceof AppError && error.code === "VALIDATION_FAILED") {
+          throw new AppError("NOT_FOUND", "target customer not found");
+        }
+        throw error;
+      }
+
+      const targetId = input.targetCustomerId;
+      if (sourceId === targetId) {
+        throw new AppError("VALIDATION_FAILED", "source and target customers must differ");
+      }
+      const [source, target] = await Promise.all([
+        repository.getCustomer(tenantId, sourceId),
+        repository.getCustomer(tenantId, targetId),
+      ]);
+      if (!source) throw new AppError("NOT_FOUND", "customer not found");
+      if (!target) throw new AppError("NOT_FOUND", "target customer not found");
+
+      const internalReferences = await repository.getCustomerInternalReferences(tenantId, sourceId);
+      if (internalReferences.length > 0) {
+        throw new AppError("CONFLICT", "customer has references and cannot be merged", {
+          references: internalReferences,
+        });
+      }
+
+      const referenceChecks: Array<{
+        name: string;
+        port:
+          | {
+              hasCustomerReferences?: (
+                tenantId: string,
+                customerId: string,
+              ) => Promise<boolean>;
+            }
+          | undefined;
+      }> = [
+        { name: "orders", port: ctx.ports.orders },
+        { name: "billing", port: ctx.ports.billing },
+        { name: "stock", port: ctx.ports.stock },
+        { name: "transport", port: ctx.ports.transport },
+        { name: "tracking", port: ctx.ports.tracking },
+        { name: "platform", port: ctx.ports.platform },
+      ];
+      const missingModules = referenceChecks
+        .filter(({ port }) => typeof port?.hasCustomerReferences !== "function")
+        .map(({ name }) => name);
+      if (missingModules.length > 0) {
+        throw new AppError("UNPROCESSABLE", "customer reference check unavailable", {
+          modules: missingModules,
+        });
+      }
+
+      let externalResults: Array<string | null>;
+      try {
+        externalResults = await Promise.all(
+          referenceChecks.map(async ({ name, port }) =>
+            (await port!.hasCustomerReferences!(tenantId, sourceId)) ? name : null,
+          ),
+        );
+      } catch {
+        throw new AppError("UNPROCESSABLE", "customer reference check unavailable");
+      }
+      const externalReferences = externalResults
+        .filter((name): name is string => name !== null)
+        .sort();
+      if (externalReferences.length > 0) {
+        throw new AppError("CONFLICT", "customer has references and cannot be merged", {
+          references: externalReferences,
+        });
+      }
+
+      const mergedTarget = await withTransaction(ctx.db, async (client) => {
+        const txRepository = new MdmRepository(client);
+        const deleted = await txRepository.deleteCustomer(tenantId, sourceId);
+        if (!deleted) throw new AppError("NOT_FOUND", "customer not found");
+        return txRepository.getCustomer(tenantId, targetId);
+      });
+      if (!mergedTarget) throw new AppError("NOT_FOUND", "target customer not found");
+      await recordAudit(ctx, request, "customer.merge", "customer", sourceId, {
+        targetCustomerId: targetId,
+      });
+      return mergedTarget;
     },
   );
 

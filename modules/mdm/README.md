@@ -15,6 +15,7 @@ schema `mdm`. Other modules store master-data ids only and read records through
 | POST | `/api/v1/mdm/customers` | `mdm:write` | Create a customer |
 | PATCH | `/api/v1/mdm/customers/:id` | `mdm:write` | Update customer fields |
 | POST | `/api/v1/mdm/customers/:id/archive` | `mdm:write` | Archive a customer |
+| POST | `/api/v1/mdm/customers/:id/merge` | `mdm:write` | Merge an unreferenced source customer into a target |
 | GET | `/api/v1/mdm/customers/duplicates` | `mdm:read` | Detect duplicate customers by name/email/phone |
 | GET | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:read` | Read a customer's credit limit |
 | PATCH | `/api/v1/mdm/customers/:id/credit-limit` | `mdm:write` | Set or clear a customer's credit limit |
@@ -143,6 +144,31 @@ calendar date validation. Without `asOf`, they return the current live record as
 before; with `asOf`, they return the matching version mapped to the `Item` or
 `Warehouse` shape. Unknown ids, malformed ids, unknown dates or cross-tenant rows
 return 404; invalid `asOf` dates return 400.
+
+## Safe customer merge
+
+`POST /api/v1/mdm/customers/:id/merge` treats `:id` as the source customer and
+accepts a strict body `{ targetCustomerId }`. The source and target must both exist in
+the caller's tenant and differ from each other: self-merge returns 400, while unknown,
+cross-tenant or malformed ids return 404.
+
+Before deleting anything, the endpoint checks references:
+
+- internal mdm references in `customer_contact`, `change_request` (any status, entity
+  type `customer`) and `address` (owner type `customer`) return 409 with
+  `details.references`; `customer_version` rows are not a blocker because they cascade
+  with the source deletion;
+- external `hasCustomerReferences` checks on the `orders`, `billing`, `stock`,
+  `transport`, `tracking` and `platform` ports are invoked concurrently for the source.
+  Every port method must be available; if any is missing or fails, the request returns
+  422 `UNPROCESSABLE` with message `customer reference check unavailable` instead of
+  assuming no references. If any port reports references, the response is 409 with the
+  module names in `details.references`.
+
+When all checks pass, the source is deleted in a transaction (cascading its customer
+versions), the target is re-read and returned as a `Customer`, and an audit entry with
+action `customer.merge`, entity `customer`, source id as `entityId` and
+`data.targetCustomerId` is recorded.
 
 ## Change request approval flow
 
@@ -482,5 +508,5 @@ does not delete the underlying file. Create and delete write audit entries with 
 - `src/schemas.test.ts` covers update, dangerous-goods item, change-request, driver-schedule, customer as-of query, customer-credit-limit, customer-contact, service-area, holiday, item-attachment, carrier-rate, carrier-contract, carrier-qualification, address, vehicle-type, driver and item-package validation.
 - `src/repository.test.ts` covers row mapping, including dangerous-goods items, customer/item/warehouse versions, change requests, driver schedules, customer credit limits, customer contacts, service areas, holidays, item attachments, carrier rates, contracts, qualifications, addresses, vehicle types, drivers and item packages.
 - `src/duplicates.test.ts` covers duplicate-customer normalization, grouping and group limits.
-- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, active carrier qualification lookup (date boundaries, archived/type/tenant filtering, default today and port exposure), customer/item/warehouse SCD2 version backfill/create/update/archive/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
+- Integration tests cover dangerous-goods item defaults/create/update/validation/change-request approval and HAZMAT qualifications, active carrier qualification lookup (date boundaries, archived/type/tenant filtering, default today and port exposure), safe customer merge (successful deletion/audit, self/404 validation, internal and external reference blocking, fail-closed missing ports, permissions), customer/item/warehouse SCD2 version backfill/create/update/archive/history/asOf/tenant checks, change-request proposal/approval/rejection, whitelist validation, entity and tenant scoping, admin permissions, concurrent approval conflicts, driver schedule CRUD/overlap/active-driver/filter/tenant checks, lazy read backfill, the data migration backfill, customer contact field synchronization when the primary contact is created, updated, switched, unset or deleted, customer-scoped address CRUD/isolation, customer catalog role/tenant filtering, service-area CRUD, holiday CRUD/filtering/tenant isolation, item attachment add/list/delete/tenant checks, customer credit-limit set/clear/validation/isolation and MdmPort credit lookup, and duplicate-customer detection/tenant isolation.
 - Integration suites use the shared `src/test-database.ts` harness (advisory-lock migrations, random tenants and cleanup).

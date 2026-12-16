@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 449
+Total routes: 450
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -209,6 +209,7 @@ Total routes: 449
 | mdm | PATCH | `/api/v1/mdm/customers/:id/contacts/:contactId` |
 | mdm | GET | `/api/v1/mdm/customers/:id/credit-limit` |
 | mdm | PATCH | `/api/v1/mdm/customers/:id/credit-limit` |
+| mdm | POST | `/api/v1/mdm/customers/:id/merge` |
 | mdm | GET | `/api/v1/mdm/customers/duplicates` |
 | mdm | GET | `/api/v1/mdm/driver-schedules` |
 | mdm | POST | `/api/v1/mdm/driver-schedules` |

@@ -468,6 +468,39 @@ export class MdmRepository {
     return rows[0] ? mapCustomer(rows[0]) : null;
   }
 
+  async getCustomerInternalReferences(
+    tenantId: string,
+    customerId: string,
+  ): Promise<string[]> {
+    const { rows } = await this.db.query(
+      `select distinct ref
+         from (
+           select 'customer_contact' as ref
+             from mdm.customer_contact
+            where tenant_id = $1 and customer_id = $2
+           union all
+           select 'change_request' as ref
+             from mdm.change_request
+            where tenant_id = $1 and entity_type = 'customer' and entity_id = $2
+           union all
+           select 'address' as ref
+             from mdm.address
+            where tenant_id = $1 and owner_type = 'customer' and owner_id = $2
+         ) refs
+        order by ref`,
+      [tenantId, customerId],
+    );
+    return rows.map((row) => String(row["ref"]));
+  }
+
+  async deleteCustomer(tenantId: string, id: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `delete from mdm.customer where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    );
+    return Boolean(rowCount);
+  }
+
   async getCustomerAsOf(tenantId: string, id: string, asOf: string): Promise<Customer | null> {
     const { rows } = await this.db.query(
       `select * from mdm.customer_version
