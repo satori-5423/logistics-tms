@@ -154,6 +154,9 @@ export async function cleanupPlatformTenants(pool: Pool, tenantIds: string[]): P
   await pool.query(`delete from platform.retention_policy where tenant_id = any($1::uuid[])`, [
     tenantIds,
   ]);
+  await pool.query(`delete from platform.tenant_deletion_request where tenant_id = any($1::uuid[])`, [
+    tenantIds,
+  ]);
   await pool.query(`delete from platform.audit_log where tenant_id = any($1::uuid[])`, [
     tenantIds,
   ]);

@@ -256,6 +256,34 @@ and the latest 5000 audit log entries (`id/actorUserId/action/entity/entityId/da
 hashes, invite token hashes and API key secret hashes are never included. The response is strictly scoped to the
 caller's tenant and writes a `tenant.export` audit entry with `exportedAt` and section counts.
 
+### Tenant deletion
+
+`platform:admin` accounts manage dual-control tenant erasure with
+`POST/GET /api/v1/platform/tenant-deletion-requests` and
+`GET /api/v1/platform/tenant-deletion-requests/:id`. Creating a request accepts `{ reason }` (trimmed 1..500
+characters) and returns `201` with `{ id, tenantId, status, reason, requestedBy, requestedAt, reviewedBy,
+reviewedAt, reviewNote, result }`; only one `PENDING` or `APPROVED` request may exist per tenant (`409` otherwise).
+`GET` supports an optional `status` filter (`PENDING`, `APPROVED`, `REJECTED`, `COMPLETED`) and returns
+`{ items }` newest first. Every lookup is scoped to the caller's tenant; another tenant's request returns `404`.
+
+`POST /api/v1/platform/tenant-deletion-requests/:id/review` accepts `{ decision: "APPROVE" | "REJECT", note? }`
+(case-insensitive, `approve: true|false` is also accepted) and requires a second platform admin: the requester
+reviewing their own request receives `403` with `a second platform admin must review the request`. Only `PENDING`
+requests can be reviewed (`409` otherwise). `POST .../:id/preview` is a non-destructive dry run returning
+`{ requestId, tenantId, status, dryRun: true, totalRows, tables: [{ table, rows }] }`; it performs no writes.
+
+`POST /api/v1/platform/tenant-deletion-requests/:id/execute` requires an `APPROVED` request (`409` otherwise). In
+one database transaction it discovers base tables in the `platform`, `mdm`, `orders`, `inbound`, `outbound`,
+`transport`, `tracking`, `billing` and `reporting` schemas, deletes every table carrying `tenant_id` plus explicit
+no-tenant child-table handlers (`orders.sales_order_line`, `outbound.pick_wave_shipment`,
+`platform.notification_preference`, `platform.user_role`, `platform.webhook_delivery`), deletes dependent tables
+before parents and `platform.tenant` last, then marks the request `COMPLETED` with
+`result: { totalRows, tables, deletedAt }`. The plan fails closed if a monitored schema gains an unknown
+no-tenant table. `platform.audit_log` and `platform.tenant_deletion_request` are deliberately excluded and retained
+as evidence after the tenant is erased; the request row has no foreign key to `platform.tenant`. Mutations write
+`tenant.deletion.request`, `tenant.deletion.approve`, `tenant.deletion.reject` and `tenant.deletion.execute` audit
+entries.
+
 ### Retention policies
 
 `platform:admin` accounts manage per-tenant cleanup windows with `GET /api/v1/platform/retention-policies` and
@@ -308,7 +336,8 @@ with `status: "unhealthy"`. Each report includes an `issues` array naming failed
 `platform.tenant`, `platform.app_user`, `platform.user_role`, `platform.refresh_token`,
 `platform.password_reset_token`, `platform.api_key`, `platform.notification`, `platform.notification_preference`,
 `platform.feature_flag`, `platform.tenant_quota`, `platform.webhook_subscription`, `platform.webhook_delivery`,
-`platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`.
+`platform.outbox`, `platform.audit_log`, `platform.sequence`, `platform.file_object`,
+`platform.retention_policy`, `platform.tenant_deletion_request`.
 
 No cross-schema foreign keys. Other modules store ids only.
 

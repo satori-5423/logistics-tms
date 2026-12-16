@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 442
+Total routes: 448
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -359,6 +359,12 @@ Total routes: 442
 | platform | POST | `/api/v1/platform/support-tickets/:id/messages` |
 | platform | GET | `/api/v1/platform/tenant` |
 | platform | PATCH | `/api/v1/platform/tenant` |
+| platform | GET | `/api/v1/platform/tenant-deletion-requests` |
+| platform | POST | `/api/v1/platform/tenant-deletion-requests` |
+| platform | GET | `/api/v1/platform/tenant-deletion-requests/:id` |
+| platform | POST | `/api/v1/platform/tenant-deletion-requests/:id/execute` |
+| platform | POST | `/api/v1/platform/tenant-deletion-requests/:id/preview` |
+| platform | POST | `/api/v1/platform/tenant-deletion-requests/:id/review` |
 | platform | GET | `/api/v1/platform/tenant-quota` |
 | platform | PUT | `/api/v1/platform/tenant-quota` |
 | platform | GET | `/api/v1/platform/tenants/current` |

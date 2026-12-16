@@ -106,6 +106,12 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | GET | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only |
 | PATCH | `/api/v1/platform/tenant` | `platform:admin`, caller tenant only, validated settings and branding |
 | GET | `/api/v1/platform/tenants/current/export` | `platform:admin`, caller tenant only, JSON attachment, hashes/keys omitted |
+| GET | `/api/v1/platform/tenant-deletion-requests` | `platform:admin`, caller tenant only, optional status filter |
+| POST | `/api/v1/platform/tenant-deletion-requests` | `platform:admin`, caller tenant only, one active PENDING/APPROVED request per tenant |
+| GET | `/api/v1/platform/tenant-deletion-requests/:id` | `platform:admin`, caller tenant only, 404 cross-tenant |
+| POST | `/api/v1/platform/tenant-deletion-requests/:id/review` | `platform:admin`, caller tenant only, requester cannot review own request (403) |
+| POST | `/api/v1/platform/tenant-deletion-requests/:id/preview` | `platform:admin`, caller tenant only, read-only dry run |
+| POST | `/api/v1/platform/tenant-deletion-requests/:id/execute` | `platform:admin`, caller tenant only, APPROVED requests only, transactional cross-schema erasure |
 | GET | `/api/v1/platform/retention-policies` | `platform:admin`, caller tenant only |
 | PUT | `/api/v1/platform/retention-policies/:entity` | `platform:admin`, caller tenant only, allowlisted entity and retainDays |
 | GET | `/api/v1/platform/retention/report` | `platform:admin`, caller tenant only, dry-run counts |
@@ -350,6 +356,14 @@ tenant quotas.
   dry-run report first and schedule destructive runs externally. `outbox`
   cleanup only removes already processed events, and `support_tickets` cleanup
   only removes `CLOSED`/`RESOLVED` tickets.
+- Tenant deletion is irreversible and cross-schema: execution discovers tenant
+  tables from the nine monitored schemas, requires two distinct `platform:admin`
+  users to request and approve it, rejects unknown no-tenant tables fail-closed,
+  and runs all deletes in one transaction. `platform.audit_log` and
+  `platform.tenant_deletion_request` tombstones are retained for compliance;
+  external backups, file storage directories and any schema not listed in
+  `TENANT_DELETION_SCHEMAS` are not part of the transaction and need separate
+  operational handling.
 - Public tracking intentionally spans tenants. It uses a per-IP limiter and a
   uniform response so a caller cannot tell unknown waybills from disabled or
   foreign-tenant lookups.
