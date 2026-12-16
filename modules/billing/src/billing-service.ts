@@ -168,6 +168,33 @@ export class BillingService implements BillingPort {
     return rows.map((row) => ({ currency: row.currency, amount: Number(row.amount) }));
   }
 
+  async hasCustomerReferences(tenantId: string, customerId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ referenced: boolean }>(
+      `select (
+         exists (select 1 from billing.carrier_cost
+                  where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.charge
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.credit_note
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.invoice
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.margin_daily
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.rate_card
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.statement
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.statement_schedule
+                     where tenant_id = $1 and customer_id = $2)
+         or exists (select 1 from billing.surcharge_rule
+                     where tenant_id = $1 and customer_id = $2)
+       ) as referenced`,
+      [tenantId, customerId],
+    );
+    return rows[0]?.referenced === true;
+  }
+
   async list(tenantId: string): Promise<Charge[]> {
     const { rows } = await this.db.query<ChargeRow>(
       `select * from billing.charge where tenant_id = $1 order by created_at desc limit 200`,

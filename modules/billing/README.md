@@ -389,6 +389,12 @@ The same aggregate is exposed as the optional
 `BillingPort.customerOutstanding(tenantId, customerId)` port so order credit
 checks can read it without calling HTTP.
 
+`BillingPort.hasCustomerReferences(tenantId, customerId)` reports whether any
+billing table with a `customer_id` column references the customer: `charge`,
+`rate_card`, `statement`, `invoice`, `carrier_cost`, `margin_daily`,
+`credit_note`, `surcharge_rule` or `statement_schedule`. It is tenant-scoped and
+used as a pre-merge safety check.
+
 ## FX rates
 
 `billing.fx_rate` stores directional daily rates (`base_currency`, `quote_currency`,
@@ -635,6 +641,10 @@ statement generation/locking and invoicing are staff-only.
   statements without invoices, default date and permissions.
 - `src/customer-outstanding.integration.test.ts`: per-currency invoice totals,
   tenant/customer isolation, empty results and route permissions.
+- `src/billing-service.test.ts`: customer reference query covers all billing
+  tables and returns boolean results.
+- `src/customer-references.integration.test.ts`: each billing table triggers a
+  customer reference, no-reference false and tenant isolation.
 - `src/fx-rates.integration.test.ts`: FX upsert precision/audit, list filters,
   validation, conversion date handling, tenant isolation and permissions.
 - `src/fx-rate.test.ts`: latest-rate selection, same-currency identity, rounding
