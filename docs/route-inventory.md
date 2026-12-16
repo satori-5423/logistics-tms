@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 448
+Total routes: 449
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -268,6 +268,7 @@ Total routes: 448
 | orders | GET | `/api/v1/orders/:id/backorders` |
 | orders | POST | `/api/v1/orders/:id/backorders/:backorderId/cancel` |
 | orders | POST | `/api/v1/orders/:id/cancel` |
+| orders | POST | `/api/v1/orders/:id/cross-dock` |
 | orders | PATCH | `/api/v1/orders/:id/priority` |
 | orders | POST | `/api/v1/orders/:id/reject` |
 | orders | GET | `/api/v1/orders/:id/revisions` |

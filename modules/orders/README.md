@@ -177,6 +177,66 @@ order response.
 The batch response is `{ "allocated": [...orders], "skipped": [{ "id",
 "reference", "reason" }] }`.
 
+## Cross-dock direct ship
+
+`POST /api/v1/orders/:id/cross-dock` requires `orders:write` and ships a
+`CREATED` order directly from received stock without putting it away. The
+strict request body is:
+
+```json
+{
+  "lines": [
+    { "itemId": "<item-uuid>", "quantity": 2, "batch": "B1", "expiryDate": "2026-06-30" }
+  ]
+}
+```
+
+`lines` has 1 to 500 entries with a positive integer `quantity`, optional
+trimmed `batch` (max 64 characters) and optional `expiryDate` (`YYYY-MM-DD`).
+Unknown body fields are rejected with `400 VALIDATION_FAILED`. Arrival lines
+with the same `itemId` and normalized `batch` (empty when omitted) are merged by
+summing quantities; conflicting `expiryDate` values on merged lines are
+rejected. Duplicate submission after a successful cross-dock returns
+`409 CONFLICT`.
+
+All validation happens before any stock or shipment side effect:
+
+- Unknown, cross-tenant or malformed order ids return `404 NOT_FOUND`; the
+  order must be `CREATED`, otherwise `409 CONFLICT`.
+- Every arrival `itemId` must exist in mdm, otherwise `404 NOT_FOUND` with
+  `item not found: <itemId>`.
+- Arrival lines and order lines are each summed by `itemId` plus `batch` and
+  must match exactly (both required and provided quantities). A mismatch
+  returns `422 UNPROCESSABLE` with `{ "required": [...], "provided": [...] }`
+  details and writes no stock, shipment, waybill, event, audit or revision.
+- Warehouse, customer and carrier lookups keep the same error semantics as
+  `POST /api/v1/orders/:id/ship`; dangerous goods is derived from the order
+  items through `mdm.getItem`.
+
+After validation succeeds, the route calls ports in this order:
+
+1. `stock.receiveStock` for each merged arrival line at the order warehouse;
+2. `stock.allocate` for the order lines;
+3. `outbound.createShipment`;
+4. `transport.createWaybill` (including the dangerous goods flag);
+5. `outbound.markDispatched`;
+6. `stock.commit`;
+7. update the order to `SHIPPED` with the waybill number, publish
+   `order.shipped`, write an order revision and return the hydrated order.
+
+On a failure after allocation starts, the route best-effort calls
+`stock.release` for the order and rethrows the original error. A successful
+cross-dock writes an `order.cross_dock` audit entry with `{ orderId, waybillNo }`.
+Because received stock is allocated and committed in the same request, the
+warehouse net on-hand change is zero.
+
+```sh
+curl -X POST "$BASE_URL/api/v1/orders/$ORDER_ID/cross-dock" \
+  -H "Authorization: Bearer $STAFF_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"lines":[{"itemId":"<item-uuid>","quantity":2,"batch":"B1"}]}'
+```
+
 ## Multi-warehouse sourcing
 
 Staff with `orders:read`, and bound customer accounts, can ask which active
