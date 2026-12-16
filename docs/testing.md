@@ -67,6 +67,14 @@ Each matching event consumes one failure and hits the normal retry/backoff path
 with audit-free worker logging. Invalid configuration is ignored fail-safe and
 logged as a warning. Use this only in tests or controlled recovery drills.
 
+## Contract tests
+
+`apps/api/src/contracts.test.ts` boots module discovery and port wiring without a
+database to verify every declared module is present with a migrations directory,
+every required `Ports` method is exposed by a provider, and event handlers only
+listen to declared `EVENT_NAMES`. `contracts/src/events.test.ts` checks every
+domain event name has a payload schema and validates representative payloads.
+
 ## Visual regression tests
 
 Playwright captures full-page 1440x900 baselines for the three portal login
