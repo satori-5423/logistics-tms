@@ -2,6 +2,9 @@
 
 Stock on hand, allocation to orders, and release. This module provides `StockPort`
 (`contracts/src/ports.ts`) and owns the `inbound` Postgres schema.
+`StockService` also implements the optional `hasCustomerReferences(tenantId,
+customerId)` check, returning whether `inbound.dock_appointment` or
+`inbound.return_receipt` references that customer in the caller tenant.
 
 ## Domain events
 
@@ -622,8 +625,8 @@ because no other module consumes dock appointments yet.
 - `src/receive-by-sku.test.ts` - SKU/quantity payload validation (no database).
 - `src/asns.test.ts` - ASN create/receive/list payload validation (no database).
 - `src/stock-service.integration.test.ts` - batch scoping, FEFO against Postgres,
-  release restoring availability, and two concurrent allocations competing for
-  the same stock.
+  release restoring availability, two concurrent allocations competing for the
+  same stock and customer reference detection for merge safety.
 - `src/allocation-expiry.integration.test.ts` - default TTL, releasing expired
   allocations, leaving live ones, idempotency and tenant isolation.
 - `src/allocation-policy-settings.integration.test.ts` - policy read/write,

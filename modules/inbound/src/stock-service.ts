@@ -434,4 +434,23 @@ export class StockService implements StockPort {
     return listStockIn(this.db, this.itemNames, tenantId, warehouseId);
   }
 
+  /** True when a dock appointment or return receipt in the tenant references the customer. */
+  async hasCustomerReferences(tenantId: string, customerId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ referenced: boolean }>(
+      `select (
+         exists (
+           select 1
+             from inbound.dock_appointment
+            where tenant_id = $1 and customer_id = $2
+         )
+         or exists (
+           select 1
+             from inbound.return_receipt
+            where tenant_id = $1 and customer_id = $2
+         )
+       ) as referenced`,
+      [tenantId, customerId],
+    );
+    return rows[0]?.referenced === true;
+  }
 }

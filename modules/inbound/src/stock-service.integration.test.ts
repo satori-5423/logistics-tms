@@ -260,3 +260,66 @@ describe.skipIf(!databaseReady)("StockService allocation", () => {
     expect(lots.every((entry) => entry.available === 0)).toBe(true);
   });
 });
+
+async function insertDockAppointment(input: {
+  tenantId: string;
+  warehouseId: string;
+  customerId: string;
+}): Promise<void> {
+  await pool.query(
+    `insert into inbound.dock_appointment
+       (id, tenant_id, warehouse_id, dock_code, starts_at, ends_at, customer_id)
+     values ($1, $2, $3, 'D1', now(), now() + interval '1 hour', $4)`,
+    [randomUUID(), input.tenantId, input.warehouseId, input.customerId],
+  );
+}
+
+async function insertReturnReceipt(input: {
+  tenantId: string;
+  warehouseId: string;
+  customerId: string;
+}): Promise<void> {
+  await pool.query(
+    `insert into inbound.return_receipt
+       (id, tenant_id, return_no, customer_id, warehouse_id)
+     values ($1, $2, $3, $4, $5)`,
+    [randomUUID(), input.tenantId, `RET-${randomUUID()}`, input.customerId, input.warehouseId],
+  );
+}
+
+describe.skipIf(!databaseReady)("StockService customer references", () => {
+  it("reports false when no appointment or return receipt references the customer", async () => {
+    const tenantId = newTenant();
+    const customerId = randomUUID();
+    await expect(service.hasCustomerReferences(tenantId, customerId)).resolves.toBe(false);
+  });
+
+  it("detects dock appointment and return receipt references", async () => {
+    const tenantId = newTenant();
+    const warehouseId = randomUUID();
+    const appointmentCustomer = randomUUID();
+    const returnCustomer = randomUUID();
+    await insertDockAppointment({ tenantId, warehouseId, customerId: appointmentCustomer });
+    await insertReturnReceipt({ tenantId, warehouseId, customerId: returnCustomer });
+    await expect(service.hasCustomerReferences(tenantId, appointmentCustomer)).resolves.toBe(true);
+    await expect(service.hasCustomerReferences(tenantId, returnCustomer)).resolves.toBe(true);
+    await expect(service.hasCustomerReferences(tenantId, randomUUID())).resolves.toBe(false);
+  });
+
+  it("isolates customer references by tenant", async () => {
+    const tenantA = newTenant();
+    const tenantB = newTenant();
+    const warehouseA = randomUUID();
+    const warehouseB = randomUUID();
+    const customerA = randomUUID();
+    const customerB = randomUUID();
+    await insertDockAppointment({ tenantId: tenantA, warehouseId: warehouseA, customerId: customerA });
+    await insertReturnReceipt({ tenantId: tenantB, warehouseId: warehouseB, customerId: customerB });
+
+    await expect(service.hasCustomerReferences(tenantA, customerA)).resolves.toBe(true);
+    await expect(service.hasCustomerReferences(tenantA, customerB)).resolves.toBe(false);
+    await expect(service.hasCustomerReferences(tenantB, customerB)).resolves.toBe(true);
+    await expect(service.hasCustomerReferences(tenantB, customerA)).resolves.toBe(false);
+    await expect(service.hasCustomerReferences(tenantA, customerA)).resolves.toBe(true);
+  });
+});
