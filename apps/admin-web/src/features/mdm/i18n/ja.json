@@ -69,7 +69,8 @@
       "customers": "顧客",
       "rates": "運賃管理",
       "accounts": "承認待ちアカウント",
-      "items": "品目"
+      "items": "品目",
+      "duplicates": "重複顧客"
     },
     "errors": {
       "VALIDATION_FAILED": "入力内容が正しくありません",
@@ -180,6 +181,41 @@
       "customer": "顧客",
       "noCustomers": "利用可能な顧客プロファイルがありません。",
       "limitHint": "最新の承認待ちアカウント {{shown}} 件を表示しています。検索条件を絞ってください。"
+    },
+    "duplicates": {
+      "title": "重複顧客",
+      "subtitle": "重複の可能性がある顧客を確認し、安全に統合します",
+      "hint": "正規化した名称・メール・電話の一致でグループ化します。参照が一切ない場合のみ元の顧客を削除します。",
+      "empty": "重複顧客は見つかりませんでした。",
+      "matchType": {
+        "name": "名称",
+        "email": "メール",
+        "phone": "電話"
+      },
+      "source": "統合元（削除）",
+      "target": "統合先（保持）",
+      "merge": "統合",
+      "readOnly": "顧客を統合するにはマスタデータの書き込み権限が必要です。",
+      "confirmTitle": "重複顧客を統合",
+      "confirmBody": "{{source}} を削除し {{target}} を保持しますか？この操作は元に戻せません。",
+      "confirmDeleteLabel": "削除する顧客",
+      "confirmKeepLabel": "保持する顧客",
+      "confirmWarning": "統合元の顧客がいずれのモジュールからも参照されていない場合のみ成功します。",
+      "confirmAction": "顧客を統合",
+      "mergedNotice": "{{name}} に統合しました",
+      "conflictTitle": "統合元の顧客はまだ参照されています",
+      "conflictHint": "統合する前に以下の参照を解消または削除してください:",
+      "references": {
+        "orders": "受注",
+        "billing": "請求",
+        "platform": "プラットフォーム",
+        "stock": "在庫",
+        "transport": "輸送",
+        "tracking": "追跡",
+        "address": "住所",
+        "customer_contact": "連絡先",
+        "change_request": "変更リクエスト"
+      }
     }
   },
   "gettingStarted": {

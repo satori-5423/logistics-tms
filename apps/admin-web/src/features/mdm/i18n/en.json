@@ -69,7 +69,8 @@
       "customers": "Customers",
       "rates": "Carrier rates",
       "accounts": "Pending accounts",
-      "items": "Items"
+      "items": "Items",
+      "duplicates": "Duplicates"
     },
     "errors": {
       "VALIDATION_FAILED": "Invalid input",
@@ -180,6 +181,41 @@
       "customer": "Customer",
       "noCustomers": "No customer profile is available yet.",
       "limitHint": "Showing the latest {{shown}} pending accounts. Refine the search to find others."
+    },
+    "duplicates": {
+      "title": "Duplicate customers",
+      "subtitle": "Review potential duplicates and merge safe records",
+      "hint": "Groups come from matching normalized name, email or phone. Merging deletes the source customer only when nothing references it.",
+      "empty": "No duplicate customers found.",
+      "matchType": {
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone"
+      },
+      "source": "Source (deleted)",
+      "target": "Target (kept)",
+      "merge": "Merge",
+      "readOnly": "You need master data write access to merge customers.",
+      "confirmTitle": "Merge duplicate customers",
+      "confirmBody": "Delete {{source}} and keep {{target}}? This cannot be undone.",
+      "confirmDeleteLabel": "Deleted customer",
+      "confirmKeepLabel": "Kept customer",
+      "confirmWarning": "The merge only succeeds when the source customer has no references in any module.",
+      "confirmAction": "Merge customers",
+      "mergedNotice": "Merged into {{name}}",
+      "conflictTitle": "The source customer is still referenced",
+      "conflictHint": "Resolve or remove these references before merging:",
+      "references": {
+        "orders": "Orders",
+        "billing": "Billing",
+        "platform": "Platform accounts",
+        "stock": "Inventory",
+        "transport": "Transport",
+        "tracking": "Tracking",
+        "address": "Addresses",
+        "customer_contact": "Contacts",
+        "change_request": "Change requests"
+      }
     }
   },
   "gettingStarted": {

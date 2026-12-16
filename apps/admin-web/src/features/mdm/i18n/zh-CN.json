@@ -69,7 +69,8 @@
       "customers": "客户",
       "rates": "运价管理",
       "accounts": "待审核账号",
-      "items": "货物"
+      "items": "货物",
+      "duplicates": "重复客户"
     },
     "errors": {
       "VALIDATION_FAILED": "输入内容无效",
@@ -180,6 +181,41 @@
       "customer": "客户",
       "noCustomers": "暂无可用客户档案。",
       "limitHint": "仅显示最近 {{shown}} 个待审核账号，请细化搜索条件查看其他账号。"
+    },
+    "duplicates": {
+      "title": "重复客户",
+      "subtitle": "查看可能重复的客户并安全合并",
+      "hint": "按规范化名称、邮箱或电话分组。仅当来源客户没有任何引用时才会删除它。",
+      "empty": "未发现重复客户。",
+      "matchType": {
+        "name": "名称",
+        "email": "邮箱",
+        "phone": "电话"
+      },
+      "source": "来源（将被删除）",
+      "target": "目标（将被保留）",
+      "merge": "合并",
+      "readOnly": "需要主数据写权限才能合并客户。",
+      "confirmTitle": "合并重复客户",
+      "confirmBody": "将删除 {{source}} 并保留 {{target}}？此操作不可撤销。",
+      "confirmDeleteLabel": "删除的客户",
+      "confirmKeepLabel": "保留的客户",
+      "confirmWarning": "仅当来源客户在任何模块中都没有引用时才能合并。",
+      "confirmAction": "合并客户",
+      "mergedNotice": "已合并到 {{name}}",
+      "conflictTitle": "来源客户仍被引用",
+      "conflictHint": "请先处理或移除以下引用后再合并：",
+      "references": {
+        "orders": "订单",
+        "billing": "账单",
+        "platform": "平台账号",
+        "stock": "库存",
+        "transport": "运输",
+        "tracking": "追踪",
+        "address": "地址",
+        "customer_contact": "联系人",
+        "change_request": "变更申请"
+      }
     }
   },
   "gettingStarted": {

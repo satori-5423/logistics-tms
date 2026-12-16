@@ -24,6 +24,7 @@ import { ErrorBlock, LoadingBlock } from "../components.tsx";
 import CarrierRatesPanel from "../features/mdm/CarrierRatesPanel.tsx";
 import { orderCustomerColumns } from "../features/mdm/columns.ts";
 import CustomerContactsDialog from "../features/mdm/CustomerContactsDialog.tsx";
+import DuplicatesPanel from "../features/mdm/DuplicatesPanel.tsx";
 import ItemsPanel from "../features/mdm/ItemsPanel.tsx";
 import MdmExportMenu from "../features/mdm/MdmExportMenu.tsx";
 import MdmImportMenu from "../features/mdm/MdmImportMenu.tsx";
@@ -85,11 +86,13 @@ export default function CustomersPage() {
   const itemsTab = tab === "items";
   const ratesTab = tab === "rates";
   const accountsTab = tab === "accounts";
+  const duplicatesTab = tab === "duplicates";
   const canAdmin = hasPermission(principal, "platform:admin");
   const heading: Record<MdmTab, { title: string; subtitle: string }> = {
     customers: { title: t("mdm.title"), subtitle: t("mdm.subtitle") },
     items: { title: t("mdm.items.title"), subtitle: t("mdm.items.subtitle") },
     rates: { title: t("mdm.rates.title"), subtitle: t("mdm.rates.subtitle") },
+    duplicates: { title: t("mdm.duplicates.title"), subtitle: t("mdm.duplicates.subtitle") },
     accounts: { title: t("mdm.accounts.title"), subtitle: t("mdm.accounts.subtitle") },
   };
 
@@ -98,7 +101,7 @@ export default function CustomersPage() {
       title={heading[tab].title}
       subtitle={heading[tab].subtitle}
       actions={
-        accountsTab ? null : (
+        accountsTab || duplicatesTab ? null : (
           <Stack direction="row" spacing={1}>
             <MdmImportMenu />
             <MdmExportMenu />
@@ -124,6 +127,8 @@ export default function CustomersPage() {
 
       {accountsTab && canAdmin ? (
         <PendingAccountsPanel />
+      ) : duplicatesTab ? (
+        <DuplicatesPanel />
       ) : itemsTab ? (
         <ItemsPanel />
       ) : ratesTab ? (
