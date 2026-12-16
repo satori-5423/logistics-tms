@@ -3,11 +3,11 @@ import { Button, Menu, MenuItem, Snackbar } from "@mui/material";
 import DownloadIcon from "@mui/icons-material/Download";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { downloadCsv } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import {
   buildCsvFileName,
   collectAllPages,
-  downloadCsv,
   EXPORT_PAGE_SIZE,
   toCsv,
   type CsvCell,
@@ -134,7 +134,7 @@ export default function MdmExportMenu() {
   const run = useMutation({
     mutationFn: async (kind: ExportKind) => {
       const dataset = await buildDataset(kind);
-      downloadCsv(buildCsvFileName(dataset.filePrefix), toCsv(dataset.headers, dataset.rows));
+      downloadCsv(buildCsvFileName(dataset.filePrefix), toCsv(dataset.headers, dataset.rows), { bom: true });
       return kind;
     },
     onSuccess: () => setNotice("mdm.export.done"),

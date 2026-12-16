@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type {
   CarrierCost,
@@ -83,10 +84,6 @@ interface MarginDailyRow {
   period_date: string;
   revenue_amount: number;
   cost_amount: number;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapCost(row: CarrierCostRow): CarrierCost {

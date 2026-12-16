@@ -15,6 +15,27 @@ export {
 } from "./http.ts";
 export { OutboxEventBus } from "./outbox.ts";
 export { withTransaction } from "./tx.ts";
+export { SlidingWindowRateLimiter } from "./rate-limit.ts";
+export type { RateLimitDecision, SlidingWindowOptions } from "./rate-limit.ts";
+export {
+  assertDriverAssigned,
+  compareText,
+  csvCell,
+  csvRow,
+  currencyFractionDigits,
+  dateOnly,
+  driverWaybillNotFound,
+  fitPdfText,
+  formatMinorMoney,
+  isUniqueViolation,
+  iso,
+  isoOrNull,
+  latin1Text,
+  parseId,
+  recordAudit,
+  sendCsv,
+} from "./utils.ts";
+export type { PdfTextMeasurer } from "./utils.ts";
 export { hashPassword, verifyPassword } from "./password.ts";
 export { createFaultInjector, parseFaultInjection } from "./fault-injection.ts";
 export type { FaultDecision, FaultInjector, FaultRule } from "./fault-injection.ts";

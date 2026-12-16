@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -53,10 +54,6 @@ const NEXT_STATUSES: Record<DisputeStatus, readonly DisputeStatus[]> = {
   ACCEPTED: [],
   REJECTED: [],
 };
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
 
 function mapDispute(row: DisputeRow): Dispute {
   return {

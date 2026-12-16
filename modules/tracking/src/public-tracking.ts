@@ -1,5 +1,5 @@
 import { AppError } from "@logistics/contracts";
-import { SlidingWindowRateLimiter } from "./rate-limit.ts";
+import { SlidingWindowRateLimiter } from "@logistics/module-platform";
 
 /**
  * Every failure of the public tracking lookup returns this single error.

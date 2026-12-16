@@ -31,11 +31,11 @@ Publishes nothing itself; owns the outbox table used by every producer.
 
 - Auth: register/login/logout/refresh/me, password reset, TOTP setup/confirm/disable,
   current-user sessions (`/api/v1/auth/sessions`)
-- Users/tenants: `/api/v1/platform/users`, bind-customer, roles, current tenant
+- Users/tenants: `/api/v1/platform/users`, bind-customer, roles, current tenant settings
 - API keys: `/api/v1/platform/api-keys` and customer self-service
   `/api/v1/customer/api-keys`
 - Notifications: `/api/v1/notifications`, preferences, mark-read
-- Audit: `/api/v1/platform/audit-logs`, `/api/v1/audit/export`
+- Audit: `/api/v1/platform/audit-logs`, `/api/v1/platform/audit-logs/export`
 - Files: `/api/v1/files` (upload), `/:id` (download), `/:id/signed-url`,
   `/api/v1/files/signed/:token` (short-lived public link)
 - Operations: `/api/v1/platform/health`, `/api/v1/platform/tenant-quota`,

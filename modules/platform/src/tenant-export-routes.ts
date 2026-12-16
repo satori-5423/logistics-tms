@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -5,10 +6,6 @@ import { principalOf, requirePermission } from "./http.ts";
 import { mapInvite, type InviteRow } from "./invite-routes.ts";
 
 const AUDIT_LOG_EXPORT_LIMIT = 5_000;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
 
 interface TenantRow {
   id: string;

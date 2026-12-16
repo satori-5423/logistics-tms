@@ -1,3 +1,4 @@
+import { iso, isoOrNull } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "@logistics/contracts";
@@ -58,14 +59,6 @@ interface StopRow {
   planned_at: Date | string | null;
   status: StopStatus;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function isoOrNull(value: Date | string | null): string | null {
-  return value === null ? null : iso(value);
 }
 
 export function mapStop(row: StopRow): WaybillStop {

@@ -1,13 +1,11 @@
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestPrincipal, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import pg from "pg";
 import { describe } from "vitest";
 import type { FilePort, ModuleContext, Ports, Principal, StoredFile, TransportPort } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import { registerTransportRoutes } from "./routes.ts";
 
 /**
@@ -25,26 +23,15 @@ export const databaseUrl = process.env["DATABASE_URL"] ?? "";
 export const describeWithDb = databaseUrl ? describe : describe.skip;
 
 export function createTestPool(): pg.Pool {
-  return new pg.Pool({ connectionString: databaseUrl, max: 8 });
+  return createSharedTestPool(databaseUrl, 8);
 }
 
 /** Applies every transport migration once per call, serialised by a lock. */
 export async function prepareTransportDatabase(pool: pg.Pool): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("select pg_advisory_lock(hashtext('transport_test_migrations'))");
-    try {
-      for (const file of readdirSync(migrationsDir)
-        .filter((name) => name.endsWith(".sql"))
-        .sort()) {
-        await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('transport_test_migrations'))");
-    }
-  } finally {
-    client.release();
-  }
+  await applyTestMigrations(pool, {
+    directories: [migrationsDir],
+    lockKey: "transport_test_migrations",
+  });
 }
 
 const TENANT_TABLES = [
@@ -96,22 +83,8 @@ export interface TransportTestAppOptions {
  */
 export async function createTransportTestApp(options: TransportTestAppOptions): Promise<FastifyInstance> {
   const app = Fastify();
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = options.getPrincipal();
-  });
-  app.setErrorHandler((rawError, _request, reply) => {
-    if (rawError instanceof AppError) {
-      reply.status(rawError.status).send({
-        error: { code: rawError.code, message: rawError.message, details: rawError.details },
-      });
-      return;
-    }
-    const status = (rawError as { statusCode?: number }).statusCode ?? 500;
-    reply.status(status).send({
-      error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message: (rawError as Error).message },
-    });
-  });
+  installTestPrincipal(app, () => options.getPrincipal());
+  installTestErrorHandler(app);
 
   registerTransportRoutes(app, {
     db: options.pool,

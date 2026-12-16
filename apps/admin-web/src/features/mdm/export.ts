@@ -38,15 +38,3 @@ export function buildCsvFileName(prefix: string, date: Date = new Date()): strin
   return `${prefix}-${year}-${month}-${day}.csv`;
 }
 
-/** Triggers a browser download; the BOM keeps non-ASCII text readable in Excel. */
-export function downloadCsv(fileName: string, csv: string): void {
-  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}

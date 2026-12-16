@@ -1,3 +1,4 @@
+import { dateOnly, iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type {
@@ -63,23 +64,6 @@ interface PolicyRow {
 
 /** Used when the selected carrier has no known transit time. */
 const DEFAULT_TRANSIT_DAYS = 3;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function dateOnly(value: Date | string | null): string | null {
-  if (value === null) return null;
-  if (value instanceof Date) {
-    // postgres returns `date` columns as a Date at local midnight, so reading
-    // the UTC parts would shift the calendar day for any non-UTC timezone.
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, "0");
-    const day = String(value.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-  return String(value).slice(0, 10);
-}
 
 export function mapWaybill(row: WaybillRow): Waybill {
   return {

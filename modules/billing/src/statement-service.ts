@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type {
   Clock,
@@ -126,10 +127,6 @@ const INVOICE_COLUMNS = `
   status, currency, total_amount, tax_amount::int as tax_amount,
   tax_rate_id, tax_rate_name, issued_at
 `;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
 
 function statementStatus(value: string): StatementStatus {
   const parsed = StatementStatusSchema.safeParse(value);

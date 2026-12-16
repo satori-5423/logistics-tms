@@ -1,3 +1,4 @@
+import { isUniqueViolation } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "@logistics/contracts";
@@ -92,10 +93,6 @@ function mapLocation(row: LocationRow): Location {
     active: row.active,
     createdAt: toIso(row.created_at),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { code?: string } | null)?.code === "23505";
 }
 
 export class LocationService {

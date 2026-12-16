@@ -1,5 +1,4 @@
 import type { Order, OrderStatus } from "@logistics/contracts";
-import { ApiError } from "@logistics/api-client";
 
 /** Order statuses in the order the console lists them. */
 export const ORDER_STATUSES: readonly OrderStatus[] = [
@@ -169,22 +168,7 @@ export function summarizeBatch(outcomes: readonly BatchOutcome[]): BatchSummary 
   };
 }
 
-/** Error code of an API failure, if the server returned one. */
-export function errorCodeOf(error: unknown): string | undefined {
-  return error instanceof ApiError ? error.code : undefined;
-}
-
-/**
- * Permission failures need a localized "no permission" block instead of the raw
- * server message, and pages must not fall back to an empty data table.
- */
-export function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "FORBIDDEN";
-}
-
-export function errorMessageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+export { errorCodeOf, errorMessageOf, isForbidden } from "@logistics/ui-kit";
 
 export function pageCount(total: number, pageSize: number): number {
   if (pageSize <= 0) return 1;

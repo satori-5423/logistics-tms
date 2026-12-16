@@ -69,8 +69,10 @@ vi.mock("@logistics/i18n", () => ({
 }));
 
 vi.mock("@logistics/ui-kit", async () => {
+  const actual = await vi.importActual<typeof import("@logistics/ui-kit")>("@logistics/ui-kit");
   const { createElement: h } = await import("react");
   return {
+    ...actual,
     TimezoneSelect: (props: { value: string; label?: string }) =>
       h("input", { value: props.value, "data-label": props.label }),
   };

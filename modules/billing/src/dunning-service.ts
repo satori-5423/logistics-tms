@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -64,10 +65,6 @@ interface DueInvoiceRow {
 
 const POLICY_COLUMNS = `id, name, days_overdue, action, active, created_at`;
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapPolicy(row: PolicyRow): DunningPolicy {
   return {
     id: row.id,
@@ -77,10 +74,6 @@ function mapPolicy(row: PolicyRow): DunningPolicy {
     active: row.active,
     createdAt: iso(row.created_at),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export class DunningService {

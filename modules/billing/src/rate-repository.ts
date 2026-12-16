@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type {
   CreateRateCardInput,
@@ -63,10 +64,6 @@ interface CardRuleRow {
   minimum_charge: number | null;
   rule_active: boolean | null;
   rule_created_at: Date | string | null;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapCard(row: CardRow): RateCard {

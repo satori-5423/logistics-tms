@@ -3,12 +3,8 @@ import type {
   ReportingOperationsRow,
   ReportingSummaryRow,
 } from "@logistics/contracts";
+import { formatMinorMoney } from "@logistics/module-platform";
 import type { ReportPdfInput } from "./report-pdf.ts";
-
-function money(amount: number, currency: string): string {
-  const digits = currency === "JPY" ? 0 : 2;
-  return `${(amount / 10 ** digits).toFixed(digits)} ${currency}`;
-}
 
 function hours(value: number | null): string {
   return value === null ? "-" : value.toFixed(2);
@@ -38,7 +34,7 @@ export function summaryPdf(
       String(row.orderCount),
       String(row.deliveredCount),
       String(row.cancelledCount),
-      money(row.revenueAmount, row.currency),
+      formatMinorMoney(row.revenueAmount, row.currency),
       row.currency,
     ]),
   };

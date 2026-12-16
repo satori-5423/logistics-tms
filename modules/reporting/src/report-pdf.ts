@@ -1,25 +1,13 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
+import { fitPdfText, latin1Text } from "@logistics/module-platform";
+
+export { latin1Text };
 
 const A4_LANDSCAPE: [number, number] = [841.89, 595.28];
 const MARGIN = 36;
 const TITLE_HEIGHT = 34;
 const HEADER_HEIGHT = 20;
 const ROW_HEIGHT = 14;
-
-/** Standard Helvetica only covers Latin-1; replace anything else with "?". */
-export function latin1Text(value: string): string {
-  return value.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-}
-
-function fit(text: string, font: PDFFont, size: number, maxWidth: number): string {
-  const safe = latin1Text(text);
-  if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
-  let result = safe;
-  while (result.length > 0 && font.widthOfTextAtSize(`${result}...`, size) > maxWidth) {
-    result = result.slice(0, -1);
-  }
-  return `${result}...`;
-}
 
 export interface ReportPdfColumn {
   header: string;
@@ -61,14 +49,14 @@ export async function reportPdf(input: ReportPdfInput): Promise<Uint8Array> {
   const cursor: Cursor = { page: document.addPage(A4_LANDSCAPE), y: 0 };
   const startPage = (): void => {
     cursor.y = A4_LANDSCAPE[1] - MARGIN;
-    cursor.page.drawText(fit(input.title, bold, 16, maxTableWidth), {
+    cursor.page.drawText(fitPdfText(input.title, bold, 16, maxTableWidth), {
       x: left,
       y: cursor.y,
       size: 16,
       font: bold,
     });
     cursor.y -= 20;
-    cursor.page.drawText(fit(input.subtitle, font, 10, maxTableWidth), {
+    cursor.page.drawText(fitPdfText(input.subtitle, font, 10, maxTableWidth), {
       x: left,
       y: cursor.y,
       size: 10,
@@ -88,8 +76,8 @@ export async function reportPdf(input: ReportPdfInput): Promise<Uint8Array> {
       color: rgb(0.93, 0.93, 0.93),
     });
     for (const column of input.columns) {
-      cursor.page.drawText(fit(column.header, bold, 9, column.width - 6), {
-        x: column.align === "right" ? x + column.width - 3 - bold.widthOfTextAtSize(fit(column.header, bold, 9, column.width - 6), 9) : x + 3,
+      cursor.page.drawText(fitPdfText(column.header, bold, 9, column.width - 6), {
+        x: column.align === "right" ? x + column.width - 3 - bold.widthOfTextAtSize(fitPdfText(column.header, bold, 9, column.width - 6), 9) : x + 3,
         y: cursor.y - HEADER_HEIGHT + 10,
         size: 9,
         font: bold,
@@ -109,7 +97,7 @@ export async function reportPdf(input: ReportPdfInput): Promise<Uint8Array> {
     }
     let x = left;
     for (const [index, column] of input.columns.entries()) {
-      const text = fit(row[index] ?? "", font, 8, column.width - 6);
+      const text = fitPdfText(row[index] ?? "", font, 8, column.width - 6);
       const width = font.widthOfTextAtSize(text, 8);
       cursor.page.drawText(text, {
         x: column.align === "right" ? x + column.width - 3 - width : x + 3,

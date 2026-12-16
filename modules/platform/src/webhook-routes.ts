@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -103,10 +104,6 @@ export interface WebhookDispatchReport {
 export interface WebhookDispatchOptions {
   resolve?: WebhookResolver;
   transport?: WebhookTransport;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapSubscription(row: SubscriptionRow) {

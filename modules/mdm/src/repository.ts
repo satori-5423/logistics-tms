@@ -1,3 +1,4 @@
+import { dateOnly, iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -66,21 +67,6 @@ import type {
   VehicleTypeFilters,
   CreateVehicleTypeInput,
 } from "./schemas.ts";
-
-function iso(value: unknown): string {
-  return value instanceof Date ? value.toISOString() : String(value);
-}
-
-function dateOnly(value: unknown): string | null {
-  if (value == null) return null;
-  if (value instanceof Date) {
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, "0");
-    const day = String(value.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-  return String(value).slice(0, 10);
-}
 
 export function mapCustomer(row: Record<string, unknown>): Customer {
   return {

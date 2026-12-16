@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
@@ -22,10 +23,6 @@ interface TenantQuotaRow {
   max_storage_bytes: number | string | null;
   max_requests_per_minute: number | null;
   updated_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapQuota(row: TenantQuotaRow) {

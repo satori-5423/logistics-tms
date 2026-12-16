@@ -1,3 +1,4 @@
+import { isUniqueViolation } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db, EventBus } from "@logistics/contracts";
@@ -89,10 +90,6 @@ interface TransferLineRow {
   quantity: number;
   batch: string;
   expiry_date: Date | string | null;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { code?: string } | null)?.code === "23505";
 }
 
 function mapSummary(row: TransferSummaryRow): TransferSummary {

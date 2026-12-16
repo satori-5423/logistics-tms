@@ -7,6 +7,7 @@
       "@logistics/contracts": ["contracts/src/index.ts"],
       "@logistics/contracts/*": ["contracts/src/*"],
       "@logistics/module-platform": ["modules/platform/src/index.ts"],
+      "@logistics/module-platform/testing": ["modules/platform/src/test-kit.ts"],
       "@logistics/module-mdm": ["modules/mdm/src/index.ts"],
       "@logistics/module-orders": ["modules/orders/src/index.ts"],
       "@logistics/module-inbound": ["modules/inbound/src/index.ts"],

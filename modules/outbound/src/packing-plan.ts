@@ -1,3 +1,4 @@
+import { compareText } from "@logistics/module-platform";
 import { z } from "zod";
 
 /**
@@ -90,10 +91,6 @@ const ORIENTATIONS: ReadonlyArray<readonly [number, number, number]> = [
   [2, 0, 1],
   [2, 1, 0],
 ];
-
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
 
 function unitsAlong(spaceCm: number, itemCm: number): number {
   // The epsilon keeps exact ratios such as 0.3 / 0.1 from flooring to 2.

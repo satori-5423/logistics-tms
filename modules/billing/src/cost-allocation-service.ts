@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -48,10 +49,6 @@ interface RuleRow {
 
 const RULE_COLUMNS = `id, name, basis, active, created_at`;
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapRule(row: RuleRow): CostAllocationRule {
   return {
     id: row.id,
@@ -60,10 +57,6 @@ function mapRule(row: RuleRow): CostAllocationRule {
     active: row.active,
     createdAt: iso(row.created_at),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export class CostAllocationService {

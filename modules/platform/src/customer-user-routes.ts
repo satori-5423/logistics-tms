@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "./utils.ts";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -46,10 +47,6 @@ interface CustomerUserState {
   customer_admin: boolean;
 }
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapCustomerUser(row: CustomerUserRow) {
   return {
     id: String(row.id),
@@ -85,10 +82,6 @@ async function requireCustomerAdmin(
   );
   if (!rowCount) throw new AppError("FORBIDDEN", "customer admin required");
   return { principal, customerId };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 /** Customer-side team users. All routes are scoped to the caller's tenant and customer. */

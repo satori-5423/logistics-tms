@@ -82,7 +82,6 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | POST | `/api/v1/auth/totp/setup` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/confirm` | `auth`, admin or finance role |
 | POST | `/api/v1/auth/totp/disable` | `auth`, admin or finance role |
-| GET | `/api/v1/platform/tenants/current` | `principalOf`, tenant scoped |
 
 ### Platform administration
 
@@ -97,7 +96,6 @@ Legend: `perm` means `requirePermission`, `auth` means `requireAuth`,
 | DELETE | `/api/v1/platform/api-keys/:id` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs` | `platform:admin`, caller tenant only |
 | GET | `/api/v1/platform/audit-logs/export` | `platform:admin`, caller tenant only, max 5000 rows |
-| GET | `/api/v1/audit/export` | `platform:admin`, caller tenant only, max 10000 rows |
 | PUT | `/api/v1/feature-flags/:key` | `platform:admin`, caller tenant only; globals are SQL/seed managed |
 | DELETE | `/api/v1/feature-flags/:key` | `platform:admin`, caller tenant only; globals are SQL/seed managed |
 | GET | `/api/v1/platform/tenant-quota` | `platform:admin`, caller tenant only |

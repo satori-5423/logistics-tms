@@ -1,3 +1,4 @@
+import { compareText } from "@logistics/module-platform";
 import { z } from "zod";
 import { TimestampSchema } from "@logistics/contracts";
 import type { LoadCapacity, LoadPlanEvaluation, LoadPlanTotals, LoadPlanUtilization } from "./load-plan.ts";
@@ -72,10 +73,6 @@ export interface ConsolidationPlan {
   loads: ConsolidationLoad[];
   /** Sorted by waybillNo. */
   unassigned: UnassignedWaybill[];
-}
-
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /** Missing readyAt means ready immediately, so it sorts before timestamps. */

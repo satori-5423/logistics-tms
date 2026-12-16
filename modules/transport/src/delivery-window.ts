@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "@logistics/contracts";
@@ -62,10 +63,6 @@ interface DeliveryWindowRow {
   ends_at: Date | string;
   note: string | null;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 export function mapDeliveryWindow(row: DeliveryWindowRow): DeliveryWindow {

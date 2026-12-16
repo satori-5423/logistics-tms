@@ -1,3 +1,4 @@
+import { isUniqueViolation } from "@logistics/module-platform";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
   ModuleContext,
@@ -31,6 +32,7 @@ import {
   requireAuth,
   requireCustomer,
   requirePermission,
+  sendCsv,
   tenantOf,
 } from "@logistics/module-platform";
 import { operationsCsv, summaryCsv } from "./report-csv.ts";
@@ -38,12 +40,6 @@ import { kpiPdf, operationsPdf, summaryPdf } from "./report-pdf-data.ts";
 import { reportPdf } from "./report-pdf.ts";
 import { ReportService } from "./report-service.ts";
 import { isValidRange } from "./report-query.ts";
-
-function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyReply {
-  reply.header("Content-Type", "text/csv; charset=utf-8");
-  reply.header("Content-Disposition", `attachment; filename="${filename}"`);
-  return reply.send(csv);
-}
 
 async function sendPdf(
   reply: FastifyReply,
@@ -112,14 +108,6 @@ function definitionIdOrNotFound(raw: unknown): string {
   const parsed = IdSchema.safeParse(raw);
   if (!parsed.success) throw new AppError("NOT_FOUND", "report definition not found");
   return parsed.data;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
 }
 
 export function registerReportingRoutes(app: FastifyInstance, ctx: ModuleContext): void {

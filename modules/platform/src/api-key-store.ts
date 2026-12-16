@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import { randomUUID } from "node:crypto";
 import type { Db, Role } from "@logistics/contracts";
 import { generateApiKey } from "./api-key.ts";
@@ -24,10 +25,6 @@ export interface CreateApiKeyInput {
 export interface CreatedApiKey {
   item: ApiKeyItem;
   token: string;
-}
-
-function iso(value: unknown): string {
-  return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
 }
 
 export function mapApiKeyRow(row: Record<string, unknown>): ApiKeyItem {

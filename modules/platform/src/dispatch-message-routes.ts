@@ -1,3 +1,4 @@
+import { assertDriverAssigned, iso } from "./utils.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db, ModuleContext } from "@logistics/contracts";
@@ -16,10 +17,6 @@ interface MessageRow {
   body: string;
   created_at: Date | string;
   username: string | null;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapMessage(row: MessageRow) {
@@ -75,21 +72,6 @@ async function insertMessage(
     [input.tenantId, rows[0]!.id],
   );
   return mapMessage(loaded[0]!);
-}
-
-function driverWaybillNotFound(): AppError {
-  return new AppError("NOT_FOUND", "waybill not found");
-}
-
-async function assertDriverAssigned(
-  ctx: ModuleContext,
-  tenantId: string,
-  waybillNo: string,
-  driverUserId: string,
-): Promise<void> {
-  if (!ctx.ports.transport.getDriverUserId) throw driverWaybillNotFound();
-  const assigned = await ctx.ports.transport.getDriverUserId(tenantId, waybillNo);
-  if (!assigned || assigned !== driverUserId) throw driverWaybillNotFound();
 }
 
 async function assertTenantWaybill(

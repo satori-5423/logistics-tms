@@ -69,11 +69,6 @@ export size is 5000 rows; a larger `limit` returns `422 UNPROCESSABLE`. CSV is U
 commas/quotes/newlines, and prefixes cells beginning with `=`, `+`, `-` or `@` with an apostrophe to block spreadsheet
 formula injection. JSON returns `{ items }` with the same shape as the list endpoint.
 
-The UI-facing `GET /api/v1/audit/export?format=csv|json&from=&to=&actor=&action=&limit=` also requires
-`platform:admin`. `from`/`to` accept date-only or ISO timestamps; a date-only `to` includes the whole UTC day. `actor`
-accepts an actor user id or username, and `action` uses the same case-insensitive substring matching as the list.
-CSV is RFC 4180 with English headers; JSON returns a bare array. `limit` defaults to and cannot exceed 10000, and a
-filtered result above 10000 rows returns `422 UNPROCESSABLE` with a request to narrow the range.
 
 ### TOTP two-factor authentication
 

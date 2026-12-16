@@ -1,3 +1,6 @@
+import { currencyFractionDigits } from "@logistics/i18n";
+
+export { currencyFractionDigits };
 /** State of the "active" select in the carrier rate filters. */
 export type CarrierRateActiveFilter = "all" | "active" | "archived";
 
@@ -56,16 +59,6 @@ export function hasActiveRateFilters(filters: CarrierRateFilterState): boolean {
       filters.serviceLevel.trim() ||
       filters.active !== "all",
   );
-}
-
-/** Fraction digits of a currency, so the form can convert major to minor units. */
-export function currencyFractionDigits(currency: string): number {
-  try {
-    const options = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions();
-    return options.maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
 }
 
 /**

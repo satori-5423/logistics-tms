@@ -1,33 +1,12 @@
 import type { InvoiceDetail } from "@logistics/contracts";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { currencyFractionDigits } from "./statement-csv.ts";
+import { fitPdfText, formatMinorMoney, latin1Text } from "@logistics/module-platform";
+
+export { latin1Text };
 
 const A4: [number, number] = [595.28, 841.89];
 const MARGIN = 50;
 const LINE_HEIGHT = 14;
-
-/**
- * Standard Helvetica only covers Latin-1/WinAnsi. Replace characters outside
- * that range (including CJK) with "?" so rendering never fails.
- */
-export function latin1Text(value: string): string {
-  return value.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-}
-
-function money(amount: number, currency: string): string {
-  const digits = currencyFractionDigits(currency);
-  return `${(amount / 10 ** digits).toFixed(digits)} ${currency.toUpperCase()}`;
-}
-
-function fit(text: string, font: PDFFont, size: number, maxWidth: number): string {
-  const safe = latin1Text(text);
-  if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
-  let result = safe;
-  while (result.length > 0 && font.widthOfTextAtSize(`${result}...`, size) > maxWidth) {
-    result = result.slice(0, -1);
-  }
-  return `${result}...`;
-}
 
 interface PdfContext {
   page: PDFPage;
@@ -109,7 +88,7 @@ export async function invoicePdf(
     ["Issued At", invoice.issuedAt.replace("T", " ").slice(0, 19) + " UTC"],
     [
       "Tax",
-      money(
+      formatMinorMoney(
         invoice.taxAmount?.amount ?? 0,
         invoice.taxAmount?.currency ?? invoice.totalAmount.currency,
       ),
@@ -118,7 +97,7 @@ export async function invoicePdf(
   ];
   for (const [label, value] of fields) {
     draw(label, left, context.y, 10, bold);
-    draw(fit(value, font, 10, right - left - 120), left + 120, context.y, 10);
+    draw(fitPdfText(value, font, 10, right - left - 120), left + 120, context.y, 10);
     context.y -= 16;
   }
 
@@ -132,9 +111,9 @@ export async function invoicePdf(
 
   for (const line of invoice.lines) {
     ensureSpace(LINE_HEIGHT + 8);
-    draw(fit(line.waybillNo ?? "-", font, 9, 110), left, context.y, 9);
-    draw(fit(line.description, font, 9, descriptionWidth), left + 120, context.y, 9);
-    const amount = money(line.amount.amount, line.amount.currency);
+    draw(fitPdfText(line.waybillNo ?? "-", font, 9, 110), left, context.y, 9);
+    draw(fitPdfText(line.description, font, 9, descriptionWidth), left + 120, context.y, 9);
+    const amount = formatMinorMoney(line.amount.amount, line.amount.currency);
     draw(amount, right - font.widthOfTextAtSize(amount, 9), context.y, 9);
     context.y -= LINE_HEIGHT;
   }
@@ -149,7 +128,7 @@ export async function invoicePdf(
   });
   context.y -= 20;
   draw("Total", left, context.y, 11, bold);
-  const total = money(invoice.totalAmount.amount, invoice.totalAmount.currency);
+  const total = formatMinorMoney(invoice.totalAmount.amount, invoice.totalAmount.currency);
   draw(total, right - bold.widthOfTextAtSize(total, 11), context.y, 11, bold);
 
   const pages = document.getPages();

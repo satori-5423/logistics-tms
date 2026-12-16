@@ -27,7 +27,6 @@ Consumes `shipment.delivered` to mark shipments delivered.
 - `POST /api/v1/shipments/:id/dispatch`, `/pick`, `/pack`, `/handover`
 - `GET/PUT /api/v1/shipments/:id/lines`
 - `GET /api/v1/shipments/:id/handover.csv`
-- `POST /api/v1/outbound/cross-dock-plan`
 
 ## Non-goals
 

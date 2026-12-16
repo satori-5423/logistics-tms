@@ -26,8 +26,23 @@ export { projectRoute, isValidRoutePoint, unwrapLongitudes } from "./routeMap.ts
 export type { RouteMapCoordinate } from "./routeMap.ts";
 export { default as LanguageSwitcher } from "./LanguageSwitcher.tsx";
 export { LoadingBlock, ErrorBlock } from "./feedback.tsx";
-export { downloadBlob } from "./download.ts";
+export { downloadBlob, downloadCsv } from "./download.ts";
 export { escapeCsvCell } from "./csv.ts";
+export { defaultStorage } from "./storage.ts";
+export type { StorageLike } from "./storage.ts";
+export { errorCodeOf, errorMessageOf, isForbidden } from "./errors.ts";
+export {
+  defaultReportingPeriod,
+  formatHours,
+  formatPercent,
+  formatRevenue,
+  isDateOnly,
+  isUnroutedRouteLabel,
+  validateDateRange,
+} from "./reporting.ts";
+export type { DateRangeError } from "./reporting.ts";
+export { podDownloadFilename, podFileExtension } from "./pod.ts";
+export { createPortalI18n, createPortalQueryClient, registerPortalServiceWorker } from "./portal.ts";
 export {
   EMAIL_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,

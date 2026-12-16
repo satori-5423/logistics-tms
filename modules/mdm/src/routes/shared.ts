@@ -1,8 +1,8 @@
-import type { FastifyRequest } from "fastify";
+import { isUniqueViolation, parseId, recordAudit } from "@logistics/module-platform";
+export { isUniqueViolation, parseId, recordAudit };
 import { z } from "zod";
-import type { Clock, ModuleContext } from "@logistics/contracts";
+import type { Clock } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { principalOf } from "@logistics/module-platform";
 import { MdmRepository } from "../repository.ts";
 
 const IdParams = z.object({ id: z.string().uuid() });
@@ -10,14 +10,6 @@ const PackageIdParams = z.object({ packageId: z.string().uuid() });
 const ContactIdParams = z.object({ contactId: z.string().uuid() });
 const AreaIdParams = z.object({ areaId: z.string().uuid() });
 const AttachmentIdParams = z.object({ attachmentId: z.string().uuid() });
-
-export function parseId(params: unknown): string {
-  const result = IdParams.safeParse(params);
-  if (!result.success) {
-    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
-  }
-  return result.data.id;
-}
 
 export function lookupId(params: unknown): string | null {
   const result = IdParams.safeParse(params);
@@ -56,33 +48,10 @@ export function parseAttachmentId(params: unknown): string {
   return result.data.attachmentId;
 }
 
-export function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
-}
-
 export function uniqueViolationConstraint(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const candidate = error as { code?: string; constraint?: string };
   return candidate.code === "23505" ? candidate.constraint : undefined;
-}
-
-export async function recordAudit(
-  ctx: ModuleContext,
-  request: FastifyRequest,
-  action: string,
-  entity: string,
-  entityId: string,
-  data: unknown,
-): Promise<void> {
-  const principal = principalOf(request);
-  await ctx.ports.audit.record({
-    tenantId: principal.tenantId,
-    actorUserId: principal.userId,
-    action,
-    entity,
-    entityId,
-    data,
-  });
 }
 
 export function assertValidityWindow(

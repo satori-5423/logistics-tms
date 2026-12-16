@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "./utils.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -57,10 +58,6 @@ interface AcceptedInvite {
   userId: string;
 }
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function hashInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -84,10 +81,6 @@ export function mapInvite(row: InviteRow, now: Date) {
     createdAt: iso(row.created_at),
     acceptedAt: row.accepted_at == null ? null : iso(row.accepted_at),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export interface InviteRouteOptions {

@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "@logistics/module-platform";
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AuditPort, Db, FilePort } from "@logistics/contracts";
@@ -52,14 +53,6 @@ interface PickupProofRow {
   received_by: string | null;
   captured_at: Date | string;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export function mapPickupProof(row: PickupProofRow): PickupProof {

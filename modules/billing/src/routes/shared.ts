@@ -1,39 +1,12 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ModuleContext, Principal } from "@logistics/contracts";
-import { AppError, CustomerIdSchema, IdSchema } from "@logistics/contracts";
-import { principalOf } from "@logistics/module-platform";
+import { AppError, CustomerIdSchema } from "@logistics/contracts";
+import { parseId, recordAudit, sendCsv } from "@logistics/module-platform";
+
+export { parseId, recordAudit, sendCsv };
 import { StatementService } from "../statement-service.ts";
 
-const IdParams = z.object({ id: IdSchema });
 export const CustomerParams = z.object({ customerId: CustomerIdSchema });
-
-export function parseId(params: unknown): string {
-  const result = IdParams.safeParse(params);
-  if (!result.success) {
-    throw new AppError("VALIDATION_FAILED", "invalid path parameters", result.error.issues);
-  }
-  return result.data.id;
-}
-
-export async function recordAudit(
-  ctx: ModuleContext,
-  request: FastifyRequest,
-  action: string,
-  entity: string,
-  entityId: string,
-  data: unknown,
-): Promise<void> {
-  const principal = principalOf(request);
-  await ctx.ports.audit.record({
-    tenantId: principal.tenantId,
-    actorUserId: principal.userId,
-    action,
-    entity,
-    entityId,
-    data,
-  });
-}
 
 /**
  * Staff with billing:read see the whole tenant; a bound customer is limited to
@@ -55,12 +28,6 @@ export function assertVisible(principal: Principal, customerId: string, entity: 
   if (!principal.permissions.includes("billing:read")) {
     throw new AppError("FORBIDDEN", "missing permission: billing:read");
   }
-}
-
-export function sendCsv(reply: FastifyReply, filename: string, csv: string): FastifyReply {
-  reply.header("Content-Type", "text/csv; charset=utf-8");
-  reply.header("Content-Disposition", `attachment; filename="${filename}"`);
-  return reply.send(csv);
 }
 
 export const CurrencySchema = z

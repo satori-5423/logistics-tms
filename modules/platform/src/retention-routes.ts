@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db, ModuleContext } from "@logistics/contracts";
@@ -30,10 +31,6 @@ interface PolicyRow {
   entity: string;
   retain_days: number;
   updated_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapPolicy(row: PolicyRow) {

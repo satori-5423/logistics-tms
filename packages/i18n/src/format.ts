@@ -63,10 +63,22 @@ function toDate(value: DateInput): Date {
   return date;
 }
 
-function currencyFractionDigits(currency: string, locale: string): number {
+function currencyFractionDigitsInternal(currency: string, locale: string): number {
   return (
     new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2
   );
+}
+
+/** ISO 4217 minor-unit digits for a currency in a locale; unknown codes fall back to 2. */
+export function currencyFractionDigits(
+  currency: string,
+  locale: LocaleInput = DEFAULT_LOCALE,
+): number {
+  try {
+    return currencyFractionDigitsInternal(currency, resolveLocale(locale));
+  } catch {
+    return 2;
+  }
 }
 
 /**
@@ -105,7 +117,7 @@ export function formatMoney(value: number | MoneyInput, options: FormatMoneyOpti
   const money = typeof value === "number" ? { amount: value, currency: currencyOption } : value;
   const currency = money.currency ?? DEFAULT_CURRENCY;
   const resolvedLocale = resolveLocale(locale);
-  const fractionDigits = currencyFractionDigits(currency, resolvedLocale);
+  const fractionDigits = currencyFractionDigitsInternal(currency, resolvedLocale);
   return new Intl.NumberFormat(resolvedLocale, {
     style: "currency",
     currency,

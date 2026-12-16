@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestPrincipal, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { fileURLToPath } from "node:url";
 import type {
   Db,
@@ -8,7 +7,6 @@ import type {
   ModuleContext,
   Principal,
 } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import { BillingService } from "./billing-service.ts";
@@ -30,41 +28,20 @@ const databaseUrl =
   "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
 
 export function createTestPool(): pg.Pool {
-  return new pg.Pool({ connectionString: databaseUrl, max: 4 });
+  return createSharedTestPool(databaseUrl, 4);
 }
 
 export async function prepareBillingDatabase(
   pool: pg.Pool,
   options: { includePlatform?: boolean } = {},
 ): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    await client.query("select pg_advisory_lock(hashtext('billing_test_migrations'))");
-    try {
-      const directories = options.includePlatform
-        ? [billingMigrationsDir, platformMigrationsDir]
-        : [billingMigrationsDir];
-      for (const directory of directories) {
-        const files = readdirSync(directory)
-          .filter((name) => name.endsWith(".sql"))
-          .sort();
-        for (const file of files) {
-          await client.query(readFileSync(join(directory, file), "utf8"));
-        }
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('billing_test_migrations'))");
-    }
-    return true;
-  } catch (error) {
-    console.warn(
-      `billing integration tests skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return false;
-  } finally {
-    client?.release();
-  }
+  return applyTestMigrations(pool, {
+    directories: options.includePlatform
+      ? [billingMigrationsDir, platformMigrationsDir]
+      : [billingMigrationsDir],
+    lockKey: "billing_test_migrations",
+    warnPrefix: "billing",
+  });
 }
 
 export type BillingTestTable =
@@ -155,18 +132,8 @@ export function createBillingTestApp(
   options: BillingTestContextOptions,
 ): FastifyInstance {
   const app = Fastify();
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = principal;
-  });
-  app.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message } });
-      return;
-    }
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
+  installTestPrincipal(app, () => principal);
+  installTestErrorHandler(app);
   registerBillingRoutes(app, createBillingTestContext(pool, options));
   return app;
 }

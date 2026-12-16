@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
@@ -17,10 +18,6 @@ const NotificationPreferenceInput = z
     message: "in_app is required",
     path: ["in_app"],
   });
-
-function iso(value: unknown): string {
-  return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
-}
 
 function mapNotification(row: Record<string, unknown>) {
   return {

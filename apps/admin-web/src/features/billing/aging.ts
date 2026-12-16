@@ -1,6 +1,5 @@
 import { formatMoney } from "@logistics/i18n";
 import type { Customer } from "@logistics/contracts";
-import { ApiError } from "@logistics/api-client";
 
 export interface AgingRow {
   customerId: string;
@@ -26,10 +25,7 @@ export function formatAgingMoney(amount: number, currency: string, locale = "en"
   return formatMoney({ amount, currency }, { locale });
 }
 
-/** Permission failures need a localized block instead of the raw API message. */
-export function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "FORBIDDEN";
-}
+export { isForbidden } from "@logistics/ui-kit";
 
 /** Loads every customer page so aging rows never fall back to a raw UUID. */
 export async function fetchAllCustomers(

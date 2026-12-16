@@ -1,6 +1,5 @@
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestPrincipal, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -36,26 +35,14 @@ export const databaseUrl = process.env["DATABASE_URL"] ?? "";
 export const describeWithDb = databaseUrl ? describe : describe.skip;
 
 export function createTestPool(): pg.Pool {
-  return new pg.Pool({ connectionString: databaseUrl });
+  return createSharedTestPool(databaseUrl);
 }
 
 export async function prepareTrackingDatabase(pool: pg.Pool): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("select pg_advisory_lock(hashtext('tracking_test_migrations'))");
-    try {
-      const files = readdirSync(migrationsDir)
-        .filter((name) => name.endsWith(".sql"))
-        .sort();
-      for (const file of files) {
-        await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('tracking_test_migrations'))");
-    }
-  } finally {
-    client.release();
-  }
+  await applyTestMigrations(pool, {
+    directories: [migrationsDir],
+    lockKey: "tracking_test_migrations",
+  });
 }
 
 const TENANT_TABLES = [
@@ -194,18 +181,8 @@ export async function createTrackingTestApp(options: TrackingTestAppOptions): Pr
   if (options.multipart) {
     await app.register(multipart, { limits: { fileSize: 1024 * 1024, files: 1 } });
   }
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = options.getPrincipal();
-  });
-  app.setErrorHandler((rawError, _request, reply) => {
-    if (rawError instanceof AppError) {
-      reply.status(rawError.status).send({ error: { code: rawError.code, message: rawError.message } });
-      return;
-    }
-    const error = rawError as Error & { statusCode?: number };
-    reply.status(error.statusCode ?? 500).send({ error: { code: "INTERNAL", message: error.message } });
-  });
+  installTestPrincipal(app, () => options.getPrincipal());
+  installTestErrorHandler(app);
   registerTrackingRoutes(app, options.ctx);
   await app.ready();
   return app;

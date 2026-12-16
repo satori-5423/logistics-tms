@@ -13,8 +13,9 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@logistics/ui-kit", async () => {
+  const actual = await vi.importActual<typeof import("@logistics/ui-kit")>("@logistics/ui-kit");
   const { createElement: h } = await import("react");
-  return { StatusChip: ({ status }: { status: string }) => h("span", null, status) };
+  return { ...actual, StatusChip: ({ status }: { status: string }) => h("span", null, status) };
 });
 
 vi.mock("@mui/material", async () => {

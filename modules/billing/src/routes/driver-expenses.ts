@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ModuleContext } from "@logistics/contracts";
 import { AppError, DateOnlySchema } from "@logistics/contracts";
 import {
+  assertDriverAssigned,
   parseBody,
   parseQuery,
   principalOf,
@@ -45,21 +46,6 @@ const DriverExpenseListQuery = z.object({
 const ReviewInput = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 });
-
-function driverWaybillNotFound(): AppError {
-  return new AppError("NOT_FOUND", "waybill not found");
-}
-
-async function assertDriverAssigned(
-  ctx: ModuleContext,
-  tenantId: string,
-  waybillNo: string,
-  driverUserId: string,
-): Promise<void> {
-  if (!ctx.ports.transport.getDriverUserId) throw driverWaybillNotFound();
-  const assigned = await ctx.ports.transport.getDriverUserId(tenantId, waybillNo);
-  if (!assigned || assigned !== driverUserId) throw driverWaybillNotFound();
-}
 
 export function registerDriverExpenseRoutes(app: FastifyInstance, ctx: ModuleContext): void {
   const expenses = new DriverExpenseService(ctx.db);

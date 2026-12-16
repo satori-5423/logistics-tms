@@ -1,3 +1,4 @@
+import { iso, isoOrNull } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Clock, Db, EventBus, TrackingEvent, TrackingPort, TransportPort } from "@logistics/contracts";
 import { AppError, EventPayloads } from "@logistics/contracts";
@@ -142,14 +143,6 @@ interface ExceptionActionRow {
   note: string | null;
   actor_user_id: string | null;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function isoOrNull(value: Date | string | null): string | null {
-  return value === null ? null : iso(value);
 }
 
 export function mapTrackingEvent(row: TrackingRow): TrackingEvent {

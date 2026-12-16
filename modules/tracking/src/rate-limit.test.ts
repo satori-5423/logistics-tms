@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SlidingWindowRateLimiter } from "./rate-limit.ts";
+import { SlidingWindowRateLimiter } from "@logistics/module-platform";
 
 function limiter(options: { limit?: number; windowMs?: number; maxKeys?: number; start?: number } = {}) {
   let now = options.start ?? 0;

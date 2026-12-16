@@ -3,7 +3,7 @@ import type { ModuleContext } from "@logistics/contracts";
 import { AppError, CreateTrackingEventInputSchema } from "@logistics/contracts";
 import { parseBody, requirePermission, tenantOf } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
-import type { SlidingWindowRateLimiter } from "./rate-limit.ts";
+import type { SlidingWindowRateLimiter } from "@logistics/module-platform";
 import {
   createPublicTrackingLimiter,
   publicTrackingUnavailable,

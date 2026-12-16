@@ -1,3 +1,4 @@
+import { iso, isoOrNull } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db, ShipmentStatus } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -85,14 +86,6 @@ interface WaveItemRow {
   quantity: number | string;
   picked_quantity: number | string;
   packed_quantity: number | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function isoOrNull(value: Date | string | null): string | null {
-  return value === null ? null : iso(value);
 }
 
 function count(value: number | string | undefined): number {

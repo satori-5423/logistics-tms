@@ -1,4 +1,7 @@
 import type { CreateStatementInput } from "@logistics/contracts";
+import { isDateOnly } from "@logistics/ui-kit";
+
+export { isDateOnly };
 
 export const STATEMENT_CURRENCIES = ["CNY", "USD", "EUR", "JPY"] as const;
 
@@ -15,18 +18,6 @@ export type StatementDraftError =
   | "periodEndInvalid"
   | "periodOrder"
   | "currencyInvalid";
-
-/** Calendar date (YYYY-MM-DD) that actually exists, without timezone shifts. */
-export function isDateOnly(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day
-  );
-}
 
 export function validateStatementDraft(draft: StatementDraft): StatementDraftError | null {
   if (!draft.customerId.trim()) return "customerRequired";

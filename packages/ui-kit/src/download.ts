@@ -13,3 +13,15 @@ export function downloadBlob(filename: string, blob: Blob): void {
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+/** Saves CSV text as a download; `bom` adds UTF-8 BOM for Excel. */
+export function downloadCsv(
+  filename: string,
+  csv: string,
+  options: { bom?: boolean } = {},
+): void {
+  downloadBlob(
+    filename,
+    new Blob([options.bom ? `\uFEFF${csv}` : csv], { type: "text/csv;charset=utf-8" }),
+  );
+}

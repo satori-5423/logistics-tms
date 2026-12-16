@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ModuleContext, Waybill } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
-import { parseBody, parseQuery, principalOf, requirePermission, tenantOf } from "@logistics/module-platform";
+import { parseBody, parseQuery, principalOf, requirePermission, tenantOf, driverWaybillNotFound } from "@logistics/module-platform";
 import type { TrackingService } from "./tracking-service.ts";
 import { CreatePodQuerySchema, DriverTrackingEventInputSchema } from "./schemas.ts";
 
@@ -10,10 +10,6 @@ import { CreatePodQuerySchema, DriverTrackingEventInputSchema } from "./schemas.
  * waybill assigned to another driver, missing transport capability) returns the
  * same 404 so drivers cannot probe waybill existence.
  */
-function driverWaybillNotFound(): AppError {
-  return new AppError("NOT_FOUND", "waybill not found");
-}
-
 async function assignedWaybill(
   ctx: ModuleContext,
   tenantId: string,

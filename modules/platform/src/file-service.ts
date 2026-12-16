@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -27,10 +28,6 @@ interface FileRow {
   size_bytes: number | string;
   storage_path: string;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapFile(row: FileRow): FileObject {

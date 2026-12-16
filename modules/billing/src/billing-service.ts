@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type {
   BillingPort,
@@ -54,10 +55,6 @@ export interface CreateChargeInput {
   destinationCity?: string | null;
   carrierId?: string | null;
   carrierName?: string | null;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapCharge(row: ChargeRow): Charge {

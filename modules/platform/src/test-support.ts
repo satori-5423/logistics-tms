@@ -1,11 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
 import { describe } from "vitest";
 import type { AppConfig, Db, ModuleContext } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import type { PlatformService, UserRow } from "./service.ts";
 
 /**
@@ -22,31 +20,17 @@ export const describeWithDb = databaseUrl ? describe : describe.skip;
 export const TEST_JWT_SECRET = "test-only-secret-0123456789abcdef0123456789abcdef";
 
 export function createTestPool(): Pool {
-  return new Pool({ connectionString: databaseUrl });
+  return createSharedTestPool(databaseUrl);
 }
 
 export async function preparePlatformDatabase(
   pool: Pool,
   extraMigrationDirs: string[] = [],
 ): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("select pg_advisory_lock(hashtext('platform_test_migrations'))");
-    try {
-      for (const directory of [migrationsDir, ...extraMigrationDirs]) {
-        const files = readdirSync(directory)
-          .filter((name) => name.endsWith(".sql"))
-          .sort();
-        for (const file of files) {
-          await client.query(readFileSync(join(directory, file), "utf8"));
-        }
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('platform_test_migrations'))");
-    }
-  } finally {
-    client.release();
-  }
+  await applyTestMigrations(pool, {
+    directories: [migrationsDir, ...extraMigrationDirs],
+    lockKey: "platform_test_migrations",
+  });
 }
 
 export function createTestConfig(
@@ -93,15 +77,7 @@ export function createTestApp(options: { service?: PlatformService } = {}): Fast
       request.principal = await service.authenticate(header.slice("Bearer ".length));
     });
   }
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
-      reply.code(error.status).send({
-        error: { code: error.code, message: error.message, details: error.details },
-      });
-      return;
-    }
-    reply.code(500).send({ error: { code: "INTERNAL", message: "internal server error" } });
-  });
+  installTestErrorHandler(app);
   return app;
 }
 

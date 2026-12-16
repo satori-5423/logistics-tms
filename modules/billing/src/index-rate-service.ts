@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -28,10 +29,6 @@ const INDEX_RATE_COLUMNS = `
   id, name, period::text as period, percent_bp, created_at
 `;
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapIndexRate(row: IndexRateRow): IndexRate {
   return {
     id: row.id,
@@ -40,10 +37,6 @@ function mapIndexRate(row: IndexRateRow): IndexRate {
     percentBp: row.percent_bp,
     createdAt: iso(row.created_at),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export class IndexRateService {

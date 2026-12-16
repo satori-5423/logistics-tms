@@ -17,6 +17,13 @@ In maintenance mode, every bug fix must include a regression test (unit or integ
 appropriate), and user-visible fixes should be covered by the focused UX and browser checks
 below.
 
+## Module integration test harness
+
+Module integration tests share their Postgres and Fastify plumbing through
+`@logistics/module-platform/testing`: `createTestPool`, `applyTestMigrations` (advisory-locked
+module migrations), `installTestPrincipal` and `installTestErrorHandler`. Keep module-specific
+seed and cleanup helpers local to the module's `test-database.ts` or `test-support.ts`.
+
 ## Accessibility tests
 
 Vitest runs axe-core accessibility audits against rendered SSR markup and

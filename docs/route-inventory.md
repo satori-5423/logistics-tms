@@ -7,7 +7,7 @@ the API shell. Module READMEs and `modules/platform/SECURITY.md` describe the
 corresponding guards and semantics; keep this inventory in sync when adding,
 renaming or removing routes.
 
-Total routes: 450
+Total routes: 447
 
 | Module | Method | Path |
 | --- | --- | --- |
@@ -282,7 +282,6 @@ Total routes: 450
 | orders | POST | `/api/v1/orders/import/validate` |
 | orders | POST | `/api/v1/orders/merge` |
 | orders | POST | `/api/v1/orders/source` |
-| outbound | POST | `/api/v1/outbound/cross-dock-plan` |
 | outbound | POST | `/api/v1/outbound/packing-plan` |
 | outbound | GET | `/api/v1/pick-waves` |
 | outbound | POST | `/api/v1/pick-waves` |
@@ -299,7 +298,6 @@ Total routes: 450
 | outbound | PUT | `/api/v1/shipments/:id/lines` |
 | outbound | POST | `/api/v1/shipments/:id/pack` |
 | outbound | POST | `/api/v1/shipments/:id/pick` |
-| platform | GET | `/api/v1/audit/export` |
 | platform | POST | `/api/v1/auth/accept-invite` |
 | platform | GET | `/api/v1/auth/invites/*` |
 | platform | POST | `/api/v1/auth/login` |
@@ -369,7 +367,6 @@ Total routes: 450
 | platform | POST | `/api/v1/platform/tenant-deletion-requests/:id/review` |
 | platform | GET | `/api/v1/platform/tenant-quota` |
 | platform | PUT | `/api/v1/platform/tenant-quota` |
-| platform | GET | `/api/v1/platform/tenants/current` |
 | platform | GET | `/api/v1/platform/tenants/current/export` |
 | platform | GET | `/api/v1/platform/users` |
 | platform | POST | `/api/v1/platform/users/:id/bind-customer` |

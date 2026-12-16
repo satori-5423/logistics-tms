@@ -1,10 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestPrincipal, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import type { AppConfig, Db, ModuleContext, Ports, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import { registerOutboundRoutes } from "./routes.ts";
 
 /**
@@ -20,31 +18,15 @@ export const databaseUrl =
   process.env["DATABASE_URL"] ?? "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
 
 export function createTestPool(): pg.Pool {
-  return new pg.Pool({ connectionString: databaseUrl, max: 4 });
+  return createSharedTestPool(databaseUrl, 4);
 }
 
 export async function prepareOutboundDatabase(pool: pg.Pool): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    await client.query("select pg_advisory_lock(hashtext('outbound_test_migrations'))");
-    try {
-      const files = readdirSync(migrationsDir)
-        .filter((name) => name.endsWith(".sql"))
-        .sort();
-      for (const file of files) {
-        await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('outbound_test_migrations'))");
-    }
-    return true;
-  } catch (error) {
-    console.warn(`outbound integration tests skipped: ${error instanceof Error ? error.message : String(error)}`);
-    return false;
-  } finally {
-    client?.release();
-  }
+  return applyTestMigrations(pool, {
+    directories: [migrationsDir],
+    lockKey: "outbound_test_migrations",
+    warnPrefix: "outbound",
+  });
 }
 
 export async function deleteTenantData(pool: pg.Pool, tenantIds: string[]): Promise<void> {
@@ -96,23 +78,8 @@ export async function createOutboundTestApp(
 ): Promise<OutboundTestApp> {
   let principal = initialPrincipal;
   const app = Fastify({ logger: false }) as unknown as OutboundTestApp;
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = principal;
-  });
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
-      reply.status(error.status).send({
-        error: { code: error.code, message: error.message, details: error.details },
-      });
-      return;
-    }
-    const status = (error as { statusCode?: number }).statusCode ?? 500;
-    const message = error instanceof Error ? error.message : "unknown error";
-    reply.status(status).send({
-      error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message },
-    });
-  });
+  installTestPrincipal(app, () => principal);
+  installTestErrorHandler(app);
   app.setPrincipal = (next: Principal | null) => {
     principal = next;
   };

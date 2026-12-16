@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Clock, Db, Money, ReferencePort } from "@logistics/contracts";
 import { AppError, formatReference } from "@logistics/contracts";
@@ -40,10 +41,6 @@ interface CreditNoteRow {
 const CREDIT_NOTE_COLUMNS = `
   id, invoice_id, customer_id, currency, amount, reason, credit_no, issued_at
 `;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
 
 function mapCreditNote(row: CreditNoteRow): CreditNote {
   return {

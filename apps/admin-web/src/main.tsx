@@ -1,23 +1,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CssBaseline, ThemeProvider } from "@mui/material";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
-import { theme, uiKitResources } from "@logistics/ui-kit";
-import { createI18n, mergeLocaleBundles } from "@logistics/i18n";
+import { createPortalI18n, createPortalQueryClient, theme } from "@logistics/ui-kit";
 import { AuthProvider } from "./auth.tsx";
 import { router } from "./router.tsx";
 
 const featureCatalogs = import.meta.glob("./features/*/i18n/*.json", { eager: true });
-const uiKitCatalogs = Object.fromEntries(
-  Object.entries(uiKitResources).map(([locale, bundle]) => [`./ui-kit/i18n/${locale}.json`, bundle]),
-);
-const i18n = createI18n(mergeLocaleBundles({ ...featureCatalogs, ...uiKitCatalogs }));
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-});
+const i18n = createPortalI18n(featureCatalogs);
+const queryClient = createPortalQueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

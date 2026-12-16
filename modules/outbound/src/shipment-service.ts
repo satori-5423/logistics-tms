@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type {
   CreateShipmentInput,
@@ -30,10 +31,6 @@ interface LineRow {
   quantity: number;
   picked_quantity: number;
   packed_quantity: number;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapShipment(row: ShipmentRow): Shipment {

@@ -1,7 +1,6 @@
 import type { FreightQuote } from "@logistics/contracts";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { latin1Text } from "./invoice-pdf.ts";
-import { currencyFractionDigits } from "./statement-csv.ts";
+import { formatMinorMoney, latin1Text } from "@logistics/module-platform";
 
 const A4: [number, number] = [595.28, 841.89];
 const MARGIN = 56;
@@ -11,11 +10,6 @@ export interface QuotePdfInput {
   customerName: string;
   generatedAt: string;
   validUntil: string;
-}
-
-function money(amount: number, currency: string): string {
-  const digits = currencyFractionDigits(currency);
-  return `${(amount / 10 ** digits).toFixed(digits)} ${currency.toUpperCase()}`;
 }
 
 function timestamp(value: string): string {
@@ -53,7 +47,7 @@ export async function quotePdf(input: QuotePdfInput): Promise<Uint8Array> {
     ["Customer", input.customerName],
     ["Generated At", timestamp(input.generatedAt)],
     ["Valid Until", input.validUntil],
-    ["Amount", money(input.quote.amount.amount, input.quote.amount.currency)],
+    ["Amount", formatMinorMoney(input.quote.amount.amount, input.quote.amount.currency)],
     ["Basis", input.quote.basis],
     ["Billable Quantity", String(input.quote.billableQuantity)],
     ["Minimum Charge Applied", input.quote.minimumApplied ? "Yes" : "No"],

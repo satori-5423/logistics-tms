@@ -1,3 +1,4 @@
+import { isUniqueViolation, iso } from "./utils.ts";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -61,10 +62,6 @@ interface DeletionRequestResult {
 const REQUEST_COLUMNS = `id, tenant_id, status, reason, requested_by, requested_at,
   reviewed_by, reviewed_at, review_note, result`;
 
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapRequest(row: DeletionRequestRow) {
   return {
     id: String(row.id),
@@ -113,14 +110,6 @@ function normalizeDecision(
   if (raw !== undefined && ["APPROVE", "APPROVED"].includes(raw)) return "APPROVED";
   if (raw !== undefined && ["REJECT", "REJECTED"].includes(raw)) return "REJECTED";
   throw new AppError("VALIDATION_FAILED", "decision must be APPROVE or REJECT");
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
 }
 
 async function findRequest(db: Db, tenantId: string, id: string): Promise<DeletionRequestRow | null> {

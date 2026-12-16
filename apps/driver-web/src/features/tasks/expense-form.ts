@@ -1,3 +1,6 @@
+import { currencyFractionDigits } from "@logistics/i18n";
+
+export { currencyFractionDigits };
 import type { DriverExpenseCategory } from "@logistics/api-client";
 
 export const EXPENSE_CATEGORIES: readonly DriverExpenseCategory[] = [
@@ -28,18 +31,6 @@ export type ExpenseProblem =
   | "dateRequired"
   | "noteTooLong"
   | null;
-
-/** Currency fraction digits from Intl, e.g. CNY/USD/EUR = 2, JPY = 0. */
-export function currencyFractionDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
-}
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");

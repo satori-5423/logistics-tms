@@ -1,11 +1,9 @@
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
-import { Pool, type PoolClient } from "pg";
+import { Pool } from "pg";
 import type { AuditPort, ModuleContext, Ports, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import { registerMdmRoutes } from "./routes.ts";
 
 export type AuditRecord = Parameters<AuditPort["record"]>[0];
@@ -13,27 +11,15 @@ export const databaseUrl = process.env["DATABASE_URL"] ?? "postgres://logistics_
 export const mdmMigrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
 export function createTestPool(): Pool {
-  return new Pool({ connectionString: databaseUrl, max: 4 });
+  return createSharedTestPool(databaseUrl, 4);
 }
 
 export async function prepareMdmDatabase(pool: Pool): Promise<boolean> {
-  let client: PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    await client.query("select pg_advisory_lock(hashtext('mdm_test_migrations'))");
-    try {
-      const files = readdirSync(mdmMigrationsDir).filter((name) => name.endsWith(".sql")).sort();
-      for (const file of files) await client.query(readFileSync(join(mdmMigrationsDir, file), "utf8"));
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('mdm_test_migrations'))");
-    }
-    return true;
-  } catch (error) {
-    console.warn(`mdm integration tests skipped: ${error instanceof Error ? error.message : String(error)}`);
-    return false;
-  } finally {
-    client?.release();
-  }
+  return applyTestMigrations(pool, {
+    directories: [mdmMigrationsDir],
+    lockKey: "mdm_test_migrations",
+    warnPrefix: "mdm",
+  });
 }
 
 const MDM_TABLES = [
@@ -105,15 +91,7 @@ export async function createMdmTestApp(
       ...(typeof userId === "string" ? { userId } : {}),
     };
   });
-  app.setErrorHandler((rawError, _request, reply) => {
-    const error = rawError as Error & { statusCode?: number };
-    if (error instanceof AppError) {
-      reply.status(error.status).send({ error: { code: error.code, message: error.message, details: error.details } });
-      return;
-    }
-    const status = error.statusCode ?? 500;
-    reply.status(status).send({ error: { code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL", message: error.message } });
-  });
+  installTestErrorHandler(app);
   const ctx = {
     db: pool,
     events: { publish: async () => undefined },

@@ -1,3 +1,4 @@
+import { isUniqueViolation } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db, EventBus } from "@logistics/contracts";
@@ -79,10 +80,6 @@ function assertUniqueComponents(components: KitComponentInput[]): void {
     }
     seen.add(component.itemId);
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { code?: string } | null)?.code === "23505";
 }
 
 function mapComponent(row: KitComponentRow, itemName: string): KitComponent {

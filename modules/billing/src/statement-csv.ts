@@ -1,4 +1,7 @@
 import type { InvoiceDetail, Money, StatementDetail } from "@logistics/contracts";
+import { csvCell, currencyFractionDigits } from "@logistics/module-platform";
+
+export { currencyFractionDigits };
 import en from "../i18n/en.json";
 import ja from "../i18n/ja.json";
 import zhCN from "../i18n/zh-CN.json";
@@ -67,38 +70,8 @@ function catalog(language: string | undefined): CsvCatalog {
   return CATALOGS[(language as CsvLanguage) ?? "en"] ?? CATALOGS.en;
 }
 
-const FRACTION_DIGITS = new Map<string, number>();
-
-/**
- * ISO 4217 minor-unit digits, resolved the same way as `formatMoney`
- * (`Intl.NumberFormat` currency metadata). Results are cached; unknown codes
- * fall back to 2 digits.
- */
-export function currencyFractionDigits(currency: string): number {
-  const code = currency.toUpperCase();
-  const cached = FRACTION_DIGITS.get(code);
-  if (cached !== undefined) return cached;
-
-  let digits = 2;
-  try {
-    digits =
-      new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions()
-        .maximumFractionDigits ?? 2;
-  } catch {
-    digits = 2;
-  }
-  FRACTION_DIGITS.set(code, digits);
-  return digits;
-}
-
-function cell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  const safe = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 function row(values: unknown[]): string {
-  return values.map(cell).join(",");
+  return values.map(csvCell).join(",");
 }
 
 function amount(value: Money): string {

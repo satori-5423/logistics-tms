@@ -1,12 +1,5 @@
 import type { ReportingOperationsRow, ReportingSummaryRow } from "@logistics/contracts";
-
-function csvCell(value: unknown): string {
-  let text = value === null || value === undefined ? "" : String(value);
-  if (text === "") return "";
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
-  if (/[",\r\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
-}
+import { csvCell } from "@logistics/module-platform";
 
 const SUMMARY_HEADERS = [
   "key",

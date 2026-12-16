@@ -1,3 +1,4 @@
+import { iso } from "./utils.ts";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -54,10 +55,6 @@ interface MessageRow {
   from_customer: boolean;
   body: string;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function mapTicketSummary(row: TicketRow) {

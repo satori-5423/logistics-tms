@@ -1,3 +1,5 @@
+import { defaultStorage, type StorageLike } from "@logistics/ui-kit";
+
 export const GETTING_STARTED_DISMISS_KEY = "logistics.gettingStarted.dismissed";
 
 export interface GettingStartedInput {
@@ -55,15 +57,7 @@ export function gettingStartedState(progress: GettingStartedProgress): GettingSt
   };
 }
 
-function defaultStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function isGettingStartedDismissed(store: Storage | null = defaultStorage()): boolean {
+export function isGettingStartedDismissed(store: StorageLike | null = defaultStorage()): boolean {
   try {
     return store?.getItem(GETTING_STARTED_DISMISS_KEY) === "1";
   } catch {
@@ -71,7 +65,7 @@ export function isGettingStartedDismissed(store: Storage | null = defaultStorage
   }
 }
 
-export function dismissGettingStarted(store: Storage | null = defaultStorage()): void {
+export function dismissGettingStarted(store: StorageLike | null = defaultStorage()): void {
   try {
     store?.setItem(GETTING_STARTED_DISMISS_KEY, "1");
   } catch {

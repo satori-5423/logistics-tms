@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { z } from "zod";
 import type { CarrierContract, Db, MdmPort, TrackingPort } from "@logistics/contracts";
 import { AppError, DateOnlySchema, IdSchema } from "@logistics/contracts";
@@ -105,10 +106,6 @@ interface AggregateRow {
 interface DeliveredRow {
   waybill_no: string;
   created_at: Date | string;
-}
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 export class CarrierScorecardService {

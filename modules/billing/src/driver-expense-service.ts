@@ -1,3 +1,4 @@
+import { iso, isoOrNull } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -61,14 +62,6 @@ const EXPENSE_COLUMNS = `
   incurred_on::text as incurred_on, note, status, reviewed_by, review_note,
   reviewed_at, created_at
 `;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-function isoOrNull(value: Date | string | null): string | null {
-  return value === null ? null : iso(value);
-}
 
 function mapExpense(row: DriverExpenseRow): DriverExpense {
   return {

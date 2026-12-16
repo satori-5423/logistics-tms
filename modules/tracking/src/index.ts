@@ -57,8 +57,8 @@ export {
 } from "./schemas.ts";
 export { distanceMeters } from "./geo.ts";
 export type { Coordinates } from "./geo.ts";
-export { SlidingWindowRateLimiter } from "./rate-limit.ts";
-export type { RateLimitDecision, SlidingWindowOptions } from "./rate-limit.ts";
+export { SlidingWindowRateLimiter } from "@logistics/module-platform";
+export type { RateLimitDecision, SlidingWindowOptions } from "@logistics/module-platform";
 export {
   DEFAULT_PUBLIC_TRACKING_LIMITS,
   PUBLIC_TRACKING_UNAVAILABLE,

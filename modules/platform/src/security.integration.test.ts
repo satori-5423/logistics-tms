@@ -217,15 +217,6 @@ describeWithDb("platform route security", () => {
     expect(rows[0]).toMatchObject({ customer_id: customerBId, customer_status: "active" });
   });
 
-  it("returns the caller's current tenant", async () => {
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/v1/platform/tenants/current",
-      headers: auth(adminBToken),
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ id: tenantB });
-  });
 
   it("filters audit actions by case-insensitive substring in the caller tenant", async () => {
     for (const action of ["stock.receive", "stock.adjust", "order.created"]) {

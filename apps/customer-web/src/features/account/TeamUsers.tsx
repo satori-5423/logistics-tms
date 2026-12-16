@@ -2,15 +2,12 @@ import { useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Stack, Typography } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ApiError, type CustomerTeamUser } from "@logistics/api-client";
+import type { CustomerTeamUser } from "@logistics/api-client";
+import { isForbidden } from "@logistics/ui-kit";
 import { useAuth } from "../../auth.tsx";
 import { ErrorBlock } from "../../components.tsx";
 import CreateTeamUserDialog from "./CreateTeamUserDialog.tsx";
 import TeamUserList from "./TeamUserList.tsx";
-
-function isForbidden(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 403 || error.code === "FORBIDDEN");
-}
 
 export default function TeamUsers() {
   const { t } = useTranslation();

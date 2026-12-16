@@ -1,3 +1,4 @@
+import { iso } from "@logistics/module-platform";
 import { randomUUID } from "node:crypto";
 import type { Db, Money } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
@@ -55,10 +56,6 @@ const RULE_COLUMNS = `
   percent_bp, index_name,
   valid_from::text as valid_from, valid_to::text as valid_to, note, active, created_at
 `;
-
-function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
 
 function mapRule(row: SurchargeRuleRow): SurchargeRule {
   return {

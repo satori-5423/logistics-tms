@@ -1,3 +1,5 @@
+export { dateOnly, isUniqueViolation, iso } from "@logistics/module-platform";
+import { dateOnly, iso } from "@logistics/module-platform";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type {
@@ -78,30 +80,11 @@ export interface LineRow {
   expiry_date: Date | string | null;
 }
 
-export function iso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 /** Validate a UUID route parameter before it reaches a uuid-typed query parameter. */
 export function parseIdParam(value: string, notFoundMessage: string): string {
   const parsed = IdSchema.safeParse(value);
   if (!parsed.success) throw new AppError("NOT_FOUND", notFoundMessage);
   return parsed.data;
-}
-
-export function dateOnly(value: Date | string | null): string | null {
-  if (value === null) return null;
-  if (value instanceof Date) {
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, "0");
-    const day = String(value.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-  return String(value).slice(0, 10);
-}
-
-export function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export function mapLine(row: LineRow): OrderLine {

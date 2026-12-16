@@ -1,3 +1,4 @@
+import { iso, isoOrNull } from "@logistics/module-platform";
 import type { Db, Money } from "@logistics/contracts";
 import { AppError } from "@logistics/contracts";
 import { withTransaction } from "@logistics/module-platform";
@@ -82,11 +83,6 @@ const NEXT_STATUSES: Record<SettlementStatus, readonly SettlementStatus[]> = {
   PAID: [],
 };
 
-function iso(value: Date | string | null): string | null {
-  if (value === null) return null;
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
 function mapSettlement(row: SettlementRow): CarrierCostSettlement {
   return {
     costId: row.cost_id,
@@ -99,9 +95,9 @@ function mapSettlement(row: SettlementRow): CarrierCostSettlement {
     incurredOn: row.incurred_on,
     description: row.description,
     status: row.status,
-    approvedAt: iso(row.approved_at),
+    approvedAt: isoOrNull(row.approved_at),
     approvedBy: row.approved_by,
-    paidAt: iso(row.paid_at),
+    paidAt: isoOrNull(row.paid_at),
     paymentReference: row.payment_reference,
     updatedAt: iso(row.updated_at)!,
   };

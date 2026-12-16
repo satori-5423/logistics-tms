@@ -1,8 +1,4 @@
-import { downloadBlob } from "@logistics/ui-kit";
-
-export function downloadCsv(filename: string, csv: string): void {
-  downloadBlob(filename, new Blob([csv], { type: "text/csv;charset=utf-8" }));
-}
+export { downloadCsv } from "@logistics/ui-kit";
 
 export function reportingCsvFilename(
   kind: "summary" | "operations",

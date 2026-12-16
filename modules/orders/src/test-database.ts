@@ -1,10 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { applyTestMigrations, createTestPool as createSharedTestPool, installTestPrincipal, installTestErrorHandler } from "@logistics/module-platform/testing";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import type { AppConfig, Db, ModuleContext, Ports, Principal } from "@logistics/contracts";
-import { AppError } from "@logistics/contracts";
 import { registerOrderRoutes } from "./routes.ts";
 
 /**
@@ -20,31 +18,15 @@ export const databaseUrl =
   process.env["DATABASE_URL"] ?? "postgres://logistics_app:logistics_dev_pw@127.0.0.1:5432/logistics";
 
 export function createTestPool(): pg.Pool {
-  return new pg.Pool({ connectionString: databaseUrl, max: 8 });
+  return createSharedTestPool(databaseUrl, 8);
 }
 
 export async function prepareOrdersDatabase(pool: pg.Pool): Promise<boolean> {
-  let client: pg.PoolClient | undefined;
-  try {
-    client = await pool.connect();
-    await client.query("select pg_advisory_lock(hashtext('orders_test_migrations'))");
-    try {
-      const files = readdirSync(migrationsDir)
-        .filter((name) => name.endsWith(".sql"))
-        .sort();
-      for (const file of files) {
-        await client.query(readFileSync(join(migrationsDir, file), "utf8"));
-      }
-    } finally {
-      await client.query("select pg_advisory_unlock(hashtext('orders_test_migrations'))");
-    }
-    return true;
-  } catch (error) {
-    console.warn(`orders integration tests skipped: ${error instanceof Error ? error.message : String(error)}`);
-    return false;
-  } finally {
-    client?.release();
-  }
+  return applyTestMigrations(pool, {
+    directories: [migrationsDir],
+    lockKey: "orders_test_migrations",
+    warnPrefix: "orders",
+  });
 }
 
 export async function deleteTenantData(pool: pg.Pool, tenantIds: string[]): Promise<void> {
@@ -96,26 +78,8 @@ export async function createOrdersTestApp(
 ): Promise<OrdersTestApp> {
   let principal: Principal | null = initialPrincipal;
   const app = Fastify() as unknown as OrdersTestApp;
-  app.decorateRequest("principal", null);
-  app.addHook("onRequest", async (request) => {
-    request.principal = principal;
-  });
-  app.setErrorHandler((rawError, _request, reply) => {
-    if (rawError instanceof AppError) {
-      reply.status(rawError.status).send({
-        error: { code: rawError.code, message: rawError.message, details: rawError.details },
-      });
-      return;
-    }
-    const error = rawError as Error & { statusCode?: number };
-    const status = error.statusCode ?? 500;
-    reply.status(status).send({
-      error: {
-        code: status < 500 ? "VALIDATION_FAILED" : "INTERNAL",
-        message: error instanceof Error ? error.message : "unknown error",
-      },
-    });
-  });
+  installTestPrincipal(app, () => principal);
+  installTestErrorHandler(app);
   app.setPrincipal = (next: Principal | null) => {
     principal = next;
   };
