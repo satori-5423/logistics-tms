@@ -115,7 +115,6 @@ Retained automations are housekeeping only and never call a model:
 | Automation | Trigger | Script | Purpose |
 | --- | --- | --- | --- |
 | `ci container pruner` | every 5 minutes | `ops/bin/ci-prune.sh` | remove stale Forgejo Actions job containers and empty workflow networks |
-| `prune nix shell temp dirs` | every 6 hours | `ops/bin/prune-nix-tmp.sh` | keep `/var/tmp/nix-shell` from growing without bound |
 | `github mirror` | every minute | `ops/bin/mirror-github.sh` | mirror Forgejo branches and tags to GitHub when refs change |
 
 Logs and state files live under `/var/tmp/GitHub/logistics-tms/ops/state/`. Forgejo CI runs

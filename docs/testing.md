@@ -2,7 +2,7 @@
 
 ## Fast gate
 
-`TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` runs typecheck, module boundaries,
+`nix develop -c npm run check` runs typecheck, module boundaries,
 i18n parity, the ASCII check, the secret scan, the route inventory check and the Vitest
 suite. It is the gate for every pull request and release. CI additionally enforces frontend
 bundle budgets, dependency audit and a migration/seed smoke test.
@@ -10,7 +10,7 @@ bundle budgets, dependency audit and a migration/seed smoke test.
 When adding, renaming or removing an HTTP route, regenerate the inventory with:
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c node scripts/check-routes.mjs --write
+nix develop -c node scripts/check-routes.mjs --write
 ```
 
 In maintenance mode, every bug fix must include a regression test (unit or integration as
@@ -38,7 +38,7 @@ and CI.
 `k6` comes from `flake.nix`. Run a smoke load test against a seeded API:
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run test:load
+nix develop -c npm run test:load
 ```
 
 Environment overrides: `BASE_URL` (default `http://127.0.0.1:18082`),
@@ -100,7 +100,7 @@ Playwright captures full-page 1440x900 baselines for the three portal login
 pages (admin, customer, driver):
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run test:visual
+nix develop -c npm run test:visual
 ```
 
 Baselines live in `e2e/visual.spec.ts-snapshots/` and compare with a 3% pixel
@@ -108,7 +108,7 @@ ratio tolerance, disabled animations and pinned `en` UI language. Update
 snapshots only for intentional UI changes:
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c npx playwright test --project=visual --update-snapshots
+nix develop -c npx playwright test --project=visual --update-snapshots
 ```
 
 The manual e2e workflow also runs the visual project.
@@ -124,10 +124,10 @@ The manual e2e workflow also runs the visual project.
 Run them locally:
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:migrate
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:seed
+nix develop -c npm run db:migrate
+nix develop -c npm run db:seed
 # start dev:api, dev:admin and dev:customer in another terminal
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run test:e2e
+nix develop -c npm run test:e2e
 ```
 
 Playwright and its browsers come from `flake.nix`; do not install them into the

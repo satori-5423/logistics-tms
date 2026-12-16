@@ -131,10 +131,10 @@ npm run dev:driver     # http://127.0.0.1:18083
 
 ## 维护阶段
 
-- 保持 `main` 为绿：`TMPDIR=/var/tmp/nix-shell nix develop -c npm run check`。
+- 保持 `main` 为绿：`nix develop -c npm run check`。
 - 修复使用功能分支和 PR，由架构师 squash 合并；根 README 与 `docs/` 由架构师维护。
 - 第三方/外部集成保持 blocked/暂缓；当前无内部 backlog。
-- 自动化仅保留日常维护项（CI 容器清理、nix 临时目录清理、GitHub 镜像）；开发用 dispatcher 与 idle pump 已移除。
+- 自动化仅保留日常维护项（CI 容器清理、GitHub 镜像）；开发用 dispatcher 与 idle pump 已移除。
 
 ## 文档
 

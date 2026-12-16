@@ -18,7 +18,7 @@ operational housekeeping and deferred third-party integrations.
 1. Every change goes through a feature/fix branch and a pull request; the architect reviews
    with R1-R4 and squash-merges. Do not push directly to module branches or `main` unless
    the change is an architect-owned docs/shared fix.
-2. `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check` must be green before merge.
+2. `nix develop -c npm run check` must be green before merge.
    Never run the host Node/npm or install tools outside `flake.nix`.
 3. One PR does one thing. Include a regression test for every bug fix. Update migrations only
    with forward-fix migrations; never edit applied migration files.
@@ -66,7 +66,7 @@ Use an annotated tag on a clean `main` commit whose CI and local checks are gree
 ```sh
 git fetch origin
 git rebase origin/main
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run check
+nix develop -c npm run check
 git tag -a v1.16.1 -m "v1.16.1: short scope summary"
 git push origin v1.16.1
 ```
@@ -86,7 +86,7 @@ Then:
   `GET /api/v1/platform/health`; metrics: `GET /metrics`.
 - Logs: `docker compose logs --tail=200 api worker`; platform health shows outbox backlog and
   storage warnings.
-- Backup drill: `TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:backup-drill`.
+- Backup drill: `nix develop -c npm run db:backup-drill`.
 - Incident procedures and escalation notes live in [docs/ops/on-call.md](ops/on-call.md).
 - Demo data reset: `docker compose down -v && docker compose up -d --build`.
 
@@ -98,7 +98,6 @@ maintenance mode. Retained housekeeping automations (Asia/Shanghai):
 | Automation | Interval | Purpose |
 | --- | --- | --- |
 | `ci container pruner` | 5 minutes | remove stale Forgejo Actions job containers and empty workflow networks |
-| `prune nix shell temp dirs` | 6 hours | keep `/var/tmp/nix-shell` from filling the disk |
 | `github mirror` | 1 minute | keep the external GitHub mirror in sync when refs change |
 
 Logs and state for these scripts and the archived development scripts live outside the

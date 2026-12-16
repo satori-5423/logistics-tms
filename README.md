@@ -145,12 +145,12 @@ The seed data supports the full flow:
 
 ## Maintenance
 
-- Keep `main` green: `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check`.
+- Keep `main` green: `nix develop -c npm run check`.
 - Fixes use a feature branch and pull request; the architect squash-merges. Root READMEs
   and `docs/` are architect-owned.
 - Third-party integrations remain blocked/deferred; no internal backlog is pending.
-- Automation is limited to housekeeping (CI container cleanup, nix temp cleanup, GitHub
-  mirror). The development dispatcher and idle pump are removed for maintenance mode.
+- Automation is limited to housekeeping (CI container cleanup and GitHub mirror). The
+  development dispatcher and idle pump are removed for maintenance mode.
 
 ## Documentation
 

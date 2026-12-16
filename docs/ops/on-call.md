@@ -100,7 +100,7 @@ For a repeatable drill (dump -> restore into a temporary database -> compare
 key table row counts -> drop temporary database), run:
 
 ```sh
-TMPDIR=/var/tmp/nix-shell nix develop -c npm run db:backup-drill
+nix develop -c npm run db:backup-drill
 ```
 
 The script requires `DATABASE_URL` (the dev shell default is used otherwise),
@@ -113,7 +113,7 @@ with `platform:admin`.
 
 ## Deploy and rollback
 
-- All changes must pass `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check`
+- All changes must pass `nix develop -c npm run check`
   (typecheck, boundaries, i18n, ASCII, secret scan, route inventory, tests).
 - Build and start: `docker compose up -d --build`; verify `migrate` exited 0
   and all three portals plus `/health` return 200.

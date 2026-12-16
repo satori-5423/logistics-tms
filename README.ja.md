@@ -132,10 +132,10 @@ npm run dev:driver     # http://127.0.0.1:18083
 
 ## メンテナンス
 
-- `main` をグリーンに保つ: `TMPDIR=/var/tmp/nix-shell nix develop -c npm run check`。
+- `main` をグリーンに保つ: `nix develop -c npm run check`。
 - 修正はフィーチャーブランチと PR で行い、アーキテクトが squash マージします。ルート README と `docs/` はアーキテクトが管理します。
 - サードパーティ/外部連携は blocked/保留のままです。社内バックログはありません。
-- 自動化は日常メンテナンスのみ残しています（CI コンテナ整理、nix 一時ディレクトリ整理、GitHub ミラー）。開発用 dispatcher と idle pump は削除済みです。
+- 自動化は日常メンテナンスのみ残しています（CI コンテナ整理、GitHub ミラー）。開発用 dispatcher と idle pump は削除済みです。
 
 ## ドキュメント
 
