@@ -756,6 +756,20 @@ export class TrackingService implements TrackingPort {
     return rows.map(mapClaim);
   }
 
+  /**
+   * Customer reference check for safe duplicate-customer merges: true when any
+   * claim of this tenant still points at the customer.
+   */
+  async hasCustomerReferences(tenantId: string, customerId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ present: boolean }>(
+      `select exists (
+         select 1 from tracking.claim where tenant_id = $1 and customer_id = $2
+       ) as present`,
+      [tenantId, customerId],
+    );
+    return rows[0]?.present === true;
+  }
+
   async listClaims(tenantId: string, filter: ClaimListQuery = {}): Promise<ClaimRecord[]> {
     const params: unknown[] = [tenantId];
     let where = "tenant_id = $1";

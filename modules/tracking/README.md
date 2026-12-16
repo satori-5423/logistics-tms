@@ -13,7 +13,8 @@ No cross-schema foreign keys; other modules and files are referenced by id only.
 
 ## Contracts
 
-Implements `TrackingPort` (`appendEvent`, `listEvents`). Publishes `tracking.updated` and `shipment.delivered`.
+Implements `TrackingPort` (`appendEvent`, `listEvents`, and `hasCustomerReferences` based on
+`tracking.claim.customer_id` for safe customer merges). Publishes `tracking.updated` and `shipment.delivered`.
 
 ## HTTP API
 
