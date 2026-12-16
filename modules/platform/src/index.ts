@@ -3,6 +3,7 @@ export { DEFAULT_TENANT_ID, DEFAULT_TENANT_SLUG, loadConfigFromEnv } from "./con
 export { bootstrap, discoverModules, moduleNameOf } from "./bootstrap.ts";
 export { createPlatformService } from "./service.ts";
 export type { PlatformService, UserRow } from "./service.ts";
+export { PlatformPortService } from "./ports.ts";
 export {
   parseBody,
   parseQuery,

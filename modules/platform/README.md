@@ -343,7 +343,10 @@ No cross-schema foreign keys. Other modules store ids only.
 
 ## Ports and events
 
-Provides the `reference` (sequence numbers), `audit` (audit trail) and `files` (binary storage) ports. Publishes no
+Provides the `reference` (sequence numbers), `audit` (audit trail) and `files` (binary storage) ports, plus the
+optional `platform` port (`PlatformPort`). `platform.hasCustomerReferences(tenantId, customerId)` returns `true` when
+the tenant has any `platform.app_user`, `platform.api_key` or `platform.support_ticket` row with that `customer_id`,
+and `false` otherwise. Publishes no
 domain events; it owns the outbox table used by every producer and consumes `shipment.delivered` to create in-app
 notifications.
 

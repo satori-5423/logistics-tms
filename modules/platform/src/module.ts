@@ -20,7 +20,7 @@ import { registerTenantExportRoutes } from "./tenant-export-routes.ts";
 import { registerTenantDeletionRoutes } from "./tenant-deletion-routes.ts";
 import { registerTenantSettingsRoutes } from "./tenant-settings-routes.ts";
 import { registerWebhookRoutes } from "./webhook-routes.ts";
-import { AuditService, SequenceService } from "./ports.ts";
+import { AuditService, PlatformPortService, SequenceService } from "./ports.ts";
 import { registerPlatformRoutes } from "./routes.ts";
 
 export const platformModule: AppModule = {
@@ -31,6 +31,7 @@ export const platformModule: AppModule = {
     return {
       reference: new SequenceService(base.db),
       audit: new AuditService(base.db),
+      platform: new PlatformPortService(base.db),
       files: new FileService(
         base.db,
         base.config.uploadDir ?? "var/uploads",
